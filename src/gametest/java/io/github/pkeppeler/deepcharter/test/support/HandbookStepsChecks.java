@@ -60,6 +60,7 @@ public final class HandbookStepsChecks {
             noStampTouchesTheLabelTheTitleOrTheCard(client, width);
             theChaptersOwnNoteEndsIt(client, width);
             aTabOpensTheSteps(client, width);
+            theIntrosTabOpensTheContents(client, width);
             aContentsRowOpensTheSteps(client, width);
             theCardsLinkOpensTheStepsOwnText(client, width);
             theCoverLeadsToTheOpenChapter(client, width);
@@ -308,6 +309,25 @@ public final class HandbookStepsChecks {
         }
     }
 
+    /** From any chapter, whose Next on the cover would only lead back to it. */
+    private static void theIntrosTabOpensTheContents(Minecraft client, int width) {
+        List<HandbookPage> pages =
+                HandbookPages.of(ShippedHandbook.chapters(client), stepsBefore(ShippedHandbook.chapters(client), 5));
+        HandbookScreen screen = screen(pages, width, new HandbookMemory());
+        for (HandbookPage page : pages) {
+            if (page instanceof HandbookPage.Chapter chapter) {
+                HandbookSheets.open(screen, pages.indexOf(page));
+                AbstractWidget tab = widget(screen, "i");
+                click(screen, new Box(tab.getX() + 2, tab.getY() + 2, 1, 1));
+                HandbookSheets.settle(screen);
+                require(
+                        pages.get(screen.page()) instanceof HandbookPage.Contents && screen.section() == 0,
+                        at(width, chapter.number()) + ": the i tab opens the contents, got "
+                                + HandbookSheets.text(screen));
+            }
+        }
+    }
+
     private static void aContentsRowOpensTheSteps(Minecraft client, int width) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         HandbookPage.Contents contents = pages.stream()
@@ -515,14 +535,18 @@ public final class HandbookStepsChecks {
                     columns.add(arrowsFollowTheSteps(chapter, width));
                 }
             }
-            for (String label : List.of("Carry the pipe to the old pump house.", LONG_LABEL)) {
-                List<HandbookChapter.Entry> steps = IntStream.rangeClosed(1, 5)
+            // Five steps with the long label in rows of one are too tall: they take the rows that cut it least.
+            for (Labels labels : List.of(
+                    new Labels(5, "Carry the pipe to the old pump house.", 2),
+                    new Labels(3, LONG_LABEL, 1),
+                    new Labels(5, LONG_LABEL, 2))) {
+                List<HandbookChapter.Entry> steps = IntStream.rangeClosed(1, labels.steps())
                         .mapToObj(step -> new HandbookChapter.Entry(
                                 Identifier.fromNamespaceAndPath("deepcharter", "handbook/test/arrow" + step),
-                                Component.literal(label),
+                                Component.literal(labels.label()),
                                 List.of()))
                         .toList();
-                columns.add(arrowsFollowTheSteps(
+                int inARow = arrowsFollowTheSteps(
                         new HandbookPage.Chapter(
                                 1,
                                 Identifier.fromNamespaceAndPath("deepcharter", "arrows"),
@@ -530,7 +554,9 @@ public final class HandbookStepsChecks {
                                 HandbookVisibility.FULL,
                                 steps.stream().map(HandbookChapter.Entry::id).collect(Collectors.toSet()),
                                 List.of()),
-                        width));
+                        width);
+                require(inARow == labels.columns(), "at " + width + ", " + labels + " got rows of " + inARow);
+                columns.add(inARow);
             }
         }
         require(columns.containsAll(Set.of(1, 2, 3)), "setup: rows of one, two and three steps, got " + columns);
@@ -617,6 +643,9 @@ public final class HandbookStepsChecks {
         }
         return joined;
     }
+
+    /** Steps with one label, and how many should stand in a row. */
+    private record Labels(int steps, String label, int columns) {}
 
     private record Pixel(int x, int y) {
         boolean isIn(Box box) {

@@ -104,21 +104,27 @@ final class QuestMap {
 
     /**
      * Lays {@code model} out in a map {@code mapWidth} wide: the steps in rows of as many as show every label whole,
-     * open or done, and the redaction bars with their stamp, in the room beside the last row or, when it is full, below
-     * it. Nothing is scaled. When rows that short make the map
-     * taller than {@code availableHeight}, they take the most that fit across and a long label is cut.
+     * open or done, and the redaction bars, in the room beside the last row or, when it is full, below it. Nothing is
+     * scaled. Of the rows that stay within {@code availableHeight}, with room for stamped bars whether or not there are
+     * any, those that cut the labels least are taken; when none does, those with the most steps.
      */
     static Layout layout(Font font, int mapWidth, int availableHeight, Model model) {
+        QuestMapTuning q = QuestMapTuning.current();
+        int barsRoom = q.aheadGap() + font.lineHeight / 2 + q.stampYOffset() + q.stampReach();
         int most = mostColumns(mapWidth);
-        for (int columns = most; columns > 0; columns--) {
+        Layout best = layout(font, mapWidth, model, most);
+        int leastCut = Integer.MAX_VALUE;
+        for (int columns = most; columns > 0 && leastCut > 0; columns--) {
             Layout layout = layout(font, mapWidth, model, columns);
-            if (layout.height() <= availableHeight
-                    && model.main().chapter().directives().stream()
-                            .allMatch(step -> isWhole(font, step.text(), layout.boxWidth()))) {
-                return layout;
+            int cut = model.main().chapter().directives().stream()
+                    .mapToInt(step -> cutHeight(font, step.text(), layout.boxWidth()))
+                    .sum();
+            if (layout.main().getLast().bottom() + barsRoom <= availableHeight && cut < leastCut) {
+                best = layout;
+                leastCut = cut;
             }
         }
-        return layout(font, mapWidth, model, most);
+        return best;
     }
 
     private static Layout layout(Font font, int mapWidth, Model model, int columns) {
@@ -162,10 +168,13 @@ final class QuestMap {
         return Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
     }
 
-    /** Whether a clickable box {@code boxWidth} wide shows all of {@code directive}, open and done. */
-    private static boolean isWhole(Font font, Component directive, int boxWidth) {
-        return stepOverflow(font, stepText(directive, false), boxWidth) <= 0
-                && stepOverflow(font, stepText(directive, true), boxWidth) <= 0;
+    /** How many pixels of {@code directive} a clickable box {@code boxWidth} wide cuts, open or done. */
+    private static int cutHeight(Font font, Component directive, int boxWidth) {
+        return Math.max(
+                0,
+                Math.max(
+                        stepOverflow(font, stepText(directive, false), boxWidth),
+                        stepOverflow(font, stepText(directive, true), boxWidth)));
     }
 
     /** How wide a line of step text is in a box {@code boxWidth} wide; a {@code clickable} box leaves the cue room. */

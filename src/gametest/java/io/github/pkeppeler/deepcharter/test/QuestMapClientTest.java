@@ -187,6 +187,13 @@ public class QuestMapClientTest implements FabricClientGameTest {
         throw new AssertionError("no map page for chapter " + chapter);
     }
 
+    private static int contentsPage() {
+        return pages().stream()
+                .map(HandbookPage.Contents.class::isInstance)
+                .toList()
+                .indexOf(true);
+    }
+
     private static List<String> texts(HandbookScreen screen) {
         return DrawnText.of(screen).stream().map(Drawn::text).toList();
     }
@@ -323,14 +330,14 @@ public class QuestMapClientTest implements FabricClientGameTest {
                             && tabs.get(i).getX() == tabs.get(0).getX(),
                     "the tabs step down the sheet's right edge");
         }
-        // from any page, a tab jumps to its section: the intro tab to the cover, a chapter's tab to its map
+        // from any page, a tab jumps to its section: the intro tab to the contents, a chapter's tab to it
         int pageCount = pages().size();
         for (int from = 0; from < pageCount; from++) {
             for (int tab = 0; tab < tabs.size(); tab++) {
                 screen.goTo(from);
                 AbstractWidget clicked = tabs.get(tab);
                 screen.mouseClicked(mouse(clicked.getX() + 2, clicked.getY() + 2), false);
-                int expected = tab == 0 ? 0 : mapPage(tab);
+                int expected = tab == 0 ? contentsPage() : mapPage(tab);
                 require(
                         screen.page() == expected,
                         "from page " + from + ", tab " + clicked.getMessage().getString() + " opens page " + expected

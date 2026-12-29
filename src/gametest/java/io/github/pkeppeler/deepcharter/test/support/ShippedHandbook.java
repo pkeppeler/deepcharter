@@ -31,7 +31,7 @@ public final class ShippedHandbook {
     }
 
     /**
-     * The pages with every shipped directive done, so that every chapter is full and binds all of its text pages. No
+     * The pages with every shipped directive done, so that every chapter is full and binds all of its texts. No
      * pencil sheet is bound: those come from the Notes a charter has found, not from the chapters.
      */
     public static List<HandbookPage> everyChapterFull(Minecraft client) {

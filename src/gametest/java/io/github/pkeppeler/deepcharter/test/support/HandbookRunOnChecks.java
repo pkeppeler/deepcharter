@@ -74,6 +74,8 @@ public final class HandbookRunOnChecks {
         aSheetThatOpensInsideATopicNamesIt(client, NARROW);
         aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(client);
         aBookNobodyOpenedMarksNoSinglePart(client);
+        aPartBoundSinceTheStepsWereSeenIsMarked(client);
+        aRowOfAnUnopenedChapterOpensItsSteps(client);
         aNewPartOfAClassifiedChapterIsNewOnItsRow(client);
         aNewPartWithoutARowIsMarkedWhereItStands(client);
         aSheetReadsOnlyThePartsThatEndOnIt(client);
@@ -330,6 +332,33 @@ public final class HandbookRunOnChecks {
                     !HandbookSheets.text(screen).contains("NEW"),
                     "a page nobody has opened is NEW as a whole, on its contents row: " + HandbookSheets.text(screen));
         } while (HandbookSheets.next(screen));
+    }
+
+    /** Of chapter 5 only its steps were seen, before it had a text: the texts bound since say NEW. */
+    private static void aPartBoundSinceTheStepsWereSeenIsMarked(Minecraft client) {
+        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
+        int page = chapter(pages, SAFETY);
+        Identifier chapter = ((HandbookPage.Chapter) pages.get(page)).id();
+        HandbookScreen screen = screen(pages, WIDE, chapter::equals);
+        HandbookSheets.open(screen, page);
+        require(
+                HandbookSheets.text(screen).contains("NEW Watch for hard landings"),
+                "the first text is marked where it stands: " + HandbookSheets.text(screen));
+    }
+
+    /** In a window whose first sheet has room for the steps alone, the row still opens them, not the first text. */
+    private static void aRowOfAnUnopenedChapterOpensItsSteps(Minecraft client) {
+        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
+        int contents = pageOf(pages, HandbookPage.Contents.class);
+        HandbookScreen screen = screen(pages, WIDE, SHORT, id -> false);
+        HandbookSheets.open(screen, chapter(pages, 1));
+        String steps = HandbookSheets.text(screen);
+        require(
+                steps.contains("Sign on.") && !steps.contains("Prosperity went dark"),
+                "setup: the first text falls to the second sheet: " + steps);
+        HandbookSheets.open(screen, contents);
+        clickRow(screen, pages, contents, chapter(pages, 1));
+        require(HandbookSheets.text(screen).equals(steps), "the row opens the steps: " + HandbookSheets.text(screen));
     }
 
     /** Signing on binds a text of chapter 3, which is still classified: its row says NEW and opens it. */

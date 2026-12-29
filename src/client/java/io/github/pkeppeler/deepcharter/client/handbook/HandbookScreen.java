@@ -131,6 +131,8 @@ public final class HandbookScreen extends Screen {
     private final int listed;
     /** The index of the first page of any chapter: the pages before it are the intro. */
     private final int firstChapterPage;
+    /** The index of the contents, which the intro's tab opens; the cover's in a book without them. */
+    private final int contentsPage;
     /** The index of the first pencil sheet, or -1 when no Note has drawn a path. */
     private final int pencilPage;
 
@@ -166,6 +168,12 @@ public final class HandbookScreen extends Screen {
      * sheets for a page that does not run on, and before {@link #init}.
      */
     private List<Laid> runs;
+
+    /** Where the link of a step's index card leads: a sheet of the step's chapter, from 0. */
+    private record TextLink(int sheet, String label) {}
+
+    /** The card links of this layout, by step: a step without one is not in it. */
+    private Map<Identifier, TextLink> links = Map.of();
 
     /** The revision the book opened at, which it keeps: one that changed under it would move its sheets. */
     private final int revision = ClientHandbook.revision();
@@ -236,11 +244,15 @@ public final class HandbookScreen extends Screen {
         Map<Integer, Integer> firstPages = new HashMap<>();
         Map<Integer, HandbookPage.Chapter> byNumber = new HashMap<>();
         int rows = Integer.MAX_VALUE;
+        int contentsAt = 0;
         int firstPencil = -1;
         for (int index = 0; index < this.pages.size(); index++) {
             switch (this.pages.get(index)) {
                 case HandbookPage.Pencil pencil -> firstPencil = firstPencil < 0 ? index : firstPencil;
-                case HandbookPage.Contents contents -> rows = contents.chapters();
+                case HandbookPage.Contents contents -> {
+                    rows = contents.chapters();
+                    contentsAt = index;
+                }
                 case HandbookPage.Chapter chapter -> {
                     firstPages.put(chapter.number(), index);
                     byNumber.put(chapter.number(), chapter);
@@ -250,6 +262,7 @@ public final class HandbookScreen extends Screen {
         }
         this.chapterPages = Map.copyOf(firstPages);
         this.chapters = Map.copyOf(byNumber);
+        this.contentsPage = contentsAt;
         this.listed = Math.min(rows, firstPages.size());
         this.pencilPage = firstPencil;
         this.firstChapterPage =
@@ -648,7 +661,7 @@ public final class HandbookScreen extends Screen {
 
     /**
      * The tabs down the right edge of the sheet, stepped as far as the sheet is tall: the intro's first, then one for each chapter, then
-     * the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's opens its steps, the
+     * the pencil sheet's once a Note has drawn a path. The intro's opens the contents, a chapter's opens its steps, the
      * last opens the pencil sheet. A tab is at index {@link #section} of the list.
      */
     private List<PaperButton> chapterTabs() {
@@ -678,7 +691,10 @@ public final class HandbookScreen extends Screen {
                             : section > listed
                                     ? Component.translatable("deepcharter.handbook.pencil.tab")
                                     : Component.literal(Integer.toString(section)),
-                    button -> goTo(target == 0 ? 0 : target > listed ? pencilPage : firstPageOf(chapterPage(target)))));
+                    button -> goTo(
+                            target == 0
+                                    ? contentsPage
+                                    : target > listed ? pencilPage : firstPageOf(chapterPage(target)))));
             tab.setJoinsLeft();
             tabs.add(tab);
         }
@@ -830,7 +846,10 @@ public final class HandbookScreen extends Screen {
         if (chapter.visibility() == HandbookVisibility.FULL) {
             QuestMap.Card card = indexCard(chapter);
             if (card.link() != null && card.link().contains(event.x(), event.y())) {
-                flipTo(page, ownTextSheet(chapter, shownStep(chapter)));
+                flipTo(
+                        page,
+                        Objects.requireNonNull(links.get(shownStep(chapter).id()))
+                                .sheet());
                 return true;
             }
             QuestMap.CardItem item = cardItemUnder(chapter, event.x(), event.y());
@@ -1437,15 +1456,18 @@ public final class HandbookScreen extends Screen {
         }
         Closing closing = closing(note, sheets.getLast(), sheets.size() == 1 ? steps.bottom() : top);
         if (closing == null && parts.size() > 1) {
-            // The last text turns the sheet with the note, so that nobody turns to a sheet with the note alone. An only
-            // text stays: the steps would stand alone.
-            sheets = RunOn.sheets(parts, area, parts.size() - 1);
-            closing = closing(note, sheets.getLast(), top);
+            // The last text turns the sheet with the note, so that nobody turns to a sheet with the note alone.
+            List<RunOn.Sheet> turned = RunOn.sheets(parts, area, parts.size() - 1);
+            closing = closing(note, turned.getLast(), top);
+            sheets = closing == null ? sheets : turned;
         }
         if (closing == null) {
-            sheets = Stream.concat(sheets.stream(), Stream.of(new RunOn.Sheet(List.of(), List.of(), List.of())))
-                    .toList();
-            closing = closing(note, sheets.getLast(), top);
+            // An only text stays under its steps, and the note has a sheet of its own; none if it does not fit that.
+            RunOn.Sheet own = new RunOn.Sheet(List.of(), List.of(), List.of());
+            closing = closing(note, own, top);
+            sheets = closing == null
+                    ? sheets
+                    : Stream.concat(sheets.stream(), Stream.of(own)).toList();
         }
         return new Laid(heading, sheets, steps, closing);
     }
@@ -1726,17 +1748,32 @@ public final class HandbookScreen extends Screen {
                 : 0;
     }
 
-    /**
-     * The link of the card of {@code step}: to the sheet with the step's own text. None when the step has no text in
-     * the book, or when it stands under the steps themselves.
-     */
-    private @Nullable String seePageLink(HandbookPage.Chapter chapter, HandbookChapter.Entry step) {
-        int sheet = ownTextSheet(chapter, step);
-        return sheet == 0 ? null : pageLink(sheetNumber(firstPageOf(chapter), sheet));
+    /** The link of the card of {@code step}, null when it has none ({@link #textLinks}). */
+    private @Nullable String seePageLink(HandbookChapter.Entry step) {
+        TextLink link = links.get(step.id());
+        return link == null ? null : link.label();
     }
 
     private static String pageLink(int number) {
         return I18n.get("deepcharter.handbook.quest.see_page", number);
+    }
+
+    /**
+     * The link of each step's card, by step: to the sheet its own text starts on. None for a step that has no text in
+     * the book, or whose text stands under the steps themselves.
+     */
+    private Map<Identifier, TextLink> textLinks() {
+        Map<Identifier, TextLink> found = new HashMap<>();
+        for (HandbookPage.Chapter chapter : chapters.values()) {
+            for (HandbookChapter.Entry step : chapter.chapter().directives()) {
+                int page = firstPageOf(chapter);
+                int onSheet = ownTextSheet(chapter, step);
+                if (onSheet > 0) {
+                    found.put(step.id(), new TextLink(onSheet, pageLink(sheetNumber(page, onSheet))));
+                }
+            }
+        }
+        return found;
     }
 
     /** The sheet of {@code chapter}, from 0, that the text {@code step} binds starts on; 0 too when it binds none. */
@@ -1757,7 +1794,7 @@ public final class HandbookScreen extends Screen {
 
     private QuestMap.Card indexCard(HandbookPage.Chapter chapter) {
         HandbookChapter.Entry step = shownStep(chapter);
-        return indexCard(chapter, step, seePageLink(chapter, step), isDone(chapter, step));
+        return indexCard(chapter, step, seePageLink(step), isDone(chapter, step));
     }
 
     private QuestMap.Card indexCard(
@@ -1931,7 +1968,7 @@ public final class HandbookScreen extends Screen {
         }
         if (full) {
             HandbookChapter.Entry step = shownStep(chapter);
-            String link = seePageLink(chapter, step);
+            String link = seePageLink(step);
             QuestMap.Card card = indexCard(chapter, step, link, isDone(chapter, step));
             // lang-fit: index_card
             QuestMap.drawCard(
@@ -2043,6 +2080,7 @@ public final class HandbookScreen extends Screen {
      */
     private void layOutSheets() {
         runs = IntStream.range(0, pages.size()).mapToObj(this::layOut).toList();
+        links = textLinks();
         int part = PartMarks.keys(pages.get(page)).indexOf(memory.part());
         sheet = part >= 0 ? RunOn.sheetOf(sheets(page), part, memory.line()) : Mth.clamp(sheet, 0, sheetsOf(page) - 1);
         previousSheet = Mth.clamp(previousSheet, 0, sheetsOf(previousPage) - 1);

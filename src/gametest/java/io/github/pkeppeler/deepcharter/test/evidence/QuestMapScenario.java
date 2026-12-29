@@ -36,7 +36,7 @@ import net.minecraft.server.level.ServerPlayer;
  * player on a charter has done six of chapter 1's steps (the first is founding the charter, #1585), the last of them,
  * the charcoal (#1423), just now (the step popup); the card of the seventh shows the iron it asks for. Then the first
  * two chapters are done, and chapter 3's map, with the chapters after it redacted, is shown whole. Every page carries
- * the tabs: the stills show them on the Founder's letter (the intro), on a chapter text page and on the maps, and a
+ * the tabs: the stills show them on the Founder's letter (the intro) and on the maps, and a
  * step with a very long line shows its popup grown to fit it (#962). Then the controls pages, and the first of them
  * again with the handbook key rebound (#1260). Last, with chapters 4 and 5 done too, chapter 6's map, which opens on
  * crafting the scanner (#1431), then every page but the map of each chapter that has controls bound into it (#1414),
