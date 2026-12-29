@@ -16,18 +16,14 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.TestOutposts;
 import io.github.pkeppeler.deepcharter.pad.PadRegistry;
 import io.github.pkeppeler.deepcharter.pod.ChargeSite;
-import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -37,6 +33,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -115,11 +112,16 @@ public class ScabCrustTest {
                 return;
             }
             ran[0] = true;
-            RoomCarver.carve(
-                    level, shaft.offset(-3, -3, -3), shaft.offset(6, DEEP, 6), LayerBlocks.SCORIA.defaultBlockState());
-            RoomCarver.carve(level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
+            dig(level, shaft);
             body.run(level, shaft);
         });
+    }
+
+    /** A block of scoria with the shaft in it. */
+    private static void dig(ServerLevel level, BlockPos shaft) {
+        RoomCarver.carve(
+                level, shaft.offset(-3, -3, -3), shaft.offset(6, DEEP, 6), LayerBlocks.SCORIA.defaultBlockState());
+        RoomCarver.carve(level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
     }
 
     private static Row row(ServerLevel level, BlockPos shaft, int up) {
@@ -375,8 +377,7 @@ public class ScabCrustTest {
             PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
             mole.setNoGravity(false);
             with(level, mole, () -> {
-                float room = PodLoad.of(mole).climbLimit() - PodLoad.of(mole).load();
-                mole.cargo().tryAdd(mole, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM), 0.95f * room);
+                HoldLoads.nearlyToTheClimbLimit(mole);
                 Row row = row(level, shaft, ROW);
                 expectOpen(helper, level, row, "a full tank");
                 double up = CampaignBands.LAYER_6.maxY() + 1 - mole.getY();
@@ -517,13 +518,7 @@ public class ScabCrustTest {
                 shaft,
                 new UnloadedChunk.Stages(
                         () -> {
-                            RoomCarver.carve(
-                                    level,
-                                    shaft.offset(-3, -3, -3),
-                                    shaft.offset(6, DEEP, 6),
-                                    LayerBlocks.SCORIA.defaultBlockState());
-                            RoomCarver.carve(
-                                    level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
+                            dig(level, shaft);
                             close(level, row(level, shaft, ROW));
                             Row half = row(level, shaft, ROW + 1);
                             for (int n = 0; n < 8; n++) {

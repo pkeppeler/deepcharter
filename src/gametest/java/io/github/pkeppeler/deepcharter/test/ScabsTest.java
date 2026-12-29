@@ -610,11 +610,7 @@ public class ScabsTest {
                     came[0] = ticks;
                     // Something lies in each of the rows by the mouth.
                     for (int down = 1; down <= DRAW.rows(); down++) {
-                        Vec3 in = Vec3.atCenterOf(stage.shaft().offset(1, -down, 1));
-                        ItemEntity item = new ItemEntity(
-                                stage.level(), in.x, in.y, in.z, new ItemStack(Items.NETHERITE_INGOT), 0, 0, 0);
-                        item.setNoGravity(true);
-                        stage.level().addFreshEntity(item);
+                        leaveAnItem(stage, stage.shaft().offset(1, -down, 1));
                     }
                 }
                 return false;
@@ -642,11 +638,7 @@ public class ScabsTest {
                 if (stage.level().getBlockState(first).is(ScabCrust.BLOCK)) {
                     at[0] = ticks;
                     // The row at the mouth has to wait, and the pair with it.
-                    Vec3 in = Vec3.atCenterOf(stage.shaft().offset(1, -1, 1));
-                    ItemEntity item = new ItemEntity(
-                            stage.level(), in.x, in.y, in.z, new ItemStack(Items.NETHERITE_INGOT), 0, 0, 0);
-                    item.setNoGravity(true);
-                    stage.level().addFreshEntity(item);
+                    leaveAnItem(stage, stage.shaft().offset(1, -1, 1));
                 }
                 return false;
             }
@@ -1063,6 +1055,15 @@ public class ScabsTest {
             onFoot.leave();
             return true;
         });
+    }
+
+    /** An item that stays where it is left. */
+    private static void leaveAnItem(Stage stage, BlockPos cell) {
+        Vec3 in = Vec3.atCenterOf(cell);
+        ItemEntity item =
+                new ItemEntity(stage.level(), in.x, in.y, in.z, new ItemStack(Items.NETHERITE_INGOT), 0, 0, 0);
+        item.setNoGravity(true);
+        stage.level().addFreshEntity(item);
     }
 
     /** Takes a pod, its pilot and its pair away in one tick. */

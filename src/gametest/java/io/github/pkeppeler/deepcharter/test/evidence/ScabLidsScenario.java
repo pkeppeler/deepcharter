@@ -10,15 +10,12 @@ import io.github.pkeppeler.deepcharter.creature.scab.ScabWords;
 import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -92,13 +89,7 @@ public class ScabLidsScenario extends EvidenceScenario {
         ScabHall.small(this, context, "2-first-lid-320", true);
         ScabHall.clean(this, context, "2-first-lid", true);
         context.getInput().releaseKey(options -> options.keySprint);
-        world.getServer()
-                .runOnServer(server -> ScabHall.pod(server)
-                        .level()
-                        .getEntitiesOfClass(
-                                Scab.class,
-                                ScabHall.pod(server).getBoundingBox().inflate(100))
-                        .forEach(Scab::discard));
+        world.getServer().runOnServer(server -> ScabHall.scabs(server).forEach(Scab::discard));
     }
 
     /** Every warning that a lid has to share the plate with. */
@@ -107,9 +98,7 @@ public class ScabLidsScenario extends EvidenceScenario {
             PodEntity pod = ScabHall.pod(server);
             BlockPos over = BlockPos.containing(pod.getX() - 2, pod.getY() + 8, pod.getZ() - 2);
             ScabHall.fill(server, over, over.offset(3, 2, 3), ScabHall.crust(true));
-            while (!PodLoad.of(pod).cannotClimb()) {
-                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
-            }
+            HoldLoads.tooHeavyToClimb(pod);
             pod.setFuel(6f);
             BlockPos beside = BlockPos.containing(pod.getX() - 3, pod.getY() + 1, pod.getZ());
             ScabHall.fill(server, beside, beside, Blocks.LAVA.defaultBlockState());
@@ -235,11 +224,7 @@ public class ScabLidsScenario extends EvidenceScenario {
         ScabHall.clean(this, context, "6-seat-second-told", false);
         world.getServer().runOnServer(server -> {
             crew.getFirst().releaseInput();
-            ScabHall.pod(server)
-                    .level()
-                    .getEntitiesOfClass(
-                            Scab.class, ScabHall.pod(server).getBoundingBox().inflate(100))
-                    .forEach(Scab::discard);
+            ScabHall.scabs(server).forEach(Scab::discard);
         });
         ScabHall.leave(context, world);
     }
@@ -276,9 +261,7 @@ public class ScabLidsScenario extends EvidenceScenario {
     /** One press of the lining key at a new bore: at work, and done. */
     private void mouth(ClientGameTestContext context, TestSingleplayerContext world) {
         ScabHall.board(context, world, new BlockPos(13, 0, 0));
-        world.getServer()
-                .runOnServer(server ->
-                        PodLining.modify(ScabHall.pod(server), state -> LiningStocks.state(0, 20, 0, false, false)));
+        stockBricks(world);
         ScabHall.quiet(context);
         context.runOnClient(client -> ClientSession.player(client).setXRot(35f));
         context.getInput().pressKey(LiningKeys.LINE);
@@ -321,9 +304,7 @@ public class ScabLidsScenario extends EvidenceScenario {
         });
         PodEntity deep = ScabHall.driven(world, below, new BlockPos(0, -20, 0));
         ScabHall.board(context, world, new BlockPos(4, 0, 0));
-        world.getServer()
-                .runOnServer(server ->
-                        PodLining.modify(ScabHall.pod(server), state -> LiningStocks.state(0, 20, 0, false, false)));
+        stockBricks(world);
         ScabHall.quiet(context);
         context.getInput().pressKey(LiningKeys.LINE);
         ClientWait.until(context, "LINING MOUTH", client -> ScabHall.hasLine(client, "lining_mouth"));
@@ -337,6 +318,12 @@ public class ScabLidsScenario extends EvidenceScenario {
             below.leave();
             deep.discard();
         });
+    }
+
+    private static void stockBricks(TestSingleplayerContext world) {
+        world.getServer()
+                .runOnServer(server ->
+                        PodLining.modify(ScabHall.pod(server), state -> LiningStocks.state(0, 20, 0, false, false)));
     }
 
     private void handbook(ClientGameTestContext context) {

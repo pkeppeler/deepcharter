@@ -133,13 +133,8 @@ final class ScabHall {
         ClientWait.arrived(context, world.getServer());
         int id = world.getServer().computeOnServer(server -> {
             ServerPlayer player = player(server);
-            PodEntity pod = TestEntities.create(PodRegistry.HAULER, player.level());
-            pod.setPos(player.position());
+            PodEntity pod = litHauler(server, player.level(), player.position());
             pod.setYRot(-90f);
-            player.level().addFreshEntity(pod);
-            ScannerPods.fit(server, player, pod, ComponentTrack.DRILL, 5);
-            ScannerPods.fit(server, player, pod, ComponentTrack.LIGHTS, 2);
-            pod.setFuel(60f);
             List<ServerPlayer> order =
                     new ArrayList<>(crew.stream().map(MockPlayer::player).toList());
             order.add(Math.min(seat, order.size()), player);
@@ -162,12 +157,8 @@ final class ScabHall {
     static PodEntity driven(TestSingleplayerContext world, MockPlayer pilot, BlockPos from) {
         return world.getServer().computeOnServer(server -> {
             BlockPos at = shaft().offset(from);
-            PodEntity pod = TestEntities.create(PodRegistry.HAULER, TestLayers.level(server, LAYER));
-            pod.setPos(at.getX() + 2, at.getY(), at.getZ() + 2);
-            pod.level().addFreshEntity(pod);
-            ScannerPods.fit(server, player(server), pod, ComponentTrack.DRILL, 5);
-            ScannerPods.fit(server, player(server), pod, ComponentTrack.LIGHTS, 2);
-            pod.setFuel(60f);
+            PodEntity pod = litHauler(
+                    server, TestLayers.level(server, LAYER), new Vec3(at.getX() + 2, at.getY(), at.getZ() + 2));
             pilot.player().setGameMode(GameType.SURVIVAL);
             pilot.player().setPermanentlyInvulnerable(true);
             if (!pilot.player().startRiding(pod)) {
@@ -175,6 +166,16 @@ final class ScabHall {
             }
             return pod;
         });
+    }
+
+    private static PodEntity litHauler(MinecraftServer server, ServerLevel level, Vec3 at) {
+        PodEntity pod = TestEntities.create(PodRegistry.HAULER, level);
+        pod.setPos(at);
+        level.addFreshEntity(pod);
+        ScannerPods.fit(server, player(server), pod, ComponentTrack.DRILL, 5);
+        ScannerPods.fit(server, player(server), pod, ComponentTrack.LIGHTS, 2);
+        pod.setFuel(60f);
+        return pod;
     }
 
     /**

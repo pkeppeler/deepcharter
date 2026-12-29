@@ -7,9 +7,6 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
-import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -18,6 +15,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -97,8 +95,7 @@ public class PodCrustPushTest {
         pod.setFuel(fuel);
         pod.setHull(hull * pod.maxHull());
         if (laden) {
-            float room = PodLoad.of(pod).climbLimit() - PodLoad.of(pod).load();
-            pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM), 0.95f * room);
+            HoldLoads.nearlyToTheClimbLimit(pod);
         }
         int first = LOW + pod.chassis().boreHeight() + GAP;
         for (int n = 0; n < MOST_ROWS; n++) {
@@ -483,9 +480,7 @@ public class PodCrustPushTest {
             float lost = before - pod.hull();
             expect(helper, Math.abs(lost - share * pod.maxHull()) < 0.01f, "a fresh row took %s hull", lost);
             rig.pilot.readSent();
-            boolean told = rig.pilot.actionBarMessages().stream()
-                    .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
-                            && contents.getKey().equals("creature.deepcharter.scab_burns"));
+            boolean told = wasTold(rig, "creature.deepcharter.scab_burns");
             expect(helper, told == (share > 0), "told of hull lost: %s, for a share of %s", told, share);
             expect(
                     helper,

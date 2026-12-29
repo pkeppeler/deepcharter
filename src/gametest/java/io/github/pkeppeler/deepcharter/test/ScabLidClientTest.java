@@ -12,14 +12,12 @@ import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabLid;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.PodReadout;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
@@ -84,11 +82,7 @@ public class ScabLidClientTest implements FabricClientGameTest {
             singleplayer.getServer().runOnServer(server -> {
                 vehicle(server).setFuel(100f);
                 vehicle(server).setStranded(false);
-                while (!PodLoad.of(vehicle(server)).cannotClimb()) {
-                    vehicle(server)
-                            .cargo()
-                            .tryAdd(vehicle(server), HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
-                }
+                HoldLoads.tooHeavyToClimb(vehicle(server));
             });
             awaitKeys(context, List.of("scab_shut", "scab_too_heavy"));
             singleplayer
