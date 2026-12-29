@@ -33,6 +33,10 @@ import net.minecraft.world.phys.Vec3;
  * A warden of Checkpoint (#930, CREATURES section 5): a recording that refuses whoever comes and then waves them
  * through. A presence: it never acts, nothing harms it, nothing collides with it, and a click goes through it. It
  * stands at its post and only turns. {@link Wardens} puts it there; it is not saved.
+ *
+ * <p>The first time for a charter its palm stays up for as long as Checkpoint's recording is on the screen, counted
+ * from when that is sent. The server does not learn when a client shows it: one that holds messages back, for a
+ * warning, an open screen or another message, shows it after the wave. That costs nobody anything.
  */
 public final class Warden extends Entity {
     /** What its arm does. The order is on the wire: add at the end only. */

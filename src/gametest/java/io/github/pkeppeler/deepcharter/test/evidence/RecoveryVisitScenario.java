@@ -68,6 +68,7 @@ public class RecoveryVisitScenario extends EvidenceScenario {
     private static final int STILL = 16;
 
     private static final int LIT = 11;
+    private static final int RECEIPT_TICKS = 100;
     /** Ticks after the chime at which a player's first has been explained in the chat. */
     private static final int EXPLAINED = 90;
 
@@ -149,6 +150,9 @@ public class RecoveryVisitScenario extends EvidenceScenario {
                                 server -> load(TestEntities.vehicle(player(server.getPlayerList()), PodEntity.class)));
                 context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
                 visit(context, world, "behind");
+                // The receipt of a visit to an empty account.
+                framesWithinTicks(context, RECEIPT_TICKS, 1);
+                screenshot(context, "visit-behind-receipt");
             } finally {
                 PodChase.setAutomatic(false);
                 context.runOnClient(client -> {
