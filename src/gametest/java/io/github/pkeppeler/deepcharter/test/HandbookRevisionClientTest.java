@@ -65,6 +65,7 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
             });
             context.waitTicks(5);
             context.runOnClient(HandbookRevisionClientTest::theBookAsIssued);
+            HandbookScreen open = context.computeOnClient(HandbookRevisionClientTest::screen);
 
             singleplayer
                     .getServer()
@@ -73,6 +74,10 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
             ClientWait.until(context, "the client hears of Rev. 2", client -> ClientHandbook.revision() == 2);
             context.waitTicks(5);
             context.runOnClient(client -> require(client.gui.screen() == null, "a revision opens nothing by itself"));
+            context.runOnClient(client -> {
+                String chapter = text(open, chapterOne(client));
+                require(chapter.contains("relocated"), "a book that was open keeps its revision: " + chapter);
+            });
             context.runOnClient(HandbookRevisionClientTest::theRevisedBookBeforeItIsRead);
             ClientWait.until(
                     context,

@@ -316,7 +316,11 @@ public final class HandbookScreen extends Screen {
      * its burn and radius (#1614).
      */
     public static Component chapterText(Identifier chapter, int part) {
-        return RevisedText.of(printedText(chapter, part), ClientHandbook.revision());
+        return chapterText(chapter, part, ClientHandbook.revision());
+    }
+
+    private static Component chapterText(Identifier chapter, int part, int revision) {
+        return RevisedText.of(printedText(chapter, part), revision);
     }
 
     /** As {@link #chapterText}, before any revision. */
@@ -1207,7 +1211,7 @@ public final class HandbookScreen extends Screen {
     private Flow chapterTextFlow(HandbookPage.ChapterText text) {
         return new Flow(
                 heading(tr("chapter.label", text.number()), text.chapter().title()),
-                inked(chapterText(text.id(), text.part()), tuning().inkColor()),
+                inked(chapterText(text.id(), text.part(), revision), tuning().inkColor()),
                 textMarginKey(text.id(), text.part()));
     }
 
