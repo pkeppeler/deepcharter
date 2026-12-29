@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
@@ -50,7 +51,8 @@ import org.jspecify.annotations.Nullable;
  * the same shaft. It measures how often lava and water set to stone in the shaft, and whether that shuts the pod in.
  *
  * <p>Down, the pilot holds sprint, brakes a fall with the rotor and steps two blocks aside from a slab the drill
- * refuses. They turn for home as the gauges say: a full hold, a load near what the rotor climbs with, a tank near what
+ * refuses. They turn for home as the gauges say, and drop ore while the rotor does not lift what they have: a full
+ * hold, a load near what the rotor climbs with, a tank near what
  * the climb takes, or a hull under two fifths. Home, they fly back along the way they came. Turning to a side is staged
  * as {@link BoreBot.Side#face} does it. Mobs near the pod are taken away, so nothing but the ground acts on it.
  *
@@ -166,6 +168,7 @@ public final class ShaftDive {
     private int still;
     private int shutFor;
     private int openings;
+    private int dropped;
     private @Nullable End end;
     private String shutAs = "";
     private int shutOnTurn;
@@ -396,6 +399,7 @@ public final class ShaftDive {
     // ---- the way home ----
 
     private Input home() {
+        dropOre();
         while (next >= 0 && isAt(trail.get(next))) {
             next--;
         }
@@ -460,6 +464,18 @@ public final class ShaftDive {
             return low && still < STILL_TICKS / 2 ? Inputs.FORWARD_JUMP : Inputs.FORWARD;
         }
         return low ? Inputs.JUMP : Input.EMPTY;
+    }
+
+    /** OVERLOADED: the pilot drops ore, one at a time, until the gauge says that the rotor lifts the rest. */
+    private void dropOre() {
+        for (int slot = 0;
+                PodLoad.of(pod).cannotClimb() && slot < pod.cargo().entries().size(); ) {
+            if (pod.cargo().removeAt(pod, HoldReason.DUMPED, slot, 1).isEmpty()) {
+                slot++;
+            } else {
+                dropped++;
+            }
+        }
     }
 
     private boolean isAt(Vec3 to) {
@@ -632,7 +648,7 @@ public final class ShaftDive {
         return String.format(
                 Locale.ROOT,
                 "%s: %s%s; %d rows down in %d s, turned for %s, home leg %d s, asides %d (slow slabs %d in %s); set in the shaft %s by zone %s,"
-                        + " first %s s after the pod, median %s; %d rows shut at the turn; %d openings; bricks %d, coolant"
+                        + " first %s s after the pod, median %s; %d rows shut at the turn; %d openings; %d ore dropped, bricks %d, coolant"
                         + " left %d, least hull %.0f of %.0f, fuel left %.0f%%; lava in %s",
                 name,
                 end,
@@ -650,6 +666,7 @@ public final class ShaftDive {
                 sorted.isEmpty() ? "-" : sorted.get(sorted.size() / 2) / 20.0,
                 shutOnTurn,
                 openings,
+                dropped,
                 bricks,
                 PodCoolant.quenches(pod),
                 leastHull,
