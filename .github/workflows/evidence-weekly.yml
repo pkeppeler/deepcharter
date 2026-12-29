@@ -47,6 +47,8 @@ jobs:
     needs: compile
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # A job that fails (a download) does not fail the run: what it did not settle runs again, and the report job judges the run.
+    continue-on-error: true
     strategy:
       fail-fast: false
       # Few at once: PR pushes and batches share the runners (ADR 0115).
@@ -111,6 +113,7 @@ jobs:
     if: ${{ !cancelled() && needs.leftovers.result == 'success' && needs.leftovers.outputs.count != '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    continue-on-error: true
     strategy:
       fail-fast: false
       max-parallel: 4
@@ -142,7 +145,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Runs whatever the jobs above did: a scenario with no result is reported as not run.
+  # Runs whatever the jobs above did: a scenario with no result is reported as not run, and fails this job.
   report:
     name: report
     needs: [compile, scenarios, leftovers, again]

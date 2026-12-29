@@ -7,7 +7,8 @@ the ones that fail.
   evidence_weekly.py leftovers --results DIR    prints, as GitHub outputs, the scenarios to run again, each in a job of its own
   evidence_weekly.py run --alone NAME           such a job: runs one and writes results-again-NAME.json
   evidence_weekly.py run --scenarios a,b|all    runs these, with no time limit (to measure or to check by hand)
-  evidence_weekly.py report --results DIR       writes the report issue from every shard's results (--dry-run prints it)
+  evidence_weekly.py report --results DIR       writes the report issue from every shard's results (--dry-run prints it), and
+                                                fails when a scenario did not run
 
 Every EvidenceScenario under src/gametest/java is in the run but those of tools/evidence-weekly-skip.txt. A scenario with no result is
 reported as not run, never as passed."""
@@ -360,6 +361,11 @@ def leftovers(expected: list[str], results: dict[str, dict]) -> list[str]:
     return unsettled[:AGAIN_LIMIT]
 
 
+def did_not_run(expected: list[str], results: dict[str, dict]) -> list[str]:
+    """The scenarios no job ran to an end: they fail the run, which its shard jobs do not."""
+    return [n for n in expected if results.get(n, {}).get("status") not in ("pass", "fail", "timeout")]
+
+
 def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tuple[str, bool]:
     """The issue's text, and whether every expected scenario passed."""
     failed, slow, missing = [], [], []
@@ -474,10 +480,13 @@ def main() -> None:
             raise SystemExit(f"no evidence scenario is named {', '.join(unknown)}")
         run(names, classes, result, out / "logs", deadline, limit, final=bool(args.alone))
     else:
-        text, all_passed = summary(expected(), merged(args.results), args.run_url)
+        names, results = expected(), merged(args.results)
+        text, all_passed = summary(names, results, args.run_url)
         print(text)
         if not args.dry_run:
             report(text, all_passed, os.environ["GITHUB_REPOSITORY"])
+        if unran := did_not_run(names, results):
+            raise SystemExit(f"{len(unran)} scenarios did not run: {', '.join(unran[:20])}")
 
 
 if __name__ == "__main__":
