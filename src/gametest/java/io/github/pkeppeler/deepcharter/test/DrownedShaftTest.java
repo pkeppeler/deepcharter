@@ -644,6 +644,27 @@ public class DrownedShaftTest {
         });
     }
 
+    /** So it does with a dry pocket left open: lava in the cell above comes before a ring. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void lavaInTheWayUpIsSaidBeforeTheRing(GameTestHelper helper) {
+        says(helper, 38, "deepcharter.pod.lining.covered_below", 1, scene -> {
+            scene.level.setBlock(scene.at(1, 0, 0), Blocks.LAVA.defaultBlockState(), STILL);
+            scene.cut(-2, -2, 1, 1, 0, 0);
+            BlockPos.betweenClosed(scene.at(-1, 3, -1), scene.at(0, 5, 0))
+                    .forEach(cell -> scene.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), STILL));
+        });
+    }
+
+    /** In a pit with more lava farther along the tunnel, a cover ends on when to press again. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void aCoverInAPitSaysWhenToPressNext(GameTestHelper helper) {
+        says(helper, 39, "deepcharter.pod.lining.lava_off", 1, scene -> {
+            scene.cut(-8, 8, 1, 3, -1, 0);
+            scene.level.setBlock(scene.at(1, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
+            scene.level.setBlock(scene.at(4, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
+        });
+    }
+
     /** One press says {@code key} and lays {@code laid} bricks. */
     private static void says(GameTestHelper helper, int place, String key, int laid, Stage stage) {
         int[] presses = {1};
