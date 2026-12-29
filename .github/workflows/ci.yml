@@ -47,7 +47,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           for attempt in 1 2 3 4; do
-            sha=$(git ls-remote "https://github.com/$REPO" refs/heads/main | cut -f1) || sha=
+            sha=$(timeout -k 5 20 git ls-remote "https://github.com/$REPO" refs/heads/main | cut -f1) || sha=
             [[ $sha =~ ^[0-9a-f]{40}$ ]] && break
             [[ $attempt -lt 4 ]] && sleep $((attempt * 5))
           done
@@ -97,6 +97,7 @@ jobs:
       - &checkout-again
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         env: *git-limit
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -114,6 +115,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MAIN_SHA: ${{ needs.setup.outputs.main-sha }}
         run: |
+          # A pin that no commit here holds is a mistake of ours, not the network's (trees are here; no fetch).
+          GIT_NO_LAZY_FETCH=1 git rev-parse -q --verify "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > /dev/null \
+            || { echo "::error::MERGE_MAIN_PIN $MERGE_MAIN_PIN is no commit of this checkout that holds tools/ci-merge-main.sh: correct the pin"; exit 1; }
           script="$RUNNER_TEMP/ci-merge-main.sh"
           for attempt in 1 2 3 4; do
             GIT_HTTP_LOW_SPEED_LIMIT="${GIT_HTTP_LOW_SPEED_LIMIT:-200000}" GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-15}" \
@@ -510,6 +514,7 @@ jobs:
       - &checkout-main-again
         if: steps.checkout-main.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         env: *git-limit
         with:
           ref: main

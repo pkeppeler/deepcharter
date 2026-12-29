@@ -106,6 +106,26 @@ check "it waited 60 s" "$(sleeps)" "6 60"
 has "it names both heads" "the merge ref holds head ${old_head:0:8}, not ${head:0:8}"
 has "it says to run again" "Run the workflow again."
 
+# A fetch that hangs is ended by its own time limit and tried again. The runners have `timeout`; a Mac does not.
+if command -v timeout >/dev/null; then
+  mkdir -p "$work/hang"
+  cat >"$work/hang/git" <<STUB
+#!/usr/bin/env bash
+if [[ \${1-} == fetch && ! -e "$work/hung" ]]; then touch "$work/hung"; exec "$(command -p -v sleep)" 60; fi
+exec "$(command -v git)" "\$@"
+STUB
+  chmod +x "$work/hang/git"
+  reset_state
+  rm -f "$work/hung"
+  merge_ref "$new_main" "$head" >/dev/null
+  rc=0
+  started=$SECONDS
+  out=$(cd "$work/pr" && PATH="$work/hang:$work/bin:$PATH" CI_FETCH_TRY_SECONDS=2 STATE="$work" GITHUB_OUTPUT="$work/output" bash "$script" 7 2>&1) || rc=$?
+  check "a hung fetch is ended and tried again" "$rc" 0
+  check "it took the limit, not the hang" "$((SECONDS - started < 30))" 1
+  check "it waited once" "$(sleeps)" "1 10"
+fi
+
 # A ref that is only late.
 reset_state
 merge_ref "$new_main" "$old_head" >/dev/null

@@ -102,6 +102,14 @@ class MergeMainOverAStallingServerTest(unittest.TestCase):
         self.assert_merged(done)
         self.assertIn("Operation too slow", done.stderr)
 
+    def test_a_pin_that_names_no_commit_says_so_and_is_no_network_failure(self):
+        self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n")
+        self.pin = "0" * 40
+        done = self.run_step(set())
+        self.assertEqual(1, done.returncode, done.stdout)
+        self.assertIn(f"::error::MERGE_MAIN_PIN {self.pin} is no commit", done.stdout)
+        self.assertNotIn("Network failure", done.stdout)
+
     def test_a_script_that_cannot_be_downloaded_is_a_network_failure(self):
         self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n", head_script="exit 99\n")
         done = self.run_step(MORE_THAN_THE_TRIES)

@@ -133,6 +133,36 @@ check "it backed off 5, 10, 20 s" "$(tr '\n' ' ' <"$work/sleeps")" "5 10 20 "
 has "it fails loudly, as a network failure" "::error::Network failure: git fetch origin main failed after 4 attempts"
 has "it shows the last error" "error: 403 (try 4)"
 
+# A merge whose lazy fetch failed half way: a changed file in the tree and, killed, its index.lock. A `git` wrapper leaves
+# both behind at the first `merge` and fails it as git does.
+cat >"$work/bin/git-torn" <<STUB
+#!/usr/bin/env bash
+if [[ \${1-} == merge && \${2-} != --abort && ! -e "$work/torn" ]]; then
+  touch "$work/torn"
+  echo half-written >>b.txt
+  [[ -z \${LEAVE_LOCK-} ]] || touch .git/index.lock
+  echo "fatal: could not fetch 0000000000000000000000000000000000000000 from promisor remote" >&2
+  exit 128
+fi
+exec "$real_git" "\$@"
+STUB
+mkdir -p "$work/torn-bin"
+mv "$work/bin/git-torn" "$work/torn-bin/git"
+cp "$work/bin/sleep" "$work/torn-bin/sleep"
+chmod +x "$work/torn-bin/git"
+for lock in "" yes; do
+  what=$([[ -n $lock ]] && echo "an index.lock and a changed file" || echo "a changed file")
+  fresh
+  commit_in "$work/pr" a.txt feature
+  commit_in "$work/origin" b.txt main-moved
+  head=$(git -C "$work/pr" rev-parse HEAD)
+  rm -f "$work/torn"
+  rc=0
+  out=$(cd "$work/pr" && PATH="$work/torn-bin:$PATH" LEAVE_LOCK=$lock GITHUB_OUTPUT="$work/output" bash "$script" "$head" 2>&1) || rc=$?
+  check "a merge that left $what is tried again" "$rc" 0
+  check "and merges main's file ($what)" "$(cat "$work/pr/b.txt")" main-moved
+done
+
 # A conflict is not retried: one fetch, no sleep.
 fresh
 commit_in "$work/pr" a.txt feature

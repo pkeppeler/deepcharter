@@ -60,7 +60,10 @@ In run 52399760192 GitHub stalled shard 65 twice, and the merge tool repeated al
 The first limit on a checkout, under 1000 bytes a second for 20 s (#2746), let the real case through. In run 52410973460 the lazy fetch of `client-gametest-shard 25`'s checkout took 236 s, was never slow enough to be given up, and ended green, so no second try ran. That fetch is 14.4 MB: a healthy one takes a few seconds, and that one averaged about 61,000 bytes a second (worked out from the size; the log has no rate).
 
 - **The speed limit is 200,000 bytes a second over 15 s**, for every transfer we set one on. In a clone from a cloud container the server began to send after 0.4 s and was done in 2 s.
-- **The first checkout also has `timeout-minutes: 1`.** The runner reports a step ended by it as failed, so the second checkout runs. `actions/checkout` removes a leftover `index.lock` itself.
+- **The first checkout also has `timeout-minutes: 1`.** Of 941 checkout steps in 11 recent runs all but 7 took 15 s or less, and those 7 took 62 to 297 s. The runner reports a step ended by the limit as failed, so the second checkout runs. `actions/checkout` removes a leftover `index.lock` itself.
 - **A step between them runs `pkill -KILL '^git'`.** The runner signals only the action's process, so its `git` can live on beside the second checkout.
 - **Our own fetches have a time limit for each try too** (`merge-main`, `tools/ci-gradle-actions.sh`).
-- **The second checkout has no time limit of its own.** The speed limit and the job's five minutes bound it.
+- **The second checkout has `timeout-minutes: 2`**, so it cannot eat the whole job.
+- **A job whose second checkout failed is stalled**, however fast it failed: two quick give-ups end at about 50 s, under `stalled-setup-seconds`. `tools/ci_stalled.py` knows the step by GitHub's default name for it, so a checkout step has no `name:`.
+- **The job's end is the last cancellation in the log.** A checkout ended by its limit writes one too.
+- **The `git ls-remote` of `ci.yml`'s `setup` and the fetch of `tools/record-merge-ref.sh`** have a time limit as well.

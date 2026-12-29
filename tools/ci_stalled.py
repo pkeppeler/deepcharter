@@ -10,7 +10,8 @@ job of that name that was not skipped and has the highest id, and there must be 
 
   the work began      the job ran out of time (the client action's deadline, or GitHub's cancellation at the job's limit), its set-up took
                       stalled-setup-seconds or more (gradle/ci-budget.txt), and it still wrote to its log in the kind's last `quiet` seconds.
-  it never began      the job failed in "Set up job", could not download an action, or lasted that many seconds without reaching its work.
+  it never began      the job failed in "Set up job", both tries of a checkout failed, an action or a download of our own could not be
+                      fetched, or it lasted that many seconds without reaching its work.
 
 Everything else stays red at once: a failed test, a crash, a hang, a job too heavy after a usual set-up, a set-up step that failed
 fast, and a job whose log cannot be read or has no end.
@@ -128,16 +129,18 @@ def judge(kind: Kind, job: dict, log: str, limit: float) -> tuple[bool, str]:
         return False, "its log is cut short"
     started = ci_await.stamp(job["started_at"]).replace(tzinfo=None)
     seconds = int(kind.began.search(began)[1]) if kind.began.groups else (written(began) - started).total_seconds()
-    ended = next((line for line in lines if kind.out_of_time.search(line)), None)
-    if ended is None:
+    # The last such line: a checkout ended by its own time limit writes GitHub's cancellation too, long before the job's end.
+    ended_at = next((number for number in reversed(range(len(lines))) if kind.out_of_time.search(lines[number])), None)
+    if ended_at is None:
         return False, "it did not run out of time"
+    ended = lines[ended_at]
     lasted = (written(ended) - started).total_seconds()
     if kind.at_job_limit and lasted < JOB_LIMIT_SECONDS:
         return False, f"it was cancelled after {lasted:.0f} s, before its time limit"
     if seconds < limit:
         return False, f"it ran out of time after a usual set-up of {seconds:.0f} s (stalled is {limit:.0f} s or more): too heavy, or a slow runner"
     # The work's last line before the end, or the step's start when it wrote none.
-    alive = [line for line in lines[: lines.index(ended)] if line == began or kind.alive.search(line)]
+    alive = [line for line in lines[:ended_at] if line == began or kind.alive.search(line)]
     quiet = (written(ended) - written(alive[-1])).total_seconds()
     if quiet >= kind.quiet:
         return False, f"it wrote nothing for {quiet:.0f} s before the time ran out: a hang"
@@ -152,6 +155,9 @@ def judge_unbegun(kind: Kind, job: dict, log: str, limit: float) -> tuple[bool, 
         return False, "its tests ran, but the log does not say how long the set-up took"
     if any(step["name"] == "Set up job" and step["conclusion"] != "success" for step in job.get("steps") or []):
         return True, "GitHub could not set up its job"
+    # A first checkout has `continue-on-error`, so the listing shows a failed one as a success: a failure here is the second try's.
+    if any(step["name"].startswith("Run actions/checkout@") and step["conclusion"] == "failure" for step in job.get("steps") or []):
+        return True, "a checkout failed twice, so no test began"
     if not END.search(log):
         return False, "its log is cut short, so its tests may have run"
     if NO_DOWNLOAD.search(log):

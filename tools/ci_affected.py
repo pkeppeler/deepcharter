@@ -80,6 +80,8 @@ _EVERYTHING = (
     re.compile(r"^gradle/(?!(client|server)-test-weights\.txt$|client-overhead\.txt$|ci-budget\.txt$)(?!" + r"(?!log-gate)[a-z-]+-gate\.gradle\.kts$|literals\.gradle\.kts$|"
                r"keybind-allowlist\.txt$|banned-vanilla-sounds\.txt$|vanilla-sound-allowlist\.txt$)"),
     re.compile(r"^\.github/(workflows|actions)/"),
+    # Holds the pin of gradle/actions (#2755): only a run of everything shows that the new one works.
+    re.compile(r"^tools/ci-gradle-actions\.sh$"),
     re.compile(r"^\.python-version$"),
     re.compile(r"^src/(main|client|gametest)/java/.*/mixin/"),
     re.compile(r"^src/(main|client)/resources/(?!assets/)"),

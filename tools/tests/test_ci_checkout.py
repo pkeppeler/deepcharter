@@ -111,6 +111,8 @@ def step_problems(steps: list[str]) -> list[str]:
         if number in seconds or not CHECKOUT.search(step) or not LAZY.search(step):
             continue
         what = f"the checkout in step {number + 1} fetches its files lazily"
+        if key(step, "name"):
+            return [f"{what} and may not have a `name`: tools/ci_stalled.py knows it by the default one"]
         name = key(step, "id")
         kill, second = (steps[number + 1:number + 3] + ["", ""])[:2]
         if not name or key(step, "continue-on-error") != "true" or key(step, "timeout-minutes") != "1":
@@ -120,6 +122,8 @@ def step_problems(steps: list[str]) -> list[str]:
             return [f"{what}, so the next step is `run: {KILL}` with `if: {failed}`"]
         if key(second, "if") != failed or key(second, "uses") != key(step, "uses") or inputs(second) != inputs(step):
             return [f"{what}, so the step after that is the same checkout with `if: {failed}`"]
+        if key(second, "timeout-minutes") != "2":
+            return [f"{what}: its second try needs `timeout-minutes: 2`, or it can eat the whole job"]
         if key(second, "continue-on-error"):
             return [f"{what}: its second try may not `continue-on-error`"]
         seconds.add(number + 2)
@@ -172,6 +176,7 @@ jobs:
       - &checkout-again
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@abc # v7
+        timeout-minutes: 2
         env: *limit
         with:
           filter: blob:none
@@ -199,6 +204,15 @@ class CheckoutRuleTest(unittest.TestCase):
         names = {path.name for path in pr_workflows(REPO)}
         self.assertLessEqual({"ci.yml", "client-tests.yml"}, names, "the scan is wrong")
         self.assertEqual([], violations(REPO))
+
+    def test_every_git_request_a_pull_request_workflow_makes_itself_has_a_time_limit(self):
+        found = 0
+        for path in pr_workflows(REPO):
+            for line in path.read_text().splitlines():
+                if not line.lstrip().startswith("#") and re.search(r"\bgit (ls-remote|fetch|clone|show)\b", line):
+                    found += 1
+                    self.assertRegex(line, r"\btimeout\b", f"{path.name}: {line.strip()}")
+        self.assertGreater(found, 2, "the scan is wrong")
 
     def test_the_scan_reads_every_checkout_of_the_real_workflows(self):
         for name in ("ci.yml", "client-tests.yml"):
@@ -254,6 +268,9 @@ class CheckoutRuleTest(unittest.TestCase):
              "      - uses: actions/checkout@abc\n        with:\n          sparse-checkout: tools\n", "job d: the checkout in step 1", 1),
             ("no second step", "      - *kill\n      - *checkout-again\n", "      - *kill\n", "job b", 1),
             ("no kill between", "      - *kill\n      - *checkout-again\n", "      - *checkout-again\n", "job b", 1),
+            ("no limit on the second", "        timeout-minutes: 2\n", "", "`timeout-minutes: 2`", 3),
+            ("a checkout by another name", "      - &checkout\n        id: checkout\n", "      - &checkout\n        name: Fetch\n        id: checkout\n",
+             "may not have a `name`", 3),
             ("no time limit", "        timeout-minutes: 1\n", "", "`timeout-minutes: 1`", 3),
             ("a limit a slow transfer passes", "LIMIT: 200000", "LIMIT: 1000", "under 100000 bytes a second", 7),
             ("first may not go on", "        continue-on-error: true\n", "", "needs an `id`", 3),

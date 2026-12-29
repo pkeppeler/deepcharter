@@ -76,7 +76,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - run: tools/ci-gradle-actions.sh
+      # A dispatch takes the PR's merge ref, which can be older than the tool.
+      - run: |
+          [[ -f tools/ci-gradle-actions.sh ]] || { echo "::error::This merge ref has no tools/ci-gradle-actions.sh: merge main into the branch and record again"; exit 1; }
+          tools/ci-gradle-actions.sh
       - uses: ./.ci-actions/gradle/setup-gradle
         # Reads the seed's entry, as ci.yml's compile job does (#2686).
         env:

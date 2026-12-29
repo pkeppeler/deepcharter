@@ -17,6 +17,7 @@ on:
       - gradle/**
       - src/**
       - .github/workflows/cache-seed.yml
+      - tools/ci-gradle-actions.sh
       - .github/actions/loom-assets/**
   workflow_dispatch:
 

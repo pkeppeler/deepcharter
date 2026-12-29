@@ -113,6 +113,31 @@ class JudgeTest(unittest.TestCase):
         # A set-up step that failed fast (a merge conflict, a broken cache) fails again.
         self.judged(False, "failed after 40 s", early, seconds=40)
 
+    CHECKOUT_STEP = "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+
+    def test_a_job_whose_second_checkout_failed_is_stalled_however_fast(self):
+        early = "2026-12-27T12:35:45.0Z ##[error]fatal: could not fetch 8a12 from promisor remote\n" + END
+        both = (("Set up job", "success"), (self.CHECKOUT_STEP, "success"), (self.CHECKOUT_STEP, "failure"))
+        self.judged(True, "a checkout failed twice", early, seconds=50, steps=both)
+        # The first try has `continue-on-error`, so the run's listing shows it as a success: a failed one is the second.
+        self.judged(False, "failed after 50 s", early, seconds=50, steps=(("Set up job", "success"), (self.CHECKOUT_STEP, "success"),
+                                                                         (self.CHECKOUT_STEP, "skipped")))
+        self.judged(False, "a test failed or the game crashed", early + "\n" + CRASH, seconds=50, steps=both)
+
+    def test_every_network_failure_of_our_own_fetches_is_a_stall_and_a_wrong_pin_is_none(self):
+        printed = []
+        for path in ("tools/ci-gradle-actions.sh", "tools/ci-merge-main.sh", ".github/workflows/ci.yml", ".github/workflows/client-tests.yml"):
+            printed += re.findall(r'echo "::error::([^"]*)"', (REPO / path).read_text())
+        network = [message for message in printed if "etwork failure" in message]
+        self.assertGreaterEqual(len(network), 5, "the scan is wrong")
+        for message in network:
+            with self.subTest(message):
+                self.assertRegex(f"2026-12-27T12:35:31.0Z ##[error]{message}", ci_stalled.NO_DOWNLOAD)
+        fetching = [message for message in printed if re.search(r"could not (fetch|read tools)|fetch \S+ .*failed", message)]
+        self.assertEqual([], [message for message in fetching if message not in network], "a fetch that gave up does not say it is the network")
+        pin = next(message for message in printed if message.startswith("MERGE_MAIN_PIN"))
+        self.assertNotRegex(f"2026-12-27T12:35:31.0Z ##[error]{pin}", ci_stalled.NO_DOWNLOAD)
+
     def test_a_log_that_shows_nothing_or_contradicts_itself_is_red(self):
         self.judged(False, "its log is empty", " \n", seconds=300)
         self.judged(False, "does not say how long", "\n".join(line for line in log().splitlines() if "Z Setup" not in line), seconds=300)
@@ -207,6 +232,13 @@ class JudgeCiJobTest(unittest.TestCase):
 
     def test_a_job_cancelled_before_its_limit_is_red(self):
         self.judged(False, "cancelled after 253 s, before its time limit", started="23:31:06")
+
+    def test_a_step_that_was_cancelled_earlier_does_not_stand_for_the_jobs_end(self):
+        # A checkout ended by its own time limit writes the same line a minute in; the job's end is the last one.
+        first = "2026-12-27T23:31:10.0000000Z ##[error]The operation was canceled."
+        began = "2026-12-27T23:33:04.1279589Z"
+        self.assertIn(began, SERVER_LOG)
+        self.judged(True, "set-up took 202 s, and it ran out of time", SERVER_LOG.replace(began, f"{first}\n{began}", 1))
 
     def test_a_log_cut_short_or_without_the_cancellation_is_red(self):
         self.judged(False, "cut short", without("Cleaning up orphan"))

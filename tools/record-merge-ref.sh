@@ -28,6 +28,13 @@ fail() {
   exit 1
 }
 
+# git never gives up a dead or slow transfer by itself (#2755). A Mac has no `timeout`; the runners do.
+export GIT_HTTP_LOW_SPEED_LIMIT=${GIT_HTTP_LOW_SPEED_LIMIT:-200000}
+export GIT_HTTP_LOW_SPEED_TIME=${GIT_HTTP_LOW_SPEED_TIME:-15}
+limited() {
+  if command -v timeout >/dev/null; then timeout -k 5 "${CI_FETCH_TRY_SECONDS:-30}" "$@"; else "$@"; fi
+}
+
 # Sets sha, head, base and behind and returns 0 when the ref is current. Returns 1 with `late` saying why it is not yet,
 # and fails at once on what no wait can change.
 check() {
@@ -42,7 +49,7 @@ check() {
   late="GitHub has not said whether it merges with ${base_ref}"
   [[ $mergeable == true ]] || return 1
   late="its merge ref could not be fetched"
-  git fetch -q --no-tags --depth 1 origin "refs/pull/${pr}/merge" || return 1
+  limited git fetch -q --no-tags --depth 1 origin "refs/pull/${pr}/merge" || return 1
   sha=$(git rev-parse FETCH_HEAD)
   commit=$(git cat-file commit "$sha")
   # The headers end at the first blank line: a message line cannot pass for a parent.
