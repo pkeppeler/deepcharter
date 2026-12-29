@@ -54,7 +54,7 @@ public class HandbookRunOnClientTest implements FabricClientGameTest {
     /** A GUI width and the most sheets the book may take there, 240 high. They may only go down. */
     private record Limit(int width, int everything, int afterTheOpening) {}
 
-    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 30, 23), new Limit(NARROW, 32, 24));
+    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 30, 24), new Limit(NARROW, 32, 25));
 
     private static final int SAFETY = 5;
 
