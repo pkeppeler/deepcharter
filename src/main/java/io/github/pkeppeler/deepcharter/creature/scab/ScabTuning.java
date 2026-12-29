@@ -102,13 +102,16 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
     /** What a crew has at least to see a pair and let go of the drill, before the quiet that sends it home begins. */
     public static final int NOTICE_TICKS = 80;
 
+    /** When a crew that still drills is told once more. */
+    static final int REMIND_TICKS = 100;
+
     /**
      * (A) Fresh for 20 s and gone 3 minutes later. A row holds an empty pod 1.5 s fresh and 2 s cold, twice that with
      * all the load it can climb with. A fresh row costs 3% of the hull.
      */
     public static final ScabTuning DEFAULT = new ScabTuning(
             new Crust(400, 3600, 1.5f, 7, 1f),
-            new Push(30, 40, 2f, 5, 0.03f, 0.05f),
+            new Push(30, 40, 2f, 20, 0.03f, 0.05f),
             new Place(6000, 600, 4, 12, 64, 2, 5, 128),
             new Draw(240, 0.5f, 0.75f, 100, 100, 400, 2, 6, 22, 4, 8, 96, 3000, 0.1, 10, 900, 5, 8f, 1f));
 

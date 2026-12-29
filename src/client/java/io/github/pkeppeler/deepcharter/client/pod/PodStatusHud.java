@@ -345,23 +345,78 @@ public final class PodStatusHud {
             lastLid = last;
         }
         return last.lid()
-                .map(lid -> lidLines(lid, ScabWords.isLearning(player)))
+                .map(lid -> {
+                    List<Component> lines = new ArrayList<>(List.of(lidLine(pod, lid)));
+                    if (pod.getControllingPassenger() == player) {
+                        lidFix(pod, lid, ScabWords.isLearning(player)).ifPresent(lines::add);
+                    }
+                    return List.copyOf(lines);
+                })
                 .orElse(List.of());
     }
 
-    /** What {@code lid} is told with, to one who is still {@code learning} with what to press. */
-    public static List<Component> lidLines(ScabLid lid, boolean learning) {
-        boolean up = lid.way() == Direction.UP;
-        String key = up ? lid.hot() ? "scab_shut_hot" : "scab_shut" : "scab_aside";
-        Component what = Component.translatable("hud.deepcharter.pod." + key, lid.blocks(), lid.rows());
-        if (!learning) {
-            return List.of(what);
+    /** Where {@code lid} is from the pod as it faces, how many rows, and how many of them are hot. */
+    public static Component lidLine(PodEntity pod, ScabLid lid) {
+        return lid.way() == Direction.UP
+                ? Component.translatable("hud.deepcharter.pod.scab_shut", lid.blocks(), lid.rows(), lid.hot())
+                : Component.translatable(
+                        "hud.deepcharter.pod.scab_aside",
+                        Component.translatable("hud.deepcharter.scab_side."
+                                + sideOf(pod, lid.way()).name().toLowerCase(Locale.ROOT)),
+                        lid.blocks(),
+                        lid.rows(),
+                        lid.hot());
+    }
+
+    private enum Side {
+        AHEAD,
+        BEHIND,
+        LEFT,
+        RIGHT
+    }
+
+    private static Side sideOf(PodEntity pod, Direction way) {
+        Direction facing = Direction.fromYRot(pod.getYRot());
+        if (way == facing) {
+            return Side.AHEAD;
         }
-        return List.of(
-                what,
-                up
-                        ? Component.translatable("hud.deepcharter.pod.scab_fix_up", Component.keybind("key.jump"))
-                        : Component.translatable("hud.deepcharter.pod.scab_fix_aside", Component.keybind("key.back")));
+        if (way == facing.getOpposite()) {
+            return Side.BEHIND;
+        }
+        return way == facing.getClockWise() ? Side.RIGHT : Side.LEFT;
+    }
+
+    /**
+     * What the one at the controls can do about {@code lid} now: how far the push is, or what stops it; and to one who
+     * is still {@code learning}, what to press.
+     */
+    public static Optional<Component> lidFix(PodEntity pod, ScabLid lid, boolean learning) {
+        String line = "hud.deepcharter.pod.scab_";
+        if (!(pod.fuel() > 0f)) {
+            return Optional.of(Component.translatable(line + "no_fuel"));
+        }
+        if (pod.pushing() > 0) {
+            return Optional.of(Component.translatable(line + "pushing", pod.pushing()));
+        }
+        if (lid.way() == Direction.UP && PodLoad.of(pod).cannotClimb()) {
+            return Optional.of(Component.translatable(line + "too_heavy"));
+        }
+        if (!learning) {
+            return Optional.empty();
+        }
+        if (lid.way() == Direction.UP) {
+            return Optional.of(Component.translatable(line + "push", Component.keybind("key.jump")));
+        }
+        return Optional.of(
+                switch (sideOf(pod, lid.way())) {
+                    case AHEAD ->
+                        // The rescue tug has no drill, and drives through.
+                        Component.translatable(
+                                line + (pod.chassis().isTug() ? "push" : "drill"), Component.keybind("key.forward"));
+                    case BEHIND -> Component.translatable(line + "push_back", Component.keybind("key.back"));
+                    case LEFT -> Component.translatable(line + "turn", Component.keybind("key.left"));
+                    case RIGHT -> Component.translatable(line + "turn", Component.keybind("key.right"));
+                });
     }
 
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
@@ -608,10 +663,9 @@ public final class PodStatusHud {
      * beside chat, the last ones here give way ({@link CockpitHud#fitting}). What is taking the hull comes first, the
      * Undertow's coils (#922) among it, then drowning, the limpets' cures, which say how to get out of it, the air
      * left, what holds the lava off, what the limpets have done, the leaks' causes, a blow that slowing down still
-     * saves the hull from, the Undertow's throw and its pull, the ground ahead, crust that
-     * shuts the way home, a cracked seal that holds, gas, a tank
-     * that is running out, and what only slows the pod. A line is a warning ({@link Kind#ALERT}) by being here, so none
-     * is without a place in the order.
+     * saves the hull from, the Undertow's throw and its pull, the ground ahead, a cracked seal that holds, gas, a tank
+     * that is running out, crust that shuts the way home, and what only slows the pod. A line is a warning ({@link
+     * Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
@@ -652,11 +706,6 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.crust_in",
             "hud.deepcharter.pod.crust_ahead_drop",
             "hud.deepcharter.pod.crust_ahead",
-            "hud.deepcharter.pod.scab_fix_up",
-            "hud.deepcharter.pod.scab_fix_aside",
-            "hud.deepcharter.pod.scab_shut_hot",
-            "hud.deepcharter.pod.scab_shut",
-            "hud.deepcharter.pod.scab_aside",
             "hud.deepcharter.pod.limpets_hold",
             "hud.deepcharter.pod.seepage_bleeding",
             "hud.deepcharter.pod.seepage",
@@ -670,6 +719,15 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.drifter_alarm",
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
+            "hud.deepcharter.pod.scab_no_fuel",
+            "hud.deepcharter.pod.scab_too_heavy",
+            "hud.deepcharter.pod.scab_pushing",
+            "hud.deepcharter.pod.scab_push",
+            "hud.deepcharter.pod.scab_push_back",
+            "hud.deepcharter.pod.scab_drill",
+            "hud.deepcharter.pod.scab_turn",
+            "hud.deepcharter.pod.scab_shut",
+            "hud.deepcharter.pod.scab_aside",
             "hud.deepcharter.pod.loose",
             "hud.deepcharter.pod.soot_limp",
             "hud.deepcharter.pod.brace_dry",

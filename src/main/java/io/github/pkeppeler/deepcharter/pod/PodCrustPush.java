@@ -78,6 +78,7 @@ public final class PodCrustPush {
                     && pod.tickCount - lean.lastTick()
                             > ScabTuning.DEFAULT.push().restTicks()) {
                 LEANS.remove(pod);
+                pod.setPushing(0);
                 crack(level, pod, lean.cells(), -1);
             }
             return;
@@ -98,10 +99,12 @@ public final class PodCrustPush {
         float done = before + 1f / ticksPerRow(pod, fresh);
         if (done < 1f) {
             LEANS.put(pod, new Lean(crust, way, done, pod.tickCount));
+            pod.setPushing(Math.max(1, (int) (done * 100)));
             crack(level, pod, crust, (int) (done * CRACKS));
             return;
         }
         LEANS.remove(pod);
+        pod.setPushing(0);
         crack(level, pod, crust, -1);
         crust.forEach(cell -> level.destroyBlock(cell, false));
         if (fresh) {

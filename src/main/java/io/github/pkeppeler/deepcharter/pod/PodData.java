@@ -26,6 +26,9 @@ public final class PodData {
      */
     public static final EntityDataAccessor<Boolean> STRAINING = define(EntityDataSerializers.BOOLEAN);
 
+    /** How far the pod has pushed into the crust it leans on (#931), in percent, 0 for none; not saved. */
+    public static final EntityDataAccessor<Integer> PUSHING = define(EntityDataSerializers.INT);
+
     private PodData() {}
 
     /** Loads the class so the ids are assigned at startup, the same way on both sides. */
@@ -44,6 +47,7 @@ public final class PodData {
         builder.define(DRILL_DIRECTION, Direction.DOWN);
         builder.define(GLAZE_BRICKS, 0);
         builder.define(STRAINING, false);
+        builder.define(PUSHING, 0);
     }
 
     private static <T> EntityDataAccessor<T> define(EntityDataSerializer<T> serializer) {

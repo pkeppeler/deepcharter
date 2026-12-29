@@ -9,13 +9,18 @@ import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabLid;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.PodReadout;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -23,6 +28,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -31,8 +37,8 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for the readout of a shut bore (#931): a pilot under crust reads how far up it is, how many rows, and
- * what to press; after a few lids only the first of these; and nothing once it is gone. Every form fits the narrowest
- * GUI.
+ * what to press; after a few lids only the first of these; what stops the push or how far it is; and nothing once it is
+ * gone. Every form fits the narrowest GUI.
  */
 public class ScabLidClientTest implements FabricClientGameTest {
     private static final String KEY = "hud.deepcharter.pod.scab_";
@@ -53,7 +59,7 @@ public class ScabLidClientTest implements FabricClientGameTest {
             require(context.computeOnClient(ScabLidClientTest::keys).isEmpty(), "an open sky shuts nothing");
 
             singleplayer.getServer().runOnServer(server -> lid(server, true));
-            awaitKeys(context, List.of("scab_shut_hot", "scab_fix_up"));
+            awaitKeys(context, List.of("scab_shut", "scab_push"));
             PodReadout.expectClear(context);
             context.takeScreenshot("scab-lid-first");
 
@@ -63,10 +69,39 @@ public class ScabLidClientTest implements FabricClientGameTest {
                             .forEach(lid -> ReadMarks.mark(
                                     pilot(server),
                                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/scab_lid_" + lid))));
-            awaitKeys(context, List.of("scab_shut_hot"));
+            awaitKeys(context, List.of("scab_shut"));
+
+            // What stops it, and how far it is, are told however many lids one has seen.
+            singleplayer.getServer().runOnServer(server -> vehicle(server).setFuel(0f));
+            awaitKeys(context, List.of("scab_shut", "scab_no_fuel"));
+            singleplayer.getServer().runOnServer(server -> {
+                vehicle(server).setFuel(100f);
+                vehicle(server).setStranded(false);
+                while (!PodLoad.of(vehicle(server)).cannotClimb()) {
+                    vehicle(server)
+                            .cargo()
+                            .tryAdd(vehicle(server), HoldReason.MINED, OreRegistry.stack(OreType.EINSTEINIUM));
+                }
+            });
+            awaitKeys(context, List.of("scab_shut", "scab_too_heavy"));
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> vehicle(server).cargo().takeAll(vehicle(server), HoldReason.DUMPED));
+            awaitKeys(context, List.of("scab_shut"));
+            context.getInput().holdKey(options -> options.keyJump);
+            awaitKeys(context, List.of("scab_shut", "scab_pushing"));
+            context.getInput().releaseKey(options -> options.keyJump);
 
             singleplayer.getServer().runOnServer(server -> lid(server, false));
             awaitKeys(context, List.of());
+            ClientWait.until(
+                    context,
+                    "the push to be forgotten",
+                    client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
+                                    .pushing()
+                            == 0);
+            everyWayIsNamed(context);
+            theTankAndTheLoadComeFirst();
             everyFormFits(context);
         }
     }
@@ -91,6 +126,43 @@ public class ScabLidClientTest implements FabricClientGameTest {
                 .toList();
     }
 
+    /** Along a tunnel the readout says where the crust is from the pod as it faces, and what fits that. */
+    private static void everyWayIsNamed(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+            Direction facing = Direction.fromYRot(pod.getYRot());
+            expectWay(pod, facing, "ahead", "scab_drill");
+            expectWay(pod, facing.getOpposite(), "behind", "scab_push_back");
+            expectWay(pod, facing.getClockWise(), "right", "scab_turn");
+            expectWay(pod, facing.getCounterClockWise(), "left", "scab_turn");
+        });
+    }
+
+    private static void expectWay(PodEntity pod, Direction way, String side, String fix) {
+        ScabLid lid = new ScabLid(way, 2, 1, 1);
+        boolean named = PodStatusHud.lidLine(pod, lid).getContents() instanceof TranslatableContents line
+                && line.getArgs()[0] instanceof Component where
+                && where.getContents() instanceof TranslatableContents word
+                && word.getKey().equals("hud.deepcharter.scab_side." + side);
+        require(named, "crust " + way + " of the pod reads " + side);
+        require(
+                PodStatusHud.lidFix(pod, lid, true).orElseThrow().getContents() instanceof TranslatableContents line
+                        && line.getKey().equals("hud.deepcharter.pod." + fix),
+                side + " the readout says " + fix);
+        require(PodStatusHud.lidFix(pod, lid, false).isEmpty(), "who knows lids is not told what to press");
+    }
+
+    /** On a full plate an empty tank and a load too heavy to climb with stay above what is said of a lid. */
+    private static void theTankAndTheLoadComeFirst() {
+        int first = IntStream.range(0, PodStatusHud.URGENCY.size())
+                .filter(rank -> PodStatusHud.URGENCY.get(rank).startsWith(KEY))
+                .findFirst()
+                .orElseThrow();
+        Stream.of("stranded", "low_fuel_can", "low_fuel_carried", "no_fuel_can", "overloaded")
+                .forEach(line -> require(
+                        PodStatusHud.URGENCY.indexOf("hud.deepcharter.pod." + line) < first, line + " is over a lid"));
+    }
+
     private static void everyFormFits(ClientGameTestContext context) {
         context.getInput().resizeWindow(640, 480);
         try {
@@ -100,11 +172,13 @@ public class ScabLidClientTest implements FabricClientGameTest {
                         - HudLook.current().podStatusMargin();
                 int far = ScabTuning.DEFAULT.place().boreBlocks();
                 int rows = ScabTuning.DEFAULT.draw().rows();
-                return Stream.of(
-                                new ScabLid(Direction.UP, far, rows, true),
-                                new ScabLid(Direction.UP, far, rows, false),
-                                new ScabLid(Direction.EAST, far, rows, true))
-                        .flatMap(lid -> PodStatusHud.lidLines(lid, true).stream())
+                PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+                return Stream.of(Direction.values())
+                        .filter(way -> way != Direction.DOWN)
+                        .map(way -> new ScabLid(way, far, rows, rows))
+                        .flatMap(lid -> Stream.concat(
+                                Stream.of(PodStatusHud.lidLine(pod, lid)),
+                                PodStatusHud.lidFix(pod, lid, true).stream()))
                         .filter(line -> client.font.width(line) > room)
                         .map(line -> line.getString())
                         .toList();
@@ -120,6 +194,10 @@ public class ScabLidClientTest implements FabricClientGameTest {
         return server.getPlayerList().getPlayers().getFirst();
     }
 
+    private static PodEntity vehicle(MinecraftServer server) {
+        return TestEntities.vehicle(pilot(server), PodEntity.class);
+    }
+
     private static void board(MinecraftServer server) {
         ServerPlayer player = pilot(server);
         PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
@@ -130,13 +208,16 @@ public class ScabLidClientTest implements FabricClientGameTest {
         require(player.startRiding(pod), "the player boards");
     }
 
-    /** Lays a plate of crust two rows thick over the pod, or takes it away. */
+    /** Lays a plate of crust two rows thick over the pod, or takes it away, wherever the pod has pushed on to. */
     private static void lid(MinecraftServer server, boolean there) {
-        BlockPos middle = TestEntities.vehicle(pilot(server), PodEntity.class)
-                .blockPosition()
-                .above(UP);
-        for (BlockPos cell : BlockPos.betweenClosed(middle.offset(-3, 0, -3), middle.offset(3, 1, 3))) {
-            pilot(server).level().setBlockAndUpdate(cell, (there ? ScabCrust.BLOCK : Blocks.AIR).defaultBlockState());
+        BlockPos middle = vehicle(server).blockPosition();
+        for (BlockPos cell :
+                BlockPos.betweenClosed(middle.offset(-3, there ? UP : -UP, -3), middle.offset(3, UP + 1, 3))) {
+            if (there || pilot(server).level().getBlockState(cell).is(ScabCrust.BLOCK)) {
+                pilot(server)
+                        .level()
+                        .setBlockAndUpdate(cell, (there ? ScabCrust.BLOCK : Blocks.AIR).defaultBlockState());
+            }
         }
     }
 }

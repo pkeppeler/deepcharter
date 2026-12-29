@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
 import io.github.pkeppeler.deepcharter.creature.scab.FreshBores.Row;
@@ -45,6 +46,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnloadedChunk;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
+import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -592,17 +595,91 @@ public class ScabCrustTest {
         });
     }
 
-    /** On a full tank the Mole at {@code at} has nothing against {@code row}; on next to none, and on none, it has. */
+    /**
+     * On a full tank the Mole at {@code at} has nothing against {@code row}, and on what gets it home without a row it
+     * has. Stranded as it is, with nobody aboard, it says nothing; with a pilot it does.
+     */
     private static void expectKept(
             GameTestHelper helper, ServerLevel level, Row row, BlockPos shaft, Vec3 at, Refusal why, String what) {
         PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
         mole.setPos(Vec3.atLowerCornerOf(shaft).add(at));
         with(level, mole, () -> {
             expectOpen(helper, level, row, what + " on a full tank");
-            for (float fuel : new float[] {0.5f, 0f}) {
-                mole.setFuel(fuel);
-                expectRefused(helper, level, row, why, what + " on " + fuel + "%");
-            }
+            fuelFor(mole, 0, Math.abs(at.x - 2));
+            expectRefused(helper, level, row, why, what + " that just gets home");
+            mole.setFuel(0f);
+            expectOpen(helper, level, row, what + " on an empty tank, parked");
+            MockPlayer pilot = MockPlayers.join(helper, "scab-kept-" + (int) at.x);
+            pilot.teleportTo(level, mole.position(), 0f, 0f);
+            expect(helper, pilot.player().startRiding(mole), "the pilot could not board");
+            expectRefused(helper, level, row, why, what + " on an empty tank, crewed");
+            pilot.leave();
+        });
+    }
+
+    /** Fills {@code pod}'s tank with what it needs for {@code rows}, a drive and the climb, and no more. */
+    private static void fuelFor(PodEntity pod, int rows, double drive) {
+        double climb = CampaignBands.LAYER_6.maxY() + 1 - pod.getY();
+        float fuel = 0;
+        pod.setFuel(fuel);
+        while (!PodCrustPush.tankLasts(pod, rows, drive, climb)) {
+            fuel += 0.05f;
+            pod.setFuel(fuel);
+        }
+    }
+
+    /** One far down is asked too, and so is one beside a row whose middle is over the row's; one over it is not. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void howFarDownAPodIsAsked(GameTestHelper helper) {
+        shaft(helper, 23, (level, shaft) -> {
+            Row row = row(level, shaft, ROW);
+            int far = FLOOR - CampaignBands.LAYER_6.minY() - 8;
+            expect(helper, far > ScabTuning.DEFAULT.place().boreBlocks(), "only %s blocks lie under the shaft", far);
+            expectKept(helper, level, row, shaft, new Vec3(2, -far, 2), Refusal.TANK, "a pod far down");
+            PodEntity mole = pod(level, PodRegistry.POD, shaft, ROW);
+            mole.setPos(shaft.getX() + 12, shaft.getY() + ROW, shaft.getZ() + 2);
+            with(level, mole, () -> {
+                fuelFor(mole, 0, 10);
+                expectRefused(helper, level, row, Refusal.TANK, "a pod level with it");
+                mole.setPos(mole.position().add(0, 1, 0));
+                expectOpen(helper, level, row, "a pod wholly over it");
+            });
+            helper.succeed();
+        });
+    }
+
+    /** A wreck keeps no way up, and still counts for a row between two pods. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aWreckWardsNoShaft(GameTestHelper helper) {
+        shaft(helper, 24, (level, shaft) -> {
+            PodEntity wreck = pod(level, PodRegistry.POD, shaft, 0);
+            with(level, wreck, () -> {
+                Row row = row(level, shaft, 10);
+                fuelFor(wreck, 0, 0);
+                expectRefused(helper, level, row, Refusal.TANK, "a parked pod");
+                wreck.setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED));
+                expectOpen(helper, level, row, "the same as a wreck");
+                with(
+                        level,
+                        pod(level, PodRegistry.HAULER, shaft, 29),
+                        () -> expectRefused(helper, level, row, Refusal.POD, "a wreck under it and a pod over it"));
+            });
+            helper.succeed();
+        });
+    }
+
+    /** For a row along a tunnel nobody knows how far the shaft is, and the tank has to last the longest drive. */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTunnelsRowCountsTheLongestDrive(GameTestHelper helper) {
+        shaft(helper, 25, (level, shaft) -> {
+            PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
+            mole.setPos(shaft.getX() + 40, shaft.getY(), shaft.getZ() + 2);
+            Row row = tunnel(level, shaft, 30);
+            fuelFor(mole, 1, 0);
+            expectWayHome(helper, level, mole, row, Optional.of(Refusal.TANK), "the row and the climb");
+            fuelFor(mole, 1, ScabTuning.DEFAULT.place().sameBore());
+            expectWayHome(helper, level, mole, row, Optional.empty(), "the row, the climb and 64 blocks");
+            helper.succeed();
         });
     }
 
@@ -649,13 +726,7 @@ public class ScabCrustTest {
     public void theDriveToTheShaftCounts(GameTestHelper helper) {
         shaft(helper, 22, (level, shaft) -> {
             PodEntity mole = pod(level, PodRegistry.POD, shaft, 0);
-            double climb = CampaignBands.LAYER_6.maxY() + 1 - mole.getY();
-            float fuel = 0;
-            mole.setFuel(fuel);
-            while (!PodCrustPush.tankLasts(mole, 1, 0, climb)) {
-                fuel += 0.05f;
-                mole.setFuel(fuel);
-            }
+            fuelFor(mole, 1, 0);
             Row row = row(level, shaft, ROW);
             expectWayHome(helper, level, mole, row, Optional.empty(), "just enough at the foot of the shaft");
             mole.setPos(shaft.getX() + 40, shaft.getY(), shaft.getZ() + 2);
@@ -674,9 +745,9 @@ public class ScabCrustTest {
             with(level, mole, () -> {
                 Row row = row(level, shaft, ROW);
                 expectWayHome(helper, level, mole, row, Optional.empty(), "a full tank");
-                mole.setFuel(0.5f);
+                fuelFor(mole, 0, 4);
                 expectRefused(helper, level, row, Refusal.TANK, "the pod in the tunnel");
-                expectWayHome(helper, level, mole, row, Optional.of(Refusal.TANK), "0.5% in the tank");
+                expectWayHome(helper, level, mole, row, Optional.of(Refusal.TANK), "the climb and nothing for the row");
             });
             helper.succeed();
         });
@@ -797,7 +868,7 @@ public class ScabCrustTest {
         expect(helper, found.equals(leak), "%s: %s, not %s", what, found, leak);
     }
 
-    /** What the readout says of a lid: the way, the blocks, the rows that shut the bore, and whether it is hot. */
+    /** What the readout says of a lid: the way, the blocks, the rows that shut the bore, and how many are hot. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aLidIsReadFromTheBlocks(GameTestHelper helper) {
         shaft(helper, 18, (level, shaft) -> {
@@ -808,17 +879,21 @@ public class ScabCrustTest {
             BlockState cold = ScabCrust.BLOCK.defaultBlockState().setValue(ScabCrustBlock.FRESH, false);
             // One cell of a row shuts it as well.
             level.setBlock(shaft.above(ROW + 1), cold, Block.UPDATE_CLIENTS);
-            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, true)), "a hot row and a cold one");
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, 1)), "a hot row and a cold one");
             // Over a roof it is another bore's.
             level.setBlock(shaft.above(ROW + 3), LayerBlocks.SCORIA.defaultBlockState(), Block.UPDATE_CLIENTS);
             level.setBlock(shaft.above(ROW + 5), cold, Block.UPDATE_CLIENTS);
-            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, true)), "crust over a roof");
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, 1)), "crust over a roof");
             row(level, shaft, ROW).cells().forEach(cell -> level.setBlock(cell, cold, Block.UPDATE_CLIENTS));
-            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, false)), "two cold rows");
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.UP, over, 2, 0)), "two cold rows");
             RoomCarver.carve(level, shaft, shaft.offset(3, DEEP - 1, 3), Blocks.AIR.defaultBlockState());
-            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(6, 3, 3), Blocks.AIR.defaultBlockState());
-            close(level, tunnel(level, shaft, 6));
-            expectLid(helper, pod, Optional.of(new ScabLid(Direction.EAST, 2, 1, true)), "a tunnel");
+            RoomCarver.carve(
+                    level, shaft.offset(4, -1, -1), shaft.offset(8, 5, 4), LayerBlocks.SCORIA.defaultBlockState());
+            RoomCarver.carve(level, shaft.offset(4, 0, 0), shaft.offset(8, 3, 3), Blocks.AIR.defaultBlockState());
+            close(level, tunnel(level, shaft, 4));
+            expectLid(helper, pod, Optional.empty(), "crust in a tunnel off an open shaft");
+            pod.setPos(shaft.getX() + 7, shaft.getY(), shaft.getZ() + 2);
+            expectLid(helper, pod, Optional.of(new ScabLid(Direction.WEST, 0, 1, 1)), "a pod in that tunnel");
             helper.succeed();
         });
     }

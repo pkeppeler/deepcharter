@@ -227,6 +227,15 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         entityData.set(PodData.STRAINING, straining);
     }
 
+    /** How far the pod has pushed into crust, in percent, 0 for none ({@link PodCrustPush}). Either side. */
+    public int pushing() {
+        return entityData.get(PodData.PUSHING);
+    }
+
+    void setPushing(int percent) {
+        entityData.set(PodData.PUSHING, percent);
+    }
+
     public boolean drilling() {
         return entityData.get(PodData.DRILLING);
     }

@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -28,6 +29,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -138,7 +140,9 @@ public final class ScabCrust {
         if (rows > tuning.mostClosed()) {
             return Optional.of(Refusal.ENOUGH);
         }
-        return lastsHome(level, pod, row, rows) ? Optional.empty() : Optional.of(Refusal.TANK);
+        // Along a tunnel the way to the shaft is not known, so it is taken for as long as one may be.
+        double drive = row.axis() == Direction.Axis.Y ? aside(pod.getBoundingBox(), row) : tuning.sameBore();
+        return lastsHome(level, pod, rows, drive) ? Optional.empty() : Optional.of(Refusal.TANK);
     }
 
     /** The shut rows but {@code row} that the Scabs laid near {@code pod} or near anything it has just bored. */
@@ -163,8 +167,8 @@ public final class ScabCrust {
     private static int standing(ServerLevel level, PodEntity pod, FreshBores.Row row) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         Direction.Axis axis = row.axis();
-        int far = ScabTuning.DEFAULT.place().boreBlocks();
         int at = Mth.floor(pod.getBoundingBox().getCenter().get(axis));
+        int far = Math.abs(row.at() - at) + ScabTuning.DEFAULT.place().boreBlocks();
         int step = row.at() >= at ? 1 : -1;
         int rows = 0;
         for (int n = 0; n <= far; n++) {
@@ -183,8 +187,7 @@ public final class ScabCrust {
     private static boolean isNear(BlockPos at, BlockPos shut) {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
         return Math.abs(at.getX() - shut.getX()) <= tuning.sameBore()
-                && Math.abs(at.getZ() - shut.getZ()) <= tuning.sameBore()
-                && Math.abs(at.getY() - shut.getY()) <= tuning.boreBlocks();
+                && Math.abs(at.getZ() - shut.getZ()) <= tuning.sameBore();
     }
 
     /** Blocks from {@code hull} to the bore that {@code row} is in, across it: 0 for a pod in that bore. */
@@ -309,13 +312,26 @@ public final class ScabCrust {
                 || podsNear(level, box).stream().anyMatch(pod -> isTowedThrough(pod, box));
     }
 
-    private static List<PodEntity> podsNear(ServerLevel level, AABB box) {
+    /**
+     * Whether crust can do {@code pod} any harm: somebody is aboard, or it would get home without. A wreck and a parked
+     * pod that is stranded anyway lose nothing, and ward no shaft. Stranded is one that would not get home by the
+     * shortest drive there can be, since its real one is not known.
+     */
+    private static boolean isOwedAWay(ServerLevel level, PodEntity pod, FreshBores.Row row) {
+        return pod.getPassengers().stream().anyMatch(Player.class::isInstance)
+                || (!Wrecks.isWreck(pod) && lastsHome(level, pod, 0, aside(pod.getBoundingBox(), row)));
+    }
+
+    /** The pods within {@code sameBore} to the side of {@code box}, over it and down to the floor of the layer. */
+    static List<PodEntity> podsNear(ServerLevel level, AABB box) {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
         // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
+        AABB near = box.inflate(tuning.sameBore(), tuning.boreBlocks(), tuning.sameBore());
+        double floor = LayerChain.layerAt(level, Mth.floor(box.minY))
+                .map(band -> (double) band.minY())
+                .orElse(near.minY);
         return level.getEntities(
-                EntityTypeTest.forClass(PodEntity.class),
-                box.inflate(tuning.sameBore(), tuning.boreBlocks(), tuning.sameBore()),
-                one -> true);
+                EntityTypeTest.forClass(PodEntity.class), near.setMinY(Math.min(near.minY, floor)), one -> true);
     }
 
     private static boolean isTowedThrough(PodEntity pod, AABB box) {
@@ -356,10 +372,11 @@ public final class ScabCrust {
     }
 
     /**
-     * What the pods near {@code row} have against it, crewed or parked. Every one that is not over a shaft's row may
-     * have to come up through it, by a tunnel off the shaft too, and is asked {@link #wayHome}. Of one side a row keeps
-     * {@code overPod} off the nearest; with pods on both sides it keeps {@code betweenPods} off each. A tug goes down
-     * to a wreck and has to come back with it, so while one is near nothing closes.
+     * What the pods near {@code row} have against it, crewed or parked. Every one that is not wholly over a shaft's row
+     * may have to come up through it, by a tunnel off the shaft too, and is asked {@link #wayHome} if crust can harm
+     * it. Of one side a row keeps {@code overPod} off the nearest; with pods on both sides it keeps
+     * {@code betweenPods} off each. A tug goes down to a wreck and has to come back with it, so while one is near
+     * nothing closes.
      */
     private static Optional<Refusal> pods(ServerLevel level, FreshBores.Row row, AABB box) {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
@@ -384,8 +401,10 @@ public final class ScabCrust {
             } else {
                 under = Math.min(under, off);
             }
-            // Nobody goes home down a shaft. In a tunnel either way may be the way home.
-            if (!isOver || row.axis() != Direction.Axis.Y) {
+            // Nobody goes home down a shaft, so one that is wholly over its row need not pass it. In a tunnel either
+            // way
+            // may be the way home.
+            if ((row.axis() != Direction.Axis.Y || hull.minY < box.maxY) && isOwedAWay(level, pod, row)) {
                 below.add(pod);
             }
         }
@@ -398,10 +417,9 @@ public final class ScabCrust {
 
     /**
      * Whether {@code pod} still gets out of the layer, up to where an outpost can stand, with {@code rows} on its way:
-     * the drive to the bore that {@code row} is in, the push through each, and the climb.
+     * a drive of {@code drive} blocks to the shaft, the push through each, and the climb.
      */
-    private static boolean lastsHome(ServerLevel level, PodEntity pod, FreshBores.Row row, int rows) {
-        double drive = aside(pod.getBoundingBox(), row);
+    private static boolean lastsHome(ServerLevel level, PodEntity pod, int rows, double drive) {
         return LayerChain.layerAt(level, pod.getBlockY())
                 .map(band -> PodCrustPush.tankLasts(pod, rows, drive, band.maxY() + 1 - pod.getY()))
                 .orElse(false);

@@ -174,10 +174,17 @@ public class ScabsTest {
         });
     }
 
-    /** Drilling flat out brings a pair, which closes the shaft over the pod. */
+    /**
+     * Drilling flat out brings a pair, which closes the shaft over the pod. Its crew, that of a second pod in the shaft
+     * and somebody on foot at the mouth are told what that is, and somebody else in the hall is not.
+     */
     @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void aHotDrillBringsAPairThatClosesTheShaft(GameTestHelper helper) {
         int[] at = {0, 0, 0};
+        MockPlayer second = MockPlayers.join(helper, "scab-second");
+        MockPlayer onFoot = MockPlayers.join(helper, "scab-on-foot");
+        MockPlayer aside = MockPlayers.join(helper, "scab-aside");
+        PodEntity mole = TestEntities.create(PodRegistry.POD, TestLayers.level(helper, 6));
         drill(helper, 0, true, (stage, ticks) -> {
             if (at[0] == 0 && !stage.scabs().isEmpty()) {
                 at[0] = ticks;
@@ -201,7 +208,25 @@ public class ScabsTest {
                         ticks);
             }
             int crust = stage.crust();
-            at[1] = at[1] == 0 && crust > 0 ? ticks : at[1];
+            if (at[1] == 0 && crust > 0) {
+                at[1] = ticks;
+                onFoot.teleportTo(
+                        stage.level(), Vec3.atBottomCenterOf(stage.shaft().offset(1, 3, 1)), 0f, 0f);
+                aside.teleportTo(
+                        stage.level(), Vec3.atBottomCenterOf(stage.shaft().offset(9, 3, 1)), 0f, 0f);
+                // The first pod goes farther down, to make room for the second between it and the crust.
+                Vec3 lower = stage.pod().position().subtract(0, OLD, 0);
+                BlockPos foot = stage.shaft().atY((int) Math.floor(lower.y));
+                RoomCarver.carve(stage.level(), foot, foot.offset(3, OLD, 3), Blocks.AIR.defaultBlockState());
+                stage.pod().setPos(lower);
+                mole.setNoGravity(true);
+                mole.setFuel(100f);
+                mole.setPos(stage.pod().position().add(0, 5, 0));
+                expect(helper, mole.getY() < FLOOR - DRAW.rows() - 8, "no room for a second pod: %s", stage.state());
+                stage.level().addFreshEntity(mole);
+                second.teleportTo(stage.level(), mole.position(), 0f, 0f);
+                expect(helper, second.player().startRiding(mole), "the second pilot could not board");
+            }
             at[2] = at[2] == 0 && crust >= 16 ? ticks : at[2];
             if (crust < 16 * DRAW.rows()) {
                 expect(
@@ -226,6 +251,26 @@ public class ScabsTest {
                     "the first crust lay %s ticks after they showed",
                     at[1] - at[0]);
             theLidIsTaught(helper, stage);
+            long lines = said(stage.pilot().actionBarMessages(), "creature.deepcharter.scabs_come");
+            expect(helper, lines == 2, "a crew that drills on was told %s times to stop", lines);
+            onFoot.readSent();
+            expect(
+                    helper,
+                    onFoot.soundsInTheWorld()
+                            .contains(DeepSound.CREATURE_SCAB_LAY.event().location()),
+                    "who stands at the mouth did not hear a row shut");
+            for (MockPlayer other : List.of(second, onFoot, aside)) {
+                other.readSent();
+                long told = said(other.chatMessages(), "creature.deepcharter.scabs_first");
+                expect(
+                        helper,
+                        told == (other == aside ? 0 : 1),
+                        "%s was told %s times",
+                        other.player().getPlainTextName(),
+                        told);
+                other.leave();
+            }
+            mole.discard();
             return true;
         });
     }
@@ -254,6 +299,8 @@ public class ScabsTest {
             }
             if (stage.scabs().isEmpty()) {
                 expectTold(helper, stage, "creature.deepcharter.scabs_go");
+                long lines = said(stage.pilot().actionBarMessages(), "creature.deepcharter.scabs_come");
+                expect(helper, lines == 1, "a crew that let go was told %s times to stop", lines);
                 return true;
             }
             return false;

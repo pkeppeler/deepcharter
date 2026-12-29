@@ -48,7 +48,7 @@ import org.slf4j.LoggerFactory;
  * straight down, flat out, for the rows of one dive or until it breaks into the next cave. In a cave a pilot flies from
  * ore to ore, which draws none. It prints a {@code [scab-draw]} line for each bore.
  *
- * <p>The default run is one bore in one lane and proves the harness. {@value #BORES_ENV}{@code =<n>} asks for n in
+ * <p>The default run is one bore in one lane, which has to draw a pair. {@value #BORES_ENV}{@code =<n>} asks for n in
  * each lane, {@value #ROWS_ENV}{@code =<n>} for dives of n rows and {@value #RADIATOR_ENV}{@code =<tier>} for a
  * radiator. Three lanes, for a level has room for three pairs.
  */
@@ -144,6 +144,9 @@ public class ScabDrawTest {
         int dives = DIVES.get();
         double rate = DRAWN.get() / (double) Math.max(1, dives);
         LOGGER.info("[scab-draw] {} of {} dives drew a pair", DRAWN.get(), dives);
+        if (System.getenv(BORES_ENV) == null) {
+            expect(helper, dives == 1 && DRAWN.get() == 1, "%s of %s dives drew a pair", DRAWN.get(), dives);
+        }
         if (dives >= ENOUGH_DIVES) {
             double least = RADIATOR == 0 ? 0.5 : 0.2;
             expect(helper, rate >= least && rate <= 1, "%s of %s dives drew a pair", DRAWN.get(), dives);
@@ -299,7 +302,7 @@ public class ScabDrawTest {
                         firstPair,
                         standing());
                 DIVES.incrementAndGet();
-                DRAWN.addAndGet(pairs);
+                DRAWN.addAndGet(Math.min(pairs, 1));
                 expect(helper, most <= ScabTuning.DEFAULT.place().mostClosed(), "%s rows lay over one pod", most);
                 release();
                 return true;

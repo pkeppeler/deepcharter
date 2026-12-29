@@ -48,10 +48,17 @@ public final class Scabs {
      * @param cells every cell of the rows it closes, which grow as the bore goes on, and the leaks it stopped
      * @param scabs its bodies
      * @param shut  whether a row of its lid is shut, and the crew has been told
+     * @param came  the level's game time at which it came out
      * @param until the level's game time at which it goes home if it has laid nothing more
      */
     private record Pair(
-            ServerLevel level, FreshBores.Row mouth, Set<BlockPos> cells, List<Scab> scabs, boolean shut, long until) {
+            ServerLevel level,
+            FreshBores.Row mouth,
+            Set<BlockPos> cells,
+            List<Scab> scabs,
+            boolean shut,
+            long came,
+            long until) {
         /** This pair, which has just laid a cell. */
         private Pair laid(long now) {
             return new Pair(
@@ -60,17 +67,21 @@ public final class Scabs {
                     cells,
                     scabs,
                     shut,
+                    came,
                     now + ScabTuning.DEFAULT.draw().stayTicks());
         }
 
         /** This pair, whose lid the crew knows of. */
         private Pair told() {
-            return new Pair(level, mouth, cells, scabs, true, until);
+            return new Pair(level, mouth, cells, scabs, true, came, until);
         }
     }
 
     private static final Map<PodEntity, Heat> HEAT = new MapMaker().weakKeys().makeMap();
     private static final Map<PodEntity, Pair> PAIRS = new MapMaker().weakKeys().makeMap();
+
+    /** Ticks for which a drill that works stands still between two rows, at most. */
+    private static final int DRILL_PAUSE = 10;
 
     private Scabs() {}
 
@@ -114,6 +125,10 @@ public final class Scabs {
         HEAT.put(pod, heat);
         if (pair != null) {
             boolean quiet = now - heat.lastDrill() > tuning.quietTicks();
+            if (now - pair.came() == ScabTuning.REMIND_TICKS && now - heat.lastDrill() <= DRILL_PAUSE) {
+                // Another line may have covered the first.
+                ScabWords.stop(pod);
+            }
             Optional<Pair> stays = !draws || quiet || pair.level() != level ? Optional.empty() : work(pair, pod, now);
             stays.ifPresent(still -> PAIRS.put(pod, still));
             if (stays.isEmpty()) {
@@ -170,17 +185,18 @@ public final class Scabs {
             return;
         }
         List<FreshBores.Row> bored = FreshBores.of(level, pod.getUUID());
-        Optional<ScabWalk.Found> found =
-                ScabWalk.find(level, bored, pod.position(), clearOfCrews(level, pod.position()));
-        if (found.isEmpty() || !level.isPositionEntityTicking(found.get().way().getFirst())) {
+        Optional<FreshBores.Row> open = ScabWalk.mouth(level, bored, pod.position());
+        if (open.isEmpty()) {
             return;
         }
-        FreshBores.Row mouth = found.get().mouth();
-        // They come for a row that they can close or a leak, so not yet while the pod is still under the mouth.
-        if (inward(bored, mouth, pod).stream()
-                .noneMatch(row -> (ScabCrust.canClose(level, row)
-                                && ScabCrust.wayHome(level, pod, row).isEmpty())
-                        || ScabCrust.leak(level, row).isPresent())) {
+        FreshBores.Row mouth = open.get();
+        // They come for a row that they can close or a leak, so not yet while the pod is still under the mouth. Asked
+        // before the search for a way, which costs far more.
+        if (inward(bored, mouth, pod).stream().noneMatch(row -> isWork(level, pod, row))) {
+            return;
+        }
+        Optional<ScabWalk.Found> found = ScabWalk.find(level, bored, mouth, clearOfCrews(level, pod.position()));
+        if (found.isEmpty() || !level.isPositionEntityTicking(found.get().way().getFirst())) {
             return;
         }
         List<Scab> scabs = new ArrayList<>();
@@ -203,8 +219,20 @@ public final class Scabs {
         PAIRS.put(
                 pod,
                 new Pair(
-                        level, mouth, new HashSet<>(), scabs, false, level.getGameTime() + there + tuning.stayTicks()));
+                        level,
+                        mouth,
+                        new HashSet<>(),
+                        scabs,
+                        false,
+                        level.getGameTime(),
+                        level.getGameTime() + there + tuning.stayTicks()));
         ScabWords.come(pod);
+    }
+
+    private static boolean isWork(ServerLevel level, PodEntity pod, FreshBores.Row row) {
+        return ScabCrust.leak(level, row).isPresent()
+                || (ScabCrust.canClose(level, row)
+                        && ScabCrust.wayHome(level, pod, row).isEmpty());
     }
 
     /** Whether a cell is far enough from every pod and every person on foot for a pair to come out there. */
@@ -298,7 +326,7 @@ public final class Scabs {
                         .allMatch(cell -> level.getBlockState(cell).is(ScabCrust.BLOCK))) {
                     SpacedSounds.play(level, laid.get(), DeepSound.CREATURE_SCAB_LAY, 1f, 1f, SpacedSounds.ONCE_A_TICK);
                     if (!on.shut()) {
-                        ScabWords.shut(pod);
+                        ScabWords.shut(level, row, pod);
                         on = on.told();
                     }
                 }

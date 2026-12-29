@@ -47,22 +47,34 @@ final class ScabWalk {
     private ScabWalk() {}
 
     /**
-     * The way to the open mouth among {@code rows} that lies nearest {@code pod}, if lava lies in reach. {@code out}
-     * says of a cell whether one may come out there.
+     * The row among {@code rows} nearest {@code pod} that is open to a cave or an old shaft, unless lining holds it.
      */
-    static Optional<Found> find(ServerLevel level, List<FreshBores.Row> rows, Vec3 pod, Predicate<BlockPos> out) {
+    static Optional<FreshBores.Row> mouth(ServerLevel level, List<FreshBores.Row> rows, Vec3 pod) {
         LoadedBlocks blocks = new LoadedBlocks(level);
         Ground ground = new Ground(blocks);
-        LongOpenHashSet bored = new LongOpenHashSet();
-        rows.forEach(row -> row.cells().forEach(cell -> bored.add(cell.asLong())));
-        Optional<FreshBores.Row> mouth = rows.stream()
+        LongOpenHashSet bored = cells(rows);
+        return rows.stream()
                 .sorted(Comparator.comparingDouble(row -> row.cells().getFirst().distToCenterSqr(pod)))
                 .filter(row -> !rim(ground, row, bored).isEmpty())
-                .findFirst();
-        if (mouth.isEmpty() || lined(blocks, mouth.get())) {
-            return Optional.empty();
-        }
-        return walk(ground, rim(ground, mouth.get(), bored), bored, out).map(way -> new Found(mouth.get(), way));
+                .findFirst()
+                .filter(row -> !lined(blocks, row));
+    }
+
+    /**
+     * The way to {@code mouth}, a row of {@code rows}, if lava lies in reach. {@code out} says of a cell whether one
+     * may come out there.
+     */
+    static Optional<Found> find(
+            ServerLevel level, List<FreshBores.Row> rows, FreshBores.Row mouth, Predicate<BlockPos> out) {
+        Ground ground = new Ground(new LoadedBlocks(level));
+        LongOpenHashSet bored = cells(rows);
+        return walk(ground, rim(ground, mouth, bored), bored, out).map(way -> new Found(mouth, way));
+    }
+
+    private static LongOpenHashSet cells(List<FreshBores.Row> rows) {
+        LongOpenHashSet bored = new LongOpenHashSet();
+        rows.forEach(row -> row.cells().forEach(cell -> bored.add(cell.asLong())));
+        return bored;
     }
 
     /** Whether lining lies at the mouth, which they do not cross. */

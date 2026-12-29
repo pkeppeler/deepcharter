@@ -159,21 +159,53 @@ public class PodCrustPushTest {
         });
     }
 
-    /** A pod that only leans, and lets go before the row breaks, starts over. */
+    /** A pod that only leans, and lets go for longer than a second, starts over. */
     @GameTest(structure = BORE, maxTicks = 200)
     public void aPodThatLetsGoStartsOver(GameTestHelper helper) {
+        twoShortPushes(helper, 2 * ScabTuning.DEFAULT.push().restTicks(), false);
+    }
+
+    /** A key let go for a moment loses nothing. */
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void aMomentsRestLosesNothing(GameTestHelper helper) {
+        twoShortPushes(helper, 5, true);
+    }
+
+    /** Two pushes, each too short for a row, with {@code rest} ticks between. */
+    private static void twoShortPushes(GameTestHelper helper, int rest, boolean breaks) {
         Rig rig = Rig.build(helper, PodRegistry.POD, Direction.UP);
         rig.crust(LOW + rig.pod.chassis().boreHeight(), false);
-        int most = ScabTuning.DEFAULT.push().cooledTicks() - 12;
+        int cells = rig.crustLeft();
+        int each = ScabTuning.DEFAULT.push().cooledTicks() - 8;
+        int[] before = {0};
         rig.pilot.setInput(Inputs.JUMP);
         helper.startSequence()
-                .thenIdle(most)
-                .thenExecute(() -> rig.pilot.setInput(Input.EMPTY))
-                .thenIdle(20)
-                .thenExecute(() -> rig.pilot.setInput(Inputs.JUMP))
-                .thenIdle(most)
+                .thenIdle(each)
                 .thenExecute(() -> {
-                    expect(helper, rig.crustLeft() > 0, "two short pushes broke the row");
+                    before[0] = rig.pod.pushing();
+                    expect(helper, before[0] > 25 && before[0] < 100, "the readout has %s%%", before[0]);
+                    expect(helper, rig.crustLeft() == cells, "one short push broke the row");
+                    rig.pilot.setInput(Input.EMPTY);
+                })
+                .thenIdle(rest)
+                .thenExecute(() -> {
+                    int left = breaks ? before[0] : 0;
+                    expect(
+                            helper,
+                            rig.pod.pushing() - left <= 5 && rig.pod.pushing() >= left,
+                            "%s%% of %s%% are left after a rest",
+                            rig.pod.pushing(),
+                            before[0]);
+                    rig.pilot.setInput(Inputs.JUMP);
+                })
+                .thenIdle(each)
+                .thenExecute(() -> {
+                    expect(
+                            helper,
+                            (rig.crustLeft() == 0) == breaks,
+                            "%s cells are left after two pushes",
+                            rig.crustLeft());
+                    expect(helper, rig.pod.pushing() == 0 == breaks, "the readout has %s%%", rig.pod.pushing());
                     rig.finish();
                 })
                 .thenSucceed();
