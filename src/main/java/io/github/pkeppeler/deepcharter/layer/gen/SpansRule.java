@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Registry;
@@ -12,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.material.MaterialRuleContext;
+import net.minecraft.world.level.levelgen.material.rule.BlockRule;
 import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 import net.minecraft.world.level.levelgen.material.rule.RuleEvaluator;
 import org.jspecify.annotations.Nullable;
@@ -74,6 +76,58 @@ public record SpansRule(List<Span> spans) implements MaterialRule {
             case MaterialRule.HolderHolder holder -> floorOf(holder.holder().value(), worldFloor);
             default -> worldFloor;
         };
+    }
+
+    /** The rule behind {@code rule}'s references. */
+    static MaterialRule unwrap(MaterialRule rule) {
+        return rule instanceof MaterialRule.HolderHolder holder
+                ? unwrap(holder.holder().value())
+                : rule;
+    }
+
+    /**
+     * The rows a surface pass by {@code rule} need not walk (#2775), or null for none: those of the spans without a
+     * rule, as long as no span under them asks how far a block lies under air or water. The pass counts that on its way
+     * down, and a walk that leaves rows out counts it wrong.
+     */
+    public static @Nullable IdleRows idleRows(MaterialRule rule) {
+        if (!(unwrap(rule) instanceof SpansRule spans)) {
+            return null;
+        }
+        List<Span> all = spans.spans();
+        int lowest = all.getLast().minY();
+        // The first span has no top row, and nothing over the world's rows is walked, so it is never idle.
+        boolean[] idle = new boolean[all.getFirst().minY() - lowest];
+        for (int i = all.size() - 1; i > 0; i--) {
+            Optional<MaterialRule> laid = all.get(i).thenRun();
+            if (laid.isEmpty()) {
+                Arrays.fill(idle, all.get(i).minY() - lowest, all.get(i - 1).minY() - lowest, true);
+            } else if (!readsPositionOnly(unwrap(laid.get()))) {
+                break;
+            }
+        }
+        return new IdleRows(lowest, idle);
+    }
+
+    /** Whether {@code rule} is one of those known to read nothing the walk counts on its way down. */
+    private static boolean readsPositionOnly(MaterialRule rule) {
+        return rule instanceof BlockRule || rule instanceof StrataRule;
+    }
+
+    /** The rows a pass leaves out: {@code idle} from {@code lowest} up. */
+    public static final class IdleRows {
+        private final int lowest;
+        private final boolean[] idle;
+
+        private IdleRows(int lowest, boolean[] idle) {
+            this.lowest = lowest;
+            this.idle = idle;
+        }
+
+        public boolean contains(int y) {
+            int row = y - lowest;
+            return row >= 0 && row < idle.length && idle[row];
+        }
     }
 
     @Override

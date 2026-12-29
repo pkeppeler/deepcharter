@@ -10,10 +10,12 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseChunk;
+import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -51,5 +53,12 @@ public abstract class NoiseBasedChunkGeneratorMixin {
         BlockState substance = original.call(aquifer, x, y, z, density);
         StrataPrefill plan = prefill.get();
         return substance == null && plan != null ? plan.at(x, y, z) : substance;
+    }
+
+    /** Hands the surface pass only what the fill has not laid already (#2775). */
+    @ModifyVariable(method = "buildSurface", at = @At("HEAD"), argsOnly = true)
+    private MaterialRule deepcharter$layOnlyWhatIsLeft(MaterialRule rule) {
+        StrataPrefill plan = StrataPrefill.of(((NoiseBasedChunkGenerator) (Object) this).generatorSettings());
+        return plan != null ? plan.left() : rule;
     }
 }

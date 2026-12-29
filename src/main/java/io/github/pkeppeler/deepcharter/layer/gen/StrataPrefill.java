@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -53,10 +54,15 @@ public final class StrataPrefill {
     /** The guess for each of those rows; null where the guess depends on the position, or where no band prefills. */
     private final @Nullable BlockState[] uniform;
 
-    private StrataPrefill(int lowest, @Nullable StrataRule[] strataOf, @Nullable BlockState[] uniform) {
+    /** What is left for the surface pass to lay: {@link #leftOf}. */
+    private final MaterialRule left;
+
+    private StrataPrefill(
+            int lowest, @Nullable StrataRule[] strataOf, @Nullable BlockState[] uniform, MaterialRule rule) {
         this.lowest = lowest;
         this.strataOf = strataOf;
         this.uniform = uniform;
+        this.left = leftOf(rule);
     }
 
     /** The prefill of a generator's settings: the campaign's, when its material rule holds strata; null otherwise. */
@@ -105,7 +111,49 @@ public final class StrataPrefill {
                 uniform[y - lowest] = rules.get(i).uniformAt(y);
             }
         }
-        return new StrataPrefill(lowest, strataOf, uniform);
+        return new StrataPrefill(
+                lowest, strataOf, uniform, settings.value().materialRule().value());
+    }
+
+    /**
+     * {@code rule} without the spans whose every block the fill has laid already (#2775): a span of strata that stays
+     * put, in rows this prefill takes from that same strata. Strata that moves is guessed only, so its span stays.
+     */
+    private MaterialRule leftOf(MaterialRule rule) {
+        if (rule instanceof MaterialRule.HolderHolder holder) {
+            return leftOf(holder.holder().value());
+        }
+        if (!(rule instanceof SpansRule spans)) {
+            return rule;
+        }
+        List<SpansRule.Span> left = new ArrayList<>();
+        int over = Integer.MAX_VALUE;
+        for (SpansRule.Span span : spans.spans()) {
+            left.add(laidByTheFill(span, over) ? new SpansRule.Span(span.minY(), Optional.empty()) : span);
+            over = span.minY();
+        }
+        return new SpansRule(left);
+    }
+
+    /** Whether the fill lays exactly what {@code span} would, in each of its rows up to under {@code over}. */
+    private boolean laidByTheFill(SpansRule.Span span, int over) {
+        if (!(span.thenRun().map(SpansRule::unwrap).orElse(null) instanceof StrataRule strata)
+                || !strata.staysPut()
+                || span.minY() < lowest
+                || over > lowest + strataOf.length) {
+            return false;
+        }
+        for (int y = span.minY(); y < over; y++) {
+            if (strataOf[y - lowest] != strata) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The settings' material rule with only what the surface pass still has to lay after this prefill. */
+    public MaterialRule left() {
+        return left;
     }
 
     private static @Nullable StrataRule find(MaterialRule rule, CampaignBands.Band band) {
