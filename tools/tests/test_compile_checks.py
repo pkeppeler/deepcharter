@@ -34,7 +34,8 @@ FLAG_BLOCK = """	if (skipErrorProne) {
 
 
 NEEDS = ("    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, "
-         "check-gametest-again, style-again, health-again]\n")
+         "check-gametest-again, style-again, health-again, ci-stalls-again, build-third, checks-third, check-gametest-third, style-third, "
+         "health-third]\n")
 
 
 def job(workflow: str, key: str) -> str:
@@ -185,11 +186,11 @@ class CompileChecksTest(unittest.TestCase):
     def test_the_compile_jobs_read_the_seeded_gradle_cache_and_no_other_job_saves_one_on_main(self):
         # setup-gradle prefers an entry of the same job id, however old, to the newest one: the seed's id is `build` (#2686).
         seed = (REPO / ".github/workflows/cache-seed.yml").read_text()
-        self.assertIn("setup-gradle@", job(seed, "build"))
+        self.assertIn("uses: ./.ci-actions/gradle/setup-gradle\n", job(seed, "build"))
         evidence = (REPO / ".github/workflows/record-evidence.yml").read_text()
         for name, workflow in (("ci.yml", CI), ("client-tests.yml", CLIENT), ("record-evidence.yml", evidence)):
             with self.subTest(name):
-                step = next(s for s in re.split(r"^(?=      - )", job(workflow, "compile"), flags=re.M) if "uses: gradle/actions/setup-gradle@" in s)
+                step = next(s for s in re.split(r"^(?=      - )", job(workflow, "compile"), flags=re.M) if "uses: ./.ci-actions/gradle/setup-gradle\n" in s)
                 self.assertRegex(step, r"(?m)^          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build$")
         for key in CHECKS:
             # Read the compile job's entry and save none: a save under its key would race it, and one of their own would age.

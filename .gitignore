@@ -37,3 +37,5 @@ __pycache__/
 /docs/FEATURE-MAP.md
 /docs/feature-map/index.html
 .audit/
+# gradle/actions as tools/ci-gradle-actions.sh fetches it in CI (#2755)
+/.ci-actions/

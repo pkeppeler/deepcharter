@@ -107,8 +107,36 @@ class JudgeTest(unittest.TestCase):
         self.judged(True, "could not set up its job", early, seconds=20, steps=(("Set up job", "failure"),))
         self.judged(True, "300 s without reaching its tests", early, seconds=300, conclusion="cancelled")
         self.judged(True, "could not be downloaded", early + "\n2026-12-27T12:35:51.0Z ##[error]Failed to download archive 'https://x' after 3 attempts.", seconds=60)
+        # Our own downloads say so when they give up (tools/ci-gradle-actions.sh, the merge-main step).
+        self.judged(True, "could not be downloaded", early + "\n2026-12-27T12:35:51.0Z ##[error]Network failure: could not fetch gradle/actions", seconds=60)
+        self.judged(False, "failed after 40 s", early + '\n2026-12-27T12:35:31.0Z \x1b[36;1m  echo "::error::Network failure: x"\x1b[0m', seconds=40)
         # A set-up step that failed fast (a merge conflict, a broken cache) fails again.
         self.judged(False, "failed after 40 s", early, seconds=40)
+
+    CHECKOUT_STEP = "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+
+    def test_a_job_whose_second_checkout_failed_is_stalled_however_fast(self):
+        early = "2026-12-27T12:35:45.0Z ##[error]fatal: could not fetch 8a12 from promisor remote\n" + END
+        both = (("Set up job", "success"), (self.CHECKOUT_STEP, "success"), (self.CHECKOUT_STEP, "failure"))
+        self.judged(True, "a checkout failed twice", early, seconds=50, steps=both)
+        # The first try has `continue-on-error`, so the run's listing shows it as a success: a failed one is the second.
+        self.judged(False, "failed after 50 s", early, seconds=50, steps=(("Set up job", "success"), (self.CHECKOUT_STEP, "success"),
+                                                                         (self.CHECKOUT_STEP, "skipped")))
+        self.judged(False, "a test failed or the game crashed", early + "\n" + CRASH, seconds=50, steps=both)
+
+    def test_every_network_failure_of_our_own_fetches_is_a_stall_and_a_wrong_pin_is_none(self):
+        printed = []
+        for path in ("tools/ci-gradle-actions.sh", "tools/ci-merge-main.sh", ".github/workflows/ci.yml", ".github/workflows/client-tests.yml"):
+            printed += re.findall(r'echo "::error::([^"]*)"', (REPO / path).read_text())
+        network = [message for message in printed if "etwork failure" in message]
+        self.assertGreaterEqual(len(network), 5, "the scan is wrong")
+        for message in network:
+            with self.subTest(message):
+                self.assertRegex(f"2026-12-27T12:35:31.0Z ##[error]{message}", ci_stalled.NO_DOWNLOAD)
+        fetching = [message for message in printed if re.search(r"could not (fetch|read tools)|fetch \S+ .*failed", message)]
+        self.assertEqual([], [message for message in fetching if message not in network], "a fetch that gave up does not say it is the network")
+        pin = next(message for message in printed if message.startswith("MERGE_MAIN_PIN"))
+        self.assertNotRegex(f"2026-12-27T12:35:31.0Z ##[error]{pin}", ci_stalled.NO_DOWNLOAD)
 
     def test_a_log_that_shows_nothing_or_contradicts_itself_is_red(self):
         self.judged(False, "its log is empty", " \n", seconds=300)
@@ -205,6 +233,13 @@ class JudgeCiJobTest(unittest.TestCase):
     def test_a_job_cancelled_before_its_limit_is_red(self):
         self.judged(False, "cancelled after 253 s, before its time limit", started="23:31:06")
 
+    def test_a_step_that_was_cancelled_earlier_does_not_stand_for_the_jobs_end(self):
+        # A checkout ended by its own time limit writes the same line a minute in; the job's end is the last one.
+        first = "2026-12-27T23:31:10.0000000Z ##[error]The operation was canceled."
+        began = "2026-12-27T23:33:04.1279589Z"
+        self.assertIn(began, SERVER_LOG)
+        self.judged(True, "set-up took 202 s, and it ran out of time", SERVER_LOG.replace(began, f"{first}\n{began}", 1))
+
     def test_a_log_cut_short_or_without_the_cancellation_is_red(self):
         self.judged(False, "cut short", without("Cleaning up orphan"))
         self.judged(False, "did not run out of time", without("The operation was canceled"))
@@ -225,10 +260,10 @@ class JudgeCiJobTest(unittest.TestCase):
         for key, block in covered.items():
             with self.subTest(key):
                 # Everything up to setup-gradle is set-up; the next step is the work, and its log group starts with its script's first line.
-                step = re.split(r"^      - ", block.split("uses: gradle/actions/setup-gradle@", 1)[1], flags=re.M)[1]
+                step = re.split(r"^      - ", block.split("uses: ./.ci-actions/gradle/setup-gradle\n", 1)[1], flags=re.M)[1]
                 script = re.search(r"^(?: {8})?run: (?:\|\n\s+)?(.*)$", step, re.M)[1]
                 self.assertRegex(f"2026-12-27T23:33:27.5Z ##[group]Run {script}", ci_stalled.GRADLE.began)
-                before = block.split("uses: gradle/actions/setup-gradle@", 1)[0]
+                before = block.split("uses: ./.ci-actions/gradle/setup-gradle\n", 1)[0]
                 self.assertNotRegex(before, r"run: tools/ci-gradle-resolve")
         parts = re.search(r"^        part: \[([\d, ]+)\]$", blocks["tool-gates"], re.M)[1].split(", ")
         self.assertEqual({"build-checks", "compile-checks-gametest", "build-style", "build-health", *(f"tool-tests-gates {part}" for part in parts)}, set(suite.single))
@@ -264,14 +299,14 @@ class JudgeCiJobTest(unittest.TestCase):
         self.assertIn("a hang", reason)
 
     def test_the_limit_is_the_jobs_own(self):
-        self.assertEqual({str(int(ci_stalled.JOB_LIMIT_SECONDS / 60))}, set(re.findall(r"timeout-minutes: (\d+)", CI)))
+        self.assertEqual({str(int(ci_stalled.JOB_LIMIT_SECONDS / 60))}, set(re.findall(r"(?m)^    timeout-minutes: (\d+)", CI)))
 
 
 NOTHING = {"build-shard": "", "build-checks": "", "compile-checks-gametest": "", "build-style": "", "build-health": "", "tool-tests-gates": "", "stalled": ""}
 
 
 class SecondTryTest(unittest.TestCase):
-    def run_tool(self, jobs, logs, count=None, listings=(), suite="client"):
+    def run_tool(self, jobs, logs, count=None, listings=(), suite="client", second=()):
         """The tool over a fake run: its exit status, what it printed and its two outputs. `listings` come before `jobs`."""
         pages = [*listings, jobs]
 
@@ -283,7 +318,7 @@ class SecondTryTest(unittest.TestCase):
             return {"jobs": page, "total_count": len(page)}
 
         def log_of(job_id):
-            found = logs[job_id - 1000]
+            found = logs[job_id - 1000]  # a second try's id is 1000 above its first's
             if isinstance(found, Exception):
                 raise found
             return found
@@ -293,7 +328,7 @@ class SecondTryTest(unittest.TestCase):
             output.touch()
             printed = io.StringIO()
             with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}), contextlib.redirect_stdout(printed):
-                status = ci_stalled.main([suite, str(count or len(jobs))], fetch, log_of, lambda _: None)
+                status = ci_stalled.main([suite, str(count or len(jobs)), *second], fetch, log_of, lambda _: None)
             written = dict(line.split("=", 1) for line in output.read_text().splitlines())
         return status, printed.getvalue(), written
 
@@ -363,6 +398,60 @@ class SecondTryTest(unittest.TestCase):
         for count, want in ((most, True), (most + 1, False)):
             _, _, outputs = self.run_ci(every[:count], dict.fromkeys(every[:count], SERVER_LOG))
             self.assertEqual(want, outputs["stalled"] != "")
+
+    def second_tries(self, again_logs, extra=()):
+        """A client run whose shards 2 and 4 of four stalled once and ran again, with `again_logs` for the second tries that failed.
+        The listing holds both tries under one name, the first ones first and last, and every first log says stalled."""
+        jobs = [job(1, "success"), job(2), job(3, "success")]
+        later = [{**job(number, "failure" if number in again_logs else "success"), "id": 2000 + number} for number in (2, 4)]
+        logs = {2: log(), 4: log(), **{1000 + number: text for number, text in again_logs.items()}, **dict(extra)}
+        named = "client-gametest-shard 2, client-gametest-shard 4"
+        return self.run_tool([*jobs, *later, job(4)], logs, count=4, second=(named,))
+
+    def test_a_shard_stalled_twice_runs_a_third_time(self):
+        status, printed, outputs = self.second_tries({4: log(103)})
+        self.assertEqual((0, {"client-gametest-shard": "[4]", "stalled": "client-gametest-shard 4"}), (status, outputs), printed)
+        self.assertIn("get one more try", printed)
+
+    def test_a_second_try_that_fails_a_test_hangs_or_is_too_heavy_is_red_at_once(self):
+        for text, why in ((log(143, [TEST_FAILED]), "a test failed"), (log(233, last="12:38:55"), "a hang"), (log(49), "after a usual set-up")):
+            with self.subTest(why):
+                status, printed, outputs = self.second_tries({4: text})
+                self.assertEqual((0, {"client-gametest-shard": "", "stalled": ""}), (status, outputs))
+                self.assertIn("client-gametest-shard 4: RED, ", printed)
+                self.assertIn(why, printed)
+                self.assertIn("No third try", printed)
+        _, _, outputs = self.second_tries({2: log(143, [CRASH]), 4: log()})
+        self.assertEqual("", outputs["client-gametest-shard"], "one real failure beside a second stall")
+
+    def test_a_listing_without_the_second_try_yet_is_asked_again(self):
+        first = [job(1), job(2, "success")]
+        both = [job(1), job(2, "success"), {**job(1), "id": 2001}]
+        skipped = [job(1), job(2, "success"), {**job(1, "skipped"), "id": 2001}]
+        for early in (first, skipped):
+            status, printed, outputs = self.run_tool(both, {1001: log(143, [CRASH]), 1: log()}, count=2, listings=(early,),
+                                                     second=("client-gametest-shard 1",))
+            self.assertEqual((0, ""), (status, outputs["client-gametest-shard"]), printed)
+            self.assertIn("a test failed", printed, "judged by the second try's log, not the first one's")
+        status, printed, _ = self.run_tool(first, {}, second=("client-gametest-shard 1",))
+        self.assertEqual(1, status)
+        self.assertIn("::error::Could not read the jobs", printed)
+
+    def test_the_second_tries_of_ci_are_told_from_the_first_ones_and_the_skipped_ones(self):
+        first = [server_job(name, "success", number=n) for n, name in enumerate(["build-shard 1", "build-shard 2", *ci_stalled.SUITES["ci"].single])]
+        first[1] = server_job("build-shard 2", number=1)
+        style = next(n for n, each in enumerate(first) if each["name"] == "build-style")
+        first[style] = server_job("build-style", number=style)
+        skipped = {**server_job("build-checks", "skipped"), "id": 2100}
+        later = [{**server_job("build-shard 2", "success"), "id": 2001}, {**server_job("build-style"), "id": 2002}, skipped]
+        logs = {1002: SERVER_LOG, 1: SERVER_LOG, style: SERVER_LOG}
+        status, printed, outputs = self.run_tool([*first, *later], logs, count=2, suite="ci", second=("build-shard 2, build-style",))
+        self.assertEqual((0, {**NOTHING, "build-style": "true", "stalled": "build-style"}), (status, outputs), printed)
+
+    def test_a_name_that_is_no_job_of_the_run_is_refused(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            status, _, _ = self.run_tool([job(1)], {}, second=("client-gametest-shard 9",))
+        self.assertEqual(2, status)
 
     def test_the_log_request_keeps_the_token_from_the_storage_host(self):
         seen = []
