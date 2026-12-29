@@ -8,12 +8,12 @@ import io.github.pkeppeler.deepcharter.client.layer.BreachEffects;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeldMoleTransmission;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -50,7 +50,8 @@ public class TransmissionCrossingClientTest extends TransmissionCases implements
     /** The overlay fills {@code [DIRECTOR]} with the name the server sent and leaves no literal field behind. */
     private static void theDirectorFieldIsFilledWithTheDirectorsName() {
         String filled = TransmissionOverlay.fill(
-                "[CHARTER] signs. [DIRECTOR] signs. [DIRECTOR] again.", CREW_NAME, "Test Director");
+                "[CHARTER] signs. [DIRECTOR] signs. [DIRECTOR] again.",
+                Payloads.transmission(id("t01"), CREW_NAME, "Test Director"));
         require(
                 filled.equals(CREW_NAME + " signs. Test Director signs. Test Director again."),
                 "The charter and Director fields should be filled, the text is: " + filled);
@@ -133,7 +134,7 @@ public class TransmissionCrossingClientTest extends TransmissionCases implements
             context.runOnClient(client -> {
                 TransmissionOverlay.reset();
                 BreachEffects.begin(true);
-                TransmissionOverlay.enqueue(new TransmissionPayload(id("t01"), CREW_NAME, player));
+                TransmissionOverlay.enqueue(Payloads.transmission(id("t01"), CREW_NAME, player));
             });
             // A screen covers the HUD and stops the overlay typing while the fade runs on to black under it (#1245).
             ClientWait.until(
@@ -161,7 +162,7 @@ public class TransmissionCrossingClientTest extends TransmissionCases implements
             // A transmission the data file does not list must be dropped, not thrown from the packet handler, which
             // would disconnect the player.
             context.runOnClient(
-                    client -> TransmissionOverlay.enqueue(new TransmissionPayload(id("t99"), CREW_NAME, player)));
+                    client -> TransmissionOverlay.enqueue(Payloads.transmission(id("t99"), CREW_NAME, player)));
             require(
                     context.computeOnClient(client -> client.gui.screen() == null),
                     "no screen is open, so the overlay ticks and would start a queued transmission");

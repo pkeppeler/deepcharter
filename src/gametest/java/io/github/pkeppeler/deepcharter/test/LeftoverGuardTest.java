@@ -199,6 +199,47 @@ public class LeftoverGuardTest {
         helper.succeed();
     }
 
+    /** The guard's own look before a test ticks, with a distance changed since the last one. */
+    @GameTest(environment = ENVIRONMENT)
+    public void aDistanceChangedBeforeATestTicksStopsIt(GameTestHelper helper) {
+        PlayerList players = players(helper);
+        GameTestInfo test = MockPlayers.testInfo(helper);
+        int before = players.getViewDistance();
+        players.setViewDistance(before + 1);
+        String refused = "";
+        try {
+            LeftoverGuard.enter(test);
+        } catch (IllegalStateException e) {
+            refused = String.valueOf(e.getMessage());
+        } finally {
+            players.setViewDistance(before);
+        }
+        expect(
+                helper,
+                refused.contains("view distance was changed from " + before + " to " + (before + 1)),
+                "the look before a tick should refuse the change: %s",
+                refused);
+        helper.succeed();
+    }
+
+    /** Without the look at the end of each tick, what no test can be named for stays for the rest of the run. */
+    @GameTest(environment = ENVIRONMENT)
+    public void theEndOfATickIsChecked(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    int checked = LeftoverGuard.checkedAtEndOfTick();
+                    expect(
+                            helper,
+                            checked == server.getTickCount() - 1,
+                            "the end of tick %s should be checked, the last one that was is %s",
+                            server.getTickCount() - 1,
+                            checked);
+                })
+                .thenSucceed();
+    }
+
     /** Takes the distance first and lets it go first: each test restoring what it had seen left it changed then. */
     @GameTest(environment = ENVIRONMENT, maxTicks = Subjects.MAX_TICKS)
     public void theFirstHolderOfADistanceEndsFirst(GameTestHelper helper) {
