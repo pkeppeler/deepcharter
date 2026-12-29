@@ -5,7 +5,6 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
@@ -291,21 +290,16 @@ public final class PodCoolant {
         return spent;
     }
 
-    /** Sets the fresh crust among {@code cells} cold (#931), a quench a cell, for as many as the rack pays for. */
-    static void quenchCrust(PodEntity pod, List<BlockPos> cells) {
-        if (tier(pod) == 0 || !isReadable(pod)) {
-            return;
+    /**
+     * Cools a row of fresh crust (#931) as the pod breaks through it, for {@code cost} quenches whatever its width.
+     * True when it did. Only while half the rack stays: the coolant is first of all what saves the pod from lava.
+     */
+    static boolean coolCrust(PodEntity pod, int cost) {
+        int left = quenches(pod) - cost;
+        if (tier(pod) == 0 || !isReadable(pod) || left < 0 || 2 * left < capacity(pod)) {
+            return false;
         }
-        List<BlockPos> fresh = cells.stream()
-                .filter(cell -> pod.level().getBlockState(cell).getValue(ScabCrustBlock.FRESH))
-                .limit(Math.min(quenches(pod), capacity(pod)))
-                .toList();
-        if (fresh.isEmpty()) {
-            return;
-        }
-        for (BlockPos cell : fresh) {
-            pod.level().setBlockAndUpdate(cell, pod.level().getBlockState(cell).setValue(ScabCrustBlock.FRESH, false));
-        }
+        spend(pod, cost);
         pod.level()
                 .playSound(
                         null,
@@ -314,7 +308,7 @@ public final class PodCoolant {
                         pod.getZ(),
                         DeepSound.POD_COOLANT_QUENCH.event(),
                         SoundSource.NEUTRAL);
-        spend(pod, fresh.size());
+        return true;
     }
 
     private static void spend(PodEntity pod, int spent) {

@@ -28,10 +28,17 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param ladenTimes   how many times as long a pod takes that can only just climb; one in between takes its share
      * @param restTicks    ticks a pod may leave off before it starts over
      * @param freshHull    share of a full hull that a fresh row costs before a radiator
+     * @param coolantQuenches what a coolant system spends to save the hull from one fresh row
      * @param leastHull    share of a full hull that crust never takes: it closes a way home, it never wrecks
      */
     public record Push(
-            int freshTicks, int cooledTicks, float ladenTimes, int restTicks, float freshHull, float leastHull) {}
+            int freshTicks,
+            int cooledTicks,
+            float ladenTimes,
+            int restTicks,
+            float freshHull,
+            int coolantQuenches,
+            float leastHull) {}
 
     /**
      * Where a row may close.
@@ -70,7 +77,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param most         the most in one level
      * @param minSteps     the fewest steps' worth of time from their showing to the mouth: a crew's warning
      * @param outFrom      blocks from a pod or a person on foot within which none comes out
-     * @param flareReach   blocks from the mouth within which a burning flare keeps them from their work
+     * @param flareReach   blocks from the pod or the mouth within which a burning flare turns them back
      * @param maxSteps     the longest way they come by
      * @param mostCells    cells that one search may look at
      * @param speed        blocks a tick they walk
@@ -115,7 +122,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      */
     public static final ScabTuning DEFAULT = new ScabTuning(
             new Crust(400, 3600, 1.5f, 7, 1f),
-            new Push(30, 40, 2f, 20, 0.03f, 0.05f),
+            new Push(30, 40, 2f, 20, 0.03f, 2, 0.05f),
             new Place(6000, 600, 4, 12, 64, 2, 5, 128),
             new Draw(240, 0.5f, 0.75f, 100, 100, 400, 2, 3, 2, 6, 22, 4, 8, 96, 3000, 0.1, 10, 900, 5, 8f, 1f));
 

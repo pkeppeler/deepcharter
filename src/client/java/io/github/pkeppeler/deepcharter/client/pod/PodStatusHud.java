@@ -724,6 +724,8 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lava_alarm",
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
+            "hud.deepcharter.pod.scab_shut",
+            "hud.deepcharter.pod.scab_aside",
             "hud.deepcharter.pod.scab_no_fuel",
             "hud.deepcharter.pod.scab_too_heavy",
             "hud.deepcharter.pod.scab_pushing",
@@ -731,8 +733,6 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.scab_push_back",
             "hud.deepcharter.pod.scab_drill",
             "hud.deepcharter.pod.scab_turn",
-            "hud.deepcharter.pod.scab_shut",
-            "hud.deepcharter.pod.scab_aside",
             "hud.deepcharter.pod.loose",
             "hud.deepcharter.pod.soot_limp",
             "hud.deepcharter.pod.brace_dry",
@@ -802,6 +802,16 @@ public final class PodStatusHud {
                         "The readout line " + contents.getKey() + " has no kind in PodStatusHud.KINDS");
             }
             return kind;
+        }
+
+        /** Whether {@code other} says more of the same thing, so that neither is shown without the other (#931). */
+        boolean belongsTo(Line other) {
+            return this == other || (isOfLid() && other.isOfLid());
+        }
+
+        private boolean isOfLid() {
+            return text.getContents() instanceof TranslatableContents contents
+                    && contents.getKey().startsWith("hud.deepcharter.pod.scab_");
         }
 
         boolean hasKey(String key) {

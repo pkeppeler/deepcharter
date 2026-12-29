@@ -2,13 +2,18 @@ package io.github.pkeppeler.deepcharter.creature.scab;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
+import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -59,6 +64,11 @@ public final class ScabWords {
         crew(pod, player -> player.sendOverlayMessage(line));
     }
 
+    /** A flare burns by the pod or the mouth, and they turn back. */
+    static void lured(PodEntity pod) {
+        crew(pod, player -> player.sendOverlayMessage(Component.translatable("creature.deepcharter.scabs_lured")));
+    }
+
     /** The drill has rested for long enough. */
     static void turnBack(PodEntity pod) {
         crew(pod, player -> player.sendOverlayMessage(Component.translatable("creature.deepcharter.scabs_go")));
@@ -83,6 +93,11 @@ public final class ScabWords {
                 box.inflate(along.x, along.y, along.z),
                 player -> !player.isPassenger() && !player.isSpectator()));
         under.forEach(ScabWords::teach);
+        // The gauges say it to who sees them, and the action bar would lie over them.
+        under.stream()
+                .filter(player -> !(player.getVehicle() instanceof PodEntity in) || !PodSeat.showsPodStatus(in, player))
+                .forEach(
+                        player -> player.sendOverlayMessage(Component.translatable("creature.deepcharter.scabs_shut")));
     }
 
     private static void teach(ServerPlayer player) {
@@ -98,10 +113,21 @@ public final class ScabWords {
             ScabTuning.Crust crust = ScabTuning.DEFAULT.crust();
             player.sendSystemMessage(Component.translatable(
                     "creature.deepcharter.scabs_first",
-                    Component.keybind("key.jump"),
                     Math.ceilDiv(crust.coolTicks() + crust.crumbleTicks(), MINUTE_TICKS),
-                    Component.keybind("key.deepcharter.line_slab")));
+                    Component.keybind("key.deepcharter.line_slab"),
+                    Direction.Plane.HORIZONTAL.stream().count()));
         }
+    }
+
+    /** Coolant has saved the hull from a row of hot crust. In canisters, as the gauges count it. */
+    public static void cooled(PodEntity pod, int quenches) {
+        int each = PodCoolantTuning.DEFAULT.quenchesPerCanister();
+        Component line = Component.translatable(
+                "creature.deepcharter.scab_cooled",
+                100 * quenches / each,
+                String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod)));
+        // action-bar: creature.deepcharter.scab_cooled
+        crew(pod, player -> player.sendOverlayMessage(line));
     }
 
     /** A row of hot crust has taken {@code lost} points of the hull. It is told with what is left, so once will do. */

@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Overgrowth;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.pad.PadBlock;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -100,6 +101,9 @@ public final class ScabCrust {
 
     /** The rows that hold crust the Scabs laid, by their cells. Held in memory: see {@link #wayHome}. */
     private static final Map<ResourceKey<Level>, Map<List<BlockPos>, FreshBores.Row>> CLOSED = new HashMap<>();
+
+    /** Blocks from a pod within which somebody of its charter on foot counts as its crew. */
+    private static final int CREW_BESIDE = 16;
 
     private ScabCrust() {}
 
@@ -313,13 +317,23 @@ public final class ScabCrust {
     }
 
     /**
-     * Whether crust can do {@code pod} any harm: somebody is aboard, or it would get home without. A wreck and a parked
-     * pod that is stranded anyway lose nothing, and ward no shaft. Stranded is one that would not get home by the
-     * shortest drive there can be, since its real one is not known.
+     * Whether crust can do {@code pod} any harm: somebody is aboard or by it, or it would get home without. A wreck
+     * and a parked pod that is stranded anyway lose nothing, and ward no shaft. Stranded is one that would not get
+     * home by the shortest drive there can be, since its real one is not known.
      */
     private static boolean isOwedAWay(ServerLevel level, PodEntity pod, FreshBores.Row row) {
         return pod.getPassengers().stream().anyMatch(Player.class::isInstance)
-                || (!Wrecks.isWreck(pod) && lastsHome(level, pod, 0, aside(pod.getBoundingBox(), row)));
+                || (!Wrecks.isWreck(pod)
+                        && (hasCrewBeside(level, pod) || lastsHome(level, pod, 0, aside(pod.getBoundingBox(), row))));
+    }
+
+    /** Whether somebody of its charter stands by {@code pod}, to fill it from a can perhaps. */
+    private static boolean hasCrewBeside(ServerLevel level, PodEntity pod) {
+        double reach = CREW_BESIDE;
+        return level.players().stream()
+                .anyMatch(player -> !player.isSpectator()
+                        && player.distanceToSqr(pod) <= reach * reach
+                        && PodComponents.mayUse(player, pod));
     }
 
     /** The pods within {@code sameBore} to the side of {@code box}, over it and down to the floor of the layer. */

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
@@ -18,7 +19,6 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -277,6 +278,8 @@ public class ScabsTest {
                         "%s was told %s times",
                         other.player().getPlainTextName(),
                         told);
+                long shut = said(other.actionBarMessages(), "creature.deepcharter.scabs_shut");
+                expect(helper, shut == (other == onFoot ? 1 : 0), "told %s times that the bore is shut", shut);
                 other.leave();
             }
             mole.discard();
@@ -723,22 +726,62 @@ public class ScabsTest {
         });
     }
 
-    /** A liner lays the same four by itself as the drill starts. */
+    /** A liner lays no mouth: a brick never crumbles, and would shut the shaft of a pod that dives beside this one. */
     @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
-    public void aLinerLinesTheMouth(GameTestHelper helper) {
-        drill(helper, 26, true, (stage, ticks) -> {
+    public void aLinerLeavesTheNextShaftOpen(GameTestHelper helper) {
+        drill(helper, 26, false, (stage, ticks) -> {
             if (ticks == 0) {
-                ScannerPods.fit(
-                        stage.level().getServer(), stage.pilot().player(), stage.pod(), ComponentTrack.LINER, 1);
-                PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
+                fitLiner(stage);
+                RoomCarver.carve(
+                        stage.level(),
+                        stage.shaft().offset(4, -DEEP + 8, 0),
+                        stage.shaft().offset(7, -1, 3),
+                        Blocks.AIR.defaultBlockState());
             }
-            if (ticks == 30) {
-                expectMouthLined(
-                        helper, stage, 10 - 4 / PodLinerTuning.DEFAULT.tier(1).cellsPerBrick());
+            for (BlockPos cell : BlockPos.betweenClosed(
+                    stage.shaft().offset(4, -DEEP + 8, 0), stage.shaft().offset(7, 0, 3))) {
+                expect(
+                        helper,
+                        stage.level().getBlockState(cell).isAir(),
+                        "%s lies in the next shaft at %s",
+                        stage.level().getBlockState(cell),
+                        cell);
             }
-            expect(helper, stage.scabs().isEmpty(), "a pair came to a lined mouth");
-            return ticks > 900;
+            return stage.shaft().getY() - stage.pod().getY() > 12;
         });
+    }
+
+    /** A pod with a liner that drills down in a tunnel of its own height, and comes up again, drives on along it. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aLinerLeavesTheTunnelOpen(GameTestHelper helper) {
+        boolean[] back = {false};
+        drill(helper, 30, false, (stage, ticks) -> {
+            PodEntity pod = stage.pod();
+            if (ticks == 0) {
+                fitLiner(stage);
+                RoomCarver.carve(
+                        stage.level(),
+                        stage.shaft().offset(-1, 0, -2),
+                        stage.shaft().offset(23, 5, 5),
+                        LayerBlocks.SCORIA.defaultBlockState());
+                RoomCarver.carve(
+                        stage.level(), stage.shaft(), stage.shaft().offset(20, 3, 3), Blocks.AIR.defaultBlockState());
+                pod.setYRot(Direction.EAST.toYRot());
+            }
+            back[0] |= stage.shaft().getY() - pod.getY() >= 4;
+            if (!back[0]) {
+                return false;
+            }
+            boolean up = pod.getY() >= stage.shaft().getY() - 0.01;
+            stage.pilot().setInput(up ? Inputs.FORWARD_JUMP : Inputs.JUMP);
+            expect(helper, ticks < 1200, "it stopped at %s", pod.position());
+            return pod.getX() > stage.shaft().getX() + 9;
+        });
+    }
+
+    private static void fitLiner(Stage stage) {
+        ScannerPods.fit(stage.level().getServer(), stage.pilot().player(), stage.pod(), ComponentTrack.LINER, 1);
+        PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
     }
 
     private static void expectMouthLined(GameTestHelper helper, Stage stage, int left) {
@@ -771,9 +814,9 @@ public class ScabsTest {
         });
     }
 
-    /** While a flare burns by the mouth they lay nothing, and once it is out they do. */
+    /** A flare by the mouth turns them back on their way, and none sets out while it burns; then they come again. */
     @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
-    public void aFlareKeepsThemFromTheirWork(GameTestHelper helper) {
+    public void aFlareTurnsThemBack(GameTestHelper helper) {
         int[] came = {0};
         drill(helper, 28, true, (stage, ticks) -> {
             BlockPos flare = stage.shaft().offset(-1, 1, 6);
@@ -781,19 +824,60 @@ public class ScabsTest {
                 expect(helper, ticks < 1000, "none came: %s", stage.state());
                 if (!stage.scabs().isEmpty()) {
                     came[0] = ticks;
-                    stage.level().setBlockAndUpdate(flare, RepairRegistry.FLARE_LIGHT.defaultBlockState());
+                    burn(stage, flare);
                 }
                 return false;
             }
             int since = ticks - came[0];
-            if (since < 500) {
+            // As long as it takes the next pair to be drawn, and some.
+            int burns = 2 * (DRAW.restTicks() + DRAW.warmTicks());
+            if (since < burns) {
+                expect(
+                        helper,
+                        since < 2 || !Scabs.outFor(stage.pod()),
+                        "a pair is out by a flare after %s ticks",
+                        since);
                 expect(helper, stage.crust() == 0, "%s cells were laid by a flare", stage.crust());
-            } else if (since == 500) {
+            } else if (since == burns) {
+                expectTold(helper, stage, "creature.deepcharter.scabs_lured");
+                long lines = said(stage.pilot().actionBarMessages(), "creature.deepcharter.scabs_come");
+                expect(helper, lines == 1, "they were announced %s times by a flare", lines);
                 stage.level().removeBlock(flare, false);
             }
-            expect(helper, since < 700, "no crust once the flare was out: %s", stage.state());
-            return stage.crust() > 0;
+            expect(helper, since < burns + 300, "none came once the flare was out: %s", stage.state());
+            return since > burns && Scabs.outFor(stage.pod());
         });
+    }
+
+    /** One by the pod does too, however far the mouth is. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aFlareByThePodTurnsThemBack(GameTestHelper helper) {
+        int[] came = {0};
+        drill(helper, 31, true, (stage, ticks) -> {
+            if (came[0] == 0) {
+                expect(helper, ticks < 1000, "none came: %s", stage.state());
+                // Far enough down that the mouth is not near the flare as well.
+                double down = stage.shaft().getY() - stage.pod().getY();
+                if (!stage.scabs().isEmpty() && down > DRAW.flareReach() + 4) {
+                    expect(helper, Scabs.outFor(stage.pod()), "the pair left by itself");
+                    came[0] = ticks;
+                    BlockPos flare = BlockPos.containing(
+                            stage.shaft().getX() - 1,
+                            stage.pod().getY(),
+                            stage.shaft().getZ() + 1);
+                    burn(stage, flare);
+                }
+                return false;
+            }
+            expect(helper, ticks - came[0] < 2 || !Scabs.outFor(stage.pod()), "a pair is out by a flare");
+            return ticks - came[0] > 5;
+        });
+    }
+
+    private static void burn(Stage stage, BlockPos at) {
+        stage.level().setBlockAndUpdate(at, RepairRegistry.FLARE_LIGHT.defaultBlockState());
+        DrawSources.addFlare(
+                stage.level(), at, RepairRegistry.FLARE_LIGHT, 1, stage.level().getGameTime() + MAX_TICKS);
     }
 
     /**

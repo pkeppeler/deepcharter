@@ -3,7 +3,9 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabLid;
@@ -102,6 +104,7 @@ public class ScabLidClientTest implements FabricClientGameTest {
                             == 0);
             everyWayIsNamed(context);
             theTankAndTheLoadComeFirst();
+            aLidAndItsFixGoTogether(context);
             everyFormFits(context);
         }
     }
@@ -161,6 +164,35 @@ public class ScabLidClientTest implements FabricClientGameTest {
         Stream.of("stranded", "low_fuel_can", "low_fuel_carried", "no_fuel_can", "overloaded")
                 .forEach(line -> require(
                         PodStatusHud.URGENCY.indexOf("hud.deepcharter.pod." + line) < first, line + " is over a lid"));
+    }
+
+    /** With less and less room a lid and what to do about it leave the plate in one go. */
+    private static void aLidAndItsFixGoTogether(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
+            ScabLid lid = new ScabLid(Direction.fromYRot(pod.getYRot()).getClockWise(), 2, 1, 1);
+            List<CockpitHud.Row> rows = Stream.of(
+                            Component.translatable("hud.deepcharter.pod.burning"),
+                            Component.translatable("hud.deepcharter.pod.stranded"),
+                            PodStatusHud.lidLine(pod, lid),
+                            PodStatusHud.lidFix(pod, lid, true).orElseThrow(),
+                            Component.translatable("hud.deepcharter.pod.overloaded"))
+                    .map(line -> new CockpitHud.Row(List.of(new CockpitHud.Cell(new PodStatusHud.Line(line, 0), null))))
+                    .toList();
+            boolean shown = false;
+            boolean gone = false;
+            for (int room = 1; room <= rows.size(); room++) {
+                long left = CockpitHud.fitting(rows, room, client.font, CockpitLook.current()).stream()
+                        .flatMap(row -> row.cells().stream())
+                        .filter(cell -> cell.line().text().getContents() instanceof TranslatableContents line
+                                && line.getKey().startsWith(KEY))
+                        .count();
+                require(left != 1, "in " + room + " rows a lid and its fix are both there or both gone");
+                shown |= left == 2;
+                gone |= left == 0;
+            }
+            require(shown && gone, "a lid is seen with room, and gives way without");
+        });
     }
 
     private static void everyFormFits(ClientGameTestContext context) {

@@ -40,6 +40,9 @@ creature.deepcharter.spores
 creature.deepcharter.limpet_comes  10
 creature.deepcharter.scabs_come  5
 creature.deepcharter.scabs_go
+creature.deepcharter.scabs_lured
+creature.deepcharter.scabs_shut
+creature.deepcharter.scab_cooled  25 | 6.0
 creature.deepcharter.scab_burns  102 | 3410 | 20
 creature.deepcharter.limpet_settles
 creature.deepcharter.limpet_cracks

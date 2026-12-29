@@ -1,12 +1,12 @@
 package io.github.pkeppeler.deepcharter.creature.scab;
 
 import com.google.common.collect.MapMaker;
+import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
-import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
@@ -131,11 +131,15 @@ public final class Scabs {
                 // Another line may have covered the first.
                 ScabWords.stop(pod);
             }
-            Optional<Pair> stays = !draws || quiet || pair.level() != level ? Optional.empty() : work(pair, pod, now);
+            boolean lured = pair.level() == level && isLured(level, pod, pair.mouth());
+            Optional<Pair> stays =
+                    !draws || quiet || lured || pair.level() != level ? Optional.empty() : work(pair, pod, now);
             stays.ifPresent(still -> PAIRS.put(pod, still));
             if (stays.isEmpty()) {
                 if (quiet) {
                     ScabWords.turnBack(pod);
+                } else if (lured) {
+                    ScabWords.lured(pod);
                 }
                 pair.scabs().forEach(Scab::goHome);
                 PAIRS.remove(pod);
@@ -198,6 +202,9 @@ public final class Scabs {
             return;
         }
         FreshBores.Row mouth = open.get();
+        if (isLured(level, pod, mouth)) {
+            return;
+        }
         // They come for a row that they can close or a leak, so not yet while the pod is still under the mouth. Asked
         // before the search for a way, which costs far more.
         if (inward(bored, mouth, pod).stream().noneMatch(row -> isWork(level, pod, row))) {
@@ -278,18 +285,12 @@ public final class Scabs {
                 .toList();
     }
 
-    /** Whether a flare burns by {@code mouth}: hotter than any drill, so while it does they tend it and lay nothing. */
-    private static boolean isLuredAt(ServerLevel level, FreshBores.Row mouth) {
-        LoadedBlocks blocks = new LoadedBlocks(level);
+    /** Whether a flare burns by {@code pod} or by {@code mouth}: hotter than any drill, so they go to no bore there. */
+    private static boolean isLured(ServerLevel level, PodEntity pod, FreshBores.Row mouth) {
         int reach = ScabTuning.DEFAULT.draw().flareReach();
-        BlockPos middle = mouth.cells().get(mouth.cells().size() / 2);
-        for (BlockPos near :
-                BlockPos.betweenClosed(middle.offset(-reach, -reach, -reach), middle.offset(reach, reach, reach))) {
-            if (blocks.getBlockState(near).is(RepairRegistry.FLARE_LIGHT)) {
-                return true;
-            }
-        }
-        return false;
+        Vec3 middle = Vec3.atCenterOf(mouth.cells().get(mouth.cells().size() / 2));
+        return DrawSources.flareBurns(level, pod.getBoundingBox().getCenter(), reach)
+                || DrawSources.flareBurns(level, middle, reach);
     }
 
     /**
@@ -305,9 +306,6 @@ public final class Scabs {
         }
         long working = alive.stream().filter(Scab::arrived).count();
         if (working == 0 || now % Math.max(1, tuning.layTicks() / working) != 0) {
-            return Optional.of(pair);
-        }
-        if (isLuredAt(level, pair.mouth())) {
             return Optional.of(pair);
         }
         List<FreshBores.Row> rows = inward(FreshBores.of(level, pod.getUUID()), pair.mouth(), pod);

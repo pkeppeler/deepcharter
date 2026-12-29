@@ -93,7 +93,6 @@ public final class PodCrustPush {
                                 <= ScabTuning.DEFAULT.push().restTicks()
                 ? lean.done()
                 : 0f;
-        PodCoolant.quenchCrust(pod, crust);
         boolean fresh =
                 crust.stream().anyMatch(cell -> level.getBlockState(cell).getValue(ScabCrustBlock.FRESH));
         float done = before + 1f / ticksPerRow(pod, fresh);
@@ -134,11 +133,26 @@ public final class PodCrustPush {
         return tug && pod.onGround() && !input.jump() ? Direction.DOWN : null;
     }
 
-    /** The crust right before the pod's hull that way, in one order each time. */
+    /**
+     * The crust right before the pod's hull that way, in one order each time. With a wider pod on its cable it is that
+     * of a bore the wider one fits, wherever in it the puller is, or the tow would stay behind under what is left.
+     */
     private static List<BlockPos> against(ServerLevel level, PodEntity pod, Direction way) {
         // In from the edges, so that a hull flush with a wall does not count the cells behind it.
         AABB hull = pod.getBoundingBox().deflate(PodFootprint.EPSILON);
-        AABB next = face(hull, way);
+        Chassis own = pod.chassis();
+        int wider = 0;
+        int taller = 0;
+        for (PodEntity towed : PodTowing.towed(pod)) {
+            wider = Math.max(wider, towed.chassis().boreWidth() - own.boreWidth());
+            taller = Math.max(taller, towed.chassis().boreHeight() - own.boreHeight());
+        }
+        Direction.Axis axis = way.getAxis();
+        AABB next = face(hull, way)
+                .inflate(
+                        axis == Direction.Axis.X ? 0 : wider,
+                        axis == Direction.Axis.Y ? 0 : taller,
+                        axis == Direction.Axis.Z ? 0 : wider);
         LoadedBlocks blocks = new LoadedBlocks(level);
         List<BlockPos> crust = new ArrayList<>();
         for (BlockPos cell : BlockPos.betweenClosed(
@@ -176,8 +190,16 @@ public final class PodCrustPush {
         ScabTuning.Push tuning = ScabTuning.DEFAULT.push();
         float spare = pod.hull() - tuning.leastHull() * pod.maxHull();
         float due = Math.min(spare, tuning.freshHull() * pod.maxHull() * PodComponents.radiatorRatio(pod));
+        if (!(due > 0f)) {
+            return;
+        }
+        float times = LavaHazard.times(pod);
+        if (!PodHeatShield.soaksAll(pod, due, times) && PodCoolant.coolCrust(pod, tuning.coolantQuenches())) {
+            ScabWords.cooled(pod, tuning.coolantQuenches());
+            return;
+        }
         // Asked last: a shield burns its bricks for what it is shown.
-        float past = due > 0f ? PodHeatShield.absorb(pod, due, LavaHazard.times(pod)) : 0f;
+        float past = PodHeatShield.absorb(pod, due, times);
         if (past > 0f) {
             HullLosses.take(pod, HullCause.SCAB_CRUST, past);
             ScabWords.burned(pod, past);

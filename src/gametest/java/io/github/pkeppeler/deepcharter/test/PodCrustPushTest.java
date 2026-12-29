@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
@@ -16,13 +17,17 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
+import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -309,30 +314,159 @@ public class PodCrustPushTest {
         oneFreshRow(helper, ComponentTrack.HEAT_SHIELD, 1, 10, 0.05f, 0f, 0);
     }
 
-    /** A coolant system sets the row cold first, a quench a cell, so it takes no hull. */
+    /** Coolant saves the hull from a fresh row, for 2 quenches whatever its width. */
     @GameTest(structure = BORE, maxTicks = 200)
-    public void coolantSetsAFreshRowCold(GameTestHelper helper) {
-        PodEntity pod = oneFreshRow(helper, ComponentTrack.COOLANT, 1, 0, 1f, 0f, 0);
-        int full = PodCoolant.capacity(pod);
-        int cells = pod.chassis().boreWidth() * pod.chassis().boreWidth();
-        PodCoolant.setQuenches(pod, full);
-        helper.runAfterDelay(
-                20,
-                () -> expect(
-                        helper,
-                        PodCoolant.quenches(pod) == full - cells,
-                        "a row of %s cells left %s of %s quenches",
-                        cells,
-                        PodCoolant.quenches(pod),
-                        full));
+    public void coolantSavesTheHull(GameTestHelper helper) {
+        cooled(helper, PodRegistry.POD, 1f, 0, true);
     }
 
-    private static PodEntity oneFreshRow(
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void aWiderRowCostsNoMoreCoolant(GameTestHelper helper) {
+        cooled(helper, PodRegistry.HAULER, 1f, 0, true);
+    }
+
+    /** Half the rack is kept for lava: with one quench too few over that the crust burns. */
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void halfTheRackIsKeptForLava(GameTestHelper helper) {
+        cooled(helper, PodRegistry.POD, 1f, 1, false);
+    }
+
+    /** On its last twentieth of hull a pod pays nothing for a row, in coolant neither. */
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void atTheFloorTheRackKeepsItsCoolant(GameTestHelper helper) {
+        cooled(helper, PodRegistry.POD, 0.05f, 0, false);
+    }
+
+    /**
+     * One fresh row with a tier 1 rack that holds {@code few} quenches less than what lets it cool one, after which
+     * half the rack is left.
+     */
+    private static void cooled(GameTestHelper helper, EntityType<PodEntity> type, float hull, int few, boolean cools) {
+        Rig rig = Rig.build(helper, type, Direction.UP);
+        PodEntity pod = rig.pod;
+        ScannerPods.fit(helper.getLevel().getServer(), rig.pilot.player(), pod, ComponentTrack.COOLANT, 1);
+        int cost = ScabTuning.DEFAULT.push().coolantQuenches();
+        int rack = PodCoolant.capacity(pod) / 2 + cost - few;
+        PodCoolant.setQuenches(pod, rack);
+        pod.setHull(hull * pod.maxHull());
+        float before = pod.hull();
+        rig.crust(LOW + pod.chassis().boreHeight(), true);
+        rig.pilot.setInput(Inputs.JUMP);
+        TestTicks.each(helper, () -> {
+            if (rig.crustLeft() > 0) {
+                return;
+            }
+            boolean burns = !cools && hull > ScabTuning.DEFAULT.push().leastHull();
+            expect(helper, pod.hull() < before == burns, "the hull went from %s to %s", before, pod.hull());
+            int spent = rack - PodCoolant.quenches(pod);
+            expect(
+                    helper,
+                    spent == (cools ? cost : 0),
+                    "a row of %s cells took %s quenches",
+                    rig.width * rig.width,
+                    spent);
+            rig.pilot.readSent();
+            expect(
+                    helper,
+                    wasTold(rig, "creature.deepcharter.scab_cooled") == cools,
+                    "told of the coolant: %s",
+                    !cools);
+            expect(helper, wasTold(rig, "creature.deepcharter.scab_burns") == burns, "told of the hull: %s", !burns);
+            rig.finish();
+            helper.succeed();
+        });
+    }
+
+    private static boolean wasTold(Rig rig, String key) {
+        return rig.pilot.actionBarMessages().stream()
+                .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals(key));
+    }
+
+    /** A tug opens a shaft for the wider wreck on its cable, */
+    @GameTest(structure = BORE, maxTicks = 600)
+    public void aTugBringsAHaulerUpThroughCrust(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, PodRegistry.TUG, Direction.UP, 4);
+        PodEntity wreck = wreckOf(helper, new Vec3(3, LOW, 3));
+        rig.pod.setPos(helper.absoluteVec(new Vec3(3, LOW + 4, 3)));
+        rig.crust(LOW + 9, true);
+        rig.crust(LOW + 10, false);
+        PodTowing.attach(rig.pod, wreck);
+        rig.pilot.setInput(Inputs.JUMP);
+        double over = helper.absolutePos(new BlockPos(0, LOW + 11, 0)).getY();
+        TestTicks.each(helper, () -> {
+            if (wreck.getY() > over) {
+                expect(helper, rig.crustLeft() == 0, "%s cells are left", rig.crustLeft());
+                wreck.discard();
+                rig.finish();
+                helper.succeed();
+            }
+        });
+    }
+
+    /** and a tunnel. */
+    @GameTest(structure = BORE, maxTicks = 600)
+    public void aTugBringsAHaulerOutOfATunnel(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, PodRegistry.TUG, Direction.NORTH, 4);
+        PodEntity wreck = wreckOf(helper, new Vec3(3, LOW, LENGTH - 2));
+        rig.pod.setPos(helper.absoluteVec(new Vec3(3, LOW, LENGTH - 5.5)));
+        rig.pod.setYRot(180f);
+        int z = LENGTH - 8;
+        for (BlockPos cell : BlockPos.betweenClosed(1, LOW, z, 4, LOW + 3, z)) {
+            helper.setBlock(cell, ScabCrust.BLOCK.defaultBlockState());
+        }
+        PodTowing.attach(rig.pod, wreck);
+        rig.pilot.setInput(Inputs.FORWARD);
+        double wall = helper.absolutePos(new BlockPos(0, 0, z)).getZ() + 1;
+        TestTicks.each(helper, () -> {
+            if (wreck.getBoundingBox().minZ < wall - 0.5) {
+                expect(helper, rig.crustLeft() == 0, "%s cells are left", rig.crustLeft());
+                wreck.discard();
+                rig.finish();
+                helper.succeed();
+            }
+        });
+    }
+
+    /** Wherever in the shaft the tug is, the whole of a row goes at once. */
+    @GameTest(structure = BORE, maxTicks = 300)
+    public void aTugByTheWallOpensTheWholeRow(GameTestHelper helper) {
+        Rig rig = Rig.build(helper, PodRegistry.TUG, Direction.UP, 4);
+        PodEntity wreck = wreckOf(helper, new Vec3(3, LOW, 3));
+        rig.pod.setPos(helper.absoluteVec(new Vec3(1.6, LOW + 4, 1.6)));
+        rig.crust(LOW + 9, true);
+        PodTowing.attach(rig.pod, wreck);
+        rig.pilot.setInput(Inputs.JUMP);
+        TestTicks.each(helper, () -> {
+            int left = rig.crustLeft();
+            if (left < 16) {
+                expect(helper, left == 0, "%s cells of the row are left", left);
+                wreck.discard();
+                rig.finish();
+                helper.succeed();
+            }
+        });
+    }
+
+    private static PodEntity wreckOf(GameTestHelper helper, Vec3 at) {
+        PodEntity wreck = TestEntities.create(PodRegistry.HAULER, helper.getLevel());
+        wreck.setPos(helper.absoluteVec(at));
+        wreck.setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED));
+        helper.getLevel().addFreshEntity(wreck);
+        return wreck;
+    }
+
+    private static void oneFreshRow(
             GameTestHelper helper, ComponentTrack part, int tier, int rack, float hull, float share, int bricks) {
         Rig rig = Rig.build(helper, PodRegistry.POD, Direction.UP);
         PodEntity pod = rig.pod;
         ScannerPods.fit(helper.getLevel().getServer(), rig.pilot.player(), pod, part, tier);
         PodLining.modify(pod, state -> LiningStocks.state(0, rack, 0, false, false));
+        // Coolant is spent only on what the shield would let past, and a full rack is there for it.
+        if (part == ComponentTrack.HEAT_SHIELD) {
+            ScannerPods.fit(helper.getLevel().getServer(), rig.pilot.player(), pod, ComponentTrack.COOLANT, 1);
+        }
+        PodCoolant.setQuenches(pod, PodCoolant.capacity(pod));
         pod.setHull(hull * pod.maxHull());
         float before = pod.hull();
         rig.crust(LOW + pod.chassis().boreHeight(), true);
@@ -348,12 +482,17 @@ public class PodCrustPushTest {
                     .anyMatch(line -> line.getContents() instanceof TranslatableContents contents
                             && contents.getKey().equals("creature.deepcharter.scab_burns"));
             expect(helper, told == (share > 0), "told of hull lost: %s, for a share of %s", told, share);
+            expect(
+                    helper,
+                    PodCoolant.quenches(pod) == PodCoolant.capacity(pod),
+                    "%s of %s quenches are left",
+                    PodCoolant.quenches(pod),
+                    PodCoolant.capacity(pod));
             int burned = rack - PodLining.of(pod).bricks();
             expect(helper, burned == bricks, "a fresh row burned %s bricks, not %s", burned, bricks);
             rig.finish();
             helper.succeed();
         });
-        return pod;
     }
 
     /** A pod with nobody at its controls breaks nothing. */
@@ -375,15 +514,21 @@ public class PodCrustPushTest {
         private static final int SIDE = 6;
 
         static Rig build(GameTestHelper helper, EntityType<PodEntity> type, Direction way) {
+            return build(helper, type, way, 0);
+        }
+
+        /** With a bore {@code least} wide at least, and as tall. */
+        static Rig build(GameTestHelper helper, EntityType<PodEntity> type, Direction way, int least) {
             PodEntity pod = type.create(helper.getLevel(), EntitySpawnReason.COMMAND);
             if (pod == null) {
                 throw failure(helper, "no pod of type %s", type);
             }
-            int width = pod.chassis().boreWidth();
+            int width = Math.max(least, pod.chassis().boreWidth());
+            int height = Math.max(least, pod.chassis().boreHeight());
             boolean up = way == Direction.UP;
             fill(helper, SIDE, up ? LENGTH : SIDE + 2, up ? SIDE : LENGTH, Blocks.STONE.defaultBlockState());
-            for (BlockPos cell : BlockPos.betweenClosed(
-                    1, LOW, 1, width, up ? LENGTH : LOW + pod.chassis().boreHeight() - 1, up ? width : LENGTH - 1)) {
+            for (BlockPos cell :
+                    BlockPos.betweenClosed(1, LOW, 1, width, up ? LENGTH : LOW + height - 1, up ? width : LENGTH - 1)) {
                 helper.setBlock(cell, Blocks.AIR);
             }
             Vec3 at = new Vec3(1 + width / 2.0, LOW, up ? 1 + width / 2.0 : LENGTH - width / 2.0);

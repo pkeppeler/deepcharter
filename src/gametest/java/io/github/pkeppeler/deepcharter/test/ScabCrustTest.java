@@ -613,6 +613,11 @@ public class ScabCrustTest {
             pilot.teleportTo(level, mole.position(), 0f, 0f);
             expect(helper, pilot.player().startRiding(mole), "the pilot could not board");
             expectRefused(helper, level, row, why, what + " on an empty tank, crewed");
+            pilot.player().stopRiding();
+            pilot.teleportTo(level, mole.position().add(15, 0, 0), 0f, 0f);
+            expectRefused(helper, level, row, why, what + " with its pilot 15 blocks off");
+            pilot.teleportTo(level, mole.position().add(17, 0, 0), 0f, 0f);
+            expectOpen(helper, level, row, what + " with its pilot 17 blocks off");
             pilot.leave();
         });
     }
