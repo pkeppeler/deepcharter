@@ -23,6 +23,8 @@ Crews that make no mistake (scripted, `GreatListenerCrewTest`), from the end of 
 | 4 on foot | 149 s | 7 | 6 |
 | 2 on foot, 2 in pods | 123 to 150 s | 7 | 5 or 6 |
 
+The crew with pods varies from run to run: which places ring, and so which leg goes where, depends on how the pods stand after a strike.
+
 The floor for one is 84 s by sums: a gap from blow to blow is four strikes and a fuse. People take longer.
 
 ## Considered options
