@@ -59,7 +59,7 @@ import net.minecraft.world.phys.Vec3;
  * Server GameTests for the Listeners (#928), in rooms cut in the Lattice's hornfels over a floor of crystal: one wakes
  * to a ring it has a way to, goes to the place that rang and not to who made it, cuts what it touches there, stands
  * still when nothing rings and goes back after ten seconds of that; it drops down a pod's own shaft and never blocks
- * it; and only a blast breaks one.
+ * it; and only a blast breaks one. More of how one moves and what stops it is in {@link ListenerMovesTest}.
  */
 public class ListenerTest {
     static final String SAMPLE = "deepcharter:campaign_sample";

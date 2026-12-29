@@ -68,7 +68,7 @@ import org.slf4j.LoggerFactory;
  * Server GameTests for limpets (#921), in flooded rooms cut in layer 4's siltstone: a working drill draws one, which
  * seals on and knocks before it costs anything; its crack leaks through the cab's own seals, and then the water takes
  * hull, more with each; and every way off works: the operator's arm, leaving the water, a hot hull, a hand on foot.
- * Then the same on a suit, and what a parked, wrecked, reloaded or unreadable pod does.
+ * The hand on foot, the suit, and what a parked, wrecked, reloaded or unreadable pod does are in {@link LimpetSuitTest}.
  */
 public class LimpetTest {
     static final Logger LOGGER = LoggerFactory.getLogger(LimpetTest.class);

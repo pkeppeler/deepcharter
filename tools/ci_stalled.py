@@ -108,7 +108,7 @@ SUITES = {
     "ci": Suite(
         {"build-shard": GRADLE, "build-checks": GRADLE, "compile-checks-gametest": CHECKED_GAMETEST, "build-style": GRADLE,
          "build-health": GRADLE, "tool-tests-gates": GATES},
-        ("build-checks", "compile-checks-gametest", "build-style", "build-health", "tool-tests-gates 16", "tool-tests-gates 17", "tool-tests-gates 18"),
+        ("build-checks", "compile-checks-gametest", "build-style", "build-health", "tool-tests-gates 19", "tool-tests-gates 20", "tool-tests-gates 21"),
         "ci-again-jobs",
     ),
 }

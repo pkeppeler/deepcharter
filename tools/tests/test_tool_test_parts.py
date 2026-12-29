@@ -82,7 +82,7 @@ class ToolTestPartsTest(unittest.TestCase):
     def test_the_aggregate_takes_a_stalled_gate_check_jobs_later_try_and_nothing_else(self):
         script = aggregate_script("tool-tests")
         results = ("success", "failure", "cancelled", "skipped")
-        stalls = ("", "tool-tests-gates 17")
+        stalls = ("", "tool-tests-gates 20")
         for tool_parts, gates, needed, stalled, again, twice, third in itertools.product(
                 results, results, ("true", "false"), stalls, results, stalls, results):
             env = {"PARTS": tool_parts, "GATES": gates, "NEEDED": needed, "STALLED": stalled, "GATES_AGAIN": again,
@@ -94,13 +94,13 @@ class ToolTestPartsTest(unittest.TestCase):
 
     def test_a_tool_tests_aggregate_that_passes_after_a_stall_names_what_stalled_how_often(self):
         script = aggregate_script("tool-tests")
-        env = {"PARTS": "success", "GATES": "failure", "NEEDED": "true", "STALLED": "tool-tests-gates 17", "GATES_AGAIN": "failure",
-               "STALLED_AGAIN": "tool-tests-gates 17", "GATES_THIRD": "success"}
+        env = {"PARTS": "success", "GATES": "failure", "NEEDED": "true", "STALLED": "tool-tests-gates 20", "GATES_AGAIN": "failure",
+               "STALLED_AGAIN": "tool-tests-gates 20", "GATES_THIRD": "success"}
         done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
-        self.assertEqual((0, "::notice title=stalled jobs::GitHub held up the set-up of tool-tests-gates 17; "
-                             "of those tool-tests-gates 17 twice\n"), (done.returncode, done.stdout), done.stderr)
+        self.assertEqual((0, "::notice title=stalled jobs::GitHub held up the set-up of tool-tests-gates 20; "
+                             "of those tool-tests-gates 20 twice\n"), (done.returncode, done.stdout), done.stderr)
         # A shard of the build stalled too and is still red: this aggregate does not judge it, so it says nothing passed.
-        other = {**env, "STALLED": "build-shard 3, tool-tests-gates 17"}
+        other = {**env, "STALLED": "build-shard 3, tool-tests-gates 20"}
         done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **other}, capture_output=True, text=True, check=False)
         self.assertEqual(0, done.returncode, done.stderr)
         self.assertNotIn("passed", done.stdout)

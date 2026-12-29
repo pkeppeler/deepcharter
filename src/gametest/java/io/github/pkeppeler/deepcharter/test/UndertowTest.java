@@ -81,7 +81,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for the Undertow (#922): what wakes it, how its water carries a pod and what keeps it off, what its
  * coils cost and what ends them, whose blow a charge is, and what is kept of it. Each runs in a flooded hall in the
- * Basin ({@link UndertowPool}).
+ * Basin ({@link UndertowPool}). Which pod it turns to as it hunts is in {@link UndertowHuntTest}.
  */
 public class UndertowTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(UndertowTest.class);
