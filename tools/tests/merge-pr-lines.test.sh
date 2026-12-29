@@ -172,7 +172,7 @@ for who in mark merge preflight; do
     if [[ $n == 299 ]]; then
       cp_allowed "$who: $n files after the measurement are all read"
     else
-      cp_refused "$who: a full compare list of $n files is refused" "too many files since it to verify"
+      cp_refused "$who: a full compare list of $n files is refused when git lists nothing" "git could not list them whole"
     fi
   done
 done

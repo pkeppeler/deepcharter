@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
+
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerBlockEntity;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerRegistry;
 import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
@@ -16,6 +19,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -35,19 +39,19 @@ import org.jspecify.annotations.Nullable;
  * own {@code x}.
  */
 public final class TowerRoom {
-    public static final int Z = 150064;
+    private static final int Z = 150064;
     public static final int FLOOR = TestLayers.worldY(1, 60);
     /** Half the room's width and length. */
     public static final int HALF = 41;
     /** Rows of air over the floor. */
-    public static final int HEIGHT = 12; // fixed-pos: a height in rows, not a Y
+    private static final int HEIGHT = 12; // fixed-pos: a height in rows, not a Y
     /**
      * How far block light reaches: the chunks this far round the room are held, so the light the blocks give can be
      * worked out.
      */
     private static final int LIGHT_REACH = 15;
     /** How far from a room's middle the chunks are held, in blocks. */
-    public static final int HELD = HALF + LIGHT_REACH;
+    private static final int HELD = HALF + LIGHT_REACH;
 
     private final ServerLevel level;
     private final int x;
@@ -197,5 +201,70 @@ public final class TowerRoom {
             }
         }
         return count;
+    }
+
+    /** How far east of tower A the overlapping tower B stands. */
+    public static final int SECOND_TOWER_DX = 16;
+
+    /** The chunk of the tower that sits by unloaded chunks: clear of the rooms, and of every other test's claim. */
+    public static final int EDGE_CHUNK_X = 9500;
+
+    public static final int EDGE_CHUNK_Z = 9375;
+
+    /** The rings of chunks that a forced ticket loads round its chunk. */
+    private static final int TICKET_RINGS = 2;
+
+    /** The first ring of chunks round a forced chunk that its ticket does not load. */
+    public static final int OUTER_RING = TICKET_RINGS + 1;
+
+    private static final int FIRST_X = 150064;
+
+    private static final int STEP_X = 160;
+
+    /**
+     * The middle of room {@code index}. Throws for a room whose held chunks' tickets would load the third ring of the
+     * tower by unloaded chunks: the site gate lets the tower's classes hold rooms, and their tests run at once.
+     */
+    public static int roomX(int index) {
+        int x = FIRST_X + index * STEP_X;
+        int near = OUTER_RING + TICKET_RINGS;
+        if (spans(x, HELD, EDGE_CHUNK_X, near) && spans(Z, HELD, EDGE_CHUNK_Z, near)) {
+            throw new IllegalStateException("room " + index + " at x " + x + " holds chunks too near chunk "
+                    + EDGE_CHUNK_X + ", " + EDGE_CHUNK_Z + ", which needs its third ring unloaded");
+        }
+        return x;
+    }
+
+    /** Whether the blocks {@code reach} round {@code middle} lie in a chunk within {@code near} of {@code chunk}. */
+    private static boolean spans(int middle, int reach, int chunk, int near) {
+        return (middle - reach) >> 4 <= chunk + near && (middle + reach) >> 4 >= chunk - near;
+    }
+
+    /** Places the tower and feeds it one coal by the person's hand; fails the test if either is refused. */
+    public static LightTowerBlockEntity placeAndLight(GameTestHelper helper, TowerRoom room) {
+        expect(helper, room.placeTower().consumesAction(), "the person could not place a tower on the floor");
+        LightTowerBlockEntity tower = room.tower();
+        if (tower == null) {
+            throw failure(helper, "placing the tower left no tower at the middle of the room");
+        }
+        expect(
+                helper,
+                room.level().getBlockState(room.lamp()).is(LightTowerRegistry.LIGHT_TOWER),
+                "the tower stands two blocks high: its lamp is over the footing");
+        expect(helper, !tower.burning(), "a new tower is dry");
+        expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "the tower refused a coal");
+        expect(helper, tower.burning(), "a tower fed a coal burns");
+        return tower;
+    }
+
+    /** Stands a tower at {@code footing} with {@code litres} in its tank, by the blocks alone. */
+    public static LightTowerBlockEntity standWith(
+            GameTestHelper helper, ServerLevel level, BlockPos footing, float litres) {
+        LightTowerBlockEntity tower = stand(level, footing);
+        if (tower == null) {
+            throw failure(helper, "no tower stood at %s", footing.toShortString());
+        }
+        reload(level, tower, saved -> saved.putFloat("litres", litres));
+        return tower;
     }
 }
