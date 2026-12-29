@@ -816,9 +816,8 @@ public class HandbookChaptersSixToNineTest {
             towed = helper.spawn(PodRegistry.PROSPECTOR, 4, 1, 4);
             // Hitch them at the test site, where both are loaded: the pad's chunks may not be loaded in a full run.
             PodTowing.attach(tower, towed);
-            // The line draws it half a block at most (#2781), so it hangs a tenth inside the edge its tower pulls it
-            // over,
-            // clear of what stands on the pad.
+            // The line draws it half a block at most (#2781), so it hangs a tenth inside the edge its tower
+            // pulls it over, clear of what stands on the pad.
             Vec3 pull = tower.position().subtract(pad);
             Direction over = Direction.getApproximateNearest(pull.x, 0, pull.z);
             towed.setPos(Vec3.atLowerCornerOf(colony.center())
