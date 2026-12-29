@@ -5,7 +5,6 @@ import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowSilt;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.scab.Scab;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
-import net.minecraft.client.renderer.entity.NoopRenderer;
 
 public final class CreatureClientRegistry {
     private CreatureClientRegistry() {}
@@ -18,8 +17,7 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.TALLY, TallyRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LIMPET, LimpetRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LISTENER, ListenerRenderer::new);
-        // No model until the user has picked its look (#931): it shows by the embers it sheds.
-        EntityRendererRegistry.register(Scab.TYPE, NoopRenderer::new);
+        EntityRendererRegistry.register(Scab.TYPE, ScabRenderer::new);
         SporeGasParticles.register();
         DrifterPuffs.register();
         UndertowSilt.register();

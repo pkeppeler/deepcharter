@@ -21,7 +21,7 @@ import stable_floats  # noqa: E402
 SOURCES = (
     "cockpit_ribbon.py", "colony/*.py", "convoy_models.py", "drifter.py", "drifter_forms/*.py", "find_set_models.py", "fungus/*.py",
     "hush.py",
-    "lampless_figure.py", "layer_concepts/*.py", "pod_concepts.py", "scab_looks.py", "sounds/dsp.py", "sounds/recipes.py", "sounds/soundgen.py",
+    "lampless_figure.py", "layer_concepts/*.py", "pod_concepts.py", "scab.py", "sounds/dsp.py", "sounds/recipes.py", "sounds/soundgen.py",
     "hull_arm.py", "limpet.py", "listener.py", "tally.py", "terminal_art.py", "terminal_concepts.py", "textures/*.py", "undertow.py",
 )
 _RECORDINGS = (
