@@ -35,7 +35,7 @@ import org.slf4j.LoggerFactory;
  * How often lava and water shut a crew's own shaft in layer 4 (#2792), in dives flown with keys ({@link ShaftDive}).
  *
  * <p>The default run is one short dive. {@value #DIVES_ENV}{@code =<n>} asks for n dives, a quarter from the top of
- * each zone, and prints {@code [stone-shaft]} lines. Dive i has the same column in every run: the world's seed is fixed.
+ * each zone, and prints {@code [stone-shaft]} lines. Dive i has the same column in every run, for the seed is fixed.
  * {@value #RIG_ENV} is one or more, with commas, of {@code coolant}, {@code liner}, {@code shield}, {@code lava} (the
  * lining key at lava, as the handbook says) and {@code every} (at every slab). {@value #POD_ENV} names the pod,
  * {@value #LAYER_ENV} another layer, {@value #LOAD_ENV} the share of a full load to turn at and {@value #FIRST_ENV}
