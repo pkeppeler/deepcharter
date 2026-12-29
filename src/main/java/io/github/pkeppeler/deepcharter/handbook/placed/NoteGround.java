@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -21,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Whether a Note may lie at a place, by its blocks alone (#2760). It reads only chunks that are there; the caller has
- * asked {@link #isLoaded} for them.
+ * asked {@link #canRead} for them.
  */
 final class NoteGround {
     /** What the world itself puts in the layers. Whatever else is there was set by somebody, or is a structure's. */
@@ -45,7 +46,7 @@ final class NoteGround {
     }
 
     /** Whether every chunk within {@code reach} blocks of the column of {@code at} is there to read. */
-    boolean isLoaded(BlockPos at, int reach) {
+    boolean canRead(BlockPos at, int reach) {
         return ChunkPos.rangeClosed(
                         ChunkPos.containing(at.offset(-reach, 0, -reach)),
                         ChunkPos.containing(at.offset(reach, 0, reach)))
@@ -137,14 +138,20 @@ final class NoteGround {
         return true;
     }
 
-    /** Whether nothing that hides stands between {@code eye} and {@code to}. */
+    /** Whether {@code to} may be made out from {@code eye}: only what nobody sees through hides it. */
     boolean isInView(Vec3 eye, Vec3 to) {
+        return isReached(eye, to, cell -> blocks.getBlockState(cell).canOcclude());
+    }
+
+    /** Whether {@code to} is in plain view from {@code eye}, with no crystal, growth or anything else between. */
+    boolean isClear(Vec3 eye, Vec3 to) {
+        BlockPos end = BlockPos.containing(to);
+        return isReached(eye, to, cell -> !cell.equals(end) && !isOpen(cell));
+    }
+
+    private static boolean isReached(Vec3 eye, Vec3 to, Predicate<BlockPos> hides) {
         return BlockGetter.traverseBlocks(
-                eye,
-                to,
-                blocks,
-                (in, cell) -> in.getBlockState(cell).canOcclude() ? Boolean.FALSE : null,
-                in -> Boolean.TRUE);
+                eye, to, hides, (hiding, cell) -> hiding.test(cell) ? Boolean.FALSE : null, hiding -> Boolean.TRUE);
     }
 
     BlockState state(BlockPos at) {

@@ -57,8 +57,11 @@ import net.minecraft.world.phys.Vec3;
  * that are loaded, and loads none.
  */
 public final class NotePlacer {
-    /** Where the Note may be wherever its fight is, the Undertow keeps to this far from the Lymphium, and a bit. */
+    /** Blocks kept past the ground of the Undertow's fight, which begins at the Lymphium. */
     private static final int LAIR_MARGIN = 16;
+
+    /** Blocks from the middle of a clearing of the Halls that are the Great Listener's: its floor is 20, and a stride. */
+    private static final int LISTENER_REACH = 28;
 
     /** Where a crew has been lately: a place every second, for ten of them. */
     private static final int TRAIL_TICKS = 20;
@@ -68,8 +71,11 @@ public final class NotePlacer {
     /** A crew that went this far across the ground in that time goes sideways. */
     private static final double SIDEWAYS = 8;
 
-    /** Rows a crew has gone down in that time, at least, that is on its way down. */
-    private static final double SINKING = 2;
+    /** Rows a crew has gone down in the last three seconds, at least, that is on its way down. */
+    private static final double SINKING = 1;
+
+    /** Blocks from a pod's middle to the rock beside its bore: the widest bore is four. */
+    private static final int BORE_WALL = 4;
 
     /** Rows a floor lies under a crew, at least, for them to come down to it. */
     private static final int BELOW = 12;
@@ -242,16 +248,31 @@ public final class NotePlacer {
         if (y < rows.low() || y > rows.high() + tuning.approachRows()) {
             return false;
         }
-        Vec3 gone = gone(player);
-        return y <= rows.high()
-                ? note.by() != By.CONVOY || isByConvoy(player)
-                : gone.y <= -SINKING && !isSideways(gone);
+        if (y <= rows.high()) {
+            return note.by() != By.CONVOY || isByConvoy(player);
+        }
+        Vec3 gone = gone(player, 3);
+        return gone.y <= -SINKING && !isSideways(gone) && isInBore(player);
     }
 
-    /** How far {@code player} has come in the last ten seconds. */
-    private Vec3 gone(ServerPlayer player) {
-        Deque<Vec3> trail = trails.get(player.getUUID());
-        return trail == null || trail.isEmpty() ? Vec3.ZERO : player.position().subtract(trail.getLast());
+    /** How far {@code player} has come in the last {@code seconds}, as far back as is known. */
+    private Vec3 gone(ServerPlayer player, int seconds) {
+        Vec3 now = player.position();
+        return Optional.ofNullable(trails.get(player.getUUID())).stream()
+                .flatMap(Deque::stream)
+                .limit(seconds)
+                .reduce((newer, older) -> older)
+                .map(now::subtract)
+                .orElse(Vec3.ZERO);
+    }
+
+    /** Whether rock stands close round {@code player}: past a pod's own bore, and nearer than a hall's walls. */
+    private boolean isInBore(ServerPlayer player) {
+        BlockPos at = player.blockPosition();
+        return Direction.Plane.HORIZONTAL.stream()
+                        .filter(way -> !ground.isOpen(at.relative(way, BORE_WALL)))
+                        .count()
+                >= 3;
     }
 
     private static boolean isSideways(Vec3 gone) {
@@ -289,7 +310,7 @@ public final class NotePlacer {
      */
     private boolean isWanted(PlacedNote note, Place place) {
         BlockPos at = place.sheet().at().pos();
-        if (ground.isLoaded(at, 1) && !isStill(note, place.sheet())) {
+        if (ground.canRead(at, 1) && !isStill(note, place.sheet())) {
             return true;
         }
         return note.by() != By.MOLE
@@ -317,7 +338,7 @@ public final class NotePlacer {
     /** Takes a sheet that nobody met, and its lamp, once nobody is near: only both, and only as they were set. */
     private void clearAway(PlacedNotesData data, CharterId charter, PlacedNote note, Sheet old) {
         BlockPos at = old.at().pos();
-        if (!ground.isLoaded(at, 2) || !isAlone(at)) {
+        if (!ground.canRead(at, 2) || !isAlone(at)) {
             return;
         }
         Optional<BlockPos> lamp = old.lamp().filter(by -> ground.state(by).is(LayerBlocks.MINERS_LAMP));
@@ -392,7 +413,7 @@ public final class NotePlacer {
         Zones.Span rows = rows(due.note());
         int tried = tried(due);
         Vec3 from = member.position();
-        Vec3 gone = gone(member);
+        Vec3 gone = gone(member, TRAIL_LENGTH);
         int top = Math.min(member.getBlockY(), rows.high());
         boolean sideways = isSideways(gone);
         if ((!sideways && tried % 2 == 0) || member.getBlockY() > rows.high()) {
@@ -418,7 +439,7 @@ public final class NotePlacer {
 
     /** The first floor of a hall going down the column of {@code at} from {@code top}; its chunk must be loaded. */
     private Optional<Integer> hallFloor(BlockPos at, int top, int low) {
-        if (!ground.isLoaded(at, tuning.farthest() + tuning.untouched())) {
+        if (!ground.canRead(at, tuning.farthest() + tuning.untouched())) {
             return Optional.empty();
         }
         int open = 0;
@@ -437,7 +458,7 @@ public final class NotePlacer {
 
     /** The floors beside {@code way} from which it is seen, those nearest its own floor first. */
     private List<BlockPos> beside(PlacedNote note, Way way) {
-        if (!ground.isLoaded(way.column(), tuning.farthest() + tuning.untouched())) {
+        if (!ground.canRead(way.column(), tuning.farthest() + tuning.untouched())) {
             return List.of();
         }
         Zones.Span rows = rows(note);
@@ -477,7 +498,7 @@ public final class NotePlacer {
                         .filter(ground::holdsSheet)
                         .limit(JUDGED)
                         .filter(at -> eyeOn(one, at)
-                                .filter(eye -> ground.isInView(eye, middle(note, at)))
+                                .filter(eye -> ground.isClear(eye, middle(note, at)))
                                 .isPresent()))
                 .filter(at -> isFree(note, at, seenWillDo))
                 .flatMap(at -> ground.lampBeside(at, way.orElseThrow().column().atY(at.getY())).stream()
@@ -493,12 +514,17 @@ public final class NotePlacer {
                 && !isInSight(note, middle(note, at));
     }
 
-    /** Whether a creature has its place there, or may get it: the Great Listener only ever lies in a clearing. */
+    /**
+     * Whether a creature has its place there, or may get it. The Great Listener only ever lies in the middle of a
+     * clearing, two chunks by two, in which no spire grows.
+     */
     private boolean isInLair(PlacedNote note, BlockPos at) {
         return switch (note) {
             case HALLS ->
-                ChunkPos.rangeClosed(ChunkPos.containing(at), 1)
-                        .anyMatch(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk));
+                ChunkPos.rangeClosed(ChunkPos.containing(at), 3)
+                        .filter(chunk -> isClearing(chunk) && isClearing(new ChunkPos(chunk.x() + 1, chunk.z() + 1)))
+                        .map(corner -> new BlockPos(corner.getMinBlockX() + 16, at.getY(), corner.getMinBlockZ() + 16))
+                        .anyMatch(middle -> middle.closerThan(at, LISTENER_REACH));
             case BASIN -> {
                 BlockPos node = ConvoyNine.head(level, at.getY());
                 double clear = UndertowTuning.DEFAULT.lairBlocks() + LAIR_MARGIN;
@@ -506,6 +532,10 @@ public final class NotePlacer {
             }
             case MEMO, SPORES, HYMN, MOLE, PRINTOUT -> false;
         };
+    }
+
+    private boolean isClearing(ChunkPos chunk) {
+        return CrystalSpireFeature.clearing(level.getSeed(), chunk);
     }
 
     /**
@@ -548,7 +578,7 @@ public final class NotePlacer {
         List<ConvoyNine.Stop> followers = line.stops().subList(1, line.stops().size());
         for (ConvoyNine.Stop stop : followers) {
             BlockPos column = new BlockPos(stop.x(), rows.low(), stop.z());
-            if (!ground.isLoaded(column, tuning.untouched())) {
+            if (!ground.canRead(column, tuning.untouched())) {
                 // It may be the one, once it is there.
                 return Optional.empty();
             }
@@ -587,7 +617,7 @@ public final class NotePlacer {
                                 .pos()
                                 .atY(member.getBlockY())
                                 .closerThan(member.blockPosition(), tuning.moleShared())
-                        && (!ground.isLoaded(mole.at().pos(), 1) || isStill(PlacedNote.MOLE, mole)))
+                        && (!ground.canRead(mole.at().pos(), 1) || isStill(PlacedNote.MOLE, mole)))
                 .findFirst();
     }
 
@@ -599,7 +629,7 @@ public final class NotePlacer {
                         .filter(ground::holdsMole)
                         .limit(JUDGED)
                         .filter(at -> eyeOn(one, at)
-                                .filter(eye -> ground.isInView(eye, middle(note, at)))
+                                .filter(eye -> ground.isClear(eye, middle(note, at)))
                                 .isPresent()))
                 .filter(at -> isFree(note, at, seenWillDo) && !explorers.haveBeenIn(under(at)))
                 .findFirst()
