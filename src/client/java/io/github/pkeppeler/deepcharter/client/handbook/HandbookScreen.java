@@ -323,11 +323,7 @@ public final class HandbookScreen extends Screen {
      */
     // test-seam: the tests read a page at the client's revision; an open screen keeps the one it opened at
     public static Component chapterText(Identifier chapter, int part) {
-        return chapterText(chapter, part, ClientHandbook.revision());
-    }
-
-    private static Component chapterText(Identifier chapter, int part, int revision) {
-        return RevisedText.of(printedText(chapter, part), revision);
+        return RevisedText.of(printedText(chapter, part), ClientHandbook.revision());
     }
 
     /** As {@link #chapterText}, before any revision. */
@@ -1228,7 +1224,7 @@ public final class HandbookScreen extends Screen {
     private Flow chapterTextFlow(HandbookPage.ChapterText text) {
         return new Flow(
                 heading(tr("chapter.label", text.number()), text.chapter().title()),
-                inked(chapterText(text.id(), text.part(), revision), tuning().inkColor()),
+                inked(RevisedText.of(printedText(text.id(), text.part()), revision), tuning().inkColor()),
                 textMarginKey(text.id(), text.part()));
     }
 

@@ -36,12 +36,12 @@ public class HandbookRevisionTest {
     private static final String CLAUSES = "deepcharter.handbook.appendix.page.2";
     private static final Identifier CLAUSES_MARK = Revisions.passage(CLAUSES + ".rev2");
 
-    /** The steps done for a player at each delivery to them, noted after the mod's own listeners ran. */
+    /** The steps done at the last delivery to each player it has a key for, noted after the mod's own listeners ran. */
     private static final Map<UUID, Set<Identifier>> AT_DELIVERY = new ConcurrentHashMap<>();
 
     static {
-        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) ->
-                AT_DELIVERY.put(player.getUUID(), Set.copyOf(HandbookProgress.completedFor(server, player.getUUID()))));
+        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) -> AT_DELIVERY.computeIfPresent(
+                player.getUUID(), (id, before) -> Set.copyOf(HandbookProgress.completedFor(server, id))));
     }
 
     @GameTest
@@ -143,13 +143,13 @@ public class HandbookRevisionTest {
                         .isEmpty(),
                 "founding");
         TransmissionData.get(server).fire(charter, TransmissionCatalog.require(id("surface_arrival")));
+        AT_DELIVERY.put(director, Set.of());
         MockPlayers.join(helper, "Director", director);
-        Set<Identifier> atDelivery =
-                Objects.requireNonNull(AT_DELIVERY.remove(director), "the login delivers the waiting message");
+        Set<Identifier> atDelivery = Objects.requireNonNull(AT_DELIVERY.remove(director));
         Failures.expect(
                 helper,
                 atDelivery.contains(HandbookProgress.JOIN_CHARTER),
-                "the steps at the delivery: %s",
+                "the login should deliver the waiting message with the steps recorded, found: %s",
                 atDelivery);
         helper.succeed();
     }

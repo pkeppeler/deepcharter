@@ -33,10 +33,10 @@ import net.minecraft.resources.Identifier;
 public class HandbookRevisionScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 3;
 
-    /** A window and GUI scale, named by the GUI size they give. */
-    private record Size(String name, int width, int height, int scale) {}
+    /** A window, named by the GUI size it gives at GUI scale 2. */
+    private record Size(String name, int width, int height) {}
 
-    private static final List<Size> SIZES = List.of(new Size("427x240", 854, 480, 2), new Size("320x240", 640, 480, 2));
+    private static final List<Size> SIZES = List.of(new Size("427x240", 854, 480), new Size("320x240", 640, 480));
 
     @Override
     protected String name() {
@@ -105,7 +105,7 @@ public class HandbookRevisionScenario extends EvidenceScenario {
     /** A book at {@code size} that reports nothing, so a shot leaves what is unread unread. */
     private HandbookScreen open(ClientGameTestContext context, Size size, List<HandbookPage> pages) {
         context.getInput().resizeWindow(size.width(), size.height());
-        context.runOnClient(client -> client.options.guiScale().set(size.scale()));
+        context.runOnClient(client -> client.options.guiScale().set(2));
         context.waitTicks(5);
         context.setScreen(
                 () -> new HandbookScreen(pages, ClientReadMarks::isRead, id -> {}, List.of(), new HandbookMemory()));

@@ -70,6 +70,11 @@ def unmarked(text: str) -> str:
     return text.replace(MARK + " ", "")
 
 
+def newest(text: dict[str, str], key: str, revision: int) -> str:
+    """The text `key` has at `revision`."""
+    return next((text[f"{key}.rev{n}"] for n in range(revision, 1, -1) if f"{key}.rev{n}" in text), text.get(key, ""))
+
+
 def revision_problems(text: dict[str, str]) -> list[str]:
     """What is wrong with the revised texts: each replaces a text that is there, and marks each line it changed."""
     problems = []
@@ -77,9 +82,8 @@ def revision_problems(text: dict[str, str]) -> list[str]:
         if not (found := REVISED.fullmatch(key)):
             continue
         base, number = found[1], int(found[2])
-        before = next((text[f"{base}.rev{n}"] for n in range(number - 1, 1, -1) if f"{base}.rev{n}" in text),
-                      text.get(base))
-        if number < 2 or before is None:
+        before = newest(text, base, number - 1)
+        if number < 2 or not before:
             problems.append(f"{key} replaces no text")
             continue
         old_lines = {unmarked(line) for line in before.split("\n")}
@@ -134,11 +138,6 @@ def notice_problems(text: dict[str, str], numbers: dict[str, int]) -> list[str]:
 def chapter_numbers() -> dict[str, int]:
     ordered = sorted(chapters().items(), key=lambda entry: entry[1]["order"])
     return {name: number for number, (name, _) in enumerate(ordered, 1)}
-
-
-def newest(text: dict[str, str], key: str, revision: int) -> str:
-    """The text `key` has at `revision`."""
-    return next((text[f"{key}.rev{n}"] for n in range(revision, 1, -1) if f"{key}.rev{n}" in text), text.get(key, ""))
 
 
 def pages() -> dict[tuple[str, int, int], str]:

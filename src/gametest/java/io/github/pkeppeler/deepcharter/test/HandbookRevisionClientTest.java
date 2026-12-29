@@ -46,8 +46,6 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
             Revisions.passage("deepcharter.handbook.appendix.page.3.rev2"));
     private static final int WIDTH = 427;
     private static final int HEIGHT = 240;
-    /** More ticks than a sheet's flip takes. */
-    private static final int FLIP_TICKS = 40;
     /** More sheets than Appendix A has at this size. */
     private static final int MAX_SHEETS = 12;
 
@@ -186,10 +184,14 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
     /** What the sheets of page {@code page} draw, joined into one line. The flip to it is let finish. */
     private static String text(HandbookScreen screen, int page) {
         screen.goTo(page);
-        for (int tick = 0; tick < FLIP_TICKS; tick++) {
+        settle(screen);
+        return sheetText(screen);
+    }
+
+    private static void settle(HandbookScreen screen) {
+        for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
             screen.tick();
         }
-        return sheetText(screen);
     }
 
     /** What every sheet of every page of Appendix A draws, turned through to the end of the book with Next. */
@@ -198,9 +200,7 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
         List<String> sheets = new ArrayList<>(List.of(text(screen, first)));
         for (int turn = 0; turn < MAX_SHEETS; turn++) {
             screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
-            for (int tick = 0; tick < FLIP_TICKS; tick++) {
-                screen.tick();
-            }
+            settle(screen);
             sheets.add(sheetText(screen));
         }
         return String.join(" ", sheets);
