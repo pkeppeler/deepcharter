@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.ColonyLayout;
 import io.github.pkeppeler.deepcharter.colony.HaulRoad;
 import io.github.pkeppeler.deepcharter.colony.TownLights;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
@@ -710,10 +711,10 @@ abstract class LaterStartCases implements FabricClientGameTest {
 
     /** A crew with a Hauler has driven the Undertow down for the Lymphium in it; no crew before that has met it. */
     private void theUndertowIsAsTheyLeftIt(MinecraftServer server) {
-        UndertowData.Record record =
+        BossData.Record record =
                 UndertowData.of(server, started(server).charter().orElseThrow());
         require(
-                stage.layer() >= 5 ? record.isBeaten() : record.equals(UndertowData.Record.NONE),
+                stage.layer() >= 5 ? record.isBeaten() : record.equals(BossData.Record.NONE),
                 "the Undertow should " + (stage.layer() >= 5 ? "be driven down" : "not have been met") + ": " + record);
     }
 

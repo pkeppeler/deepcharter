@@ -17,6 +17,8 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
 
 /**
  * The navigator's sonar burst (#928), a part of its own: the ping key held for a second. It stuns the Listeners near
@@ -65,6 +67,25 @@ public final class PodSonarBurst {
         return stunned;
     });
 
+    /**
+     * What a burst of a pod, which could make one, would do nothing to where it is, as a line for its navigator. With
+     * no other creature near none goes out, and nothing is spent.
+     */
+    public static final Event<Vain> VAIN = EventFactory.createArrayBacked(Vain.class, listeners -> pod -> {
+        for (Vain listener : listeners) {
+            Optional<Component> why = listener.why(pod);
+            if (why.isPresent()) {
+                return why;
+            }
+        }
+        return Optional.empty();
+    });
+
+    @FunctionalInterface
+    public interface Vain {
+        Optional<Component> why(PodEntity pod);
+    }
+
     @FunctionalInterface
     public interface Bursts {
         /** How many creatures {@code burst} holds by this. */
@@ -106,7 +127,17 @@ public final class PodSonarBurst {
             tell(player, Component.translatable("deepcharter.pod.sonar.not_navigator"));
             return;
         }
+        Optional<Component> vain =
+                refusal(pod).isPresent() ? Optional.empty() : VAIN.invoker().why(pod);
+        if (vain.isPresent() && !isAnythingNear(pod)) {
+            tell(player, vain.get());
+            return;
+        }
         Outcome outcome = burst(pod);
+        if (vain.isPresent()) {
+            // It went out for the others: what it does not hold is said as well.
+            player.sendSystemMessage(vain.get());
+        }
         if (outcome.refusal().isEmpty()) {
             tell(
                     player,
@@ -126,6 +157,18 @@ public final class PodSonarBurst {
         }
     }
 
+    /** Whether a creature is near enough to {@code pod} for a burst to hold it. */
+    private static boolean isAnythingNear(PodEntity pod) {
+        double blocks = SonarBurstTuning.DEFAULT.stunBlocks();
+        // entity-query: round a pod with a navigator in it; one it misses costs no more than a second press
+        return !pod.level()
+                .getEntitiesOfClass(
+                        Mob.class,
+                        AABB.ofSize(pod.position(), 2 * blocks, 2 * blocks, 2 * blocks),
+                        mob -> mob.position().closerThan(pod.position(), blocks))
+                .isEmpty();
+    }
+
     /** On the action bar; in the chat while the Hush holds the pod, whose line there says how to get free. */
     private static void tell(ServerPlayer player, Component line) {
         if (Hush.isHeld(player)) {
@@ -135,8 +178,27 @@ public final class PodSonarBurst {
         // action-bar: deepcharter.pod.sonar.burst_held deepcharter.pod.sonar.burst_nobody
         // action-bar: deepcharter.pod.sonar.burst_charging deepcharter.pod.sonar.burst_no_part
         // action-bar: deepcharter.pod.sonar.burst_low_power deepcharter.pod.sonar.no_power
-        // action-bar: deepcharter.pod.sonar.not_navigator
+        // action-bar: deepcharter.pod.sonar.not_navigator creature.deepcharter.great_listener_burst_tight
         player.sendOverlayMessage(line);
+    }
+
+    /** Why {@code pod} can make no burst now. */
+    private static Optional<Refusal> refusal(PodEntity pod) {
+        if (!fitted(pod)) {
+            return Optional.of(Refusal.NO_PART);
+        }
+        if (!PodEvents.isPowered(pod)) {
+            return Optional.of(Refusal.NO_POWER);
+        }
+        if (pod.level().getGameTime() < readyAt(pod)) {
+            return Optional.of(Refusal.CHARGING);
+        }
+        float cost = SonarBurstTuning.DEFAULT.powerLitres()
+                / PodStats.of(pod).tankLitres()
+                * PodTuning.DEFAULT.shell().fullFuel();
+        return pod.fuel() - cost < PodTuning.DEFAULT.fuel().urgentFuelPercent()
+                ? Optional.of(Refusal.LOW_POWER)
+                : Optional.empty();
     }
 
     /**
@@ -148,23 +210,12 @@ public final class PodSonarBurst {
             throw new IllegalStateException("a burst is made on the server");
         }
         SonarBurstTuning tuning = SonarBurstTuning.DEFAULT;
-        if (!fitted(pod)) {
-            return Outcome.refused(Refusal.NO_PART);
-        }
-        if (!PodEvents.isPowered(pod)) {
-            return Outcome.refused(Refusal.NO_POWER);
+        Optional<Refusal> refusal = refusal(pod);
+        if (refusal.isPresent()) {
+            return Outcome.refused(refusal.get());
         }
         long now = level.getGameTime();
-        if (now < readyAt(pod)) {
-            return Outcome.refused(Refusal.CHARGING);
-        }
         float reserve = PodTuning.DEFAULT.fuel().urgentFuelPercent();
-        float cost = tuning.powerLitres()
-                / PodStats.of(pod).tankLitres()
-                * PodTuning.DEFAULT.shell().fullFuel();
-        if (pod.fuel() - cost < reserve) {
-            return Outcome.refused(Refusal.LOW_POWER);
-        }
         PodFuel.drain(pod, tuning.powerLitres(), reserve);
         pod.setAttached(READY_AT, Versioned.of(now + tuning.cooldownTicks()));
         level.playSound(

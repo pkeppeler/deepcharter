@@ -253,12 +253,14 @@ Layer 4, the Basin. The Sleeper's. In pods. **Guards:** the Lymphium, whose node
 
 #### The Great Listener
 
-Layer 5, the Singing Halls. The Sleeper's. Both. **Guards:** the Nervium.
+Layer 5, the Singing Halls. The Sleeper's. Both. **Guards:** the Nervium, on the floor of its lair. Built ([#929](https://github.com/pkeppeler/deepcharter/issues/929), numbers and decisions in [mechanics.md](design/mechanics.md#the-great-listener-929-a)).
 
-- A Listener the size of a cathedral, hung from the roof of the Halls. Pods are loud bait; the crew on foot plant charges on its resonant nodes.
-- Every blast is also a call, so each charge is both a weapon and a lure. The sonar burst stuns it for a few seconds.
-- **Solo:** set a decoy, plant, retreat.
-- **Ends:** driven off; the Halls go silent. **Reward:** the Nervium.
+- A Listener the size of a cathedral, hung from the roof of the Halls over a floor that it has grown. It is blind and cannot hear feet: noise brings its legs down, and it strikes the place that rang. Quiet lifts them.
+- Pods and decoys are loud bait; the crew on foot set charges by hand on the lit nodes at the feet of its legs, and walk away. Every blast is also a call. A blow shuts all its nodes until it has struck a few times more, so the crew must keep something ringing.
+- The sonar marks its nodes, and the burst holds it still for a few seconds with them open.
+- It answers a ping with a hum from its lair's side, and is heard near its lair with no sonar.
+- **Solo:** set a decoy, plant, retreat, and sit down in the pod for air.
+- **Ends:** driven off; the Halls go silent for that charter: their chime stops, and no small Listener in them wakes to its crew. **Reward:** the Nervium, and that silence.
 
 #### The Bailiff
 

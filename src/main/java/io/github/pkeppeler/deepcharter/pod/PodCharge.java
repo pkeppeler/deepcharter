@@ -127,6 +127,22 @@ public final class PodCharge {
         void onBlasted(ServerLevel level, AABB volume, boolean gas);
     }
 
+    /** Whether a blast leaves the block at a place as it is, asked of each that it would clear. */
+    public static final Event<Spares> SPARES =
+            EventFactory.createArrayBacked(Spares.class, listeners -> (level, at) -> {
+                for (Spares listener : listeners) {
+                    if (listener.spares(level, at)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+
+    @FunctionalInterface
+    public interface Spares {
+        boolean spares(ServerLevel level, BlockPos at);
+    }
+
     /** What a blast costs a pod's hull, of the {@code damage} its distance leaves: none for one it spares. */
     @FunctionalInterface
     public interface Toll {
@@ -459,6 +475,9 @@ public final class PodCharge {
         hurtCreatures(level, volume, fuse.reach());
         List<BlockPos> cells =
                 clearRock ? cleared(level, new LoadedBlocks(level), fuse.kind(), fuse.site()) : List.of();
+        cells = cells.stream()
+                .filter(cell -> !SPARES.invoker().spares(level, cell))
+                .toList();
         for (BlockPos cell : cells) {
             level.destroyBlock(cell, false);
         }

@@ -123,6 +123,15 @@ public enum DeepSound {
     CREATURE_LISTENER_FREEZE("creature.listener_freeze"),
     CREATURE_LISTENER_LEAVE("creature.listener_leave"),
     CREATURE_LISTENER_BREAK("creature.listener_break"),
+    CREATURE_GREAT_LISTENER_WAKE("creature.great_listener_wake"),
+    CREATURE_GREAT_LISTENER_STAND("creature.great_listener_stand"),
+    CREATURE_GREAT_LISTENER_LIFT("creature.great_listener_lift"),
+    CREATURE_GREAT_LISTENER_STRIKE("creature.great_listener_strike"),
+    CREATURE_GREAT_LISTENER_FOLD("creature.great_listener_fold"),
+    CREATURE_GREAT_LISTENER_RISE("creature.great_listener_rise"),
+    CREATURE_GREAT_LISTENER_DRAW("creature.great_listener_draw"),
+    CREATURE_GREAT_LISTENER_LEAVE("creature.great_listener_leave"),
+    CREATURE_GREAT_LISTENER_CALL("creature.great_listener_call"),
     /** A pair of Scabs on its way up the rock (#931), heard through it at the pod. */
     CREATURE_SCAB_STIR("creature.scab_stir"),
     /** A row of the Scabs' crust setting. */

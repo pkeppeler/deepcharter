@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.WaypointRow;
 import io.github.pkeppeler.deepcharter.client.waypoint.ClientWaypoints;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerSigns;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -148,6 +149,9 @@ public final class ExploredViewScreen extends Screen {
 
     /** How opaque the icon of a waypoint off the cut is, of 255. */
     private static final int OFF_CUT_ALPHA = 170;
+
+    /** Four legs. */
+    private static final PlaceMarker.Shape LAIR = (dx, dy, half) -> Math.abs(dx) == Math.abs(dy);
 
     /** A crewmate: a head on a body, which no waypoint's icon is like. */
     private static final PlaceMarker.Shape CREWMATE = (dx, dy, half) ->
@@ -933,6 +937,7 @@ public final class ExploredViewScreen extends Screen {
         // Before any name, so that a crowded view drops a name and not the fall's warning.
         live.ifPresent(marks -> liveLines(pane, labels, marks, keptDistances(pane, picture, labels)));
         waypoints(graphics, pane, labels, look);
+        lair(graphics, pane, labels, look);
         crewmates(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
         if (plane.isUpright()) {
@@ -980,6 +985,7 @@ public final class ExploredViewScreen extends Screen {
         }
         pod().ifPresent(pod -> podName(pane, labels, look, pod));
         waypoints(graphics, pane, labels, look);
+        lair(graphics, pane, labels, look);
         crewmates(graphics, pane, labels, look);
         podMark(graphics, pane, labels, look);
         ScreenRectangle box = crosshairBox(pane, look);
@@ -1905,6 +1911,25 @@ public final class ExploredViewScreen extends Screen {
             BlockPos pos = placeOf(row).orElseThrow();
             mark(graphics, pane, labels, look, new Mark(row.name().getString(), pos, row.shape(), row.colour(), false));
         }
+    }
+
+    /** The Great Listener's lair (#929), once one of the player's charter has stood in it, as the waypoints are. */
+    private void lair(GuiGraphicsExtractor graphics, Pane pane, MapLabels labels, ScannerLook look) {
+        GreatListenerSigns.Signs signs =
+                minecraft.player == null ? GreatListenerSigns.Signs.NONE : GreatListenerSigns.of(minecraft.player);
+        signs.lair().filter(at -> at.dimension().equals(level().dimension())).ifPresent(at -> {
+            String name = Component.translatable(
+                            signs.silent()
+                                    ? "creature.deepcharter.great_listener_map_silent"
+                                    : "creature.deepcharter.great_listener_map")
+                    .getString();
+            mark(
+                    graphics,
+                    pane,
+                    labels,
+                    look,
+                    new Mark(name, at.pos(), LAIR, look.explored().crewColor(), false));
+        });
     }
 
     /** The player's crewmates in play, as the waypoints are. */

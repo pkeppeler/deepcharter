@@ -20,6 +20,7 @@ public enum HullCause {
     LIMPETS("water pressing in at limpets"),
     LISTENERS("Listeners' cuts"),
     UNDERTOW("the Undertow"),
+    GREAT_LISTENER("the Great Listener's strikes"),
     SCAB_CRUST("fresh Scab crust");
 
     private final String words;
