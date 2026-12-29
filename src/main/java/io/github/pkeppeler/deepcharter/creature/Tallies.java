@@ -49,11 +49,11 @@ public final class Tallies {
         PodHolds.register("a Tally", Tallies::holds);
     }
 
-    /** Whether a Tally is on the hatch of {@code pod}. */
-    private static boolean holds(PodEntity pod) {
-        // entity-query: a clamped Tally sits on the hull, so in the chunks of the ticking pod
-        return !pod.level()
-                .getEntitiesOfClass(Tally.class, pod.getBoundingBox().inflate(2), tally -> tally.holds(pod))
+    /** Whether a Tally is on the hatch or the pack of {@code body}. */
+    public static boolean holds(Entity body) {
+        // entity-query: a clamped Tally sits on what it holds, so in the chunks of that ticking body
+        return !body.level()
+                .getEntitiesOfClass(Tally.class, body.getBoundingBox().inflate(2), tally -> tally.holds(body))
                 .isEmpty();
     }
 

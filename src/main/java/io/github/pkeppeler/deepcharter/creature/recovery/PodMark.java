@@ -1,0 +1,174 @@
+package io.github.pkeppeler.deepcharter.creature.recovery;
+
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits.Refusal;
+import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
+import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodDrill;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** A pod, clamped where it stands (#930). */
+final class PodMark implements RecoveryMark {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PodMark.class);
+    private static final int SECOND_TICKS = 20;
+
+    private final PodEntity pod;
+    private HullSpot spot = HullSpot.TOP;
+
+    PodMark(PodEntity pod) {
+        this.pod = pod;
+    }
+
+    @Override
+    public Entity body() {
+        return pod;
+    }
+
+    @Override
+    public RecoveryTuning.Siphon siphon() {
+        return RecoveryTuning.DEFAULT.clamp().siphon();
+    }
+
+    @Override
+    public boolean isGone(ServerLevel level) {
+        return pod.isRemoved() || pod.level() != level || Wrecks.isWreck(pod);
+    }
+
+    @Override
+    public Optional<Refusal> refusal(ServerLevel level) {
+        // A wreck has thrown its crew out, so it is asked for first.
+        return RecoveryUnits.isMinded(pod) || Wrecks.isWreck(pod)
+                ? RecoveryUnits.barred(level, pod)
+                : Optional.of(Refusal.NOBODY);
+    }
+
+    @Override
+    public boolean isStanding() {
+        return pod.onGround() && !pod.flying();
+    }
+
+    @Override
+    public Optional<Ends> ends(ServerLevel level, Vec3 heldAt, int since) {
+        if (isGone(level) || !pod.cargo().isReadable()) {
+            return Optional.of(Ends.WITH_NOTHING);
+        }
+        if (PodTowing.isTowed(pod) || PodTowing.isTowing(pod)) {
+            return Optional.of(Ends.WITH_THE_HOSE);
+        }
+        Optional<String> other = RecoveryUnits.otherHolder(pod);
+        other.ifPresent(holder -> LOGGER.info("[recovery] a unit gives its pod up to {}", holder));
+        return other.isPresent()
+                        || RecoveryUnits.isTakenOff(pod, heldAt)
+                        || (since % SECOND_TICKS == 0 && isBarred(level))
+                ? Optional.of(Ends.WITH_NOTHING)
+                : Optional.empty();
+    }
+
+    /**
+     * Whether a unit has no more business with the pod it holds. One left empty is still its business: to get out is
+     * no way out.
+     */
+    private boolean isBarred(ServerLevel level) {
+        return (RecoveryUnits.hasCrew(pod) && !RecoveryUnits.isMinded(pod))
+                || RecoveryUnits.barred(level, pod).isPresent();
+    }
+
+    @Override
+    public void takeHold(Vec3 from) {
+        spot = HullSpot.nearestOpen(pod, from);
+    }
+
+    @Override
+    public Vec3 seat() {
+        return spot.hold(pod);
+    }
+
+    @Override
+    public boolean isMinded() {
+        return RecoveryUnits.hasCrew(pod);
+    }
+
+    @Override
+    public boolean cuts() {
+        return PodDrill.holdsKey(pod);
+    }
+
+    @Override
+    public int ores() {
+        return RecoveryUnits.ores(pod.cargo());
+    }
+
+    @Override
+    public Optional<ItemStack> takeCheapest() {
+        PodCargo cargo = pod.cargo();
+        int cheapest = RecoveryUnits.cheapest(cargo);
+        return cheapest < 0 ? Optional.empty() : Optional.of(cargo.removeAt(pod, HoldReason.RECOVERED, cheapest, 1));
+    }
+
+    @Override
+    public boolean giveBack(ServerLevel level, ItemStack ore) {
+        if (isGone(level) || !pod.cargo().isReadable()) {
+            return false;
+        }
+        int before = pod.cargo().occupied();
+        pod.cargo().tryAdd(pod, HoldReason.WON_BACK, ore, OreEncumbrance.podMassOf(ore));
+        return pod.cargo().occupied() > before;
+    }
+
+    @Override
+    public Optional<CharterId> charter() {
+        return PodComponents.ownerCharter(pod).map(Charter::id);
+    }
+
+    @Override
+    public List<ServerPlayer> people() {
+        return RecoveryUnits.riders(pod);
+    }
+
+    @Override
+    public void tellHeld() {
+        RecoveryUnits.tellClamped(pod);
+    }
+
+    @Override
+    public Component off() {
+        return Component.translatable("creature.deepcharter.recovery_off");
+    }
+
+    @Override
+    public void show(int hose, int siphoned, int cut) {
+        RecoveryTuning.Clamp tuning = RecoveryTuning.DEFAULT.clamp();
+        RecoveryGrip.write(
+                pod,
+                Optional.of(new RecoveryGrip(
+                        spot,
+                        hose,
+                        isMinded() ? RecoveryUnits.seconds(siphon().untilNext(siphoned)) : 0,
+                        RecoveryUnits.seconds(tuning.cutTicks() - cut))));
+    }
+
+    /** The readout counts them. */
+    @Override
+    public void tellTaken(int hose, int blows) {}
+
+    @Override
+    public void release() {
+        RecoveryGrip.write(pod, Optional.empty());
+    }
+}

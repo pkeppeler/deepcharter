@@ -38,6 +38,9 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitState;
+import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
@@ -66,14 +69,17 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -1816,5 +1822,341 @@ public class RecoveryUnitTest {
                     expect(helper, shaft.sent().isRemoved(), "the blast breaks it");
                     return shaft.ore(OreType.IRONIUM) == 2;
                 });
+    }
+
+    /** A person on foot at the bottom of a shaft, by their parked pod, and the unit that comes for them. */
+    private static final class Walker {
+        private final Shaft shaft;
+        private final MockPlayer person;
+        private Optional<RecoveryUnit> unit = Optional.empty();
+        private int sentAt = -1;
+        private int heldAt = -1;
+        private int freeAt = -1;
+
+        private Walker(Shaft shaft) {
+            this.shaft = shaft;
+            person = shaft.pilot;
+            person.player().stopRiding();
+            shaft.pod.setPos(Vec3.atLowerCornerOf(shaft.low).add(1, 0, 1));
+            person.teleportTo(shaft.level, Vec3.atLowerCornerOf(shaft.low).add(3.5, 0, 3.5), 0f, 0f);
+        }
+
+        void carry(OreType ore, int count) {
+            ItemStack stack = OreRegistry.stack(ore);
+            stack.setCount(count);
+            person.player().getInventory().add(stack);
+        }
+
+        int ore(OreType ore) {
+            return person.player()
+                    .getInventory()
+                    .countItem(OreRegistry.stack(ore).getItem());
+        }
+
+        int held() {
+            return heldAt < 0 ? -1 : shaft.age() - heldAt;
+        }
+
+        RecoveryUnit sent() {
+            return unit.orElseThrow();
+        }
+
+        boolean walks() {
+            return person.player().getAttributeValue(Attributes.MOVEMENT_SPEED) > 0
+                    && person.player().getAttributeValue(Attributes.JUMP_STRENGTH) > 0;
+        }
+
+        private void tick() {
+            // The mock sends no moves, which is how the server knows that somebody stands.
+            person.player().setOnGround(true);
+            if (shaft.age() == SETTLED) {
+                unit = RecoveryUnits.send(shaft.level, person.player());
+                sentAt = shaft.age();
+                expect(shaft.helper, unit.isPresent(), "one is sent");
+            }
+            boolean holds = RecoveryUnits.shackles(person.player());
+            if (holds && heldAt < 0) {
+                heldAt = shaft.age();
+            } else if (!holds && heldAt >= 0 && freeAt < 0) {
+                freeAt = shaft.age();
+            }
+            expect(shaft.helper, !holds || !walks(), "a shackled person can walk or jump");
+            expect(shaft.helper, holds || walks(), "a free person cannot walk or jump");
+        }
+    }
+
+    private static void onFoot(GameTestHelper helper, int slot, Consumer<Walker> setUp, Predicate<Walker> step) {
+        Walker[] made = {null};
+        run(
+                helper,
+                slot,
+                5,
+                PodRegistry.POD,
+                Blocks.STONE,
+                shaft -> {
+                    made[0] = new Walker(shaft);
+                    setUp.accept(made[0]);
+                },
+                shaft -> {
+                    made[0].tick();
+                    boolean over = step.test(made[0]);
+                    if (over) {
+                        made[0].unit.ifPresent(RecoveryUnit::discard);
+                    }
+                    return over;
+                });
+    }
+
+    /** Left alone it takes a person's two cheapest ores within eight seconds, and their own charter gets the bill. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShackleTakesTwoAndLetsGo(GameTestHelper helper) {
+        RecoveryTuning.Siphon foot = RecoveryTuning.DEFAULT.foot().siphon();
+        onFoot(
+                helper,
+                61,
+                walker -> {
+                    walker.carry(OreType.GOLDIUM, 1);
+                    walker.carry(OreType.IRONIUM, 5);
+                    walker.shaft.pay(5000);
+                },
+                walker -> {
+                    if (walker.freeAt < 0) {
+                        expect(helper, walker.held() <= foot.holdTicks() + SLACK, "it holds on");
+                        expect(helper, walker.ore(OreType.IRONIUM) == 5, "ore goes only as it lets go");
+                        return false;
+                    }
+                    int notice = walker.heldAt - walker.sentAt;
+                    int heldFor = walker.freeAt - walker.heldAt;
+                    expect(helper, notice >= WAY.noticeTicks(), "it comes %s ticks after the chime", notice);
+                    expect(helper, heldFor <= foot.holdTicks() + SLACK, "it holds for %s ticks", heldFor);
+                    expect(
+                            helper,
+                            walker.ore(OreType.IRONIUM) == 5 - foot.mostOres() && walker.ore(OreType.GOLDIUM) == 1,
+                            "it takes the cheapest two");
+                    if (!walker.sent().isRemoved()) {
+                        return false;
+                    }
+                    LOGGER.info("[recovery] on foot: notice {} ticks, held {}", notice, heldFor);
+                    expect(
+                            helper,
+                            walker.shaft.account() == 5000 - RecoveryTuning.DEFAULT.feeDollars(),
+                            "their charter has $%s",
+                            walker.shaft.account());
+                    expect(
+                            helper,
+                            walker.person.player().getHealth()
+                                    == walker.person.player().getMaxHealth(),
+                            "it harms nobody");
+                    return List.of("comes_foot", "first_foot", "shackled", "foot_ore", "takes", "receipt").stream()
+                            .allMatch(line -> walker.shaft.told(walker.person, line));
+                });
+    }
+
+    /** Three blows by the person themselves, before the first ore is in the hose: they keep it all. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void ownBlowsFreeFromAShackle(GameTestHelper helper) {
+        onFoot(
+                helper,
+                62,
+                walker -> {
+                    walker.carry(OreType.IRONIUM, 3);
+                    walker.shaft.pay(5000);
+                },
+                walker -> {
+                    if (walker.freeAt < 0) {
+                        if (walker.held() > 0 && walker.held() % 15 == 0) {
+                            walker.person.player().attack(walker.sent());
+                        }
+                        return false;
+                    }
+                    int took = walker.freeAt - walker.heldAt;
+                    expect(helper, took <= 15 * CLAMP.blows() + SLACK, "three blows free them, not %s ticks", took);
+                    expect(helper, walker.ore(OreType.IRONIUM) == 3, "all the ore is in the pack");
+                    if (!walker.sent().isRemoved()) {
+                        return false;
+                    }
+                    expect(helper, walker.shaft.account() == 5000, "nothing is billed");
+                    return walker.shaft.told(walker.person, "blow") && walker.shaft.told(walker.person, "foot_off");
+                });
+    }
+
+    /** A crewmate's late blows free them without the ore in the hose; broken as it leaves, the unit gives it back. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCrewmateFreesFromAShackle(GameTestHelper helper) {
+        MockPlayer[] mate = {null};
+        int late = RecoveryTuning.DEFAULT.foot().siphon().firstOreTicks() + 5;
+        onFoot(helper, 63, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            Shaft shaft = walker.shaft;
+            if (walker.held() == 1) {
+                mate[0] = shaft.person("RecoveryMate", shaft.low);
+                mate[0].teleportTo(shaft.level, Vec3.atLowerCornerOf(shaft.low).add(2.5, 0, 4.5), 0f, 0f);
+            }
+            if (walker.freeAt < 0) {
+                if (walker.held() > late && walker.held() % 10 == 0) {
+                    mate[0].player().attack(walker.sent());
+                }
+                return false;
+            }
+            if (shaft.age() == walker.freeAt) {
+                expect(helper, walker.ore(OreType.IRONIUM) == 2, "one was in the hose");
+                blast(shaft, walker.sent().position());
+            }
+            expect(helper, walker.ore(OreType.IRONIUM) == 3, "it is back in the pack");
+            return shaft.told(mate[0], "freed") && shaft.told(walker.person, "won_back");
+        });
+    }
+
+    /** It keeps off one with little of the suit or their breath left, as it comes and while it holds. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void noShackleOnOneShortOfAir(GameTestHelper helper) {
+        onFoot(helper, 64, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            if (walker.sentAt < 0) {
+                return false;
+            }
+            ServerPlayer person = walker.person.player();
+            int most = person.getMaxAirSupply();
+            if (walker.shaft.age() == walker.sentAt) {
+                suit(person, 0.4f);
+                refusedOnFoot(walker, RecoveryUnits.Refusal.SHORT_OF_AIR);
+                suit(person, 1);
+            }
+            int since = walker.shaft.age() - walker.sentAt;
+            if (since < WAY.noticeTicks() + 100) {
+                person.setAirSupply(most * 4 / 10);
+                expect(helper, walker.heldAt < 0, "it shackles one who is short of breath");
+                return false;
+            }
+            if (walker.held() < 0) {
+                person.setAirSupply(most);
+                return false;
+            }
+            if (walker.held() == 100) {
+                suit(person, 0.4f);
+            }
+            if (walker.freeAt < 0) {
+                expect(helper, walker.held() <= 100 + SLACK, "it holds on");
+                return false;
+            }
+            expect(helper, walker.held() >= 100, "it let go before the suit ran low");
+            expect(helper, walker.ore(OreType.IRONIUM) == 3, "it takes nothing then");
+            return true;
+        });
+    }
+
+    private static void suit(ServerPlayer person, float share) {
+        float most = Versioned.orThrow(person, SuitRegistry.TRACKS).capacity(SuitTuning.DEFAULT);
+        person.setAttached(
+                SuitRegistry.SUIT, Versioned.of(new SuitState(most * share, true, SuitState.Mode.INERT, 0, 0)));
+    }
+
+    private static void refusedOnFoot(Walker walker, RecoveryUnits.Refusal why) {
+        Optional<RecoveryUnits.Refusal> found = RecoveryUnits.refusal(walker.shaft.level, walker.person.player());
+        expect(walker.shaft.helper, found.equals(Optional.of(why)), "it should be %s, it is %s", why, found);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void whoIsNotShackled(GameTestHelper helper) {
+        onFoot(helper, 65, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            if (walker.sentAt < 0) {
+                return false;
+            }
+            ServerPlayer person = walker.person.player();
+            refusedOnFoot(walker, RecoveryUnits.Refusal.TAKEN);
+            walker.sent().discard();
+            expect(helper, RecoveryUnits.refusal(walker.shaft.level, person).isEmpty(), "one may come to them");
+            person.setGameMode(GameType.CREATIVE);
+            refusedOnFoot(walker, RecoveryUnits.Refusal.NOBODY);
+            person.setGameMode(GameType.SURVIVAL);
+            person.startRiding(walker.shaft.pod, true, false);
+            refusedOnFoot(walker, RecoveryUnits.Refusal.NOBODY);
+            person.stopRiding();
+            BlockPos at = person.blockPosition();
+            DrawSources.lightTower(
+                    walker.shaft.level, at, walker.shaft.level.getBlockState(at).getBlock(), Vec3.atCenterOf(at), 4);
+            walker.shaft.lamps.add(at);
+            refusedOnFoot(walker, RecoveryUnits.Refusal.LIGHT);
+            walker.shaft.dark();
+            person.getInventory().clearContent();
+            refusedOnFoot(walker, RecoveryUnits.Refusal.NO_ORE);
+            MockPlayer stranger = walker.shaft.person("RecoveryStranger", at);
+            stranger.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+            expect(
+                    helper,
+                    RecoveryUnits.refusal(walker.shaft.level, stranger.player())
+                            .equals(Optional.of(RecoveryUnits.Refusal.NO_CHARTER)),
+                    "none comes to somebody on no charter");
+            return true;
+        });
+    }
+
+    /** What ends a shackle at once, with nothing taken, though an ore is in the hose. */
+    private static void aShackleEnds(
+            GameTestHelper helper, int slot, Consumer<Walker> change, Predicate<Walker> after) {
+        int at = RecoveryTuning.DEFAULT.foot().siphon().firstOreTicks() + 5;
+        onFoot(helper, slot, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            if (walker.held() == at) {
+                change.accept(walker);
+            }
+            if (walker.freeAt < 0) {
+                expect(helper, walker.held() <= at + SLACK, "it holds on");
+                return false;
+            }
+            expect(helper, walker.held() >= at, "it let go before anything changed");
+            expect(helper, walker.ore(OreType.IRONIUM) == 3, "it took %s", 3 - walker.ore(OreType.IRONIUM));
+            return after.test(walker);
+        });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShackleEndsWithAHurt(GameTestHelper helper) {
+        aShackleEnds(
+                helper,
+                66,
+                walker -> walker.person
+                        .player()
+                        .hurtServer(
+                                walker.shaft.level,
+                                walker.shaft.level.damageSources().generic(),
+                                1),
+                walker -> true);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShackleEndsWithATeleport(GameTestHelper helper) {
+        aShackleEnds(
+                helper,
+                67,
+                walker -> walker.person.teleportTo(walker.shaft.level, walker.shaft.middle(20), 0f, 0f),
+                walker -> walker.person.player().getY() > walker.shaft.low.getY() + 10);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShackleEndsWithItsUnit(GameTestHelper helper) {
+        aShackleEnds(
+                helper, 68, walker -> walker.sent().setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK), walker -> true);
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShackleEndsWithALogout(GameTestHelper helper) {
+        aShackleEnds(helper, 69, walker -> walker.person.leave(), walker -> true);
+    }
+
+    /** Nobody gets into a pod with the shackle on, and is told why; free of it they may. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShackledPersonCannotBoard(GameTestHelper helper) {
+        onFoot(helper, 70, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            ServerPlayer person = walker.person.player();
+            if (walker.held() == 5) {
+                expect(helper, !person.startRiding(walker.shaft.pod), "they board with the shackle on");
+            }
+            if (walker.held() == 10) {
+                long told = walker.shaft
+                        .lines(walker.person)
+                        .filter("shackled"::equals)
+                        .count();
+                expect(helper, told == 2, "they are told what holds them, once more: %s", told);
+            }
+            return walker.freeAt >= 0 && person.startRiding(walker.shaft.pod);
+        });
     }
 }

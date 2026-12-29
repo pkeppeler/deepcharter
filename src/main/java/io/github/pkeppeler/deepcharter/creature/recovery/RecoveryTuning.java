@@ -5,9 +5,10 @@ package io.github.pkeppeler.deepcharter.creature.recovery;
  *
  * @param way   how one comes and goes
  * @param clamp what it does on a hull, and what ends it
+ * @param foot  what it does to a person on foot
  * @param feeDollars what the Company bills for a visit that got away with something
  */
-public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
+public record RecoveryTuning(Way way, Clamp clamp, Foot foot, long feeDollars) {
     public RecoveryTuning {
         if (feeDollars < 1) {
             throw new IllegalArgumentException("a Recovery unit's fee is out of range: " + feeDollars);
@@ -90,7 +91,44 @@ public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
             }
         }
 
-        /** How many ores are in the hose after {@code ticks} of siphoning, of a hold with enough. */
+        Siphon siphon() {
+            return new Siphon(firstOreTicks, oreTicks, mostOres, holdTicks);
+        }
+    }
+
+    /**
+     * What it does to a person on foot. The blows that free them are the clamp's.
+     *
+     * @param siphon    what it takes: less than of a pod, and sooner over
+     * @param leastLeft the share of the suit, and of the breath, below which it leaves a person alone
+     */
+    public record Foot(Siphon siphon, float leastLeft) {
+        public Foot {
+            if (!(leastLeft > 0 && leastLeft < 1)) {
+                throw new IllegalArgumentException("a Recovery unit's shackle is out of range: " + leastLeft);
+            }
+        }
+    }
+
+    /**
+     * How its hose fills.
+     *
+     * @param firstOreTicks ticks until the first ore is in it
+     * @param oreTicks      ticks from one ore to the next
+     * @param mostOres      the most it takes in a visit
+     * @param holdTicks     ticks after which it lets go, whatever it has
+     */
+    public record Siphon(int firstOreTicks, int oreTicks, int mostOres, int holdTicks) {
+        public Siphon {
+            if (firstOreTicks < 1
+                    || oreTicks < 1
+                    || mostOres < 1
+                    || holdTicks < firstOreTicks + (mostOres - 1) * oreTicks) {
+                throw new IllegalArgumentException("a Recovery unit's siphon is out of range");
+            }
+        }
+
+        /** How many ores are in the hose after {@code ticks} of siphoning, where there are enough. */
         int hoseAfter(int ticks) {
             return ticks < firstOreTicks ? 0 : Math.min(mostOres, 1 + (ticks - firstOreTicks) / oreTicks);
         }
@@ -104,5 +142,6 @@ public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
     public static final RecoveryTuning DEFAULT = new RecoveryTuning(
             new Way(240, 0.15, 36, 96, 4_000, 10, 24, 1800, 400, 200, 12),
             new Clamp(200, 80, 6, 600, 120, 3, 16),
+            new Foot(new Siphon(80, 60, 2, 160), 0.5f),
             1000);
 }

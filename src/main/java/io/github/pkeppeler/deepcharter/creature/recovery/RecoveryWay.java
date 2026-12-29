@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.creature.recovery;
 
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -17,6 +16,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The way a Recovery unit goes (#930): cell by cell, never through a fluid, a light tower's light or a block with a
  * collision shape. A block without one, such as a sign, a rail or a plant, does not stop it. The search runs out from
- * the hull, each cell once and to a bound, so a pod that is shut in has no way to it. Reads loaded ground only.
+ * the hull or the person, each cell once and to a bound, so one that is shut in has no way to it. Reads loaded ground only.
  */
 final class RecoveryWay {
     private static final long NONE = Long.MIN_VALUE;
@@ -46,7 +46,7 @@ final class RecoveryWay {
 
     private final ServerLevel level;
     private final LoadedBlocks blocks;
-    /** The layer the pod is in: no way leads out of it, or over the top of the world. */
+    /** The layer the body is in: no way leads out of it, or over the top of the world. */
     private final Optional<LayerChain.Band> band;
 
     /** Each open cell that was found, and the one it was found from. */
@@ -54,26 +54,26 @@ final class RecoveryWay {
 
     private final LongOpenHashSet asked = new LongOpenHashSet();
 
-    private RecoveryWay(ServerLevel level, PodEntity pod) {
+    private RecoveryWay(ServerLevel level, Entity body) {
         this.level = level;
         blocks = new LoadedBlocks(level);
-        band = LayerChain.bandAt(level, pod.getBlockY());
+        band = LayerChain.bandAt(level, body.getBlockY());
     }
 
     /**
-     * The way from a cell where one may start to {@code pod}, that cell first: the nearest that {@code start} allows of
-     * those {@link RecoveryTuning.Way#minSteps} off or more. A pod in a pocket with less room than that has none: a
+     * The way from a cell where one may start to {@code body}, that cell first: the nearest that {@code start} allows of
+     * those {@link RecoveryTuning.Way#minSteps} off or more. One in a pocket with less room than that has none: a
      * unit never appears in a space that is shut.
      *
      * <p>Where there is too much room to look at it all, a wide hall say, the rest of the cells go on outward, the
      * farthest first. Such a way may wind, so its length says nothing: there a start is so far off along the axes.
      */
-    static Optional<List<BlockPos>> from(ServerLevel level, PodEntity pod, Predicate<BlockPos> start) {
+    static Optional<List<BlockPos>> from(ServerLevel level, Entity body, Predicate<BlockPos> start) {
         RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
-        BoundingBox hull = BoundingBox.encapsulatingPositions(hull(pod)).orElseThrow();
-        RecoveryWay way = new RecoveryWay(level, pod);
+        BoundingBox hull = BoundingBox.encapsulatingPositions(hull(body)).orElseThrow();
+        RecoveryWay way = new RecoveryWay(level, body);
         Queue<Next> rings = new ArrayDeque<>();
-        way.leaveHull(pod, rings);
+        way.leaveHull(body, rings);
         Optional<List<BlockPos>> near = way.search(
                 rings,
                 tuning.mostCells(),
@@ -93,11 +93,11 @@ final class RecoveryWay {
                 (cell, steps) -> off(hull, cell) >= tuning.minSteps() && start.test(cell));
     }
 
-    /** The way from {@code cell} to {@code pod}, {@code cell} first; empty where none is open. */
-    static Optional<List<BlockPos>> between(ServerLevel level, PodEntity pod, BlockPos cell) {
-        RecoveryWay way = new RecoveryWay(level, pod);
+    /** The way from {@code cell} to {@code body}, {@code cell} first; empty where none is open. */
+    static Optional<List<BlockPos>> between(ServerLevel level, Entity body, BlockPos cell) {
+        RecoveryWay way = new RecoveryWay(level, body);
         Queue<Next> next = byRank();
-        way.leaveHull(pod, next);
+        way.leaveHull(body, next);
         return way.search(
                 next,
                 2 * RecoveryTuning.DEFAULT.way().mostCells(),
@@ -118,8 +118,8 @@ final class RecoveryWay {
                 + Math.max(0, Math.max(box.minZ() - cell.getZ(), cell.getZ() - box.maxZ()));
     }
 
-    private void leaveHull(PodEntity pod, Queue<Next> next) {
-        for (BlockPos cell : hull(pod)) {
+    private void leaveHull(Entity body, Queue<Next> next) {
+        for (BlockPos cell : hull(body)) {
             asked.add(cell.asLong());
             next.add(new Next(cell.asLong(), 0, 0));
         }
@@ -152,9 +152,9 @@ final class RecoveryWay {
                 && LayerChain.bandAt(level, cell.getY()).equals(band);
     }
 
-    /** The cells that {@code pod}'s box fills: no way leads through the hull. */
-    private static List<BlockPos> hull(PodEntity pod) {
-        AABB box = pod.getBoundingBox().deflate(0.05);
+    /** The cells that {@code body}'s box fills: no way leads through the hull. */
+    private static List<BlockPos> hull(Entity body) {
+        AABB box = body.getBoundingBox().deflate(0.05);
         List<BlockPos> cells = new ArrayList<>();
         BlockPos.betweenClosed(box).forEach(cell -> cells.add(cell.immutable()));
         return cells;
