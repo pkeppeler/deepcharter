@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
+import io.github.pkeppeler.deepcharter.transmission.ActThree;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -862,6 +863,36 @@ public class TransmissionsTest {
         helper.succeed();
     }
 
+    /** Act 3 begins with the Chairman's first notice and with nothing before it, for the charter that got it alone. */
+    @GameTest
+    public void theFirstNoticeBeginsActThree(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        CharterId charter = directCharter(
+                helper, MockPlayers.join(helper, "tx-act-three").player().getUUID());
+        CharterId other = directCharter(
+                helper, MockPlayers.join(helper, "tx-act-two").player().getUUID());
+        TransmissionData data = TransmissionData.get(server);
+        Transmission last = TransmissionCatalog.require(id("t18"));
+        data.fire(charter, last);
+        if (ActThree.entered(server, charter)) {
+            throw helper.assertionException("an earlier message begins act 3");
+        }
+        data.fire(
+                charter,
+                new Transmission(
+                        id("t35"),
+                        last.sender(),
+                        last.framing(),
+                        last.trigger(),
+                        last.loop(),
+                        last.bonus(),
+                        last.replay()));
+        if (!ActThree.entered(server, charter) || ActThree.entered(server, other)) {
+            throw helper.assertionException("the first notice should begin act 3 for its own charter alone");
+        }
+        helper.succeed();
+    }
+
     /**
      * With unreadable data in the world, nothing a player does may throw: a zone poll, a login, a crossing, a founding and a direct fire
      * each do nothing and leave the data as it was. Only an explicit read of the data throws.
@@ -888,6 +919,11 @@ public class TransmissionsTest {
                 "power poll",
                 () -> WorldData.with(
                         server, TownPower.TYPE, TownPowers.on(), () -> TransmissionTriggers.pollPower(server)));
+        paths.put("act 3", () -> {
+            if (ActThree.entered(server, charter)) {
+                throw helper.assertionException("nobody is in act 3 by data that cannot be read");
+            }
+        });
         paths.put("login", () -> Transmissions.deliverOnLogin(server, crew.player()));
         paths.put("crossing", () -> BreachEvents.CROSSED.invoker().onCrossed(crew.player(), one, two, 1, 2));
         paths.put("fire", () -> Transmissions.fire(charter, id("t01")));

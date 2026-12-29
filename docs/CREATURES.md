@@ -33,7 +33,7 @@ Every creature belongs to one of LORE's three families ([LORE.md section 14](LOR
 
 What follows from it:
 
-- **Light keeps Moloch's things away; quiet keeps the Sleeper's away.** Mining is loud and light costs, so no pod is safe from both. That gap is where the dread lives.
+- **Light keeps Moloch's things away; quiet keeps the Sleeper's away.** What the Chairman sends in act 3 is the exception: a Recovery unit comes for being unauthorised and not for the dark, so of all lights only a light tower keeps it out. Mining is loud and light costs, so no pod is safe from both. That gap is where the dread lives.
 - **Sonar shows what is real; light shows what is hollow.** A Retained carries a dim counterfeit lamp you can see from far off, but the navigator's screen shows nothing there. Reading sonar includes reading absence.
 - **The economy carries the moral, without a word of text.** Wounding the good thing pays nothing and brings more of it. The Company's machines pay nothing either: you fight them only to keep what is yours.
 - **Alarm.** Killing one of the Sleeper's creatures raises the zone's alarm for a few minutes: more of them come to the drill, sooner. The game shows it plainly (a deeper drone and a scanner line) so it never reads as random spawns.

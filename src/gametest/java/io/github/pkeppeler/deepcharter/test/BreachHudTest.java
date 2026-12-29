@@ -1,19 +1,28 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.client.layer.BreachEffects;
+import io.github.pkeppeler.deepcharter.client.layer.BreachHud;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
+import io.github.pkeppeler.deepcharter.layer.AuthorisedArea;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.ToIntFunction;
 import javax.imageio.ImageIO;
@@ -23,6 +32,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 
 /** Client GameTest: the altimeter string matches the depth maths, and a crossing in place shakes the HUD without a fade. */
 public class BreachHudTest implements FabricClientGameTest {
@@ -49,6 +59,9 @@ public class BreachHudTest implements FabricClientGameTest {
                     context,
                     "the surface",
                     client -> SEA_LEVEL - ClientSession.player(client).getBlockY());
+
+            // Only below the authorised area is there a row under it.
+            assertPast(context, "the surface", false);
 
             // Low in layer 1. The depth is the surface's formula (ADR 0059): sea level minus Y, in the one level.
             teleport(singleplayer, 1, 5);
@@ -83,6 +96,44 @@ public class BreachHudTest implements FabricClientGameTest {
             if (!shook) {
                 throw new AssertionError("A crossing in place should shake the HUD");
             }
+
+            // 137 metres under the floor of layer 5, the last that the Company authorised.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(
+                        TestLayers.level(server, 5), X, TestLayers.worldY(5, 0) - 137, Z, Set.of(), 0, 0, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            ClientWait.until(
+                    context,
+                    "the client past the authorised area",
+                    client -> AuthorisedArea.metresPast(
+                                    ClientLight.clientLevel(client),
+                                    ClientSession.player(client).getBlockY())
+                            == 137);
+            assertPast(context, "the unbuilt depth", true);
+
+            // The same in a pod with a scanner, where the row hangs under the ribbon.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SURVIVAL);
+                PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
+                pod.setNoGravity(true);
+                pod.setPos(player.position());
+                player.level().addFreshEntity(pod);
+                ScannerPods.fit(server, player, pod, 1);
+                if (!player.startRiding(pod)) {
+                    throw new AssertionError("the player could not mount the pod");
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the cockpit up",
+                    client -> CockpitHud.seated(client).isPresent());
+            context.waitTicks(20);
+            assertPast(context, "a pod in the unbuilt depth", true);
+            context.takeScreenshot("past-authorised-cockpit");
         }
     }
 
@@ -161,6 +212,30 @@ public class BreachHudTest implements FabricClientGameTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Whether the row under the altimeter is there; where it is, it lies clear of the altimeter and in the GUI. */
+    private static void assertPast(ClientGameTestContext context, String where, boolean shown) {
+        context.runOnClient(client -> {
+            for (int[] gui : new int[][] {{300, 200}, {320, 240}, {427, 240}, {960, 540}}) {
+                Optional<HudKeepClear.Rect> row = BreachHud.pastAuthorisedBox(client, gui[0], gui[1]);
+                if (row.isPresent() != shown) {
+                    throw new AssertionError("The authorised row in " + where + " should be " + shown + ", is " + row);
+                }
+                row.ifPresent(box -> {
+                    HudKeepClear.Rect altimeter =
+                            BreachHud.altimeterBox(client, gui[0], gui[1]).orElseThrow();
+                    if (box.overlaps(altimeter) || box.x() < 0 || box.right() > gui[0]) {
+                        throw new AssertionError(box + " on " + altimeter + " in a GUI " + gui[0] + " wide");
+                    }
+                    for (HudKeepClear.Rect other : HudKeepClear.rects(client, gui[0], gui[1])) {
+                        if (!List.of("altimeter", "past authorised").contains(other.what()) && box.overlaps(other)) {
+                            throw new AssertionError(box + " on " + other + " in a GUI " + gui[0] + " wide");
+                        }
+                    }
+                });
+            }
+        });
     }
 
     /** Teleports the real player into layer {@code layer} at height {@code y}. */

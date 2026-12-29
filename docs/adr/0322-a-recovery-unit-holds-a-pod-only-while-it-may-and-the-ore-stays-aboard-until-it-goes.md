@@ -17,6 +17,7 @@ status: accepted
 - **A blast that reaches the held pod breaks the unit,** wherever on the hull it sits. The rule is the reach at which a blast costs hull.
 - **The fee is billed when the unit has got away,** 10 s after it let go. Until then it can be broken and the ore won back, and then there is nothing to bill or to refund. A unit that is gone by an unload or a stop bills nothing. The fee is $1,000 or what the account has, and is never owed. The receipt names what was taken.
 - **A person on foot is shackled for 8 s at most, and never to their harm.** The unit takes no hold of anybody with less than half of their suit or breath left, and lets go of one who comes to that or is hurt. It takes two loose ores at most, and their own charter pays.
+- **Act 3 is the Chairman's first notice in the charter's list of messages,** and the authorised area ends at the floor of layer 5. Neither is a state of its own: the first is saved already, the second follows from the level, on both sides. The line never moves.
 
 ## Rejected
 
