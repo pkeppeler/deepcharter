@@ -267,7 +267,10 @@ public class TowingClientTest implements FabricClientGameTest {
         return off;
     }
 
-    /** A tunnel along z and a shaft up from its end, just wide and high enough for a Mole, in rock that is open above the shaft. */
+    /**
+     * A tunnel along z and a shaft up from its end, just wide and high enough for a Mole, in rock that is open above
+     * the shaft.
+     */
     private static void bore(ServerLevel level) {
         int end = BORE_Z + BORE_LENGTH;
         fill(level, X - 2, X + 3, FLOOR_Y - 2, FLOOR_Y + BORE_HEIGHT, BORE_Z - 2, end + 2, Blocks.STONE);

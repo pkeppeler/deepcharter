@@ -1674,8 +1674,8 @@ The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run
 
 | What stands there | The line |
 |---|---|
-| Up to 8 blocks: the way was wide enough and closed | "Tow stuck on Packed Shale. Get out and break it: the cable holds" ("rubble" for several kinds) |
-| The same, with lava at one of them | "Tow stuck on Packed Shale: plug the lava, then break it" |
+| Up to 8 blocks: the way was wide enough and closed | "Tow stuck on Packed Shale. Get out and break it" ("rubble" for several kinds) |
+| The same, with lava at one of them | "Tow stuck on Packed Shale: plug lava, then break it" |
 | More, all in the hull's top row | "Tow stuck: too low. Go back, dig the floor 1 block deeper" |
 | More | "Tow stuck: needs a way 4 blocks wide, 4 tall. Go back for one", with the bore of the pod they tow |
 

@@ -1142,7 +1142,9 @@ public final class PodTowing {
         towed.resetFallDistance();
     }
 
-    /** Takes the cable off {@code towed}, which had no room to come along, and tells those aboard both pods where it is. */
+    /**
+     * Takes the cable off {@code towed}, which had no room to come along, and tells those aboard both pods where it is.
+     */
     private static void part(PodEntity tower, PodEntity towed) {
         detach(towed);
         BlockPos at = towed.blockPosition();

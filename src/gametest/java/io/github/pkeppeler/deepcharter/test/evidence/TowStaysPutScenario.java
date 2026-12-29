@@ -135,7 +135,8 @@ public class TowStaysPutScenario extends EvidenceScenario {
     private void look(ClientGameTestContext context, TwoPlayerServer two, UUID tug) {
         aim(two, tug);
         context.runOnClient(client -> client.gui.toastManager().clear());
-        frame(context);
+        // Two frames a tick, so that the bend is slow enough to see.
+        framesWithinTicks(context, 1, 2);
     }
 
     private static void aim(TwoPlayerServer two, UUID tug) {
