@@ -83,6 +83,7 @@ RUST = (122, 62, 34)
 DUST = (150, 104, 76)
 CHIP = (44, 41, 39)
 LAMP_GLOW = ((255, 250, 232), (255, 236, 196), (238, 198, 132))
+OIL_GLOW = ((255, 244, 206), (255, 208, 120), (255, 170, 72), (214, 118, 40))
 CAB_GLOW = (72, 52, 26)
 FLAME_GLOW = ((255, 214, 140), (255, 150, 60), (200, 80, 24))
 
@@ -644,6 +645,15 @@ def lens(canvas, glow, face, _rng):
                 glow.set(face.x + i, face.y + j, LAMP_GLOW[0] if r < 0.5 else LAMP_GLOW[1])
 
 
+def oil_lens(canvas, glow, face, _rng):
+    """The glass of a lamp that burns oil: amber, near white at the wick."""
+    cx, cy = (face.w - 1) / 2, (face.h - 1) / 2
+    for j in range(face.h):
+        for i in range(face.w):
+            canvas.set(face.x + i, face.y + j, shade("glass", 2))
+            glow.set(face.x + i, face.y + j, OIL_GLOW[min(round(math.hypot(i - cx, j - cy)), len(OIL_GLOW) - 1)])
+
+
 def grille(canvas, _glow, face, _rng):
     """Vent slats on the sides, a plain iron frame elsewhere."""
     w, h = face.w, face.h
@@ -782,6 +792,7 @@ MATERIALS = {
     "pane": pane,
     "porthole": porthole,
     "lens": lens,
+    "oil_lens": oil_lens,
     "grille": grille,
     "hazard": hazard,
     "drill": drill,
@@ -2112,9 +2123,8 @@ MATERIALS.update(tile=heat_tile, fin=copper_fin)
 def roz_lamp(m, x, y, z):
     """A flat lamp on the back wall at z, its lens turned back: Roz left it burning for whoever comes through the gate behind her."""
     lamp = m.bone("lamps_roz", "body")
-    lamp.box(x - 1.5, y - 1.5, z, x + 1.5, y + 1.5, z + 1, "lens")
-    lamp.box(x - 2.5, y - 2.5, z - 1 + 3 * HAIR, x + 2.5, y + 2.5, z + 3 * HAIR, "brass")
-    lamp.box(x - 0.5, y + 2.5, z - 1 + 2 * HAIR, x + 0.5, y + 4.5, z + 2 * HAIR, "frame")
+    lamp.box(x - 2.5, y - 2.5, z, x + 2.5, y + 2.5, z + 1, "oil_lens")
+    lamp.box(x - 3.5, y - 3.5, z - 1 + 3 * HAIR, x + 3.5, y + 3.5, z + 3 * HAIR, "brass")
 
 
 def crawler_screen(canopy, half, front, deck, pillars, sill):
@@ -2337,7 +2347,9 @@ def wreck_glow(model, glow, kind):
                         if rng.random() < 0.015:
                             wreck.set(face.x + i, face.y + j, GROWTH_GLOW, 190)
         return wreck
-    lens_cubes = [cube for bone, cube in model.cubes() if cube.material == "lens"]
+    cubes = [cube for _, cube in model.cubes()]
+    # The oil lamp of the one that has it is what somebody left burning; the others' first lamp stays lit.
+    lens_cubes = [cube for cube in cubes if cube.material == "oil_lens"] or [cube for cube in cubes if cube.material == "lens"]
     if not lens_cubes:
         raise ValueError(f"{model.name} has no lamp to leave lit")
     for lens_cube in lens_cubes if kind == "drowned" else lens_cubes[:1]:

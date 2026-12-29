@@ -61,7 +61,7 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
     private static final float SHAKE_UP_RATE = 1.7f;
 
     /** The light, of 15, that the lamp on Roz's Crawler gives its hull. */
-    private static final int ROZ_LAMP = 10;
+    private static final int ROZ_LAMP = 12;
 
     /**
      * What a pod shows: the cutter its drill tier picks (null for a model with one plain cutter), its variant, intact
