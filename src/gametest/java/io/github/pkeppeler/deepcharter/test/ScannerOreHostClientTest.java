@@ -4,8 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.layer.ZoneLookModel;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerSpritesProbe;
-import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreBlock.Host;
@@ -205,12 +205,7 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
      * That {@code state} at {@code at} shows a texture named {@code prefix} and perhaps a number, and throws it off.
      */
     private static void shows(
-            BlockStateModelSet models,
-            ClientLevel level,
-            BlockState state,
-            BlockPos at,
-            ZoneLook look,
-            String prefix) {
+            BlockStateModelSet models, ClientLevel level, BlockState state, BlockPos at, ZoneLook look, String prefix) {
         Pattern named = Pattern.compile(Pattern.quote(prefix) + "(end_)?\\d*");
         BlockStateModel model = models.get(state);
         for (int seed = 0; seed < 24; seed++) {

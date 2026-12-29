@@ -77,7 +77,8 @@ final class RiverLook implements FluidRenderHandler {
         }
         int step = Math.floorMod(Math.floorDiv(pos.getX() + pos.getZ(), STRIDE), PHASES);
         int part = Math.floorMod(pos.getZ(), ACROSS) * ACROSS + Math.floorMod(pos.getX(), ACROSS);
-        FluidRendering.render(parts(renderer).get(part * PHASES + step), PLAIN, level, pos, output, block, fluid, VANILLA);
+        FluidRendering.render(
+                parts(renderer).get(part * PHASES + step), PLAIN, level, pos, output, block, fluid, VANILLA);
     }
 
     private List<FluidRenderer> parts(FluidRenderer renderer) {

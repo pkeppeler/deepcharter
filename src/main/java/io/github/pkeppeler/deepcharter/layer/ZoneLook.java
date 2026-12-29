@@ -37,50 +37,13 @@ public enum ZoneLook {
     /** The look of a block that has one look, and of any block outside the rows of its layer. */
     public static final ZoneLook HOME = SINGING_HALLS;
 
-    /**
-     * A layer whose zones look unlike: its rock, the look that the rock's own textures are, and every look by its zone,
-     * top first, with the rows of the contact under each but the last. Held here, since a mesh asks once a block.
-     */
-    public record Layer(Block rock, ZoneLook home, Band band, List<ZoneLook> zones, List<RockTint.Rows> contacts) {
-        private Layer(Block rock, ZoneLook home, Band band, List<ZoneLook> zones) {
-            this(
-                    rock,
-                    home,
-                    band,
-                    zones,
-                    IntStream.range(0, zones.size() - 1)
-                            .mapToObj(zone -> RockTint.contactRows(CampaignBands.LAYERS.indexOf(band) + 1, zone))
-                            .toList());
-        }
-
-        private boolean holds(int y) {
-            return y >= band.minY() && y <= band.maxY();
-        }
-
-        /** The look of the layer's rock, and of the rock an ore sits in, in the layer's rows. */
-        private ZoneLook ofRock(int x, int y, int z) {
-            for (int zone = 0; zone < contacts.size(); zone++) {
-                RockTint.Rows rows = contacts.get(zone);
-                // Quick for all but the contact's own rows.
-                if (y >= rows.low() && (y > rows.high() || y >= rows.low() + line(x, z, zone, rows.size()))) {
-                    return zones.get(zone);
-                }
-            }
-            return zones.getLast();
-        }
-
-        private ZoneLook ofCrystal(int y) {
-            return zones.get(Zones.index(zones.size(), band.minY(), band.height(), y));
-        }
-    }
-
-    private static final Layer LATTICE = new Layer(
+    private static final Layer LATTICE = Layer.of(
             LayerBlocks.HORNFELS,
             SINGING_HALLS,
             CampaignBands.LAYER_5,
             List.of(GEODE_FIELDS, SINGING_HALLS, SWITCHBOARD));
-    private static final Layer MAGMA_BELT = new Layer(
-            LayerBlocks.SCORIA, ARTERIES, CampaignBands.LAYER_6, List.of(CINDER_CRUST, ARTERIES, CHECKPOINT));
+    private static final Layer MAGMA_BELT =
+            Layer.of(LayerBlocks.SCORIA, ARTERIES, CampaignBands.LAYER_6, List.of(CINDER_CRUST, ARTERIES, CHECKPOINT));
 
     /** Every layer whose zones look unlike. */
     public static final List<Layer> LAYERS = List.of(LATTICE, MAGMA_BELT);
@@ -142,6 +105,39 @@ public enum ZoneLook {
         int hash = cellX * 0x1F1F1F1F ^ cellZ * 0x5F356495 ^ contact * 0x2C1B3C6D;
         hash = (hash ^ hash >>> 15) * 0x2C1B3C6D;
         hash = (hash ^ hash >>> 12) * 0x297A2D39;
-        return ((hash ^ hash >>> 15) & 0xFFFF) / (double) 0xFFFF;
+        return ((hash ^ hash >>> 15) & 0xFFFF) / 65_535.0;
+    }
+
+    /**
+     * A layer whose zones look unlike: its rock, the look that the rock's own textures are, and every look by its zone,
+     * top first, with the rows of the contact under each but the last. Held here, since a mesh asks once a block.
+     */
+    public record Layer(Block rock, ZoneLook home, Band band, List<ZoneLook> zones, List<RockTint.Rows> contacts) {
+        private static Layer of(Block rock, ZoneLook home, Band band, List<ZoneLook> zones) {
+            List<RockTint.Rows> contacts = IntStream.range(0, zones.size() - 1)
+                    .mapToObj(zone -> RockTint.contactRows(CampaignBands.LAYERS.indexOf(band) + 1, zone))
+                    .toList();
+            return new Layer(rock, home, band, zones, contacts);
+        }
+
+        private boolean holds(int y) {
+            return y >= band.minY() && y <= band.maxY();
+        }
+
+        /** The look of the layer's rock, and of the rock an ore sits in, in the layer's rows. */
+        private ZoneLook ofRock(int x, int y, int z) {
+            for (int zone = 0; zone < contacts.size(); zone++) {
+                RockTint.Rows rows = contacts.get(zone);
+                // Quick for all but the contact's own rows.
+                if (y >= rows.low() && (y > rows.high() || y >= rows.low() + line(x, z, zone, rows.size()))) {
+                    return zones.get(zone);
+                }
+            }
+            return zones.getLast();
+        }
+
+        private ZoneLook ofCrystal(int y) {
+            return zones.get(Zones.index(zones.size(), band.minY(), band.height(), y));
+        }
     }
 }

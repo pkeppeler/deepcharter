@@ -135,7 +135,7 @@ public class MagmaCrewScenario extends EvidenceScenario {
                     ScannerPods.fit(server, player, hauler, track, Math.min(track.maxTier(), 4));
                 }
             }
-            hauler.setFuel(hauler.maxFuel());
+            hauler.setFuel(100f);
             hauler.setHull(hauler.maxHull());
             if (!player.startRiding(hauler)) {
                 throw new AssertionError("the player could not mount the Hauler");
@@ -262,8 +262,8 @@ public class MagmaCrewScenario extends EvidenceScenario {
     /** The bay behind Checkpoint's gate, from its far end. */
     private void theGateFromInside(ClientGameTestContext context, TestSingleplayerContext world) {
         BlockPos middle = world.getServer()
-                .computeOnServer(server -> CheckpointSites.middle(TestLayers.level(server, LAYER))
-                        .orElseThrow());
+                .computeOnServer(server ->
+                        CheckpointSites.middle(TestLayers.level(server, LAYER)).orElseThrow());
         look(context, world, Vec3.atCenterOf(middle.offset(20, 5, 6)), Vec3.atCenterOf(middle.offset(0, 4, 0)));
         settled(context, "checkpoint-bay-and-gate");
     }

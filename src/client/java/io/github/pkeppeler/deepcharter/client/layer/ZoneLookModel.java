@@ -52,12 +52,11 @@ public final class ZoneLookModel implements BlockStateModel {
         CustomUnbakedBlockStateModel.register(
                 Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "zone_look"), Unbaked.CODEC);
         ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake()
-                .register(
-                        (model, context) -> model instanceof ZoneLookModel
-                                ? model
-                                : ZoneLook.sitsIn(context.state())
-                                        .<BlockStateModel>map(layer -> inEachRock(model, layer, context.baker()))
-                                        .orElse(model)));
+                .register((model, context) -> model instanceof ZoneLookModel
+                        ? model
+                        : ZoneLook.sitsIn(context.state())
+                                .<BlockStateModel>map(layer -> inEachRock(model, layer, context.baker()))
+                                .orElse(model)));
     }
 
     private static ZoneLookModel inEachRock(BlockStateModel model, ZoneLook.Layer layer, ModelBaker baker) {
