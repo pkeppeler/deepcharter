@@ -49,8 +49,6 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
     private static final double MOUTH_AHEAD = 8;
     private static final float NECK_AHEAD = 4;
     private static final float NECK_LONG = 4;
-    /** The middle of its body over its feet as it lies on a hull. */
-    private static final double MIDDLE = 4.5;
     /** Its legs, and how long a shin is, in pixels. */
     private static final List<String> LEGS = List.of("l0", "l1", "l2", "r0", "r1", "r2");
 
@@ -147,11 +145,12 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
                 (float) (glass + GAP - ahead * 16 - MOUTH_AHEAD));
     }
 
-    /** Where the middle of its body is drawn as it holds {@code pod} at {@code spot}. */
-    // test-seam: a client test holds it against the box that is hit, on every chassis
-    public static Vec3 middleOn(PodEntity pod, HullSpot spot) {
-        Laid on = on(pod, spot, 1);
-        return on.at().add(on.up().scale(MIDDLE / 16));
+    /** What is drawn of one that has settled on {@code pod} at {@code spot}. */
+    // test-seam: a client test holds it against the box that is hit and the pilot's eyes, on every chassis
+    public static MachineRenderState settledOn(PodEntity pod, HullSpot spot) {
+        MachineRenderState state = new MachineRenderState();
+        lay(state, on(pod, spot, 1), 1, pod.getYRot());
+        return state;
     }
 
     /** {@code share} of the way from where it walks to where it lies: it comes down onto a hull and gets up again. */

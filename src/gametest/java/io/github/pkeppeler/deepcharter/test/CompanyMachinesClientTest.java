@@ -54,6 +54,14 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
     private static final int LAG = 4;
     /** Ticks for which it is seen to get up from a hull it has let go. */
     private static final int GETS_UP = 12;
+    /** The middle of its body and of its mouth over its feet, as it lies on a hull, in pixels. */
+    private static final double MIDDLE = 4.5;
+
+    private static final double MOUTH_UP = 5;
+    /** Blocks over or under the pilot's eyes at which they still have its mouth before them. */
+    private static final double BEFORE_THEIR_EYES = 0.5;
+    /** Ticks into a shackle at which it is struck once. */
+    private static final int STRUCK = 40;
     /** The longest a visit takes. */
     private static final int LONGEST = 1400;
     /** Ticks into an act at which its picture is taken. */
@@ -167,6 +175,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context, "the unit on the client", client -> unit(client, id).isPresent());
         Set<Act> seen = EnumSet.noneOf(Act.class);
+        boolean reeled = false;
         Act last = Act.LEAVES;
         int since = 0;
         // Ticks since it last set out or stood still, and whether it was ever seen to walk.
@@ -182,6 +191,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                             : Optional.empty());
             if (there.isEmpty()) {
                 require(walked, where + ": it is never seen to walk");
+                require(reeled == seen.contains(Act.SHACKLES), where + ": it reels under a blow, or without one");
                 return seen;
             }
             Act now = there.get().act();
@@ -201,6 +211,22 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                     where + ": " + since + " ticks in it is not drawn as one that " + now
                             + (moves ? " and moves" : ""));
             walked |= right && settled && moves;
+            if (now == Act.SHACKLES && since == STRUCK) {
+                require(!reeled, where + ": it reels before it is struck");
+                server.runOnServer(minecraftServer -> {
+                    ServerPlayer player = first(minecraftServer.getPlayerList().getPlayers());
+                    require(
+                            player.level().getEntity(id) instanceof RecoveryUnit unit
+                                    && unit.hurtServer(
+                                            player.level(), player.level().damageSources().playerAttack(player), 1),
+                            "the blow lands");
+                });
+            }
+            reeled |= context.computeOnClient(client -> unit(client, id)
+                    .map(struck -> client.getEntityRenderDispatcher().extractEntity(struck, 1f)
+                                    instanceof MachineRenderState state
+                            && state.reel != 0)
+                    .orElse(false));
             if (since == PICTURE) {
                 context.takeScreenshot("recovery-unit-" + where + "-" + now);
             }
@@ -231,13 +257,25 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                 pod.setYRot(yaw);
                 pod.setOldPosAndRot();
                 for (HullSpot spot : HullSpot.values()) {
-                    Vec3 drawn = RecoveryUnitRenderer.middleOn(pod, spot);
+                    MachineRenderState state = RecoveryUnitRenderer.settledOn(pod, spot);
+                    Vec3 drawn = new Vec3(state.x, state.y, state.z)
+                            .add(Objects.requireNonNull(state.up, "it lies").scale(MIDDLE / 16));
                     AABB box = CreatureRegistry.RECOVERY_UNIT
                             .getDimensions()
                             .makeBoundingBox(RecoveryUnits.seatOn(pod, spot));
                     String where = pod.chassis().id() + " at " + yaw + ", " + spot + ": it is drawn at " + drawn;
                     require(box.contains(drawn), where + ", not in its box " + box);
                     require(!pod.getBoundingBox().contains(drawn), where + ", in the pod's box");
+                    require(state.hang == (spot == HullSpot.TOP ? 1 : 0), where + " and hangs its mouth " + state.hang);
+                    if (spot == HullSpot.TOP) {
+                        double mouth = state.y + (MOUTH_UP - state.hangDown) / 16 - pod.getY();
+                        double eyes = pod.getPassengerRidingPosition(ClientSession.player(client)).y
+                                + ClientSession.player(client).getEyeHeight()
+                                - pod.getY();
+                        require(
+                                Math.abs(mouth - eyes) < BEFORE_THEIR_EYES,
+                                where + ", its mouth " + mouth + " up and the pilot's eyes " + eyes);
+                    }
                 }
             }
         }

@@ -41,7 +41,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * <p>The rack and the coolant run down by what is due on average: a pod whose rack pays for eight openings meets the
  * ninth bare. The pump fills the coolant for every dive, and the rack gets only what the hopper's spoil makes (#2311).
  */
-final class Hazards {
+public final class Hazards {
     private static final double TICKS_PER_SECOND = 20;
 
     /**
@@ -261,9 +261,15 @@ final class Hazards {
         return new Shedding(quiet, quiet * fit.stats().idleLitresPerSecond());
     }
 
+    /** The share of a dive through {@code zone}, one that has visits, in which a Recovery unit could come. */
+    public static double recoveryOpen(String zone) {
+        return Objects.requireNonNull(RECOVERY_OPEN.get(zone), "no share was measured for the zone");
+    }
+
     /**
      * What Recovery units cost a pilot alone in {@code seconds} of a dive (#930): each is cut off with the drill before
-     * it has an ore, so it costs time. A held pod burns nothing.
+     * it has an ore, so it costs time. A held pod burns nothing. It leaves out the pause after each visit, so it counts
+     * too many of them in a dive that is long: too much time and never too little.
      */
     double recovery(ZoneOre zone, double seconds) {
         RecoveryTuning tuning = RecoveryTuning.DEFAULT;
@@ -271,7 +277,7 @@ final class Hazards {
         if (minutes == null) {
             return 0;
         }
-        double visits = seconds / 60 / minutes * Objects.requireNonNull(RECOVERY_OPEN.get(zone.name()));
+        double visits = seconds / 60 / minutes * recoveryOpen(zone.name());
         return visits * (tuning.clamp().cutTicks() / TICKS_PER_SECOND + RECOVERY_ANSWER);
     }
 

@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.balance.Hazards;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -50,8 +51,10 @@ import org.slf4j.LoggerFactory;
 /**
  * Measures how much of a dive in layer 6 a Recovery unit could come in (#930): Haulers with the parts that the layer
  * asks for bore each zone's real ground, ore aboard, and at each look of the draw the test asks whether one could come
- * to them, and if not why. None is let come. With {@value #DIVES_ENV}{@code =<n>} it bores {@code n} shafts in each
- * zone and prints lines that start with {@code [recovery-dive]}; by default one short one.
+ * to them, and if not why. None is let come. The share that comes out for each zone has to be the one that the balance
+ * model goes by ({@link Hazards#recoveryOpen}), within {@value #BAND}: ground or a way that has changed turns it red,
+ * and then the shares are measured again with 20 shafts. It bores {@value #USUAL} shafts in each zone, or
+ * {@value #DIVES_ENV}{@code =<n>}, and prints lines that start with {@code [recovery-dive]}.
  *
  * <p>The bot holds the drill key and brakes a fall. Lava that has burnt it for {@value #LAVA_TICKS} ticks is bricked up
  * round it, as a pilot does with a liner or by hand; it never sees any before, so lava is at it oftener than at a pilot
@@ -61,9 +64,13 @@ import org.slf4j.LoggerFactory;
 public class RecoveryDiveTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryDiveTest.class);
     private static final String DIVES_ENV = "DEEPCHARTER_RECOVERY_DIVES";
+    private static final int USUAL = 4;
+    /** How far the share of so few shafts may be from that of twenty. */
+    private static final double BAND = 0.15;
+
     private static final int DIVES = Integer.parseInt(Optional.ofNullable(System.getenv(DIVES_ENV))
             .filter(text -> !text.isBlank())
-            .orElse("0"));
+            .orElse(String.valueOf(USUAL)));
 
     private static final int LAYER = 6;
     private static final int X = 61008;
@@ -75,7 +82,6 @@ public class RecoveryDiveTest {
     /** Rows over a zone's lowest at which its dive is over: the layer ends in the crust of the next. */
     private static final int OVER_THE_CRUST = LayerTuning.DEFAULT.crustThickness() + 1;
 
-    private static final int SMOKE_LOOKS = 4;
     private static final int LONGEST = 12_000;
     /** Ticks that a charge under the pod takes: to set, to hover and to blow. */
     private static final int CHARGE_TICKS = 100;
@@ -111,8 +117,7 @@ public class RecoveryDiveTest {
         private boolean isOver() {
             return pod.isRemoved()
                     || pod.getBlockY() <= span.low() + OVER_THE_CRUST
-                    || ticks >= LONGEST
-                    || (DIVES == 0 && looks >= SMOKE_LOOKS);
+                    || ticks >= LONGEST;
         }
 
         private void tick(ServerLevel level) {
@@ -194,11 +199,9 @@ public class RecoveryDiveTest {
         ServerLevel level = TestLayers.level(helper.getLevel().getServer(), LAYER);
         LayerChain.Band band = TestLayers.band(level, LAYER);
         List<Dive> dives = new ArrayList<>();
-        int each = Math.max(1, DIVES);
-        int wanted = DIVES == 0 ? 1 : each * Zones.count(LAYER);
+        int wanted = DIVES * Zones.count(LAYER);
         for (int i = 0; i < wanted; i++) {
-            // The smoke case is in the Arteries.
-            int zone = DIVES == 0 ? 1 : i / each;
+            int zone = i / DIVES;
             BlockPos place =
                     new BlockPos(X + i * STEP + 8, Zones.span(band, zone).high(), Z + 8);
             FarChunks.awaitEntityTicking(
@@ -269,10 +272,16 @@ public class RecoveryDiveTest {
                     String.format(Locale.ROOT, "%.1f", minutes),
                     open,
                     looks,
-                    String.format(Locale.ROOT, "%.0f%%", 100.0 * open / Math.max(1, looks)),
+                    String.format(Locale.ROOT, "%.0f%%", 100.0 * open / looks),
                     why);
-            expect(helper, looks > 0, "nobody looked in %s", zone);
+            double share = (double) open / looks;
+            expect(
+                    helper,
+                    Math.abs(share - Hazards.recoveryOpen(zone)) <= BAND,
+                    "in %s one could come in %s of the looks, and the balance model has %s",
+                    zone,
+                    share,
+                    Hazards.recoveryOpen(zone));
         });
-        expect(helper, over.stream().mapToInt(dive -> dive.open).sum() > 0, "one could never come");
     }
 }
