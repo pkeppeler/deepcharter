@@ -62,7 +62,14 @@ public class HandbookContentScenario extends EvidenceScenario {
                 }
                 int page = context.computeOnClient(client -> screen.page());
                 screenshot(context, String.format("sheet-%02d-%s", sheet++, label(pages.get(page))));
-            } while (context.computeOnClient(client -> HandbookSheets.next(screen)));
+            } while (context.computeOnClient(client -> {
+                if (screen.page() > 0) {
+                    return HandbookSheets.next(screen);
+                }
+                // Next on the cover opens the chapter the player is on: the slip and the rest are turned to by hand.
+                HandbookSheets.open(screen, 1);
+                return true;
+            }));
             context.setScreen(() -> null);
         }
     }
@@ -74,8 +81,7 @@ public class HandbookContentScenario extends EvidenceScenario {
             case HandbookPage.Letter letter -> "founders-letter";
             case HandbookPage.Contents contents -> "contents";
             case HandbookPage.Controls controls -> "controls";
-            case HandbookPage.ChapterText text -> "chapter-" + text.number() + "-text";
-            case HandbookPage.Chapter chapter -> "chapter-" + chapter.number() + "-directives";
+            case HandbookPage.Chapter chapter -> "chapter-" + chapter.number();
             case HandbookPage.Pencil pencil -> "pencil-" + pencil.part();
             case HandbookPage.Appendix appendix -> "end-of-chapters";
             case HandbookPage.Contract contract -> "appendix-a";

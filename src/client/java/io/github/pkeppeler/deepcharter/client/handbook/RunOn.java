@@ -37,17 +37,20 @@ final class RunOn {
     }
 
     /**
-     * Where a sheet's parts go: from {@code top}, each line's first {@code inkHeight} pixels ending at or above
-     * {@code bottom}; and its notes, {@code notePitch} a line, ending at or above {@code noteBottom} with
-     * {@code noteGap} between two.
+     * Where a sheet's parts go: from {@code top}, on the first sheet from {@code firstTop}, each line's first {@code
+     * inkHeight} pixels ending at or above {@code bottom}; and its notes, {@code notePitch} a line, ending at or above
+     * {@code noteBottom} with {@code noteGap} between two.
      */
-    record Area(int top, int bottom, int inkHeight, int noteBottom, int notePitch, int noteGap) {}
+    record Area(int firstTop, int top, int bottom, int inkHeight, int noteBottom, int notePitch, int noteGap) {}
 
-    /** The sheets {@code parts} take: at least one, empty if there are no parts. */
-    static List<Sheet> sheets(List<Part> parts, Area area) {
+    /**
+     * The sheets {@code parts} take: at least one, empty if there are no parts. The first is also left empty when what
+     * stands above its {@code firstTop} leaves no room. Part {@code turnAt} starts a sheet; -1 for none.
+     */
+    static List<Sheet> sheets(List<Part> parts, Area area, int turnAt) {
         List<Sheet> sheets = new ArrayList<>(List.of(empty()));
-        int y = area.top();
-        int noteTop = area.top();
+        int y = area.firstTop();
+        int noteTop = area.firstTop();
         for (int number = 0; number < parts.size(); number++) {
             Part part = parts.get(number);
             int noteHeight = part.note().size() * area.notePitch();
@@ -57,8 +60,12 @@ final class RunOn {
                 SheetFlow.Line line = part.lines().get(index);
                 int at = index == 0 ? start : y;
                 boolean noteLeaves = index == 0 && noteHeight > 0 && noteY + noteHeight > area.noteBottom();
-                if (!sheets.getLast().lines().isEmpty()
-                        && (at + reach(part.lines(), index, area) > area.bottom() || noteLeaves)) {
+                boolean canTurn =
+                        !sheets.getLast().lines().isEmpty() || (sheets.size() == 1 && area.firstTop() > area.top());
+                if (canTurn
+                        && (at + reach(part.lines(), index, area) > area.bottom()
+                                || noteLeaves
+                                || (index == 0 && number == turnAt))) {
                     List<SheetFlow.Line> continued = index == 0 ? List.of() : part.continued();
                     sheets.add(new Sheet(continued, new ArrayList<>(), new ArrayList<>()));
                     at = area.top() + SheetFlow.height(continued);

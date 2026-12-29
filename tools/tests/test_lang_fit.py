@@ -6,7 +6,7 @@ panel that draws it. This keeps that list honest, pure Python so the CI `tool-te
 - every key a panel draws is matched by one of its globs, so a new chapter, step, Note, page, item or track is measured
   with no edit to the list. What a panel draws comes from what its screen reads: the chapter files' titles and
   directives; the Notes `Notes.java` ships (N01 to `SHIPPED`, and one per `FindKind`); the margin notes of the pages
-  that carry one (each chapter's text pages, the contract's pages, and the pages `HandbookScreen` names by key), which
+  that carry one (each chapter's texts, the contract's pages, and the pages `HandbookScreen` names by key), which
   the screen draws when the lang file has the key; every item model's name; every `ComponentTrack`'s name;
 - every glob matches a key the panel draws, so a family cannot drift away from its screen;
 - a handbook `.margin` key that no page draws, and that is no chapter's quest-map note, fails;
@@ -52,7 +52,8 @@ ENUM_ID = re.compile(r"^\s*[A-Z_]+\(\"([a-z_]+)\"", re.MULTILINE)
 SHIPPED = re.compile(r"\bSHIPPED = (\d+);")
 NAMED_MARGIN = re.compile(r'margin\(graphics, "([a-z0-9_.]+\.margin)"\)')
 # The rows of the contents under the chapters.
-CONTENTS_ROWS = {"deepcharter.handbook.controls.label", "deepcharter.handbook.contents.appendix"}
+CONTENTS_ROWS = {"deepcharter.handbook.controls.label", "deepcharter.handbook.contents.appendix",
+                 "deepcharter.handbook.slip.heading", "deepcharter.handbook.letter.heading"}
 MAP_NOTE = re.compile(r"deepcharter\.handbook\.chapter\.[a-z0-9_]+\.[a-z0-9_]+\.margin")
 STOCK_REASONS = {"on purpose", "by design", "intentional", "it is cut", "too long", "cut on purpose"}
 
