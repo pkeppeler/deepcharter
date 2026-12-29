@@ -11,8 +11,6 @@ import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerSigns;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
-import io.github.pkeppeler.deepcharter.layer.Zones;
-import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -26,9 +24,9 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientTestWatchdog;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
+import io.github.pkeppeler.deepcharter.test.support.GreatListenerCampaign;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Duration;
@@ -37,7 +35,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -59,7 +56,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -71,13 +67,6 @@ import net.minecraft.world.phys.Vec3;
  */
 public class GreatListenerClientTest implements FabricClientGameTest {
     private static final Duration LIMIT = Duration.ofMinutes(4);
-    private static final int LAYER = 5;
-    /** Chunks from the origin at which the crew arrives: nobody has been there. */
-    private static final int FAR = 120;
-    /** Clearings that the crew tries before the test gives up: two in three make a lair. */
-    private static final int TRIES = 6;
-
-    private static final int LOOKS = 400;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -87,7 +76,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
         CharterId charter;
         try (TestSingleplayerContext world = context.worldBuilder()
                 .setUseConsistentSettings(false)
-                .adjustSettings(settings -> settings.setSeed("deepcharter-great-listener"))
+                .adjustSettings(settings -> settings.setSeed(GreatListenerCampaign.SEED))
                 .create()) {
             TestServerContext server = world.getServer();
             ClientWait.until(context, "the player in the world", client -> client.player != null);
@@ -100,7 +89,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                         .orElseThrow()
                         .id();
             });
-            LairData.Lair lair = aCrewArrivesAndTheLairIsLaid(context, server);
+            LairData.Lair lair = GreatListenerCampaign.arrive(context, server);
             aHandOnTheNerviumWakesIt(context, server, lair);
             theLairIsOnTheMap(context, lair);
             aClickSetsACharge(context, server, lair);
@@ -137,39 +126,11 @@ public class GreatListenerClientTest implements FabricClientGameTest {
         }
     }
 
-    private static LairData.Lair aCrewArrivesAndTheLairIsLaid(ClientGameTestContext context, TestServerContext server) {
-        List<BlockPos> places = server.computeOnServer(GreatListenerClientTest::overClearings);
-        for (BlockPos place : places) {
-            server.runOnServer(running -> to(running, Vec3.atCenterOf(place), 0, 0));
-            ClientWait.arrived(context, server);
-            for (int look = 0; look < LOOKS; look += 20) {
-                context.waitTicks(20);
-                if (server.computeOnServer(running -> LairData.lair(running).isPresent())) {
-                    return server.computeOnServer(
-                            running -> LairData.lair(running).orElseThrow());
-                }
-            }
-        }
-        throw new AssertionError("no lair was laid by any of " + places);
-    }
-
-    /** In the rock over the middle of the first few clearings of the Halls far from the colony. */
-    private static List<BlockPos> overClearings(MinecraftServer server) {
-        ServerLevel level = server.overworld();
-        Zones.Span halls = Zones.span(TestLayers.band(level, LAYER), 1);
-        return ChunkPos.rangeClosed(new ChunkPos(FAR, FAR), new ChunkPos(FAR + 24, FAR + 24))
-                .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk)
-                        && CrystalSpireFeature.clearing(level.getSeed(), new ChunkPos(chunk.x() + 1, chunk.z() + 1)))
-                .sorted(Comparator.comparingInt(chunk -> chunk.x() + chunk.z()))
-                .limit(TRIES)
-                .map(chunk -> new BlockPos(chunk.getMinBlockX() + 16, halls.high() + 30, chunk.getMinBlockZ() + 16))
-                .toList();
-    }
-
     private static void aHandOnTheNerviumWakesIt(
             ClientGameTestContext context, TestServerContext server, LairData.Lair lair) {
         server.runOnServer(running -> {
-            to(running, Vec3.atBottomCenterOf(lair.middle().pos()), 0, 0);
+            GreatListenerCampaign.to(
+                    running, Vec3.atBottomCenterOf(lair.middle().pos()), 0, 0);
             ServerLevel level = running.overworld();
             BlockPos node = lair.nervium();
             level.getBlockState(node)
@@ -202,7 +163,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             Vec3 in = middle.subtract(node).multiply(1, 0, 1).normalize();
             Vec3 feet = new Vec3(node.x, node.y - 2.5, node.z).add(in.scale(2.5));
             Aim aim = Aim.from(feet.add(0, player.getEyeHeight(), 0), node);
-            to(running, feet, aim.yaw(), aim.pitch());
+            GreatListenerCampaign.to(running, feet, aim.yaw(), aim.pitch());
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE)));
         });
         ClientWait.arrived(context, server);
@@ -332,10 +293,6 @@ public class GreatListenerClientTest implements FabricClientGameTest {
 
     private static List<Vec3> nodes(MinecraftServer server, LairData.Lair lair) {
         return GreatListener.openNodes(server.overworld(), lair);
-    }
-
-    private static void to(MinecraftServer server, Vec3 at, float yaw, float pitch) {
-        player(server).teleportTo(server.overworld(), at.x, at.y, at.z, Set.of(), yaw, pitch, true);
     }
 
     private static ServerPlayer player(MinecraftServer server) {
