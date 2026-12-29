@@ -257,7 +257,11 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
             ScreenInk.shot(context, "chat-action-bar-" + window[0] / 2);
             context.runOnClient(client -> {
                 int guiHeight = client.getWindow().getGuiScaledHeight();
-                require(ChatKeepsClear.shift() > 0, "chat is not moved beside the scope");
+                // A GUI too narrow for readable chat beside the scope leaves it in vanilla's place.
+                if (ChatKeepsClear.shift() == 0) {
+                    require(window != WINDOWS[0], "chat is not moved beside the scope at the default window");
+                    return;
+                }
                 Rect chat = ChatKeepsClear.showing(client, guiHeight).orElseThrow();
                 String line = Component.translatable(CRACK_ABOARD).getString();
                 List<Drawn> drawn =
