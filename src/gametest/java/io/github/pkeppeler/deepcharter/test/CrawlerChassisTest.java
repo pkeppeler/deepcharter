@@ -189,7 +189,7 @@ public class CrawlerChassisTest {
                 .thenSucceed();
     }
 
-    /** A Crawler that a crew finds restores for $200,000, from the account and never on debt, and a second one never. */
+    /** A Crawler that a crew finds restores for $200,000 from the account, never on debt; a second one never does. */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
     public void restoringACrawlerTakesTheMoney(GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(

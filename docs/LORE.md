@@ -256,8 +256,8 @@ Zones: **Geode Fields → Singing Halls → the Switchboard.**
 
 Zones: **Cinder Crust → the Arteries → Checkpoint.**
 
-- **The Arteries:** lava rivers pulse downward on a slow beat, about twelve to the minute, tapped by Company siphon pipes.
-- **Checkpoint:** a gate in the rock, booths, and a sign asking HAVE YOU BEEN AUTHORISED? The recording refuses you and lets you through anyway. Roz's Crawler is here; her log says she went on alone, on foot.
+- **The Arteries:** lava rivers pulse downward on a slow beat, about twelve to the minute, tapped by Company siphon pipes. Roz chalked the way to her Crawler on them.
+- **Checkpoint:** a gate in the rock, booths, and a sign asking HAVE YOU BEEN AUTHORISED? The recording refuses you and lets you through anyway. Roz's Crawler is here, past the gate with its drill to the way down; her log says she went on alone, on foot.
 - The Chairman's first messages: polite, then "turn back," always with a receipt. Handbook Rev. 3.
 - A lampless figure carrying a radio that crackles on your channel.
 - Altimeter: the label changes to DISTANCE FROM AUTHORISED AREA.

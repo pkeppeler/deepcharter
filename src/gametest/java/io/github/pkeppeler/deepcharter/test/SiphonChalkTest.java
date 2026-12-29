@@ -31,12 +31,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** Server GameTests for Roz's chalk on the siphon pipes (#713, ADR 0315), beside pipes stood as worldgen stands them. */
+/** Server GameTests for Roz's chalk on the siphon pipes (#713, ADR 0315), beside pipes that stand as the world's do. */
 public class SiphonChalkTest {
     private static final String CHALK = "message.deepcharter.chalk.";
     private static final int X = 34_000;
     private static final int Z = 36_000;
-    /** How far each room is cleared round its pipe: past what a player reads from, so that no pipe of the world's is near. */
+    /** Blocks cleared round each pipe: past what a player reads from, so that no pipe of the world's is near. */
     private static final int ROOM = 18;
 
     /** Ticks in which each player is looked round three times ({@link ChalkTuning#lookTicks}). */
@@ -136,12 +136,12 @@ public class SiphonChalkTest {
     /** Rough steps, a word in place of a figure when close, and the Hauler past what a tug should tow. */
     @GameTest
     public void theLineGivesTheRoughWayAndAsksForAHaulerWhenItIsFar(GameTestHelper helper) {
-        BlockPos wreck = new BlockPos(0, -1500, 0);
-        expectLine(helper, new BlockPos(60, -1400, 60), wreck, "close");
-        expectLine(helper, new BlockPos(0, -1400, 100), wreck, "way", 100L, "N");
-        expectLine(helper, new BlockPos(-250, -1400, -240), wreck, "way", 350L, "SE");
-        expectLine(helper, new BlockPos(500, -1400, 0), wreck, "way", 500L, "W");
-        expectLine(helper, new BlockPos(530, -1400, 0), wreck, "far", 550L, "W");
+        BlockPos wreck = BlockPos.ZERO;
+        expectLine(helper, wreck.offset(60, 100, 60), wreck, "close");
+        expectLine(helper, wreck.offset(0, 100, 100), wreck, "way", 100L, "N");
+        expectLine(helper, wreck.offset(-250, 100, -240), wreck, "way", 350L, "SE");
+        expectLine(helper, wreck.offset(500, 100, 0), wreck, "way", 500L, "W");
+        expectLine(helper, wreck.offset(530, 100, 0), wreck, "far", 550L, "W");
         helper.succeed();
     }
 
@@ -160,7 +160,7 @@ public class SiphonChalkTest {
         return mock;
     }
 
-    /** A room with a rock floor in the river's row and a pipe in its middle, as {@code StillRiversFeature} stands one. */
+    /** A room, its floor in the river's row, and a pipe in its middle as {@code StillRiversFeature} stands one. */
     private static void stand(ServerLevel level, BlockPos pipe) {
         int x = pipe.getX();
         int z = pipe.getZ();

@@ -5135,7 +5135,11 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **What the seats see (A).** Who sits behind another rider looks past them: with the stand-in, the operator and the fitter sit higher than the pilot and the navigator and farther out, and `tools/tests/test_pod_sight.py` lets heads cover at most a tenth of the middle quarter of a second row's picture, straight ahead and 30 degrees down. Aboard any pod no name stands over those who share it, in any view (`CrewNames`): from the chase view it would lie on the hull round the crosshair, over somebody the hull hides. Over other pods' riders, and from outside, names stay. In a shaft of its own bore the Crawler's chase view goes to the rider's eyes, as other pods' does ([ADR 0169](../adr/0169-a-chase-view-with-no-room-behind-the-rider-goes-to-its-eyes-through-one-mixin.md)).
 
-**Still to come.** Its wreck at Checkpoint and Roz's chalk that leads there, both on layer 6 (#2717); and its look: the model in the game is a stand-in.
+**Where it is (A).** On the road past Checkpoint's gate, one for every charter that has had none, as the Hauler and the Badger are ([ADR 0315](../adr/0315-rozs-crawler-waits-at-checkpoint-and-her-chalk-on-the-siphon-pipes-says-which-way.md)). Up in the Arteries Roz chalked the way on the Company's siphon pipes. Whoever sees one from within 16 blocks reads it: "Chalk on the pipe: Crawler, 350 m north-west, below. -R." Past 500 m it says to bring a Hauler: that far and back is about all that a tug with its best tank and a full fuel can has. The next pipe to speak stands at least 200 blocks on. A crew that has had its Crawler reads none.
+
+**Knobs.** `CrawlerTuning`, `HangarTuning.restoreCosts`, `ChalkTuning`.
+
+**Still to come.** 1 Nervium in the price, and its look: the model in the game is a stand-in.
 
 ## Lining cracks (#715, A)
 
