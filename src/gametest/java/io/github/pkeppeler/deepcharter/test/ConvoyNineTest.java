@@ -68,6 +68,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Input;
@@ -495,7 +496,7 @@ public class ConvoyNineTest {
         });
     }
 
-    /** Roz's page in the Basin keeps clear of the Lymphium, which the Undertow is woken at: a crew over it gets none. */
+    /** Roz's page in the Basin keeps clear of the Lymphium, which the Undertow is woken at: a crew near it gets none. */
     @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
     public void noNoteComesByTheLymphium(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
@@ -508,10 +509,11 @@ public class ConvoyNineTest {
         int[] looks = {0};
         FarChunks.whenBlocksLoaded(
                 helper,
-                FarChunks.overBlocks(level, over.getX() - 72, over.getZ() - 72, over.getX() + 72, over.getZ() + 72),
+                FarChunks.overBlocks(level, over.getX() - 80, over.getZ() - 80, over.getX() + 80, over.getZ() + 80),
                 () -> {
                     crew.player().setGameMode(GameType.SURVIVAL);
                     crew.player().setPermanentlyInvulnerable(true);
+                    crew.player().snapTo(helper.absoluteVec(Vec3.ZERO));
                     there[0] = true;
                 });
         TestTicks.each(helper, () -> {
@@ -519,9 +521,13 @@ public class ConvoyNineTest {
                 return;
             }
             // There for the look alone: a Hauler comes to the head for whoever is near it at a tick's end.
-            Vec3 home = crew.player().position();
-            crew.player().snapTo(Vec3.atBottomCenterOf(over));
-            placer.look(List.of(crew.player()), 5L * looks[0]);
+            Vec3 home = helper.absoluteVec(Vec3.ZERO);
+            RandomSource random = RandomSource.create(looks[0]);
+            crew.player()
+                    .snapTo(Vec3.atBottomCenterOf(over)
+                            .add(random.nextIntBetweenInclusive(-42, 42), 0, random.nextIntBetweenInclusive(-42, 42)));
+            // Each look past the longest pause, so that every one is made.
+            placer.look(List.of(crew.player()), 1_000L * looks[0]);
             crew.player().snapTo(home);
             expect(
                     helper,
