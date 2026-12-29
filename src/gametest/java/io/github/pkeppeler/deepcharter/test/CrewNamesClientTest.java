@@ -32,10 +32,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for the names over a pod's riders (#713), read from the state that the game's renderer draws by: from
- * a seat the player sees no name over who shares their pod and still the one over another pod's rider; from the chase
- * camera, and on foot, both. In a shaft of the pod's own width the chase view of a Crawler's front row stands at the
- * eyes, not against the hull's back, and there the crew's names are gone too.
+ * Client GameTest for the names over a pod's riders (#713), read from the state that the game's renderer draws by: aboard,
+ * from the seat and from the chase camera, the player sees no name over who shares their pod and still the one over
+ * another pod's rider; on foot, both. In a shaft of the pod's own width the chase view of a Crawler's front row stands
+ * at the eyes, not against the hull's back.
  */
 public class CrewNamesClientTest implements FabricClientGameTest {
     private static final String MATE = "MockMate";
@@ -73,19 +73,17 @@ public class CrewNamesClientTest implements FabricClientGameTest {
                 expectNames(client, "from the seat", false, true);
                 client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             });
-            context.waitTick();
-            context.runOnClient(client -> {
-                expectNames(client, "from the chase camera", true, true);
-            });
+            ClientWait.until(
+                    context,
+                    "the chase camera behind the pod",
+                    client -> client.gameRenderer.mainCamera().isDetached());
+            context.runOnClient(client -> expectNames(client, "from the chase camera", false, true));
             singleplayer.getServer().runOnServer(CrewNamesClientTest::wallIn);
             ClientWait.until(
                     context,
                     "the chase view at the eyes in the pod's own shaft",
                     client -> !client.gameRenderer.mainCamera().isDetached());
-            context.runOnClient(client -> {
-                require(!named(client, MATE), "from the eyes in a shaft the mate's name shows");
-                client.options.setCameraType(CameraType.FIRST_PERSON);
-            });
+            context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
             singleplayer
                     .getServer()
                     .runOnServer(server ->

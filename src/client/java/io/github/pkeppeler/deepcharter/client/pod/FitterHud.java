@@ -96,7 +96,7 @@ public final class FitterHud {
                         .isPresent();
     }
 
-    /** The panel's five lines: the brick, the spoil, what the fitter is at and the keys for the lava and the press. */
+    /** The panel's five lines: the brick, the spoil, what the fitter is at and the keys for the lava and the pod's screen. */
     private static List<Component> lines(PodEntity pod, LocalPlayer player, Work work, int packed) {
         PodLining.State stores = PodLining.of(pod);
         PodPress.State batch = PodPress.of(pod);
@@ -118,7 +118,7 @@ public final class FitterHud {
                     case PRESSING, ABOVE, COVERING, WATCHING, IDLE ->
                         line(PodFitter.of(pod).by().isPresent() ? "stop" : "cover", LINE);
                 },
-                line("press", INVENTORY));
+                line(PodPress.fitted(pod) ? "press" : "seats", INVENTORY));
     }
 
     /** Where brick comes from: the press now, the press once there is spoil, or the pack of a pod with no press. */

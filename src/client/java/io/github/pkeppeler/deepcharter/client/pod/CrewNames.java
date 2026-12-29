@@ -9,14 +9,11 @@ public final class CrewNames {
     private CrewNames() {}
 
     /**
-     * Whether {@code rider} shares the pod that the player looks out of from their own seat, a chase view that has gone
-     * to the eyes for want of room included ({@link PodChase#cameraAtEyes}). From behind the pod and from outside the
-     * names stay.
+     * Whether {@code rider} shares the pod that the player rides in, in any view: from the chase view the names would
+     * lie on the hull round the crosshair, over people it hides.
      */
     public static boolean hides(Minecraft client, Entity rider) {
-        return !client.gameRenderer.mainCamera().isDetached()
-                && client.player != null
-                && client.getCameraEntity() == client.player
+        return client.player != null
                 && client.player.getVehicle() instanceof PodEntity pod
                 && rider.getVehicle() == pod;
     }

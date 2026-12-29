@@ -130,6 +130,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                             context, "fitter panel", CameraType.FIRST_PERSON, window, full));
                     context.runOnClient(client -> {
                         require(panel(client).contains("R: cover lava"), "the key hint is up, not " + panel(client));
+                        require(panel(client).contains("E: seats"), "a pod with no press: " + panel(client));
                         int wraps = ((ChatComponentTestAccess) client.gui.hud.getChat()).deepcharter$width();
                         require(
                                 ChatKeepsClear.shift() > 0 && wraps >= ChatClearsHudClientTest.needed(client),
@@ -153,7 +154,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the screen closed on the seat's view", client -> client.gui.screen() == null);
         ClientWait.until(context, "the fitter's panel", FitterHud::shown);
         context.runOnClient(FitterSeatClientTest::expectThePanelFits);
-        expectPanel(context, "BRICK: 12 OF 48, PACK 0", "SPOIL: 40 OF 64", "LAVA WATCH OFF");
+        expectPanel(context, "BRICK: 12 OF 48, PACK 0", "SPOIL: 40 OF 64", "LAVA WATCH OFF", "E: brick press, seats");
         context.takeScreenshot("fitter-seat-panel-" + width);
         // Alone aboard the fitter minds the pod too, so both lines about lava over it are theirs.
         context.runOnClient(client -> {
