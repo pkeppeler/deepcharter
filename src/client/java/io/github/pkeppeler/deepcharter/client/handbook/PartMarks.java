@@ -26,8 +26,8 @@ final class PartMarks {
     private final Consumer<Identifier> onViewed;
     private final Set<Identifier> reported = new HashSet<>();
     /**
-     * The marks not read when the book opened that show where their part stands: on a page opened before, or on one that
-     * has no row in the contents to say NEW.
+     * The marks not read when the book opened that show where their part stands: on a page opened before, or on one
+     * that has no row in the contents to say NEW.
      */
     private final Set<Identifier> fresh = new HashSet<>();
 

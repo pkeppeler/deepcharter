@@ -37,9 +37,9 @@ final class RunOn {
     }
 
     /**
-     * Where a sheet's parts go: from {@code top}, on the first sheet from {@code firstTop}, each line's first {@code inkHeight} pixels ending at or above
-     * {@code bottom}; and its notes, {@code notePitch} a line, ending at or above {@code noteBottom} with
-     * {@code noteGap} between two.
+     * Where a sheet's parts go: from {@code top}, on the first sheet from {@code firstTop}, each line's first {@code
+     * inkHeight} pixels ending at or above {@code bottom}; and its notes, {@code notePitch} a line, ending at or above
+     * {@code noteBottom} with {@code noteGap} between two.
      */
     record Area(int firstTop, int top, int bottom, int inkHeight, int noteBottom, int notePitch, int noteGap) {}
 

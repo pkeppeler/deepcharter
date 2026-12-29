@@ -48,8 +48,9 @@ public final class HandbookRunOnChecks {
     private static final int NARROW = 320;
     private static final int LEFT_MOUSE = 1;
     /**
-     * A GUI width and the most sheets the book may take there, 240 high. Since a chapter's texts stand under its steps (#2788)
-     * it takes 29 and 21 at 427, 33 and 24 at 320. The room above that is for texts to come, not for setting them looser.
+     * A GUI width and the most sheets the book may take there, 240 high. Since a chapter's texts stand under its steps
+     * (#2788) it takes 29 and 21 at 427, 33 and 24 at 320. The room above that is for texts to come, not for setting
+     * them looser.
      */
     private record Limit(int width, int everything, int afterTheOpening) {}
 

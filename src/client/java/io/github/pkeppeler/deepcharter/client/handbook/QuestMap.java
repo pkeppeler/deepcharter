@@ -150,7 +150,9 @@ final class QuestMap {
                 Math.max(last.bottom(), stampY + q.stampReach()));
     }
 
-    /** How many steps at most a map {@code mapWidth} wide puts in a row: fewer than the tuned most on a narrow sheet. */
+    /**
+     * How many steps at most a map {@code mapWidth} wide puts in a row: fewer than the tuned most on a narrow sheet.
+     */
     private static int mostColumns(int mapWidth) {
         QuestMapTuning q = QuestMapTuning.current();
         return Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
@@ -383,7 +385,9 @@ final class QuestMap {
         }
     }
 
-    /** The index card of a step, in screen pixels: its box, the link to its text, if it has one, and each target item. */
+    /**
+     * The index card of a step, in screen pixels: its box, the link to its text, if it has one, and each target item.
+     */
     record Card(Rect box, int stepNumber, @Nullable Rect link, List<CardItem> items) {
         /** The item whose hit box holds screen point ({@code x}, {@code y}), or null. */
         @Nullable

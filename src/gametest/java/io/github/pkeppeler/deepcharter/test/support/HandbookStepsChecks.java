@@ -28,8 +28,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * The checks of #2788, that a chapter opens on its steps, which {@code HandbookPageFlowClientTest} runs in its world, on
- * the shipped chapters at both GUI sizes: what stands where on a chapter's first sheet, and what leads to it.
+ * The checks of #2788, that a chapter opens on its steps, which {@code HandbookPageFlowClientTest} runs in its world,
+ * on the shipped chapters at both GUI sizes: what stands where on a chapter's first sheet, and what leads to it.
  */
 public final class HandbookStepsChecks {
     private static final int HEIGHT = 240;
@@ -409,8 +409,8 @@ public final class HandbookStepsChecks {
     }
 
     /**
-     * Chapter 5 is left on its steps, and its first text is bound meanwhile, or the window is resized: the book is still
-     * on the steps.
+     * Chapter 5 is left on its steps, and its first text is bound meanwhile, or the window is resized: the book is
+     * still on the steps.
      */
     private static void aBookLeftOnItsStepsOpensOnThem(Minecraft client, int width) {
         Map<Identifier, HandbookChapter> chapters = ShippedHandbook.chapters(client);

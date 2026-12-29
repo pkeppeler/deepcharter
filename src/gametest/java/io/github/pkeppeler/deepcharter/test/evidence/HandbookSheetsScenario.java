@@ -19,9 +19,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * Every sheet Next turns to from the cover (#2767, #2788), at both sizes, of three books: of a player who has just signed
- * on, nothing read, at the end of the opening, and with everything found, chapter 5's last text unread. It names no page by its number, so it also
- * runs on a tree from before the parts ran on, for the pictures of how it was.
+ * Every sheet Next turns to from the cover (#2767, #2788), at both sizes, of three books: of a player who has just
+ * signed on, nothing read, at the end of the opening, and with everything found, chapter 5's last text unread. It names
+ * no page by its number, so it also runs on a tree from before the parts ran on, for the pictures of how it was.
  */
 public class HandbookSheetsScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 3;
@@ -59,7 +59,9 @@ public class HandbookSheetsScenario extends EvidenceScenario {
         }
     }
 
-    /** From the cover, presses Next to the end of the book. A still is named by the number the sheet's counter shows. */
+    /**
+     * From the cover, presses Next to the end of the book. A still is named by the number the sheet's counter shows.
+     */
     private void walk(
             ClientGameTestContext context,
             Size size,

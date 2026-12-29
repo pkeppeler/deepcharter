@@ -18,7 +18,9 @@ public final class HandbookMemory {
     /** The page left open, by what it is rather than its place in the book, which moves when a chapter is bound. */
     private String page = "";
 
-    /** The lang key of the part at the top of the sheet left open; empty for a chapter's steps and a page of no parts. */
+    /**
+     * The lang key of the part at the top of the sheet left open; empty for a chapter's steps and a page of no parts.
+     */
     private String part = "";
     /** Which line of that part, from 0, is at the top of the sheet. */
     private int line;

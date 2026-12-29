@@ -125,7 +125,9 @@ public final class HandbookScreen extends Screen {
     private final Set<Identifier> reported = new HashSet<>();
     private final PartMarks marks;
     private final HandbookMemory memory;
-    /** How many chapters, from the first, have a tab and a row in the contents: one further on may have a text already. */
+    /**
+     * How many chapters, from the first, have a tab and a row in the contents: one further on may have a text already.
+     */
     private final int listed;
     /** The index of the first page of any chapter: the pages before it are the intro. */
     private final int firstChapterPage;
@@ -646,8 +648,8 @@ public final class HandbookScreen extends Screen {
 
     /**
      * The tabs down the right edge of the sheet, stepped as far as the sheet is tall: the intro's first, then one for each chapter, then
-     * the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's opens its steps, the last opens the
-     * pencil sheet. A tab is at index {@link #section} of the list.
+     * the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's opens its steps, the
+     * last opens the pencil sheet. A tab is at index {@link #section} of the list.
      */
     private List<PaperButton> chapterTabs() {
         QuestMapTuning q = QuestMapTuning.current();
@@ -685,8 +687,8 @@ public final class HandbookScreen extends Screen {
 
     /**
      * The section of the book the open page belongs to, whose tab reads as selected: 0 for the intro (cover, slip, letter and
-     * contents), a chapter's number, the pencil sheet's own tab after the chapters, or -1 for what has no tab: a chapter
-     * the contents do not list yet, the end pages and the Notes tab.
+     * contents), a chapter's number, the pencil sheet's own tab after the chapters, or -1 for what has no tab: a
+     * chapter the contents do not list yet, the end pages and the Notes tab.
      */
     public int section() {
         if (notesTab) {
@@ -911,8 +913,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Draws sheet {@code onSheet} (from 0) of page {@code index}; on a chapter's first, step {@code hoveredStep} and the
-     * index card's item {@code hoveredItem} are under the mouse.
+     * Draws sheet {@code onSheet} (from 0) of page {@code index}; on a chapter's first, step {@code hoveredStep} and
+     * the index card's item {@code hoveredItem} are under the mouse.
      */
     private void drawPage(
             GuiGraphicsExtractor graphics,
@@ -1633,8 +1635,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * How far down the tallest index card of {@code chapter} reaches, its shadow included. Read with every item in hand,
-     * so that what the player picks up does not count.
+     * How far down the tallest index card of {@code chapter} reaches, its shadow included. Read with every item in
+     * hand, so that what the player picks up does not count.
      */
     private int tallestCardBottom(HandbookPage.Chapter chapter) {
         if (chapter.visibility() != HandbookVisibility.FULL) {
@@ -1653,9 +1655,9 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Where a chapter's own note, at {@code key}, goes on its {@code last} sheet, whose texts start at {@code top}: behind
-     * the last text and the margin notes, or, where the sheet is too full, behind the last text beside them, or under
-     * them in the margin. Null when neither has room for it.
+     * Where a chapter's own note, at {@code key}, goes on its {@code last} sheet, whose texts start at {@code top}:
+     * behind the last text and the margin notes, or, where the sheet is too full, behind the last text beside them, or
+     * under them in the margin. Null when neither has room for it.
      */
     private @Nullable Closing closing(String key, RunOn.Sheet last, int top) {
         int pitch = font.lineHeight + 1;

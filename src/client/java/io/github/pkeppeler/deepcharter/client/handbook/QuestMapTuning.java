@@ -53,7 +53,8 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param anyCueGap space between an any-of slot's count and its "any" cue
  * @param cycleTicks how long an any-of slot's icon shows each alternative
  * @param itemCountTop distance from the top of an item icon to its count's text
- * @param headingStampDegrees turn of the COMING SOON stamp beside a chapter's label; COMPLETE turns as far the other way
+ * @param headingStampDegrees turn of the COMING SOON stamp beside a chapter's label; COMPLETE turns as far the other
+ *     way
  * @param stampTop distance from the sheet's first line to the centre of that stamp
  * @param toastWidth width of the step-done popup
  * @param toastHeight least height of the step-done popup; it grows to fit a step that wraps to more lines
