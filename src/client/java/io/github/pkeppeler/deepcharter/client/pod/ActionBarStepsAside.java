@@ -172,8 +172,10 @@ public final class ActionBarStepsAside {
                 && kept.guiWidth() == guiWidth
                 && kept.guiHeight() == guiHeight
                 && kept.line().equals(line);
-        // A line already moved is kept in its place when what it stepped aside from goes.
-        if (!same && covers.isEmpty() && besideChat.isEmpty()) {
+        // A line already moved is kept in its place when what it stepped aside from goes. The same words sent anew are
+        // another line: vanilla holds another object then.
+        boolean stillUp = kept != null && same && kept.line() == line;
+        if (!stillUp && covers.isEmpty() && besideChat.isEmpty()) {
             held = null;
             return Optional.empty();
         }
