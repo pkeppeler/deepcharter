@@ -2,13 +2,13 @@
 
 Mechanics invented under the creative liberty of the `designing-mechanics` skill. One short section each.
 
-**"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little under half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes.
+**"Runs" in this log.** Until #2294 prices were counted in "runs": a short bore worth $123 net in layer 1 and $452 in layer 2. A run was never a whole dive. In the model that holds the balance now ([balance.md](balance.md), [ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) a layer 1 run is about a quarter of a dive and a layer 2 run a little under half. The sections below keep the figures of their time, and the tests they name now count in dives or minutes. A section's figures are history, of the issue or PR its heading names, unless a figure's hidden comment names a line of `balance/snapshot.txt` ([balance.md](balance.md)).
 
-**Prices and part sizes in this log are of their time too.** [What upgrades do and cost](#what-upgrades-do-and-cost-2267) has the ones since #2267, and `balance/snapshot.txt` always has today's.
+**Prices and part sizes in this log are of their time too.** [What upgrades do and cost](#what-upgrades-do-and-cost-2267) has the ones #2267 set, and `balance/snapshot.txt` always has today's.
 
 ## What upgrades do and cost (#2267)
 
-**Problem.** The balance model found four parts that did nothing and five too weak to feel. Weight was the cause: a stock engine cannot climb with more than about 10 light ores, so a 25-slot bay stayed over half empty, and each engine tier lifted only 7% more. The user agreed to the values below (2026-12-24), from a page of before and after.
+**Problem.** The balance model found four parts that did nothing and five too weak to feel. Weight was the cause: a stock engine cannot climb with more than about 10 light ores, so a 25-slot bay stayed over half empty, and each engine tier lifted only 7% more. The user agreed to the values below (2026-12-24), from a page of before and after. The table is that agreement; today's values are the snapshot's `part` and `upgrade` lines.
 
 | Part | Tier 0 to 4 | Price, tier 1 to 4 |
 |---|---|---|
