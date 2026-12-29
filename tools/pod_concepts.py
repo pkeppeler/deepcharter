@@ -2320,35 +2320,6 @@ def wear_face(canvas, face, rng, kind):
             canvas.set(x, y, rgb, a)
 
 
-# How far the lamp left burning on a wreck lights the plates round it, in pixels, and how strongly beside it (0 to 255). Only a lamp that
-# hangs against a back wall does: the Crawler's, which has to be found in a dark hall.
-SPILL = 24
-SPILL_ALPHA = 215
-
-
-def lamp_spill(model, worn, wreck):
-    """Lights the backs of the plates round Roz's lamp in the wreck's glowmask, fainter the farther from it, in their own worn colours."""
-    lens = next(cube for bone, cube in model.cubes() if bone.name == "lamps_roz" and cube.material == "lens")
-    lamp = tuple(o + s / 2 for o, s in zip(lens.origin, lens.size))
-    for _, cube in model.cubes():
-        if cube.rotation or cube.material in ("lens", "pane", "rubber"):
-            continue
-        (x, y, z), (w, h, d) = cube.origin, cube.size
-        ahead = lamp[2] - (z + d)
-        if not 0 <= ahead < SPILL:
-            continue
-        face = next(face for face in faces_of(cube) if face.kind == "back")
-        for j in range(face.h):
-            for i in range(face.w):
-                # Seen from behind, the texture runs from the pod's left to its right.
-                away = math.dist(lamp, (x + w - i - 0.5, y + h - j - 0.5, z + d))
-                if away < SPILL:
-                    near = (1 - away / SPILL) ** 1.4
-                    own = worn.get(face.x + i, face.y + j)[:3]
-                    lit = tuple(min(255, round(warm * (0.12 + 2.2 * c / 255))) for c, warm in zip(own, LAMP_GLOW[2]))
-                    wreck.set(face.x + i, face.y + j, lit, round(SPILL_ALPHA * near))
-
-
 def wreck_glow(model, glow, kind):
     """A derelict pod is dark. A scorched one has one lamp still lit: the first lens, and nothing else. An overgrown one has no lamp
     lit, only the cold glints of the growth on its painted plates. A drowned one has every lamp lit, dim and green."""
@@ -2466,10 +2437,7 @@ def build(name, model_dir, texture_dir):
         files[texture_dir / f"{name}_paint.png"] = paint_mask(model, base).png()
         files[texture_dir / f"{name}_hot.png"] = hot_mask(model, base).png()
         files[texture_dir / f"{name}_wreck.png"] = worn.png()
-        wreck = wreck_glow(model, glow, kind)
-        if any(bone.name == "lamps_roz" for bone in model.bones):
-            lamp_spill(model, worn, wreck)
-        files[texture_dir / f"{name}_wreck_glowmask.png"] = wreck.png()
+        files[texture_dir / f"{name}_wreck_glowmask.png"] = wreck_glow(model, glow, kind).png()
     return model, files
 
 
