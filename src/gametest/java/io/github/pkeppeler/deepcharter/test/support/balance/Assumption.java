@@ -80,7 +80,7 @@ public enum Assumption {
     MENDS_BY(0.05, "least step towards what a layer asks that a pilot saves for, as a share of what it asks"),
     /**
      * The terminal says of the bay "HAULS MORE IF THE ENGINE LIFTS IT", and that line is all that stops a pilot. One
-     * who buys the fifth bay first, in layer 4, gets 0.1% more haul for $47,000 and 22% less survival. With this they
+     * who buys the fifth bay first, in layer 4, gets 0.1% more haul for $45,000 and 22% less survival. With this they
      * buy it in layer 5; nothing here shows that it pays in layer 4 with the engine in. No lower bay is regretted.
      */
     BAY_WAITS_FROM(5, "lowest tier of the cargo bay that a pilot buys only once the engine is of that tier too"),

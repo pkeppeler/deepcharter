@@ -3,14 +3,18 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoAnimatable;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderState;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.client.pod.PodHotLayer;
 import io.github.pkeppeler.deepcharter.client.pod.PodLook;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.TestHotRock;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -18,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.io.StringReader;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -115,8 +120,74 @@ public class HotHullClientTest implements FabricClientGameTest {
                         "the hot-hull layer has no render type once the hull is cool");
                 requireHotMaskOptional(client, pod);
             });
+            ClientWait.lightSettled(context, singleplayer.getServer(), 1, 0, 0, 3);
+            aSlabOfHotRockJumpsTheGauge(context, singleplayer);
             rozsLampLightsHerHull(context, singleplayer);
         }
+    }
+
+    /** #2717: a slab of hot rock sends the heat gauge up at once, and it falls back, with the hull never burning. */
+    private static void aSlabOfHotRockJumpsTheGauge(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        ClientWait.until(context, "the heat gauge at rest", client -> CockpitHud.heat() == 0);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            TestHotRock.bored(TestEntities.vehicle(player, PodEntity.class), LayerBlocks.SCORIA.defaultBlockState());
+        });
+        double jump = context.computeOnClient(client -> CockpitLook.current().heatHotSlab());
+        ClientWait.until(context, "the heat gauge at its jump", client -> {
+            require(
+                    ClientSession.player(client).getVehicle() instanceof PodEntity pod && !pod.hullBurning(),
+                    "a slab of hot rock counts as lava on the hull");
+            // A frame late it has begun to fall.
+            // The outside camera's haze and badge are lava's alone.
+            require(CockpitHud.burning() == 0, "a slab of hot rock hazes the outside camera");
+            return CockpitHud.heat() > jump * 0.8 && CockpitHud.heat() <= jump;
+        });
+        ClientWait.until(context, "the heat gauge at rest again", client -> CockpitHud.heat() == 0);
+        aSlabBoredWithoutTheRiderIsNotShown(context, singleplayer);
+    }
+
+    /** A slab that a crewmate bored while the rider was out does not jump the gauge when the rider boards again. */
+    private static void aSlabBoredWithoutTheRiderIsNotShown(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int id = singleplayer.getServer().computeOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            player.stopRiding();
+            return pod.getId();
+        });
+        ClientWait.until(
+                context, "the rider out", client -> ClientSession.player(client).getVehicle() == null);
+        context.waitTicks(2); // tick-wait: the gauge has ticked with nobody aboard
+        int before = context.computeOnClient(client -> slabs(client, id));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> TestHotRock.bored(
+                        TestEntities.require(TestLayers.level(server, 1), id, PodEntity.class),
+                        LayerBlocks.SCORIA.defaultBlockState()));
+        ClientWait.until(context, "the slab told to the client", client -> slabs(client, id) > before);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            if (!player.startRiding(TestEntities.require(TestLayers.level(server, 1), id, PodEntity.class))) {
+                throw new AssertionError("the player could not board again");
+            }
+        });
+        ClientWait.until(
+                context,
+                "the rider aboard again",
+                client -> ClientSession.player(client).getVehicle() instanceof PodEntity);
+        for (int tick = 0; tick < 5; tick++) {
+            require(
+                    context.computeOnClient(client -> CockpitHud.heat() == 0),
+                    "the gauge jumps for a slab bored while the rider was out");
+            context.waitTicks(1); // tick-wait: the gauge would jump on its first ticks
+        }
+    }
+
+    private static int slabs(Minecraft client, int pod) {
+        return TestEntities.require(Objects.requireNonNull(client.level), pod, PodEntity.class)
+                .hotSlabs();
     }
 
     /** In the dark, the Crawler's wreck that nobody owns is lit by the lamp Roz left on it; a crew's own is not. */

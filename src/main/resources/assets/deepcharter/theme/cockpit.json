@@ -13,6 +13,7 @@
   "hullLowFraction": 0.3,
   "heatRisePerTick": 0.08,
   "heatFallPerTick": 0.02,
+  "heatHotSlab": 0.6,
   "plateGap": 1,
   "chatGap": 2,
   "chatReadable": 140,

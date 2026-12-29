@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -42,15 +43,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Chat shares no pixel with any HUD part that registers with {@link HudKeepClear} on its side of the screen (#2731), in
- * the navigator's seat with the widest sonar scope: first and third person, the default window and a 320 x 240 GUI,
- * the Listeners' once-told text alone and as many rows as the game shows by itself, closed and opened with T. The
- * chat is read from what vanilla's own {@code ChatComponent} fills, so a part new to that side of the screen fails
- * here by name until chat is kept clear of it. {@link ChatSettingsClientTest} holds it under the player's own chat
- * settings and as the power goes. {@link OperatorSeatClientTest} and {@link FitterSeatClientTest} run the same cases
- * from the operator's seat and the fitter's.
+ * Chat shares no pixel with any HUD part that registers with {@link HudKeepClear} on its side of the screen (#2731),
+ * in the navigator's seat with the widest sonar scope, in first person: the default window and a 320 x 240 GUI, the
+ * Listeners' once-told text alone and as many rows as the game shows by itself, closed and opened with T. The chat is
+ * read from what vanilla's own {@code ChatComponent} fills, so a part new to that side of the screen fails here by
+ * name until chat is kept clear of it. {@link ChatClearsHudThirdPersonClientTest} has third person, {@link
+ * ChatSettingsClientTest} holds it under the player's own chat settings and as the power goes. {@link
+ * OperatorSeatClientTest} and {@link FitterSeatClientTest} run the same cases from the operator's seat and the
+ * fitter's.
  */
-public class ChatClearsHudClientTest implements FabricClientGameTest {
+public class ChatClearsHudFirstPersonClientTest implements FabricClientGameTest {
     /** The default window, and the one that gives a 320 x 240 GUI. */
     static final int[][] WINDOWS = {{854, 480}, {640, 480}};
 
@@ -73,20 +75,24 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        checkView(context, CameraType.FIRST_PERSON, two -> {});
+    }
+
+    /** Every window and page of chat in the view of {@code camera}, then {@code last} on the same server. */
+    // seats-pod: board() carves the scene and waits for its light before the pod is there
+    static void checkView(ClientGameTestContext context, CameraType camera, Consumer<TwoPlayerServer> last) {
         List<String> problems = new ArrayList<>();
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             board(context, two);
-            for (CameraType camera : new CameraType[] {CameraType.FIRST_PERSON, CameraType.THIRD_PERSON_BACK}) {
-                context.runOnClient(client -> client.options.setCameraType(camera));
-                for (int[] window : WINDOWS) {
-                    context.getInput().resizeWindow(window[0], window[1]);
-                    for (boolean full : new boolean[] {false, true}) {
-                        problems.addAll(check(context, "sonar scope", camera, window, full));
-                    }
-                    clickLands(context);
+            context.runOnClient(client -> client.options.setCameraType(camera));
+            for (int[] window : WINDOWS) {
+                context.getInput().resizeWindow(window[0], window[1]);
+                for (boolean full : new boolean[] {false, true}) {
+                    problems.addAll(check(context, "sonar scope", camera, window, full));
                 }
+                clickLands(context);
             }
-            pilotGetsOff(context, two);
+            last.accept(two);
         } finally {
             context.setScreen(() -> null);
             context.runOnClient(client -> {
@@ -188,7 +194,7 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
         String where = camera + ", " + window[0] / 2 + " x " + window[1] / 2 + (full ? ", full chat" : ", one message");
         String shot = "chat-hud-" + must.replace(' ', '-') + "-" + window[0] / 2 + (full ? "-full" : "")
                 + (camera.isFirstPerson() ? "" : "-third-person");
-        List<HudKeepClear.Rect> parts = context.computeOnClient(ChatClearsHudClientTest::parts);
+        List<HudKeepClear.Rect> parts = context.computeOnClient(ChatClearsHudFirstPersonClientTest::parts);
         require(
                 parts.stream().anyMatch(part -> part.what().equals(must)),
                 where + ": the " + must + " is not up: " + parts);
@@ -355,28 +361,6 @@ public class ChatClearsHudClientTest implements FabricClientGameTest {
 
     static PodEntity pod(TwoPlayerServer two, ServerLevel level) {
         return TestEntities.vehicle(real(two, level), PodEntity.class);
-    }
-
-    /**
-     * The pilot gets off and the navigator, alone, is the pilot (there is no navigator alone): the scope goes, and chat
-     * is back in vanilla's place, clear of the plate.
-     */
-    private static void pilotGetsOff(ClientGameTestContext context, TwoPlayerServer two) {
-        two.server().runOnServer(server -> two.mock().player().stopRiding());
-        ClientWait.until(
-                context, "the scope gone", client -> SonarHud.frame(client).isEmpty());
-        for (int[] window : WINDOWS) {
-            context.getInput().resizeWindow(window[0], window[1]);
-            context.runOnClient(client -> {
-                client.gui.hud.getChat().clearMessages(false);
-                client.gui.hud.getChat().addClientSystemMessage(Component.translatable(LISTENERS));
-            });
-            context.waitTicks(3); // tick-wait: as in check()
-            context.runOnClient(client -> {
-                require(ChatKeepsClear.shift() == 0, "chat stayed moved by " + ChatKeepsClear.shift());
-                requireClearOfPlate(client, ChatComponent.DisplayMode.BACKGROUND, "the pilot's seat");
-            });
-        }
     }
 
     /** No pixel of chat in {@code mode} on the pod's plate, where one is up. */

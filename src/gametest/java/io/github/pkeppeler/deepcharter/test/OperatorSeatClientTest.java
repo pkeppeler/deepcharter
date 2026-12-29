@@ -55,7 +55,7 @@ import org.slf4j.LoggerFactory;
  * and the real client boards third, so it is the operator. The operator's panel shows, and the sonar scope does not;
  * every line it draws lies inside its box, and the
  * box stays on the screen and clear of every other part of the HUD, at the default GUI and the game's smallest, and
- * chat stays clear of it as it does of the sonar scope ({@link ChatClearsHudClientTest}).
+ * chat stays clear of it as it does of the sonar scope ({@link ChatClearsHudFirstPersonClientTest}).
  */
 public class OperatorSeatClientTest implements FabricClientGameTest {
     private static final String CRACK_ABOARD = "deepcharter.pod.lining.crack_aboard";
@@ -116,7 +116,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                     for (int[] window : WINDOWS) {
                         context.getInput().resizeWindow(window[0], window[1]);
                         for (boolean full : new boolean[] {false, true}) {
-                            problems.addAll(ChatClearsHudClientTest.check(
+                            problems.addAll(ChatClearsHudFirstPersonClientTest.check(
                                     context, "operator panel", CameraType.FIRST_PERSON, window, full));
                         }
                     }
@@ -150,7 +150,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
     }
 
     private static void onlyTheHint(ClientGameTestContext context) {
-        context.runOnClient(client -> ChatClearsHudClientTest.showHint(client, false));
+        context.runOnClient(client -> ChatClearsHudFirstPersonClientTest.showHint(client, false));
         context.waitTicks(3); // tick-wait: the GUI takes a new window size, and chat rewraps on the client tick
     }
 
@@ -195,9 +195,9 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             ChatComponent chat = client.gui.hud.getChat();
             chat.clearMessages(false);
-            ChatClearsHudClientTest.fill(chat);
+            ChatClearsHudFirstPersonClientTest.fill(chat);
         });
-        ChatClearsHudClientTest.openChat(context);
+        ChatClearsHudFirstPersonClientTest.openChat(context);
         context.runOnClient(client -> client.gui.hud.getChat().scrollChat(5));
         String inView = context.computeOnClient(OperatorSeatClientTest::lowestInView);
         context.runOnClient(
@@ -408,13 +408,13 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         String where = "a lone operator, " + window[0] / 2 + " x " + window[1] / 2 + ", " + state + " plate";
         ScreenInk.shot(context, "chat-hud-alone-" + window[0] / 2 + "-" + state);
         context.runOnClient(client -> {
-            ChatClearsHudClientTest.requireClearOfPlate(client, ChatComponent.DisplayMode.BACKGROUND, where);
+            ChatClearsHudFirstPersonClientTest.requireClearOfPlate(client, ChatComponent.DisplayMode.BACKGROUND, where);
             Optional<Rect> plate = CockpitHud.plate(
                     client,
                     client.getWindow().getGuiScaledWidth(),
                     client.getWindow().getGuiScaledHeight());
             require(!state.equals("dry") || plate.isPresent(), where + ": no plate is up");
-            int needed = ChatClearsHudClientTest.needed(client);
+            int needed = ChatClearsHudFirstPersonClientTest.needed(client);
             // A long warning can leave less than the readable width beside itself: there chat is as narrow as the plate
             // makes it without the panel, and is not moved.
             int besidePlate = plate.map(found ->

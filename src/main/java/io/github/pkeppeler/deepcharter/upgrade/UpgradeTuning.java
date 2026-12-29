@@ -160,10 +160,10 @@ public record UpgradeTuning(
                 ComponentTrack.RADIATOR,
                 new Tiers(
                         List.of(1.0f, 0.9f, 0.75f, 0.6f, 0.4f, 0.2f),
-                        List.of(0L, 1000L, 2500L, 6000L, 24000L, 145000L)));
+                        List.of(0L, 1000L, 2500L, 6000L, 24000L, 165000L)));
         tracks.put(
                 ComponentTrack.CARGO_BAY,
-                new Tiers(List.of(7f, 10f, 14f, 20f, 28f, 40f), List.of(0L, 200L, 1600L, 3500L, 12000L, 50000L)));
+                new Tiers(List.of(7f, 10f, 14f, 20f, 28f, 40f), List.of(0L, 200L, 1600L, 3500L, 12000L, 48000L)));
         // Invented: the original has no scanner and no lights. The scanner's tier 1 is the first buy (#2195): $100,
         // under one first haul. Tier 2, $500, is the thermal tier that marks lava (#300): it takes two runs in
         // layer 2 at most (EconomyAffordabilityTest), and a Mole can fit it. The scanner's value is its tier number:

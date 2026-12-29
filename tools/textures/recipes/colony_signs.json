@@ -5409,16 +5409,16 @@
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5442,7 +5442,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3681
@@ -5464,21 +5464,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_81_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_81"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "...........g...g",
+      "...........g...g",
+      "...........g...g",
+      "...........ggggg",
+      "...........g...g",
+      "...........g...g",
+      "...........g...g",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_82": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5502,7 +5534,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3682
@@ -5524,21 +5556,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_82_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_82"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "..ggg..g...g.ggg",
+      ".g...g.g...g.g..",
+      ".g...g.g...g.g..",
+      ".ggggg.g...g.ggg",
+      ".g...g.g...g.g..",
+      ".g...g..g.g..g..",
+      ".g...g...g...ggg",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_83": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5562,7 +5626,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3683
@@ -5584,21 +5648,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_83_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_83"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "gg.....g...g..gg",
+      ".......g...g.g..",
+      "........g.g..g..",
+      "g........g...g..",
+      ".........g...g..",
+      ".........g...g..",
+      "gg.......g....gg",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_84": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5622,7 +5718,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3684
@@ -5644,21 +5740,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_84_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_84"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "g..g...g.....ggg",
+      ".g.g...g.....g..",
+      ".g.g...g.....g..",
+      ".g.g...g.....ggg",
+      ".g.g...g.....g..",
+      ".g.g...g.....g..",
+      "g...ggg......ggg",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_85": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5682,7 +5810,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3685
@@ -5704,21 +5832,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_85_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_85"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "g..ggggg.ggggg.g",
+      ".g.g.....g.....g",
+      ".g.g.....g.....g",
+      "g..gggg..gggg..g",
+      ".g.g.....g.....g",
+      ".g.g.....g.....g",
+      "g..ggggg.ggggg.g",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_86": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5742,7 +5902,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3686
@@ -5764,21 +5924,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_86_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_86"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "...g............",
+      "g..g............",
+      ".g.g............",
+      "..gg............",
+      "...g............",
+      "...g............",
+      "...g............",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_87": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5802,7 +5994,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3687
@@ -5824,21 +6016,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_87_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_87"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "........ggg..g..",
+      ".......g...g.g..",
+      ".......g...g.g..",
+      ".......ggggg.g..",
+      ".......g...g.g..",
+      ".......g...g.g..",
+      ".......g...g..gg",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_88": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5862,7 +6086,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3688
@@ -5884,21 +6108,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_88_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_88"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      ".g.ggggg.g...g..",
+      ".g...g...g...g.g",
+      ".g...g...g...g.g",
+      ".g...g...ggggg.g",
+      ".g...g...g...g.g",
+      ".g...g...g...g.g",
+      "g....g...g...g..",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_89": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5922,7 +6178,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3689
@@ -5944,21 +6200,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_89_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_89"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "ggg..gggg...ggg.",
+      "...g.g...g...g..",
+      "...g.g...g...g..",
+      "...g.gggg....g..",
+      "...g.g.g.....g..",
+      "...g.g..g....g..",
+      "ggg..g...g..ggg.",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_90": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -5982,7 +6270,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3690
@@ -6004,21 +6292,53 @@
     }
    ]
   },
+  "block/colony/sign/tile_90_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_90"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "..gggg.ggggg.ggg",
+      ".g.....g.....g..",
+      ".g.....g.....g..",
+      "..ggg..gggg..g..",
+      ".....g.g.....g..",
+      ".....g.g.....g..",
+      ".gggg..ggggg.ggg",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
+     ]
+    }
+   ]
+  },
   "block/colony/sign/tile_91": {
    "kind": "opaque",
    "layers": [
     {
      "op": "fill",
-     "colour": "enamel.2"
+     "colour": "company.1"
     },
     {
      "op": "pixels",
      "legend": {
-      "p": "enamel.2",
-      "b": "company.1",
-      "i": "company.2",
-      "k": "company.2",
-      "s": "enamel.1"
+      "p": "company.1",
+      "b": "enamel.1",
+      "i": "company.0",
+      "k": "sodium.4",
+      "s": "company.0"
      },
      "rows": [
       "bbbbbbbbbbbbbbbb",
@@ -6042,7 +6362,7 @@
     {
      "op": "speckle",
      "colours": [
-      "enamel.1"
+      "company.0"
      ],
      "density": 0.012,
      "seed": 3691
@@ -6060,6 +6380,38 @@
       12,
       16,
       4
+     ]
+    }
+   ]
+  },
+  "block/colony/sign/tile_91_glow": {
+   "kind": "cutout",
+   "glow": {
+    "over": "block/colony/sign/tile_91"
+   },
+   "layers": [
+    {
+     "op": "pixels",
+     "legend": {
+      "g": "sodium.5"
+     },
+     "rows": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "g...ggg.........",
+      ".g.g...g........",
+      ".g.....g........",
+      ".g....g.........",
+      ".g...g..........",
+      ".g..............",
+      "g....g..........",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................"
      ]
     }
    ]

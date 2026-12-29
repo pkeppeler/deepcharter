@@ -1,14 +1,11 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.handbook.Revisions;
-import java.util.List;
-import java.util.stream.Stream;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
 
-/** The handbook's text as a revision prints it (#2753), and the read marks of what a page has changed. */
+/** The handbook's text as a revision prints it (#2753). */
 final class RevisedText {
     private RevisedText() {}
 
@@ -26,25 +23,5 @@ final class RevisedText {
             }
         }
         return text;
-    }
-
-    /** The read marks of the passages of {@code page} that {@code revision} has changed: none on a book as issued. */
-    static List<Identifier> passages(HandbookPage page, int revision) {
-        Stream<String> keys = switch (page) {
-            case HandbookPage.ChapterText text ->
-                Stream.of(
-                        HandbookScreen.textKey(text.id(), text.part()),
-                        HandbookScreen.textMarginKey(text.id(), text.part()));
-            case HandbookPage.Contract contract -> {
-                String clauses = HandbookScreen.contractKey(contract.part());
-                yield Stream.of(clauses, clauses + ".margin");
-            }
-            default -> Stream.of();
-        };
-        return keys.flatMap(base -> {
-                    String key = key(base, revision);
-                    return key.equals(base) ? Stream.of() : Stream.of(Revisions.passage(key));
-                })
-                .toList();
     }
 }

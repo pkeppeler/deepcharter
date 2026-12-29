@@ -26,6 +26,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param noticeTop      space between the top of the cover and a revised book's line
  * @param noticeShift    how much further down the cover's first line then starts
  * @param paragraphGap   space between paragraphs
+ * @param controlsGap    space between two lines of the controls
  * @param marginGap      space between the text column and the margin column
  * @param shadowColor    the sheet's drop shadow
  * @param paperColor     the sheet
@@ -59,6 +60,7 @@ public record HandbookScreenTuning(
         int noticeTop,
         int noticeShift,
         int paragraphGap,
+        int controlsGap,
         int marginGap,
         int shadowColor,
         int paperColor,
@@ -102,6 +104,7 @@ public record HandbookScreenTuning(
                 d.integer("noticeTop", 0),
                 d.integer("noticeShift", 0),
                 d.integer("paragraphGap", 0),
+                d.integer("controlsGap", 0),
                 d.integer("marginGap", 0),
                 d.color("shadowColor"),
                 d.color("paperColor"),

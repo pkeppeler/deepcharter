@@ -126,14 +126,15 @@ public class FitterSeatClientTest implements FabricClientGameTest {
             for (int[] window : WINDOWS) {
                 context.getInput().resizeWindow(window[0], window[1]);
                 for (boolean full : new boolean[] {false, true}) {
-                    problems.addAll(ChatClearsHudClientTest.check(
+                    problems.addAll(ChatClearsHudFirstPersonClientTest.check(
                             context, "fitter panel", CameraType.FIRST_PERSON, window, full));
                     context.runOnClient(client -> {
                         require(panel(client).contains("R: cover lava"), "the key hint is up, not " + panel(client));
                         require(panel(client).contains("E: seats"), "a pod with no press: " + panel(client));
                         int wraps = ((ChatComponentTestAccess) client.gui.hud.getChat()).deepcharter$width();
                         require(
-                                ChatKeepsClear.shift() > 0 && wraps >= ChatClearsHudClientTest.needed(client),
+                                ChatKeepsClear.shift() > 0
+                                        && wraps >= ChatClearsHudFirstPersonClientTest.needed(client),
                                 "at " + window[0] / 2 + " chat is moved by " + ChatKeepsClear.shift() + " and wraps to "
                                         + wraps);
                     });
