@@ -319,14 +319,17 @@ public final class NotePlacer {
                 && !place.met()
                 && place.moves() < tuning.mostMoves()
                 && !(note.by() == By.CONVOY && place.sheet().lamp().isEmpty())
-                && isAlone(at);
+                && isAlone(note, at);
     }
 
-    /** Whether nobody is over, under or near {@code at}: a crew right over it is on its way there. */
-    private boolean isAlone(BlockPos at) {
+    /**
+     * Whether nobody is over, under or near {@code at}, nor near enough to make out a lamp there: a crew right over it
+     * is on its way there.
+     */
+    private boolean isAlone(PlacedNote note, BlockPos at) {
+        double away = Math.max(tuning.awayBlocks(), note.sight());
         return level.players().stream()
-                .noneMatch(player ->
-                        Math.hypot(player.getX() - at.getX(), player.getZ() - at.getZ()) < tuning.awayBlocks());
+                .noneMatch(player -> Math.hypot(player.getX() - at.getX(), player.getZ() - at.getZ()) < away);
     }
 
     /** Whether the sheet lies there as it was set. Its chunk is loaded. */
@@ -340,7 +343,7 @@ public final class NotePlacer {
     /** Takes a sheet that nobody met, and its lamp, once nobody is near: only both, and only as they were set. */
     private void clearAway(PlacedNotesData data, CharterId charter, PlacedNote note, Sheet old) {
         BlockPos at = old.at().pos();
-        if (!ground.canRead(at, 2) || !isAlone(at)) {
+        if (!ground.canRead(at, 2) || !isAlone(note, at)) {
             return;
         }
         Optional<BlockPos> lamp = old.lamp().filter(by -> ground.state(by).is(LayerBlocks.MINERS_LAMP));

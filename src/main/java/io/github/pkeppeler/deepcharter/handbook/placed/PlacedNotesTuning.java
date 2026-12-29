@@ -15,7 +15,8 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param walked       blocks round a Note that nobody has been in, where somebody's scanner has shown everything
  * @param patientLooks looks in vain after which ground that was only seen will do
  * @param metBlocks    a player this near a Note, with it in view, has met it
- * @param awayBlocks   a Note nobody met is set again once everybody is this far from it
+ * @param awayBlocks   a Note nobody met is set again once everybody is this far from it across the ground, and out of
+ *                     its sight
  * @param mostMoves    how often, at most
  * @param moleShared   blocks within which one MOLE-0117 serves two charters
  * @param moleSolid    rows of whole rock under it
@@ -43,7 +44,7 @@ public record PlacedNotesTuning(
         double hearBlocks,
         int hearAgain) {
     public static final PlacedNotesTuning DEFAULT =
-            new PlacedNotesTuning(5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 96, 3, 192, 6, 24, 6000);
+            new PlacedNotesTuning(5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 48, 3, 192, 6, 24, 6000);
 
     public PlacedNotesTuning {
         if (!(farthest < metBlocks) || !(metBlocks < awayBlocks)) {
