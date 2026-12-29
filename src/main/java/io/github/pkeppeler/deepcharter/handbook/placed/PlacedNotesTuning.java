@@ -56,7 +56,7 @@ public record PlacedNotesTuning(
         int hearRounds,
         int hearAgain) {
     public static final PlacedNotesTuning DEFAULT = new PlacedNotesTuning(
-            5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 96, 3, 192, 4, 20, 160, 16, 100, 40, 1200, 3, 6000);
+            5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 96, 3, 192, 4, 20, 96, 24, 100, 40, 1200, 3, 6000);
 
     public PlacedNotesTuning {
         if (!(farthest < metBlocks) || !(metBlocks < awayBlocks)) {

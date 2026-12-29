@@ -8,7 +8,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -128,9 +127,9 @@ final class Explorers {
                         BoundingBox.fromCorners(at.offset(-blocks, -rows, -blocks), at.offset(blocks, rows, blocks)));
     }
 
-    /** Whether anybody has been in, or dug, one of {@code cells}, all of them under MOLE-0117. */
-    boolean haveBeenIn(List<BlockPos> cells) {
-        Set<Long> at = cells.stream().map(BlockPos::asLong).collect(Collectors.toSet());
-        return at.stream().anyMatch(under::contains) || ExploredMaps.anyoneHasBeenAt(level, at);
+    /** Whether anybody has been in, or dug, a cell of {@code box}, all of it under MOLE-0117. */
+    boolean haveBeenIn(BoundingBox box) {
+        return BlockPos.betweenClosedStream(box).anyMatch(at -> under.contains(at.asLong()))
+                || ExploredMaps.anyoneHasBeenWithin(level, box);
     }
 }

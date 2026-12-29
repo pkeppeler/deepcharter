@@ -43,12 +43,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
-import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -122,7 +122,7 @@ public final class NotePlacer {
     private final NoteGround ground;
     private final Explorers explorers;
     private final RandomSource random = RandomSource.create();
-    /** The columns beside a way in which a Note may lie, and those in which MOLE-0117 may, in no order. */
+    /** The columns beside a way in which a Note may lie, and those in which MOLE-0117 may, the nearest first. */
     private final List<BlockPos> ring;
 
     private final List<BlockPos> moleRing;
@@ -141,7 +141,7 @@ public final class NotePlacer {
         this.explorers = new Explorers(level);
         this.ring = ring(tuning.nearest(), tuning.farthest());
         this.moleRing = ring(tuning.nearest(), tuning.moleFarthest());
-        Util.shuffle(moleRing, random);
+        moleRing.sort(Comparator.comparingDouble(column -> column.distSqr(BlockPos.ZERO)));
     }
 
     private static List<BlockPos> ring(int nearest, int farthest) {
@@ -489,10 +489,11 @@ public final class NotePlacer {
         }
         Zones.Span rows = rows(note);
         int low = way.down() ? rows.low() : Math.max(rows.low(), way.top() - 2 * tuning.wayRows());
-        // All of them for the Mole, some each look: it needs more ground than a sheet, and has to lie somewhere.
+        // All of them for the Mole, the next few each time: it needs more ground than a sheet, and has to lie
+        // somewhere.
         List<BlockPos> columns = IntStream.range(0, mole ? tuning.moleColumns() : tuning.columns())
                 .mapToObj(one -> mole
-                        ? moleRing.get((tried * tuning.moleColumns() + one) % moleRing.size())
+                        ? moleRing.get((tried / 2 * tuning.moleColumns() + one) % moleRing.size())
                         : ring.get(random.nextInt(ring.size())))
                 .map(way.column()::offset)
                 .toList();
@@ -699,14 +700,12 @@ public final class NotePlacer {
     }
 
     /** The cells under a Mole at {@code corner} and one block round it, down to the layer's floor. */
-    private List<BlockPos> under(BlockPos corner) {
+    private BoundingBox under(BlockPos corner) {
         int floor = LayerChain.campaignLayers(level)
                 .get(PlacedNote.MOLE.layer() - 1)
                 .minY();
-        return BlockPos.betweenClosedStream(
-                        corner.offset(-1, 0, -1).atY(floor), corner.offset(Mole0117Block.SIDE, -1, Mole0117Block.SIDE))
-                .map(BlockPos::immutable)
-                .toList();
+        return BoundingBox.fromCorners(
+                corner.offset(-1, 0, -1).atY(floor), corner.offset(Mole0117Block.SIDE, -1, Mole0117Block.SIDE));
     }
 
     private Sheet layMole(BlockPos corner) {
