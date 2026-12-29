@@ -227,7 +227,6 @@ public final class CockpitHud {
             "deepcharter.fuel.short.deepcharter.biofuel",
             "deepcharter.fuel.short.mix");
 
-    private static double heat;
     private static double burning;
     /** What is left on the gauge of the last slab of hot rock. */
     private static double seared;
@@ -370,7 +369,7 @@ public final class CockpitHud {
 
     /** The heat gauge's reading, 0 to 1: the burning of the hull, eased, and the jump at each slab of hot rock. */
     public static double heat() {
-        return heat;
+        return Math.max(burning, seared);
     }
 
     /** The part of {@link #heat} that is lava on the hull, eased: what heats the outside camera's lens. */
@@ -380,7 +379,6 @@ public final class CockpitHud {
 
     private static void tick(Minecraft client) {
         if (client.player == null || !(client.player.getVehicle() instanceof PodEntity pod)) {
-            heat = 0;
             burning = 0;
             seared = 0;
             // What the pod bores while nobody looks at the gauge is not shown later.
@@ -395,12 +393,11 @@ public final class CockpitHud {
         seared = pod == hotPod.get() && pod.hotSlabs() != hotSlabs
                 ? look.heatHotSlab()
                 : Math.max(0.0, seared - look.heatFallPerTick());
-        heat = Math.max(burning, seared);
         hotPod = new WeakReference<>(pod);
         hotSlabs = pod.hotSlabs();
         if (pod.onGround()) {
             sinkHold = 0;
-        } else if (CockpitReading.of(pod, heat).sink() >= look.sink().showShare()) {
+        } else if (CockpitReading.of(pod, heat()).sink() >= look.sink().showShare()) {
             sinkHold = look.sink().holdTicks() + 1;
         } else if (sinkHold > 0) {
             sinkHold--;
@@ -438,7 +435,7 @@ public final class CockpitHud {
         if (!showsReadout(client)) {
             return;
         }
-        CockpitReading reading = CockpitReading.of(pod, heat);
+        CockpitReading reading = CockpitReading.of(pod, heat());
         List<Line> lines = PodStatusHud.readout(player, pod);
         boolean fuelLow = PodFuel.isLow(pod.fuel());
         boolean hullLow = reading.hull() <= look.hullLowFraction();
