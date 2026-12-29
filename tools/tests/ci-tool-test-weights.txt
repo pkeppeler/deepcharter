@@ -168,7 +168,7 @@ mark-ready.test.sh 6
 merge-batch-weights.test.sh 8
 merge-batch.test.sh 56
 merge-pr-build.test.sh 31
-merge-pr-lines.test.sh 100
+merge-pr-lines.test.sh 115
 merge-pr.test.sh 63
 merge-queue.test.sh 8
 near-deadline-words.test.sh 1

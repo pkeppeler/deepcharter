@@ -195,10 +195,10 @@ long_git add -A && long_git commit -qm base && long_git push -q origin HEAD:main
 echo '{"a": 2}' >"$long/$wg_dir/x.json"
 long_git commit -qam "the PR's worldgen change"
 long_measured=$(long_git rev-parse HEAD)
-# long_head [command...]: a PR head 305 files past the measured commit, one of them not ASCII, with the command run in its tree.
+# long_head [command...]: a PR head 305 files past the measured commit (or past $long_from), one of them not ASCII, with the command run in its tree.
 long_head() {
   local n
-  long_git checkout -q -B pr "$long_measured"
+  long_git checkout -q -B pr "${long_from-$long_measured}"
   mkdir -p "$long/docs"
   for n in {1..304} é; do echo "$n" >"$long/docs/$n.md"; done
   [[ $# -eq 0 ]] || (cd "$long" && "$@")
@@ -222,6 +222,7 @@ long_gate() {
 }
 long_allowed() { if [[ $rc -eq 0 ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi; }
 long_unlisted="git could not list them whole"
+long_unresolved="git here does not read that sha as one commit"
 
 long_head
 long_gate
@@ -237,7 +238,7 @@ long_allowed "long list: a clone without the PR's commits fetches them"
 git clone -q --single-branch --branch main "file://$work/long.git" "$work/cut-off"
 git -C "$work/cut-off" remote set-url origin "$work/gone.git"
 long=$work/cut-off long_gate
-cp_refused "long list: commits that cannot be fetched are refused" "could not read the measured commit"
+cp_refused "long list: commits that cannot be fetched are refused" "$long_unresolved"
 long_sha=$(printf 'f%.0s' {1..40}) long_gate
 cp_refused "long list: a head git does not have is refused" "$long_unlisted"
 # shellcheck disable=SC2329 # check_cost_pair calls it
@@ -250,6 +251,9 @@ unset -f git
 cp_refused "long list: a list git broke off is refused" "$long_unlisted"
 long_sha=$long_measured long_gate
 cp_refused "long list: an empty list is refused" "$long_unlisted"
+long_listed="$(seq -s ' ' 299) $wg_dir/y.json" long_gate
+cp_refused "long list: a worldgen path only GitHub lists is refused" "the worldgen path $wg_dir/y.json changed after it"
+long_docs=$long_sha
 
 touch_last() { echo '{"b": 2}' >"$wg_dir/y.json"; }
 long_head touch_last
@@ -260,6 +264,26 @@ else
 fi
 long_gate
 cp_refused "long list: a worldgen change that is the last file is refused" "the worldgen path $wg_dir/y.json changed after it"
+long_git replace "$long_sha" "$long_docs"
+long_gate
+long_git replace -d "$long_sha" >/dev/null
+cp_refused "long list: a local git replace hides no worldgen change" "the worldgen path $wg_dir/y.json changed after it"
+long_git config diff.relative true
+long=$long/docs long_gate
+long_git config --unset diff.relative
+cp_refused "long list: diff.relative in a subdirectory hides no worldgen change" "the worldgen path $wg_dir/y.json changed after it"
+# A tag on origin named like the short sha, on a later worldgen commit: the gate's own fetch brings it into a fresh clone.
+long_git checkout -q --detach "$long_measured"
+(cd "$long" && touch_last)
+long_git commit -qam "a worldgen change after the measurement"
+long_from=$(long_git rev-parse HEAD) long_head
+long_git push -q origin "$long_sha~1:refs/tags/${long_measured:0:12}"
+git clone -q --single-branch --no-tags --branch main "file://$work/long.git" "$work/tagged"
+git -C "$work/tagged" config --unset remote.origin.tagOpt
+long=$work/tagged long_gate
+if [[ -n $(git -C "$work/tagged" tag) ]]; then pass "long list: the gate's fetch brings the tag"; else fail "long list: the gate's fetch brings the tag"; fi
+cp_refused "long list: a tag named like the short sha is not taken for it" "$long_unresolved"
+long_git push -q origin ":refs/tags/${long_measured:0:12}"
 long_head git mv "$wg_dir/y.json" docs/y.json
 long_gate
 cp_refused "long list: a worldgen file moved away is refused" "the worldgen path $wg_dir/y.json changed after it"
@@ -268,7 +292,7 @@ long_gate
 cp_refused "long list: a deleted worldgen file is refused" "the worldgen path $wg_dir/y.json changed after it"
 long_head touch "$wg_dir/a\"b.json"
 long_gate
-cp_refused "long list: a name git quotes, which no glob matches, is refused" "$long_unlisted"
+cp_refused "long list: a name git quotes, which no glob matches, is refused" "a name git quotes"
 reword() { sed -i.bak 's/the rows/how many rows/' "$wg_java" && rm "$wg_java.bak"; }
 long_head reword
 long_gate
