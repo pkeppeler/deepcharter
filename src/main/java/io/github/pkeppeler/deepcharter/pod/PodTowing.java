@@ -172,6 +172,8 @@ public final class PodTowing {
      * tick.
      */
     private static final int EDGE_WAIT = 10;
+    /** Ticks between two looks for a way through formed stone: under half of {@link TowTuning#stuckTicks}. */
+    private static final int STONE_WAIT = 4;
 
     private static final Direction[] EDGE_WAYS = {
         Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN
@@ -256,6 +258,8 @@ public final class PodTowing {
         final ArrayDeque<Vec3> round = new ArrayDeque<>();
         /** Ticks until the pod looks for such a way again. */
         int edgeWait;
+        /** Ticks until the pod looks for a way through formed stone again. */
+        int stoneWait;
         /** Where the tower was when the pod last ticked, and the game time of it. */
         private @Nullable Vec3 seen;
 
@@ -1281,16 +1285,19 @@ public final class PodTowing {
                 return new Place(at, at.distanceTo(held) >= Math.min(due, NEARER_LEAST) - EPSILON);
             }
         }
-        if (line.edgeWait > 0) {
-            line.edgeWait--;
+        if (line.stoneWait > 0) {
+            line.stoneWait--;
         } else {
             Optional<Vec3> beyond = beyondFormedStone(tower, towed, held, path);
             if (beyond.isPresent()) {
                 return new Place(beyond.get(), true, true);
             }
-            if (goal.isEmpty() || !roundTheEdge(towed, held, goal.get(), line.round)) {
-                line.edgeWait = EDGE_WAIT;
-            }
+            line.stoneWait = STONE_WAIT;
+        }
+        if (line.edgeWait > 0) {
+            line.edgeWait--;
+        } else if (goal.isPresent() && !roundTheEdge(towed, held, goal.get(), line.round)) {
+            line.edgeWait = EDGE_WAIT;
         }
         if (!line.round.isEmpty()) {
             return new Place(drawn(towed, held, line.round.getFirst(), pull), false);
