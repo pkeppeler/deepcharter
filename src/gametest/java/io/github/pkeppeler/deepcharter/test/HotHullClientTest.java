@@ -2,11 +2,13 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoAnimatable;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderState;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.client.pod.PodHotLayer;
 import io.github.pkeppeler.deepcharter.client.pod.PodLook;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -14,14 +16,17 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.io.StringReader;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
@@ -110,7 +115,49 @@ public class HotHullClientTest implements FabricClientGameTest {
                         "the hot-hull layer has no render type once the hull is cool");
                 requireHotMaskOptional(client, pod);
             });
+            rozsLampLightsHerHull(context, singleplayer);
         }
+    }
+
+    /** In the dark, the Crawler's wreck that nobody owns is lit by the lamp Roz left on it, and a crew's lost one not. */
+    private static void rozsLampLightsHerHull(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        UUID[] wrecks = singleplayer.getServer().computeOnServer(server -> {
+            ServerLevel one = TestLayers.level(server, 1);
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            Charters.found(server, player.getUUID(), "Lamp");
+            RoomCarver.carve(one, 6, 20, FEET_Y, FEET_Y + 6, -3, 3, Blocks.AIR);
+            UUID[] made = new UUID[2];
+            for (int i = 0; i < 2; i++) {
+                PodEntity wreck = TestEntities.create(PodRegistry.CRAWLER, one);
+                wreck.setPos(9 + 8 * i, FEET_Y, 0);
+                if (i == 1) {
+                    PodComponents.register(
+                            wreck,
+                            Charters.charterOfOrThrow(server, player.getUUID())
+                                    .orElseThrow()
+                                    .id());
+                }
+                wreck.setHull(0f);
+                one.addFreshEntity(wreck); // arrived-ok: the player has sat in the next room for the whole test
+                made[i] = wreck.getUUID();
+            }
+            return made;
+        });
+        ClientWait.lightSettled(context, singleplayer.getServer(), 1, 13, 0, 10);
+        ClientWait.until(
+                context,
+                "both wrecks, lit by a lamp and by nothing",
+                client -> blockLight(client, wrecks[0]) == 12 && blockLight(client, wrecks[1]) == 0);
+    }
+
+    /** The block light the pod {@code id} is drawn at; -1 while the client has no such wreck. */
+    private static int blockLight(Minecraft client, UUID id) {
+        if (!(ClientSession.player(client).level().getEntity(id) instanceof PodEntity pod) || !Wrecks.isWreck(pod)) {
+            return -1;
+        }
+        PodGeoRenderer renderer =
+                (PodGeoRenderer) client.getEntityRenderDispatcher().getRenderer(pod);
+        return LightCoordsUtil.block(renderer.createRenderState(pod, 0f).lightCoords);
     }
 
     /** The hot-hull layer the pod's own renderer holds: a renderer that dropped the layer fails here. */

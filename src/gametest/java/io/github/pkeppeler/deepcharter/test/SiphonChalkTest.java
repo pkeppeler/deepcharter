@@ -313,6 +313,7 @@ public class SiphonChalkTest {
         expectRead(helper, pilot, 5, "with the wreck they brought at the hangar");
         expect(helper, SiphonChalk.way(rider.player()).isEmpty(), "a crew that brought her keeps the line");
         HOME.remove(taken.getUUID());
+        expect(helper, SiphonChalk.way(rider.player()).isEmpty(), "what they read before the tow leads them on");
         look.run();
         expectRead(helper, pilot, 6, "with the wreck they brought lost again");
     }

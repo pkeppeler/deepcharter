@@ -44,6 +44,11 @@ public final class ObjectiveHud {
 
     private static Optional<ObjectiveLine> line = Optional.empty();
 
+    /** The last line that was cut in two, which is asked for several times a frame. */
+    private record Two(String words, Component text, List<FormattedCharSequence> rows) {}
+
+    private static Two two = new Two("", Component.empty(), List.of());
+
     private ObjectiveHud() {}
 
     static void init() {
@@ -59,6 +64,7 @@ public final class ObjectiveHud {
     }
 
     static void forget() {
+        two = new Two("", Component.empty(), List.of());
         line = Optional.empty();
     }
 
@@ -155,6 +161,14 @@ public final class ObjectiveHud {
 
     /** {@code text} on two rows as short as they go: a pilot's scanner leaves no room for one long one (#713). */
     private static List<FormattedCharSequence> inTwo(Font font, Component text) {
+        // Kept by the words as they read, which a rebound key changes and the component does not (#2619).
+        if (!two.words().equals(text.getString()) || !two.text().equals(text)) {
+            two = new Two(text.getString(), text, split(font, text));
+        }
+        return two.rows();
+    }
+
+    private static List<FormattedCharSequence> split(Font font, Component text) {
         int width = font.width(text) / 2;
         List<FormattedCharSequence> rows = font.split(text, width);
         while (rows.size() > MOST_ROWS) {
