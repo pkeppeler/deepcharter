@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -121,6 +122,12 @@ public class TowTightBoreTest {
         private final List<Flight> flights;
         final Map<String, TreeSet<String>> wedged = new LinkedHashMap<>();
         final List<String> problems = new ArrayList<>();
+        /** The most blocks the wreck moved in a tick, by route, and how often it was more than one. */
+        final Map<Route, Double> longest = new TreeMap<>();
+
+        int leaps;
+        /** The first of those, or nothing. */
+        String leapt = "";
         /** Aboard the tower on every flight, if anyone is. */
         @Nullable
         MockPlayer pilot;
@@ -237,9 +244,20 @@ public class TowTightBoreTest {
                 return "in another bore at " + at;
             }
             double step = at.distanceTo(new Vec3(hanging.xo, hanging.yo, hanging.zo));
-            // A wreck lower than the tunnel is pulled into it at the shaft's foot, and comes round its corner.
-            if (now.route == Route.SHAFT && wreck.boreHeight() == height && step > 2 * SPEED) {
-                return String.format(Locale.ROOT, "leapt %.2f in a tick to %s", step, at);
+            longest.merge(now.route, step, Math::max);
+            if (step > 1 + 1e-6) {
+                leaps++;
+                if (leapt.isEmpty()) {
+                    leapt = String.format(
+                            Locale.ROOT,
+                            "%s tows %s, %s %s: leapt %.2f in a tick to %s",
+                            tower.id(),
+                            wreck.id(),
+                            now.route,
+                            now.offset,
+                            step,
+                            at);
+                }
             }
             double gap = towing.position().distanceTo(at);
             if (!PodTowing.towed(towing).contains(hanging)) {
@@ -338,7 +356,7 @@ public class TowTightBoreTest {
 
     /**
      * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
-     * flies, and none leaps up a straight shaft. No pilot aboard is told that their tow is stuck.
+     * flies, and none moves more than a block in a tick. No pilot aboard is told that their tow is stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
     public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
@@ -395,10 +413,12 @@ public class TowTightBoreTest {
             for (Lane lane : lanes) {
                 DeepCharter.LOGGER.info(String.format(
                         Locale.ROOT,
-                        "[tow-bore] %s tows %s: wedged %s",
+                        "[tow-bore] %s tows %s: wedged %s, longest step %s, leaps %s",
                         lane.tower.id(),
                         lane.wreck.id(),
-                        lane.wedged));
+                        lane.wedged,
+                        lane.longest,
+                        lane.leaps));
             }
             List<String> problems =
                     lanes.stream().flatMap(lane -> lane.problems.stream()).toList();
@@ -411,6 +431,7 @@ public class TowTightBoreTest {
                     lanes.size() * flights.size(),
                     problems.stream().limit(3).toList());
             for (Lane lane : lanes) {
+                expect(helper, lane.leaps == 0, "%s leaps of a block or more, the first: %s", lane.leaps, lane.leapt);
                 long told = lane.pilot == null ? 0 : toldStuck(lane.pilot);
                 expect(
                         helper,
