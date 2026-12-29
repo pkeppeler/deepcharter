@@ -29,6 +29,7 @@ import net.minecraft.resources.Identifier;
  *     (#1664)
  * @param heatRisePerTick how fast the heat gauge climbs toward 1 while lava burns the hull, per client tick
  * @param heatFallPerTick how fast it falls back to 0 when the hull stops burning, per client tick
+ * @param heatHotSlab the heat it jumps to, if it is under it, when a slab of hot rock takes hull
  * @param plateGap the space between the inside of the readout plate sprite's border and its text, on each side
  * @param chatGap the space vanilla chat's backdrop keeps from the readout plate's left edge (#1888), and chat moved
  *     beside a panel keeps from the panel's right edge (#2731)
@@ -64,6 +65,7 @@ public record CockpitLook(
         double hullLowFraction,
         double heatRisePerTick,
         double heatFallPerTick,
+        double heatHotSlab,
         int plateGap,
         int chatGap,
         int chatReadable,
@@ -490,6 +492,7 @@ public record CockpitLook(
                 d.decimal("hullLowFraction", 0, 1),
                 d.decimal("heatRisePerTick", 0.001, 1),
                 d.decimal("heatFallPerTick", 0.001, 1),
+                d.decimal("heatHotSlab", 0, 1),
                 d.integer("plateGap", 0, 16),
                 d.integer("chatGap", 0, 16),
                 d.integer("chatReadable", 40, 320),

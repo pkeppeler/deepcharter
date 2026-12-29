@@ -31,7 +31,8 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Lava as a pod hazard (SPEC section 10): a pod in or touching lava loses hull each tick, and at 0 it is a wreck (#67).
- * A radiator cuts the loss by the tier's damage multiplier. The pod shields the pilot seated in it, as it does from gas (#288):
+ * Lava burns hotter in layer 6 (#2717, {@link LayerTuning#lavaTimes}). A radiator cuts the loss by the tier's damage
+ * multiplier. The pod shields the pilot seated in it, as it does from gas (#288):
  * lava and the burning it starts do not hurt a rider, and its fire is put out, so the hull is what lava takes. Players outside a
  * pod, and the crew of a wreck, burn by vanilla's rules. The pod flags {@link PodEntity#hullBurning()} and hisses while it burns.
  * A coolant system quenches the lava that touches it ({@link PodCoolant}, #1666).
@@ -92,7 +93,9 @@ public final class LavaHazard {
             }
         }
         float radiator = PodComponents.radiatorRatio(pod);
-        float damage = PodHeatShield.absorb(pod, LayerTuning.DEFAULT.lavaHullPerSecond() / TICKS_PER_SECOND * radiator);
+        float times = times(pod);
+        float damage = PodHeatShield.absorb(
+                pod, LayerTuning.DEFAULT.lavaHullPerSecond() * times / TICKS_PER_SECOND * radiator, times);
         HullLosses.take(pod, HullCause.LAVA, damage);
         if (damage > 0f && pod.tickCount % LayerTuning.DEFAULT.lavaCueTicks() == 0) {
             pod.level()
@@ -104,6 +107,17 @@ public final class LavaHazard {
                             DeepSound.POD_HULL_BURNING.event(),
                             SoundSource.NEUTRAL);
         }
+    }
+
+    /** How many times as fast as at the top lava burns {@code pod} where it is. */
+    public static float times(PodEntity pod) {
+        // Unbuilt depth is under the last layer, and burns as it does.
+        int layer = LayerChain.layerAt(pod.level(), pod.getBlockY())
+                .map(LayerChain.Band::layer)
+                .orElseGet(() -> pod.getBlockY() < CampaignBands.SURFACE.minY() && LayerChain.isCampaign(pod.level())
+                        ? CampaignBands.lastLayer()
+                        : LayerChain.SURFACE);
+        return LayerTuning.DEFAULT.lavaTimes(layer, pod.maxHull());
     }
 
     /**

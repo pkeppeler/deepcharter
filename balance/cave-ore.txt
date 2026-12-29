@@ -309,6 +309,64 @@ again switchboard ore nobelium 488
 again switchboard ore lawrencium 429
 again switchboard ore emerald 156
 again switchboard ore ruby 77
+again cinder_crust rows 6800
+again cinder_crust bored 6295
+again cinder_crust caves 28
+again cinder_crust flown 4661
+again cinder_crust gas bored 1172
+again cinder_crust gas taking 2
+again cinder_crust lava bored 958
+again cinder_crust lava taking 2
+again cinder_crust lava blocks bored 1923
+again cinder_crust lava blocks taking 0
+again cinder_crust slabs taking 1919
+again cinder_crust falls 19
+again cinder_crust fallen 207
+again cinder_crust ore fermium 742
+again cinder_crust ore mendelevium 337
+again cinder_crust ore nobelium 272
+again cinder_crust ore lawrencium 98
+again cinder_crust ore emerald 32
+again cinder_crust ore ruby 22
+again arteries rows 6800
+again arteries bored 5581
+again arteries caves 120
+again arteries flown 25147
+again arteries gas bored 939
+again arteries gas taking 1
+again arteries lava bored 612
+again arteries lava taking 173
+again arteries lava blocks bored 1623
+again arteries lava blocks taking 1568
+again arteries slabs taking 8014
+again arteries falls 95
+again arteries fallen 919
+again arteries ore fermium 2947
+again arteries ore mendelevium 1652
+again arteries ore nobelium 725
+again arteries ore lawrencium 399
+again arteries ore emerald 287
+again arteries ore ruby 104
+again arteries ore rutherfordium 45
+again checkpoint rows 6640
+again checkpoint bored 6620
+again checkpoint caves 4
+again checkpoint flown 140
+again checkpoint gas bored 1682
+again checkpoint gas taking 2
+again checkpoint lava bored 921
+again checkpoint lava taking 0
+again checkpoint lava blocks bored 1107
+again checkpoint lava blocks taking 0
+again checkpoint slabs taking 62
+again checkpoint falls 0
+again checkpoint fallen 0
+again checkpoint ore nobelium 18
+again checkpoint ore lawrencium 16
+again checkpoint ore emerald 4
+again checkpoint ore ruby 2
+again checkpoint ore rutherfordium 1
+again checkpoint ore dubnium 2
 once topsoil_claims rows 20480
 once topsoil_claims bored 8856
 once topsoil_claims caves 329
@@ -615,4 +673,62 @@ once switchboard ore nobelium 2593
 once switchboard ore lawrencium 1196
 once switchboard ore emerald 581
 once switchboard ore ruby 269
+once cinder_crust rows 27200
+once cinder_crust bored 26341
+once cinder_crust caves 107
+once cinder_crust flown 16887
+once cinder_crust gas bored 4974
+once cinder_crust gas taking 17
+once cinder_crust lava bored 4075
+once cinder_crust lava taking 42
+once cinder_crust lava blocks bored 9981
+once cinder_crust lava blocks taking 49
+once cinder_crust slabs taking 6014
+once cinder_crust falls 74
+once cinder_crust fallen 857
+once cinder_crust ore fermium 2298
+once cinder_crust ore mendelevium 1146
+once cinder_crust ore nobelium 621
+once cinder_crust ore lawrencium 236
+once cinder_crust ore emerald 146
+once cinder_crust ore ruby 82
+once arteries rows 27200
+once arteries bored 21860
+once arteries caves 553
+once arteries flown 115155
+once arteries gas bored 3502
+once arteries gas taking 103
+once arteries lava bored 2516
+once arteries lava taking 777
+once arteries lava blocks bored 7913
+once arteries lava blocks taking 4386
+once arteries slabs taking 37950
+once arteries falls 494
+once arteries fallen 4595
+once arteries ore fermium 14855
+once arteries ore mendelevium 7621
+once arteries ore nobelium 3672
+once arteries ore lawrencium 2045
+once arteries ore emerald 930
+once arteries ore ruby 606
+once arteries ore rutherfordium 181
+once checkpoint rows 26560
+once checkpoint bored 26486
+once checkpoint caves 14
+once checkpoint flown 484
+once checkpoint gas bored 6859
+once checkpoint gas taking 0
+once checkpoint lava bored 3701
+once checkpoint lava taking 6
+once checkpoint lava blocks bored 4419
+once checkpoint lava blocks taking 4
+once checkpoint slabs taking 236
+once checkpoint falls 3
+once checkpoint fallen 19
+once checkpoint ore nobelium 96
+once checkpoint ore lawrencium 47
+once checkpoint ore emerald 18
+once checkpoint ore rutherfordium 10
 once deep_claim ore platinium 4
+once checkpoint ore ruby 5
+once checkpoint ore dubnium 2

@@ -27,5 +27,16 @@
   "message.deepcharter.suit.reserve_unreadable": "Your suit's log cannot be read, so the canister stays sealed",
   "message.deepcharter.suit.top_tier": "That track is at its top tier. The Company has no more to sell",
   "message.deepcharter.suit.tracks_unreadable": "Your suit's fitting log cannot be read, so nothing can be fitted",
-  "message.deepcharter.suit.unknown_track": "The station does not fit that"
+  "message.deepcharter.suit.unknown_track": "The station does not fit that",
+  "deepcharter.suit.heat_below.pod": "Below here the rock is hot to bore, and lava burns a hull %1$sx as fast as here. %2$s",
+  "deepcharter.suit.heat_below.fitted": "Your pod is fitted for it.",
+  "deepcharter.suit.heat_below.no_pod": "A pod for it has a tier %1$s radiator and a tier %2$s drill, from the upgrade terminal.",
+  "deepcharter.suit.heat_below.needs": "Your pod needs a tier %1$s %2$s: the upgrade terminal sells it.",
+  "deepcharter.suit.heat_below.needs_both": "Your pod needs a tier %1$s radiator and a tier %2$s drill: the upgrade terminal sells both.",
+  "deepcharter.suit.heat_below.radiator": "radiator",
+  "deepcharter.suit.heat_below.drill": "drill",
+  "deepcharter.suit.heat_below.too_small": "This pod takes no tier %1$s radiator: a %2$s does.",
+  "deepcharter.suit.heat_below.too_small_drill": "This pod takes no tier %1$s radiator: a %2$s does. It needs a tier %3$s drill too.",
+  "deepcharter.suit.heat_below.suit_fitted": "On foot the ground there asks heat T%1$s, and your suit has it.",
+  "deepcharter.suit.heat_below.suit": "On foot the ground there asks heat T%1$s, and your suit has T%2$s. The Company Store sells SUIT %3$s up to T%4$s."
 }

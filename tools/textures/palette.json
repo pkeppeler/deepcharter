@@ -34,6 +34,8 @@
     "lawrencium_look": ["#2a0804", "#7a1e0c", "#c8401c", "#ff6e3a", "#ffae86", "#fff2ea"],
     "emerald_look": ["#021a0c", "#0a4a24", "#14803e", "#28c060", "#86f4a8", "#f0fff4"],
     "ruby_look": ["#2a0208", "#7a0c20", "#c81834", "#ff4058", "#ffa0ac", "#fff4f6"],
+    "rutherfordium_look": ["#04141e", "#0e3a52", "#2a7898", "#5ec4e0", "#b8f2ff", "#ffffff"],
+    "dubnium_look": ["#200424", "#5a0c64", "#a01ca8", "#e440ec", "#ffa4ff", "#fff4ff"],
     "cicatrium_look": ["#24060a", "#5a0f16", "#8a1c26", "#cc5058", "#eeb4a2", "#ffe0d2"],
     "crust": ["#130b0a", "#21120f", "#321b15", "#45251b", "#5c3124", "#77412d"],
     "shale1": ["#140b08", "#23140d", "#38211a", "#4f3022", "#6a4430", "#8a5e42"],
@@ -73,6 +75,8 @@
     "lawrencium": ["#2a0804", "#7a1e0c", "#c8401c", "#ff6e3a", "#fff2ea"],
     "emerald": ["#021a0c", "#0a4a24", "#14803e", "#28c060", "#f0fff4"],
     "ruby": ["#2a0208", "#7a0c20", "#c81834", "#ff4058", "#fff4f6"],
+    "rutherfordium": ["#04141e", "#0e3a52", "#2a7898", "#5ec4e0", "#ffffff"],
+    "dubnium": ["#200424", "#5a0c64", "#a01ca8", "#e440ec", "#fff4ff"],
     "fermium": ["#2a0618", "#6e1240", "#b8246c", "#f04a9a", "#fff2f8"],
     "cobaltium": ["#060c2a", "#14287e", "#2448c8", "#4a78ff", "#eef4ff"],
     "cicatrium": ["#24060a", "#5a0f16", "#8a1c26", "#b8404a", "#ffd8c8"]

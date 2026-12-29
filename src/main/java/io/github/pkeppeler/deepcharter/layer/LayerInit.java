@@ -20,6 +20,7 @@ public final class LayerInit {
         LayerReadouts.init();
         Zones.init();
         LayerStructures.init();
+        CheckpointSites.init();
         UnvisitedWrecks.init();
         BadgerWreck.init();
         LavaHazard.init();

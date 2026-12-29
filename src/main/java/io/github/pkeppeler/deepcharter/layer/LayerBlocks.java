@@ -211,6 +211,20 @@ public final class LayerBlocks {
                     .lightLevel(CrystalThreadBlock::light)
                     .pushReaction(PushReaction.POPPED)));
     /**
+     * The scoria of layer 6, the Magma Belt (#2717): rock that has been lava. The noise settings fill the layer's
+     * ground with it, and the zone fill turns it into ore and hazards.
+     */
+    public static final Block SCORIA = registerBlock(id("scoria"), LayerBlocks::rock);
+    /** The wall of an artery in layer 6 (#2717), with lava behind it: {@link ArteryBlock}. */
+    public static final Block ARTERY = registerBlock(
+            id("artery"),
+            key -> new ArteryBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(1.5F, 6.0F)
+                    .sound(SoundType.BASALT)
+                    .lightLevel(state -> LayerTuning.DEFAULT.arteryLight())
+                    .requiresCorrectToolForDrops()));
+    /**
      * The columnar basalt of layer 3 (#504): a hexagonal column that lines each face of the basalt open to the caverns
      * ({@link io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature}). It passes light, and the client
      * draws it and the core as columns before a dark body (ADR 0259).
@@ -428,6 +442,7 @@ public final class LayerBlocks {
             case 3 -> BASALT_CORE;
             case 4 -> SILTSTONE;
             case 5 -> HORNFELS;
+            case 6 -> SCORIA;
             default -> throw new IllegalStateException("Layer " + layer + " has no rock block yet");
         };
     }
