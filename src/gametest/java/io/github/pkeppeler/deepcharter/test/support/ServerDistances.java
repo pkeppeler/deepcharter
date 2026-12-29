@@ -6,6 +6,7 @@ import java.util.function.ObjIntConsumer;
 import java.util.function.ToIntFunction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
+import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.PlayerList;
@@ -97,18 +98,22 @@ public final class ServerDistances {
 
     /**
      * Notes the server's own distances the first time, before the tick of the first {@code test}. Later, a distance
-     * that is changed before {@code test} ticks is not its doing.
+     * that is changed before {@code test} ticks is not its doing: a GameTest server stops the run for it. On any other
+     * server, where someone runs {@code /test}, the players change the distances, so the server's own is read again
+     * before each tick of a test while none holds it.
      */
     static void note(GameTestInfo test) {
         MinecraftServer server = test.getLevel().getServer();
-        if (noted) {
+        if (noted && server instanceof GameTestServer) {
             check(server);
             return;
         }
         noted = true;
         PlayerList players = server.getPlayerList();
         for (Distance distance : Distance.values()) {
-            distance.own = distance.read.applyAsInt(players);
+            if (distance.holders.isEmpty()) {
+                distance.own = distance.read.applyAsInt(players);
+            }
         }
     }
 

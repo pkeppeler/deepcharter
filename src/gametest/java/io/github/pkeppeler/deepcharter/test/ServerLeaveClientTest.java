@@ -37,12 +37,18 @@ import org.slf4j.LoggerFactory;
  * Client GameTest for the thread a leaving player is cleared up on (#2741). A real client of a dedicated
  * server leaves by each way out: it quits, is kicked, times out and stays aboard as the server stops.
  * A mock player cannot show this, since it disconnects and is removed in one call on the server thread.
- * Every probed handler of the mod runs on the server thread, each way out writes one {@code session} line
- * of the play log, and a stop leaves no state for the next world of the same game.
+ *
+ * <p>It asserts, for each way out, that the mod's two probed leave handlers, {@code ExploredMaps.leave} and
+ * {@code HymnMoments.forget}, run on no thread but the server's, once each but at a server stop, and that the play log
+ * gains one {@code session} line; and that a stop leaves nothing in {@code HandBreak}'s told lines and slowdowns or in
+ * {@code BandCrossing}'s layers for the next world of the same game. Which of Fabric's two leave events fire, on what
+ * thread and with the player still listed, is logged, not asserted: a way out is over when they have fired.
  */
 public class ServerLeaveClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ServerLeaveClientTest.class);
     private static final List<String> HANDLERS = List.of("ExploredMaps.leave", "HymnMoments.forget");
+    private static final String LEAVE = "ServerPlayerEvents.LEAVE";
+    private static final String DISCONNECT = "ServerPlayConnectionEvents.DISCONNECT";
 
     /** One run of one of Fabric's two events, as this test's own listener saw it. */
     private record Event(String name, Thread thread, boolean listed) {}
@@ -71,12 +77,11 @@ public class ServerLeaveClientTest implements FabricClientGameTest {
         }
         registered = true;
         ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> saw("ServerPlayConnectionEvents.DISCONNECT", server, handler.getPlayer()));
-        ServerPlayerEvents.LEAVE.register(
-                player -> saw("ServerPlayerEvents.LEAVE", player.level().getServer(), player));
+                (handler, server) -> record(DISCONNECT, server, handler.getPlayer()));
+        ServerPlayerEvents.LEAVE.register(player -> record(LEAVE, player.level().getServer(), player));
     }
 
-    private static void saw(String name, MinecraftServer server, ServerPlayer player) {
+    private static void record(String name, MinecraftServer server, ServerPlayer player) {
         boolean listed = server.getPlayerList().getPlayers().contains(player);
         synchronized (EVENTS) {
             EVENTS.add(new Event(name, Thread.currentThread(), listed));
@@ -118,9 +123,12 @@ public class ServerLeaveClientTest implements FabricClientGameTest {
                 layersSeen().put(gone, seenInTheEnd());
             });
         }
-        // The server has stopped with its client still aboard. The client's own end of it follows.
-        ClientWait.until(context, "the client out of the stopped server", client -> client.level == null);
-        context.waitTicks(20);
+        // The server has stopped with its client still aboard. The client's own end of it follows. A stop may fire
+        // ServerPlayerEvents.LEAVE for no one, so only the connection's event is certain.
+        ClientWait.until(
+                context,
+                "the client out of the stopped server, and its connection closed there",
+                client -> client.level == null && saw(DISCONNECT));
         check("a server stop", serverThread.get(), log.get(), lines, wrong);
         if (HandBreakAccess.deepcharter$told().contains(gone + "/a line")) {
             wrong.add("a server stop left HandBreak's told lines for the next world");
@@ -173,14 +181,16 @@ public class ServerLeaveClientTest implements FabricClientGameTest {
 
     private static void left(
             ClientGameTestContext context, String way, Thread server, Path log, int[] lines, List<String> wrong) {
-        ClientWait.until(context, "the player gone by " + way, client -> client.level == null && removed());
-        context.waitTicks(10);
+        ClientWait.until(
+                context,
+                "the player gone by " + way + ", with both leave events fired",
+                client -> client.level == null && saw(LEAVE) && saw(DISCONNECT));
         check(way, server, log, lines, wrong);
     }
 
-    private static boolean removed() {
+    private static boolean saw(String name) {
         synchronized (EVENTS) {
-            return EVENTS.stream().anyMatch(event -> event.name().equals("ServerPlayerEvents.LEAVE"));
+            return EVENTS.stream().anyMatch(event -> event.name().equals(name));
         }
     }
 
