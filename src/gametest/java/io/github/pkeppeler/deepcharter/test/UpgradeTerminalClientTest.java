@@ -191,7 +191,7 @@ public class UpgradeTerminalClientTest implements FabricClientGameTest {
             List<String> drawnLines = context.computeOnClient(client -> drawn(fitted));
             String gain = String.join(" ", drawnLines);
             require(
-                    gain.contains("TIER 2  SCAN DEPTH 8 -> 32 M, SCAN\u00a0WIDTH 6 -> 24 M"),
+                    gain.contains("TIER 2  SCAN DEPTH 8 -> 32\u00a0M, SCAN\u00a0WIDTH 6 -> 24\u00a0M"),
                     "the scanner's gain should name its depth and width, drew " + gain);
             context.clickScreenButton("BUY TIER 2  $475  TRADES IN T1 (-$25)");
             ClientWait.until(

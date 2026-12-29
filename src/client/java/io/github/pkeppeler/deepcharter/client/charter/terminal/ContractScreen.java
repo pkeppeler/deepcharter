@@ -248,7 +248,7 @@ public final class ContractScreen extends TerminalViewScreen {
                 CLOSE_WIDTH,
                 ROW_HEIGHT,
                 Component.translatable("screen.deepcharter.terminal.close"),
-                button -> onClose()));
+                button -> super.onClose()));
         if (state.isEmpty()) {
             return;
         }
@@ -410,6 +410,16 @@ public final class ContractScreen extends TerminalViewScreen {
             addRenderableWidget(crewList.shown(button));
         }
         crewList.placeBar(left + width + BAR_GAP, rowsTop(), rowsTop() + rows * ROW_PITCH - (ROW_PITCH - ROW_HEIGHT));
+    }
+
+    /** Escape on the crew list goes where BACK does. CLOSE leaves from any sheet. */
+    @Override
+    public void onClose() {
+        if (crewShown) {
+            showCrew(false);
+        } else {
+            super.onClose();
+        }
     }
 
     private void showCrew(boolean shown) {
