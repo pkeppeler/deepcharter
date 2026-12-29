@@ -378,18 +378,14 @@ class SecondTryTest(unittest.TestCase):
         self.assertNotIn("Authorization", seen[0][0].headers)
         self.assertEqual("Bearer t", seen[0][0].unredirected_hdrs["Authorization"])
 
-    def test_a_full_run_with_every_second_try_stays_on_the_one_page_of_jobs_the_tools_read(self):
+    def test_every_matrix_stays_under_the_most_jobs_github_makes_of_one(self):
+        # A run's job listing is read page by page (tools/ci_await.py, #2746), so what bounds a shard count is GitHub: one matrix
+        # makes at most 256 jobs. Short of that, a count costs wall time (max-parallel runners at once) and each shard its set-up.
         budget = ci_shards.budgets()
-        shards = int(re.search(r"CLIENT_SHARDS: (\d+)", WORKFLOW)[1])
-        others = len(re.findall(r"(?m)^  [\w-]+:\n    name: ", WORKFLOW)) - 2
-        self.assertEqual(5, others, "changes, compile, its gate, the stalls job and the aggregate")
-        self.assertLessEqual(shards + budget["spare-shards"] + others + budget["client-again-shards"], 100)
+        for workflow, name in ((WORKFLOW, "CLIENT_SHARDS"), (CI, "BUILD_SHARDS")):
+            shards = int(re.search(rf"{name}: (\d+)", workflow)[1])
+            self.assertLessEqual(shards + budget["spare-shards"], 256, name)
         self.assertLessEqual(budget["client-again-shards"], budget["client-wave-shards"])
-        # ci.yml: the numbered jobs, the ones with a plain name, and a second try's jobs, which a skip lists once each.
-        servers = int(re.search(r"BUILD_SHARDS: (\d+)", CI)[1])
-        numbered = len(re.findall(r"- \{ part: \d+, kind", CI)) + sum(name.startswith("tool-tests-gates") for name in ci_stalled.SUITES["ci"].single)
-        plain = len(re.findall(r"(?m)^    name: [\w-]+$", CI))
-        self.assertLessEqual(servers + budget["spare-shards"] + numbered + plain + 2 + budget["ci-again-jobs"], 100)
         self.assertLessEqual(budget["ci-again-jobs"], budget["server-wave-shards"])
 
 
