@@ -244,10 +244,7 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         String drawn = context.computeOnClient(client -> {
             HandbookScreen screen = ClientSession.screen(client, HandbookScreen.class);
-            int controls = pages.indexOf(pages.stream()
-                    .filter(HandbookPage.Controls.class::isInstance)
-                    .findFirst()
-                    .orElseThrow());
+            int controls = ShippedHandbook.pageOf(pages, HandbookPage.Controls.class);
             HandbookSheets.turnTo(screen, controls, List.of(title));
             return HandbookSheets.text(screen);
         });

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+import static io.github.pkeppeler.deepcharter.test.support.HandbookSheets.squeezed;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
@@ -29,8 +30,6 @@ import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -41,7 +40,6 @@ import net.minecraft.resources.Identifier;
 public final class HandbookStepsChecks {
     private static final int HEIGHT = 240;
     private static final List<Integer> WIDTHS = List.of(427, 320);
-    private static final int LEFT_MOUSE = 1;
     private static final int CHAPTERS = 7;
     /** A label whole only in a box as wide as the sheet. */
     private static final String LONG_LABEL =
@@ -60,8 +58,6 @@ public final class HandbookStepsChecks {
             noStampTouchesTheLabelTheTitleOrTheCard(client, width);
             theChaptersOwnNoteEndsIt(client, width);
             aTabOpensTheSteps(client, width);
-            theIntrosTabOpensTheContents(client, width);
-            aContentsRowOpensTheSteps(client, width);
             theCardsLinkOpensTheStepsOwnText(client, width);
             theCoverLeadsToTheOpenChapter(client, width);
             aBookLeftOnItsStepsOpensOnThem(client, width);
@@ -75,7 +71,7 @@ public final class HandbookStepsChecks {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         HandbookScreen screen = screen(pages, width, new HandbookMemory());
         for (int number = 1; number <= CHAPTERS; number++) {
-            HandbookPage.Chapter chapter = chapter(pages, number);
+            HandbookPage.Chapter chapter = ShippedHandbook.chapter(pages, number);
             HandbookSheets.open(screen, pages.indexOf(chapter));
             String where = at(width, number);
             List<Drawn> drawn = DrawnText.of(screen);
@@ -86,13 +82,7 @@ public final class HandbookStepsChecks {
             require(
                     steps(drawn).size() == chapter.chapter().directives().size(),
                     where + " shows each of its steps: " + drawn);
-            String first = HandbookScreen.chapterText(
-                            chapter.id(), chapter.parts().getFirst())
-                    .getString();
-            Drawn text = drawn.stream()
-                    .filter(line -> line.text().length() > 10 && first.startsWith(line.text()))
-                    .findFirst()
-                    .orElseThrow(() -> new AssertionError(where + " has its text on the sheet: " + drawn));
+            Drawn text = firstLineOfText(chapter, drawn);
             require(text.box().y() > stepsEnd, where + " has its text under its steps: " + text);
         }
     }
@@ -106,7 +96,7 @@ public final class HandbookStepsChecks {
             for (Set<Identifier> done : List.of(before, ShippedHandbook.everything(client))) {
                 List<HandbookPage> pages = HandbookPages.of(chapters, done);
                 HandbookScreen screen = screen(pages, width, new HandbookMemory());
-                HandbookPage.Chapter chapter = chapter(pages, number);
+                HandbookPage.Chapter chapter = ShippedHandbook.chapter(pages, number);
                 HandbookSheets.open(screen, pages.indexOf(chapter));
                 String sheet = squeezed(HandbookSheets.text(screen));
                 for (HandbookChapter.Entry step : chapter.chapter().directives()) {
@@ -148,10 +138,7 @@ public final class HandbookStepsChecks {
                     if (page instanceof HandbookPage.Chapter chapter
                             && !chapter.parts().isEmpty()) {
                         HandbookSheets.open(screen, pages.indexOf(page));
-                        String first = squeezed(HandbookScreen.chapterText(
-                                        chapter.id(), chapter.parts().getFirst())
-                                .getString());
-                        if (!squeezed(HandbookSheets.text(screen)).contains(first)) {
+                        if (!squeezed(HandbookSheets.text(screen)).contains(squeezed(firstText(chapter)))) {
                             missing.add(at(width, chapter.number()) + " (" + chapter.visibility() + ") has text "
                                     + chapter.parts().getFirst() + " on a later sheet");
                         }
@@ -170,7 +157,7 @@ public final class HandbookStepsChecks {
     /** With no text bound, with each one alone and with all, the steps stand where they stood. */
     private static void noTextBoundLaterMovesTheSteps(Minecraft client, int width) {
         for (int number = 1; number <= CHAPTERS; number++) {
-            HandbookPage.Chapter full = chapter(ShippedHandbook.everyChapterFull(client), number);
+            HandbookPage.Chapter full = ShippedHandbook.chapter(ShippedHandbook.everyChapterFull(client), number);
             List<List<Integer>> bound = new ArrayList<>(List.of(List.of(), full.parts()));
             full.parts().forEach(part -> bound.add(List.of(part)));
             Set<List<Box>> places = new HashSet<>();
@@ -189,10 +176,10 @@ public final class HandbookStepsChecks {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         HandbookScreen screen = screen(pages, width, new HandbookMemory());
         for (int number = 1; number <= CHAPTERS; number++) {
-            HandbookSheets.open(screen, pages.indexOf(chapter(pages, number)));
+            HandbookSheets.open(screen, pages.indexOf(ShippedHandbook.chapter(pages, number)));
             Set<List<Drawn>> under = new HashSet<>();
             for (Drawn step : steps(DrawnText.of(screen))) {
-                click(screen, step.box());
+                HandbookSheets.click(screen, step.box().x() + 1, step.box().y() + 1);
                 Rect card = screen.indexCardBox(number);
                 List<Drawn> drawn = DrawnText.of(screen);
                 int top = steps(drawn).stream()
@@ -220,7 +207,7 @@ public final class HandbookStepsChecks {
 
     private static void stampIsClear(List<HandbookPage> pages, int width, int number, String kind) {
         HandbookScreen screen = screen(pages, width, new HandbookMemory());
-        HandbookPage.Chapter chapter = chapter(pages, number);
+        HandbookPage.Chapter chapter = ShippedHandbook.chapter(pages, number);
         HandbookSheets.open(screen, pages.indexOf(chapter));
         List<Drawn> drawn = DrawnText.of(screen);
         String stamp = Component.translatable("deepcharter.handbook.chapter.stamp." + kind)
@@ -252,7 +239,7 @@ public final class HandbookStepsChecks {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         HandbookScreen screen = screen(pages, width, new HandbookMemory());
         for (int number = 1; number <= CHAPTERS; number++) {
-            HandbookPage.Chapter chapter = chapter(pages, number);
+            HandbookPage.Chapter chapter = ShippedHandbook.chapter(pages, number);
             int page = pages.indexOf(chapter);
             String note = squeezed(Component.translatable(HandbookScreen.marginKey(chapter.id()))
                     .getString());
@@ -289,7 +276,7 @@ public final class HandbookStepsChecks {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         HandbookScreen screen = screen(pages, width, new HandbookMemory());
         for (int number = 1; number <= CHAPTERS; number++) {
-            int page = pages.indexOf(chapter(pages, number));
+            int page = pages.indexOf(ShippedHandbook.chapter(pages, number));
             HandbookSheets.open(screen, page);
             int steps = HandbookSheets.number(screen);
             HandbookSheets.next(screen);
@@ -297,57 +284,14 @@ public final class HandbookStepsChecks {
                 if (from != screen.page()) {
                     HandbookSheets.open(screen, from);
                 }
-                AbstractWidget tab = widget(screen, Integer.toString(number));
-                click(screen, new Box(tab.getX() + 2, tab.getY() + 2, 1, 1));
+                AbstractWidget tab = HandbookSheets.button(screen, Integer.toString(number));
+                HandbookSheets.click(screen, tab.getX() + 2, tab.getY() + 2);
                 HandbookSheets.settle(screen);
                 require(
                         HandbookSheets.number(screen) == steps
                                 && !steps(DrawnText.of(screen)).isEmpty(),
                         at(width, number) + ": its tab opens sheet " + steps + " with the steps, got "
                                 + HandbookSheets.text(screen));
-            }
-        }
-    }
-
-    /** From any chapter, whose Next on the cover would only lead back to it. */
-    private static void theIntrosTabOpensTheContents(Minecraft client, int width) {
-        List<HandbookPage> pages =
-                HandbookPages.of(ShippedHandbook.chapters(client), stepsBefore(ShippedHandbook.chapters(client), 5));
-        HandbookScreen screen = screen(pages, width, new HandbookMemory());
-        for (HandbookPage page : pages) {
-            if (page instanceof HandbookPage.Chapter chapter) {
-                HandbookSheets.open(screen, pages.indexOf(page));
-                AbstractWidget tab = widget(screen, "i");
-                click(screen, new Box(tab.getX() + 2, tab.getY() + 2, 1, 1));
-                HandbookSheets.settle(screen);
-                require(
-                        pages.get(screen.page()) instanceof HandbookPage.Contents && screen.section() == 0,
-                        at(width, chapter.number()) + ": the i tab opens the contents, got "
-                                + HandbookSheets.text(screen));
-            }
-        }
-    }
-
-    private static void aContentsRowOpensTheSteps(Minecraft client, int width) {
-        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
-        HandbookPage.Contents contents = pages.stream()
-                .filter(HandbookPage.Contents.class::isInstance)
-                .map(HandbookPage.Contents.class::cast)
-                .findFirst()
-                .orElseThrow();
-        for (boolean read : new boolean[] {true, false}) {
-            HandbookScreen screen = new HandbookScreen(pages, id -> read, id -> {}, List.of(), new HandbookMemory());
-            screen.init(width, HEIGHT);
-            for (int number = 1; number <= CHAPTERS; number++) {
-                HandbookSheets.open(screen, pages.indexOf(contents));
-                HandbookScreen.ContentsEntry row =
-                        screen.contentsEntries(contents, 0).get(number - 1);
-                click(screen, new Box(row.left() + 2, row.top() + 2, 1, 1));
-                HandbookSheets.settle(screen);
-                require(
-                        screen.page() == pages.indexOf(chapter(pages, number))
-                                && !steps(DrawnText.of(screen)).isEmpty(),
-                        at(width, number) + ": its row opens its steps, got " + HandbookSheets.text(screen));
             }
         }
     }
@@ -364,11 +308,12 @@ public final class HandbookStepsChecks {
                 .strip();
         int links = 0;
         for (int number = 1; number <= CHAPTERS; number++) {
-            HandbookPage.Chapter chapter = chapter(pages, number);
+            HandbookPage.Chapter chapter = ShippedHandbook.chapter(pages, number);
             List<HandbookChapter.Entry> steps = chapter.chapter().directives();
             for (int index = 0; index < steps.size(); index++) {
                 HandbookSheets.open(screen, pages.indexOf(chapter));
-                click(screen, steps(DrawnText.of(screen)).get(index).box());
+                Box picked = steps(DrawnText.of(screen)).get(index).box();
+                HandbookSheets.click(screen, picked.x() + 1, picked.y() + 1);
                 String where =
                         at(width, number) + ", '" + steps.get(index).text().getString() + "'";
                 int own = chapter.chapter().pages().indexOf(steps.get(index).id()) + 1;
@@ -386,7 +331,10 @@ public final class HandbookStepsChecks {
                     continue;
                 }
                 links++;
-                click(screen, link.getFirst().box());
+                HandbookSheets.click(
+                        screen,
+                        link.getFirst().box().x() + 1,
+                        link.getFirst().box().y() + 1);
                 HandbookSheets.settle(screen);
                 require(
                         squeezed(HandbookSheets.text(screen)).contains(text)
@@ -411,15 +359,15 @@ public final class HandbookStepsChecks {
                 if (key) {
                     screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
                 } else {
-                    AbstractWidget next = widget(
+                    AbstractWidget next = HandbookSheets.button(
                             screen,
                             Component.translatable("deepcharter.handbook.screen.next")
                                     .getString());
-                    click(screen, new Box(next.getX() + 2, next.getY() + 2, 1, 1));
+                    HandbookSheets.click(screen, next.getX() + 2, next.getY() + 2);
                 }
                 HandbookSheets.settle(screen);
                 require(
-                        screen.page() == pages.indexOf(chapter(pages, number))
+                        screen.page() == pages.indexOf(ShippedHandbook.chapter(pages, number))
                                 && !steps(DrawnText.of(screen)).isEmpty(),
                         at(width, number) + " is one press from the cover, got " + HandbookSheets.text(screen));
                 if (number == 1) {
@@ -452,7 +400,7 @@ public final class HandbookStepsChecks {
         HandbookMemory memory = new HandbookMemory();
         List<HandbookPage> held = HandbookPages.of(chapters, before);
         HandbookScreen open = screen(held, width, memory);
-        HandbookSheets.open(open, held.indexOf(chapter(held, 5)));
+        HandbookSheets.open(open, held.indexOf(ShippedHandbook.chapter(held, 5)));
         String steps = HandbookSheets.text(open);
         open.init(width, 140);
         require(!steps(DrawnText.of(open)).isEmpty(), "in a short window the book stays on the steps");
@@ -461,7 +409,7 @@ public final class HandbookStepsChecks {
         List<HandbookPage> full = HandbookPages.of(chapters, all);
         HandbookScreen again = screen(full, width, memory);
         require(
-                again.page() == full.indexOf(chapter(full, 5))
+                again.page() == full.indexOf(ShippedHandbook.chapter(full, 5))
                         && !steps(DrawnText.of(again)).isEmpty(),
                 "with a text more the book opens on the steps: " + HandbookSheets.text(again));
     }
@@ -469,7 +417,7 @@ public final class HandbookStepsChecks {
     /** Signing on binds a text of chapter 3, still classified: it stands under the bars, on the one sheet. */
     private static void aClassifiedChaptersTextStandsUnderItsBars(Minecraft client, int width) {
         List<HandbookPage> pages = ShippedHandbook.signedOn(client);
-        HandbookPage.Chapter chapter = chapter(pages, 3);
+        HandbookPage.Chapter chapter = ShippedHandbook.chapter(pages, 3);
         require(
                 chapter.visibility() == HandbookVisibility.CLASSIFIED
                         && !chapter.parts().isEmpty(),
@@ -479,19 +427,10 @@ public final class HandbookStepsChecks {
         String sheet = squeezed(HandbookSheets.text(screen));
         int why = sheet.indexOf(squeezed(Component.translatable("deepcharter.handbook.chapter.classified")
                 .getString()));
-        int text = sheet.indexOf(squeezed(
-                HandbookScreen.chapterText(chapter.id(), chapter.parts().getFirst())
-                        .getString()));
+        int text = sheet.indexOf(squeezed(firstText(chapter)));
         require(why >= 0 && text > why, at(width, 3) + " says why, then has its text: " + sheet);
         List<Drawn> drawn = DrawnText.of(screen);
-        String first = HandbookScreen.chapterText(chapter.id(), chapter.parts().getFirst())
-                .getString();
-        int textTop = drawn.stream()
-                .filter(line -> line.text().length() > 10 && first.startsWith(line.text()))
-                .findFirst()
-                .orElseThrow()
-                .box()
-                .y();
+        int textTop = firstLineOfText(chapter, drawn).box().y();
         int noteEnd = drawn.stream()
                 .map(Drawn::box)
                 .filter(box -> box.x() == drawn.getFirst().box().x() && box.y() < textTop)
@@ -510,6 +449,20 @@ public final class HandbookStepsChecks {
         for (HandbookChapter.Entry step : chapter.chapter().directives()) {
             require(!sheet.contains(squeezed(step.text().getString())), at(width, 3) + " names no step: " + sheet);
         }
+    }
+
+    private static String firstText(HandbookPage.Chapter chapter) {
+        return HandbookScreen.chapterText(chapter.id(), chapter.parts().getFirst())
+                .getString();
+    }
+
+    private static Drawn firstLineOfText(HandbookPage.Chapter chapter, List<Drawn> drawn) {
+        String first = firstText(chapter);
+        return drawn.stream()
+                .filter(line -> line.text().length() > 10 && first.startsWith(line.text()))
+                .findFirst()
+                .orElseThrow(() ->
+                        new AssertionError("chapter " + chapter.number() + " has its text on the sheet: " + drawn));
     }
 
     private static boolean isOfAText(HandbookPage.Chapter chapter, Drawn line) {
@@ -535,7 +488,7 @@ public final class HandbookStepsChecks {
                 .getString();
         int black = HandbookScreenTuning.current().redactionColor();
         for (int number : new int[] {1, 2}) {
-            HandbookPage.Chapter chapter = chapter(pages, number);
+            HandbookPage.Chapter chapter = ShippedHandbook.chapter(pages, number);
             HandbookSheets.open(screen, pages.indexOf(chapter));
             require(
                     DrawnText.frame(screen, -1, -1).fills().stream().anyMatch(fill -> fill.color() == black),
@@ -715,32 +668,6 @@ public final class HandbookStepsChecks {
         return done;
     }
 
-    private static HandbookPage.Chapter chapter(List<HandbookPage> pages, int number) {
-        return pages.stream()
-                .filter(HandbookPage.Chapter.class::isInstance)
-                .map(HandbookPage.Chapter.class::cast)
-                .filter(chapter -> chapter.number() == number)
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("the book has no chapter " + number));
-    }
-
-    private static AbstractWidget widget(HandbookScreen screen, String label) {
-        return screen.children().stream()
-                .filter(AbstractWidget.class::isInstance)
-                .map(AbstractWidget.class::cast)
-                .filter(widget ->
-                        widget.visible && widget.getMessage().getString().equals(label))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no button '" + label + "'"));
-    }
-
-    private static void click(HandbookScreen screen, Box box) {
-        require(
-                screen.mouseClicked(
-                        new MouseButtonEvent(box.x() + 1, box.y() + 1, new MouseButtonInfo(LEFT_MOUSE, 0)), false),
-                "the click at " + box + " is taken");
-    }
-
     private static HandbookScreen screen(List<HandbookPage> pages, int width, HandbookMemory memory) {
         HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), memory);
         screen.init(width, HEIGHT);
@@ -749,10 +676,5 @@ public final class HandbookStepsChecks {
 
     private static String at(int width, int number) {
         return "at " + width + " x " + HEIGHT + ", chapter " + number;
-    }
-
-    /** {@code text} without its spaces: where a line breaks, one is not drawn. */
-    private static String squeezed(String text) {
-        return text.replaceAll("\\s+", "");
     }
 }

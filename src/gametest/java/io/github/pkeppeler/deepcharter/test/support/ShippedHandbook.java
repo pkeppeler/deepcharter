@@ -77,6 +77,20 @@ public final class ShippedHandbook {
         return HandbookPages.of(chapters, done);
     }
 
+    /** The index in {@code pages} of the first page of {@code kind}. */
+    public static int pageOf(List<HandbookPage> pages, Class<? extends HandbookPage> kind) {
+        return pages.indexOf(pages.stream().filter(kind::isInstance).findFirst().orElseThrow());
+    }
+
+    public static HandbookPage.Chapter chapter(List<HandbookPage> pages, int number) {
+        return pages.stream()
+                .filter(HandbookPage.Chapter.class::isInstance)
+                .map(HandbookPage.Chapter.class::cast)
+                .filter(chapter -> chapter.number() == number)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the book has no chapter " + number));
+    }
+
     /** The chapters the game ships, by id, in handbook order, as the client has them synced. */
     public static Map<Identifier, HandbookChapter> chapters(Minecraft client) {
         Map<Identifier, HandbookChapter> shipped = new LinkedHashMap<>();

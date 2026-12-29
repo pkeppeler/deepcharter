@@ -41,7 +41,7 @@ public class HandbookPageFlowScenario extends EvidenceScenario {
             HandbookScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
             for (int chapter : CHAPTERS) {
-                int first = chapterPage(pages, chapter);
+                int first = pages.indexOf(ShippedHandbook.chapter(pages, chapter));
                 context.runOnClient(client -> screen.goTo(first));
                 for (int turn = 1; ; turn++) {
                     if (turn > MAX_TURNS) {
@@ -60,14 +60,5 @@ public class HandbookPageFlowScenario extends EvidenceScenario {
             }
             context.setScreen(() -> null);
         }
-    }
-
-    private static int chapterPage(List<HandbookPage> pages, int chapter) {
-        for (int index = 0; index < pages.size(); index++) {
-            if (pages.get(index) instanceof HandbookPage.Chapter page && page.number() == chapter) {
-                return index;
-            }
-        }
-        throw new AssertionError("chapter " + chapter + " has no page");
     }
 }

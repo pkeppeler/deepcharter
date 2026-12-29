@@ -47,10 +47,7 @@ public class HandbookCockpitSheetScenario extends EvidenceScenario {
                         context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
                 context.runOnClient(client -> {
                     screen.resize(width, HEIGHT);
-                    int controls = pages.indexOf(pages.stream()
-                            .filter(HandbookPage.Controls.class::isInstance)
-                            .findFirst()
-                            .orElseThrow());
+                    int controls = ShippedHandbook.pageOf(pages, HandbookPage.Controls.class);
                     HandbookSheets.turnTo(screen, controls, List.of(title));
                 });
                 for (int frame = 0; frame < HOLD_FRAMES; frame++) {

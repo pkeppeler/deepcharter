@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+import static io.github.pkeppeler.deepcharter.test.support.HandbookSheets.squeezed;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
@@ -16,6 +17,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.HandbookRunOnChecks;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.HandbookStepsChecks;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.TestPacks;
@@ -31,8 +33,6 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -53,7 +53,6 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
      */
     private static final int MAX_TURNS = 2000;
 
-    private static final int LEFT_MOUSE = 1;
     /** A window so small that the sheet is at its minimum size, where every chapter's text runs over several sheets. */
     private static final Size SMALLEST = new Size("the minimum sheet (a 200 x 100 GUI)", 200, 100);
     /** The default window at GUI scale 2, where the sheet is at its largest. */
@@ -115,12 +114,8 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
      */
     private static void aThemeSwappedUnderAnOpenBookLaysItOutAgain(ClientGameTestContext context) {
         // Chapter 4, whose texts just fit on the sheet of its steps.
-        HandbookPage.Chapter text = context.computeOnClient(client -> ShippedHandbook.everyChapterFull(client).stream()
-                .filter(HandbookPage.Chapter.class::isInstance)
-                .map(HandbookPage.Chapter.class::cast)
-                .filter(chapter -> chapter.number() == 4)
-                .findFirst()
-                .orElseThrow());
+        HandbookPage.Chapter text =
+                context.computeOnClient(client -> ShippedHandbook.chapter(ShippedHandbook.everyChapterFull(client), 4));
         List<Identifier> viewed = new ArrayList<>();
         ClientPacks.enable(context, TestPacks.AIRY_HANDBOOK);
         try {
@@ -344,7 +339,7 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                     press(screen, nextButton(screen));
                 }
                 settle(screen);
-                click(screen, entry.left() + 2, (entry.top() + entry.bottom()) / 2.0);
+                HandbookSheets.click(screen, entry.left() + 2, (entry.top() + entry.bottom()) / 2.0);
                 settle(screen);
                 Stop first = firstStopOf(stops, entry.page());
                 require(
@@ -520,11 +515,6 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                 + drawn.stream().map(Drawn::text).toList());
     }
 
-    /** {@code text} without its spaces: where a line breaks, one is not drawn. */
-    private static String squeezed(String text) {
-        return text.replaceAll("\\s+", "");
-    }
-
     private static String normal(String text) {
         return text.replaceAll("\\s+", " ").trim();
     }
@@ -536,35 +526,19 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
     }
 
     private static AbstractWidget nextButton(HandbookScreen screen) {
-        return visibleButton(screen, "deepcharter.handbook.screen.next");
+        return HandbookSheets.button(
+                screen,
+                Component.translatable("deepcharter.handbook.screen.next").getString());
     }
 
     private static AbstractWidget backButton(HandbookScreen screen) {
-        return visibleButton(screen, "deepcharter.handbook.screen.back");
-    }
-
-    /**
-     * The shown button labelled {@code key}: the Notes tab's Back shares the handbook's label and hides on this tab.
-     */
-    private static AbstractWidget visibleButton(HandbookScreen screen, String key) {
-        String label = Component.translatable(key).getString();
-        return screen.children().stream()
-                .filter(AbstractWidget.class::isInstance)
-                .map(AbstractWidget.class::cast)
-                .filter(widget ->
-                        widget.visible && widget.getMessage().getString().equals(label))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no shown button '" + label + "'"));
+        return HandbookSheets.button(
+                screen,
+                Component.translatable("deepcharter.handbook.screen.back").getString());
     }
 
     private static void press(HandbookScreen screen, AbstractWidget button) {
         require(button.active, "the button '" + button.getMessage().getString() + "' can be pressed");
-        click(screen, button.getX() + 2, button.getY() + 2);
-    }
-
-    private static void click(HandbookScreen screen, double x, double y) {
-        require(
-                screen.mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(LEFT_MOUSE, 0)), false),
-                "the click at " + x + "," + y + " is taken");
+        HandbookSheets.click(screen, button.getX() + 2, button.getY() + 2);
     }
 }
