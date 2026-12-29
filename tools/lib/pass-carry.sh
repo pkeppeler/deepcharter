@@ -38,7 +38,7 @@ carry_review_pass() {
     depth=$((depth + 1))
     # "<sha> <parent>..." of the commit: a merge has exactly two parents, the branch's first and main's second.
     parents=$(git rev-list --parents -n 1 "$cur" 2>/dev/null) || return 1
-    p1= p2= extra=
+    p1="" p2="" extra=""
     read -r _ p1 p2 extra <<<"$parents"
     [[ -n $p1 && -z $extra ]] || return 1
     if [[ -n $p2 ]]; then

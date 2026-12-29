@@ -46,6 +46,8 @@ public final class TowerRoom {
      * worked out.
      */
     private static final int LIGHT_REACH = 15;
+    /** How far from a room's middle the chunks are held, in blocks. */
+    public static final int HELD = HALF + LIGHT_REACH;
 
     private final ServerLevel level;
     private final int x;
@@ -75,8 +77,7 @@ public final class TowerRoom {
         // The tower's block entity and the creatures tick only in a ticking chunk, so every chunk of the room must; the
         // chunks a light's reach (15) round the room are held too, for BlockLightOracle.
         List<BlockPos> columns = new ArrayList<>();
-        int held = HALF + LIGHT_REACH;
-        List<FarChunks.At> around = FarChunks.overBlocks(level, x - held, Z - held, x + held, Z + held);
+        List<FarChunks.At> around = FarChunks.overBlocks(level, x - HELD, Z - HELD, x + HELD, Z + HELD);
         for (FarChunks.At chunk : around) {
             columns.add(new BlockPos(chunk.chunkX() * 16 + 8, FLOOR, chunk.chunkZ() * 16 + 8));
         }

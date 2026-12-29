@@ -16,9 +16,10 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The rule: a pod that rolls from the ground onto a hole no wider than its bore stays level on it, moving or at
  * rest, while level ground with room for it goes on at two opposite sides, until its pilot asks to go down ({@link
- * PodDrill#asksDown}). So a wider hole drops it, and so does a shaft in whose wall a tunnel ends; ground that is dug or
- * blasted from under a pod that stands on it drops it; and in the air, on a cable or between the walls of its bore a
- * pod has nothing to stand on. Server only, as all of a pod's own movement is.
+ * PodDrill#asksDown}). So a wider hole drops it, and so does a shaft that ends a tunnel as wide as the shaft, with no
+ * ground on the far side; ground that is dug or blasted from under a pod that stands on it drops it; and in the air, on
+ * a cable or between the walls of its bore a pod has nothing to stand on. Server only, as all of a pod's own movement
+ * is.
  */
 final class PodSpan {
     /** How far under the feet, and past the hole's edge, the ground is looked for. */
