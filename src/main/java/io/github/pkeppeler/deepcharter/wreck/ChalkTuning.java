@@ -16,7 +16,8 @@ public record ChalkTuning(int lookTicks, int near, int apart, int again, int clo
     public ChalkTuning {
         if (lookTicks < 1 || again < 1 || near < 1 || apart < near || close >= tow) {
             throw new IllegalArgumentException("chalk is looked for now and then, near a pipe, and says close by"
-                    + " before it asks for a Hauler: " + lookTicks + ", " + again + ", " + near + ", " + apart + ", " + close + ", "
+                    + " before it asks for a Hauler: " + lookTicks + ", " + again + ", " + near + ", " + apart + ", "
+                    + close + ", "
                     + tow);
         }
     }

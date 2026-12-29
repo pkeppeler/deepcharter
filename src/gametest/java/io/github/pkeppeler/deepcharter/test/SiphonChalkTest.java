@@ -6,27 +6,19 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveState;
-import io.github.pkeppeler.deepcharter.pod.PodFuel;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
-import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
-import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
-import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
-import java.util.Map;
-import java.util.Optional;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.server.MinecraftServer;
-import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -36,15 +28,23 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.wreck.ChalkTuning;
+import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
 import io.github.pkeppeler.deepcharter.wreck.CrawlerWreck;
+import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.SiphonChalk;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -91,8 +91,7 @@ public class SiphonChalkTest {
         PodEntity own = TestEntities.create(PodRegistry.CRAWLER, level);
         PodComponents.register(own, TestCharters.found(helper, server, had.player()));
         for (BlockPos pipe : List.of(first, soon, next)) {
-            FarChunks.overBlocks(
-                            level, pipe.getX() - ROOM, pipe.getZ() - ROOM, pipe.getX() + ROOM, pipe.getZ() + ROOM)
+            FarChunks.overBlocks(level, pipe.getX() - ROOM, pipe.getZ() - ROOM, pipe.getX() + ROOM, pipe.getZ() + ROOM)
                     .forEach(at -> FarChunks.force(helper, level, at.chunkX(), at.chunkZ()));
         }
         PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level);
@@ -210,7 +209,8 @@ public class SiphonChalkTest {
                     taken.setHull(0f);
                     taken.setPos(Vec3.atBottomCenterOf(soon.west(8)));
                     level.addFreshEntity(taken);
-                    Runnable look = () -> ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
+                    Runnable look =
+                            () -> ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
                     WorldData.with(server, CrawlerData.TYPE, takenBy(level, taken), () -> {
                         look.run();
                         expectRead(helper, pilot, 5, "while a crew has the wreck away");

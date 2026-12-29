@@ -65,8 +65,8 @@ public class CrawlerLeadScenario extends EvidenceScenario {
             awaitWorld(context);
             CharterId charter = world.getServer().computeOnServer(CrawlerLeadScenario::ready);
             Vec3 place = world.getServer()
-                    .computeOnServer(server -> Vec3.atLowerCornerOf(
-                            CrawlerWreck.place(TestLayers.level(server, Checkpoint.LAYER))
+                    .computeOnServer(server ->
+                            Vec3.atLowerCornerOf(CrawlerWreck.place(TestLayers.level(server, Checkpoint.LAYER))
                                     .orElseThrow()));
             fromTheCockpit(context, world, charter, pipe(world, place, away -> away > 150 && away < 400));
             atAPipe(context, world, pipe(world, place, away -> away > 560), "chalk-far");
@@ -90,8 +90,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
                 .flatMap(chapter -> chapter.value().directives().stream())
                 .forEach(entry -> HandbookProgressData.get(server).complete(charter, entry.id()));
         ObjectiveMemory.change(player, memory -> memory.withFlown().withDrilled());
-        TransmissionCatalog.all()
-                .forEach(sent -> TransmissionData.get(server).fire(charter, sent));
+        TransmissionCatalog.all().forEach(sent -> TransmissionData.get(server).fire(charter, sent));
         return charter;
     }
 
@@ -103,7 +102,8 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         clear(context);
         world.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
-            PodEntity pod = pod(server, TestEntities.create(PodRegistry.PROSPECTOR, player.level()), charter, beside, -90f);
+            PodEntity pod =
+                    pod(server, TestEntities.create(PodRegistry.PROSPECTOR, player.level()), charter, beside, -90f);
             pod.setNoGravity(true);
             player.startRiding(pod, true, false);
         });
@@ -144,8 +144,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         screenshot(context, still);
     }
 
-    private void theWreck(
-            ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, Vec3 place) {
+    private void theWreck(ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, Vec3 place) {
         // Behind the hall's rock, so that the wreck can come unseen.
         look(context, world, place.add(0, 3, -40), place.add(0, 3, -60));
         ClientWait.until(
@@ -189,8 +188,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         MockPlayer[] pilot = {null};
         world.getServer().runOnServer(server -> {
             ServerLevel level = TestLayers.level(server, Checkpoint.LAYER);
-            PodEntity wreck = level
-                    .getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(place)).inflate(4))
+            PodEntity wreck = level.getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(place)).inflate(4))
                     .getFirst();
             PodEntity hauler = pod(
                     server,

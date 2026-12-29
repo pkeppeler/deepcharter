@@ -119,17 +119,19 @@ public class CrawlerWreckTest {
                             level.getServer(),
                             CrawlerData.TYPE,
                             Map.of(
-                                    "tick", () -> ServerTickEvents.END_LEVEL_TICK
-                                            .invoker()
-                                            .onEndTick(level),
-                                    "registration", () -> PodComponents.register(
-                                            TestEntities.create(PodRegistry.CRAWLER, level), firstCharter),
-                                    "locator", () -> expect(
-                                            helper, !isRead(level, finder), "a locator reads an unreadable record")));
-                    expect(
-                            helper,
-                            crawlers(level, place).isEmpty(),
-                            "a wreck is set by a record that cannot be read");
+                                    "tick",
+                                            () -> ServerTickEvents.END_LEVEL_TICK
+                                                    .invoker()
+                                                    .onEndTick(level),
+                                    "registration",
+                                            () -> PodComponents.register(
+                                                    TestEntities.create(PodRegistry.CRAWLER, level), firstCharter),
+                                    "locator",
+                                            () -> expect(
+                                                    helper,
+                                                    !isRead(level, finder),
+                                                    "a locator reads an unreadable record")));
+                    expect(helper, crawlers(level, place).isEmpty(), "a wreck is set by a record that cannot be read");
                 }
                 case 2 -> {
                     PodEntity wreck = only(helper, there);
@@ -160,8 +162,7 @@ public class CrawlerWreckTest {
                     BlockPos low = place.offset(-3, -4, -3);
                     BlockPos high = place.offset(2, -1, 2);
                     Map<BlockPos, BlockState> road = new HashMap<>();
-                    BlockPos.betweenClosed(low, high)
-                            .forEach(at -> road.put(at.immutable(), level.getBlockState(at)));
+                    BlockPos.betweenClosed(low, high).forEach(at -> road.put(at.immutable(), level.getBlockState(at)));
                     TestCleanups.onFinish(
                             helper, () -> road.forEach((at, was) -> level.setBlock(at, was, Block.UPDATE_ALL)));
                     fill(level, low, high, Blocks.AIR);

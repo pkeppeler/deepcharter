@@ -183,9 +183,7 @@ public final class SiphonChalk {
     }
 
     private static void read(ServerPlayer player, BlockPos pipe, BlockPos wreck) {
-        READ.put(
-                player.getUUID(),
-                new Read(pipe, player.level().getServer().getTickCount()));
+        READ.put(player.getUUID(), new Read(pipe, player.level().getServer().getTickCount()));
         // action-bar: message.deepcharter.chalk.close message.deepcharter.chalk.way message.deepcharter.chalk.far
         player.sendOverlayMessage(line(pipe, wreck));
         SoundPackets.playTo(player, DeepSound.UI_CONFIRM);

@@ -24,8 +24,8 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.hangar.TowObjective;
-import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.market.Money;
@@ -376,23 +376,25 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
 
         /** The way to Roz's Crawler, as rough as her chalk has it, for whoever has read a pipe. */
         private Optional<ObjectiveLine> toCrawler() {
-            return SiphonChalk.way(player).map(way -> {
-                String height =
+            return SiphonChalk.way(player).map(Facts::toCrawler);
+        }
+
+        private static ObjectiveLine toCrawler(ProspectorTrail.Way way) {
+            if (way.metres() == 0) {
+                return plain(
                         switch (way.height()) {
-                            case ABOVE -> ".above";
-                            case BELOW -> ".below";
-                            case LEVEL -> ".level";
-                        };
-                return way.metres() == 0
-                        ? plain(key("crawler.near" + height))
-                        : new ObjectiveLine(
-                                key(
-                                        "crawler" + height,
-                                        way.metres(),
-                                        Component.translatable("deepcharter.compass." + way.point())),
-                                Optional.empty(),
-                                Optional.of(way.eighth()));
-            });
+                            case ABOVE -> key("crawler.near.above");
+                            case BELOW -> key("crawler.near.below");
+                            case LEVEL -> key("crawler.near.level");
+                        });
+            }
+            Component point = Component.translatable("deepcharter.compass." + way.point());
+            Component line = switch (way.height()) {
+                case ABOVE -> key("crawler.above", way.metres(), point);
+                case BELOW -> key("crawler.below", way.metres(), point);
+                case LEVEL -> key("crawler.level", way.metres(), point);
+            };
+            return new ObjectiveLine(line, Optional.empty(), Optional.of(way.eighth()));
         }
 
         private boolean ownMole(UUID pod) {
