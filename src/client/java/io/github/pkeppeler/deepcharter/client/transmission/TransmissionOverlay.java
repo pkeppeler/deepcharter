@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -11,6 +12,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,7 +31,8 @@ import org.jspecify.annotations.Nullable;
  * in a colour that depends on the framing, then the text, in the look's text colour, closed by the framing's last line. A relay's
  * header counts its loops: one a day of the world, from the count in the data file. The finished transmission stays up for
  * {@link TransmissionLook#holdTicks()}, then the next one starts. Time is counted in client ticks, and only while no screen is open, so a
- * transmission that arrives behind the "Loading terrain" screen of a crossing is not typed out unseen.
+ * transmission that arrives behind the "Loading terrain" screen of a crossing is not typed out unseen. For the same
+ * reason, and so as not to be in the way, it waits, undrawn, while {@link TransmissionWait} holds (#2752).
  *
  * <p>{@link #dismiss} drops the one on screen at once, with its sound (#1949); the server's comms log still holds it.
  *
@@ -42,13 +45,21 @@ public final class TransmissionOverlay {
     private static final double SECONDS_PER_TICK = 1.0 / 20.0;
     private static final String CHARTER_FIELD = "[CHARTER]";
     private static final String DIRECTOR_FIELD = "[DIRECTOR]";
+    private static final String DEATHS_FIELD = "[DEATHS]";
+    private static final String CREW_FIELD = "[CREW]";
     private static final float SOUND_VOLUME = 0.5f;
     private static final float PITCH = 1.0f;
     private static final long TICKS_PER_DAY = 24_000L;
     private static final String PARAGRAPH = "\n\n";
+    private static final String ECHO_KEY = "deepcharter.transmission.echo";
 
     /** Hal's sender key, live or on the radio (#2203): he has a sound of his own. */
     private static final String HAL = "hal";
+
+    /** The Lattice's sender keys (#2752): the second speaks in Hal's voice. */
+    private static final String MANY_SOURCES = "many_sources";
+
+    private static final String MANY_SOURCES_HAL = "many_sources_hal";
 
     /**
      * One transmission or radio line being typed. {@code radio} is set for a line of Hal's on the radio, which has no
@@ -60,14 +71,37 @@ public final class TransmissionOverlay {
             Transmission.Framing framing,
             Typewriter header,
             Typewriter body,
-            int filed) {}
+            @Nullable Queued queued) {
+        /** The same, as far typed, now one the player asked for. */
+        Current asked(Queued now) {
+            return new Current(transmission, radio, framing, header, body, now);
+        }
 
-    private static final Deque<TransmissionPayload> PENDING = new ArrayDeque<>();
+        int filed() {
+            return queued == null ? 0 : queued.payload().filed();
+        }
+
+        long filedBonus() {
+            return queued == null ? 0 : queued.payload().filedBonus();
+        }
+    }
+
+    /**
+     * A transmission waiting for the screen. {@code asked} is set for one the player asked for from the comms log,
+     * which no hazard holds.
+     */
+    private record Queued(TransmissionPayload payload, boolean asked) {}
+
+    private static final Deque<Queued> PENDING = new ArrayDeque<>();
     /** The transmissions already reported as dropped, so that one broken id logs once. */
     private static final Set<Identifier> DROPPED = new HashSet<>();
 
     private static @Nullable Current current;
     private static int heldTicks;
+    /** Whether what is on screen or queued waits, as of the last tick ({@link TransmissionWait}). */
+    private static boolean waits;
+    /** Client ticks in a row with nothing to wait for, while something still waits. */
+    private static int calmTicks;
     /** A radio line waiting for the screen, and the client ticks since it arrived. */
     private static final class Waiting {
         private final RadioLine line;
@@ -98,14 +132,29 @@ public final class TransmissionOverlay {
         TransmissionLook look = TransmissionLook.current();
         return switch (framing) {
             case LIVE -> look.liveColor();
-            case RELAY -> look.relayColor();
+            case RELAY, CONVOY -> look.relayColor();
             case UNKNOWN -> look.unknownColor();
         };
     }
 
-    /** Replaces {@code [CHARTER]} and {@code [DIRECTOR]} in {@code text}. */
-    public static String fill(String text, String charter, String director) {
-        return text.replace(CHARTER_FIELD, charter).replace(DIRECTOR_FIELD, director);
+    /**
+     * Replaces {@code [CHARTER]}, {@code [DIRECTOR]}, {@code [DEATHS]} and {@code [CREW]} in {@code text} with what
+     * {@code payload} carries. Each {@code [CREW]} takes the next of the members' names, round again when they run out;
+     * with no name known it is the Director's. Other bracketed fields stay as they are: T19 prints its own on purpose.
+     */
+    public static String fill(String text, TransmissionPayload payload) {
+        String filled = text.replace(CHARTER_FIELD, payload.charter())
+                .replace(DIRECTOR_FIELD, payload.director())
+                .replace(DEATHS_FIELD, Integer.toString(payload.deaths()));
+        List<String> crew = payload.crew().isEmpty() ? List.of(payload.director()) : payload.crew();
+        StringBuilder named = new StringBuilder();
+        int from = 0;
+        int next = 0;
+        for (int at = filled.indexOf(CREW_FIELD); at >= 0; at = filled.indexOf(CREW_FIELD, from)) {
+            named.append(filled, from, at).append(crew.get(next++ % crew.size()));
+            from = at + CREW_FIELD.length();
+        }
+        return named.append(filled.substring(from)).toString();
     }
 
     /**
@@ -115,19 +164,74 @@ public final class TransmissionOverlay {
      */
     public static void enqueue(TransmissionPayload payload) {
         if (showable(payload)) {
-            PENDING.add(payload);
+            PENDING.add(new Queued(payload, false));
         }
     }
 
     /**
      * Replays a transmission from the comms log (#1615): it types out with its sounds as it did when it came, next
      * after the one on screen, ahead of any still waiting. One that cannot be shown is dropped as {@link #enqueue}
-     * drops it.
+     * drops it. The player asked for it, so nothing holds it (#2752). One that is still on its way to the screen, or
+     * on it, is not queued twice: it becomes the one asked for, with its own count of filed messages.
      */
     public static void replay(TransmissionPayload payload) {
-        if (showable(payload)) {
-            PENDING.addFirst(payload);
+        if (!showable(payload)) {
+            return;
         }
+        Identifier id = payload.transmission();
+        Current shown = current;
+        Queued onScreen = shown == null ? null : shown.queued();
+        if (shown != null
+                && onScreen != null
+                && !onScreen.asked()
+                && onScreen.payload().transmission().equals(id)) {
+            current = shown.asked(new Queued(onScreen.payload(), true));
+            waits = false;
+            // Asked for again: it has its whole time on screen from here.
+            heldTicks = 0;
+            return;
+        }
+        Optional<Queued> same = PENDING.stream()
+                .filter(queued ->
+                        !queued.asked() && queued.payload().transmission().equals(id))
+                .findFirst();
+        same.ifPresent(PENDING::remove);
+        PENDING.addFirst(new Queued(same.map(Queued::payload).orElse(payload), true));
+    }
+
+    /** Puts what is on screen back first in its queue, to start again when it comes to it. */
+    private static void putBack(Current shown) {
+        Queued queued = shown.queued();
+        if (queued != null) {
+            PENDING.addFirst(queued);
+        } else {
+            Waiting line = new Waiting(Objects.requireNonNull(shown.radio(), "a radio line has no payload"));
+            line.age = radioAge;
+            RADIO.addFirst(line);
+        }
+        drop();
+    }
+
+    /** Whether the player asked for what is on screen, or next to be. */
+    private static boolean askedFor() {
+        Queued next = current != null ? current.queued() : PENDING.peek();
+        return next != null && next.asked();
+    }
+
+    /**
+     * Whether what is on screen, or next to be, waits: while there is a reason to ({@link TransmissionWait}), and once
+     * it has waited, until there has been none for {@link TransmissionLook#calmTicks()}.
+     */
+    private static boolean stillWaits(Minecraft client) {
+        boolean nothing = current == null && PENDING.isEmpty() && RADIO.isEmpty();
+        if (nothing || askedFor()) {
+            return false;
+        }
+        if (TransmissionWait.holds(client)) {
+            calmTicks = 0;
+            return true;
+        }
+        return waits && ++calmTicks < TransmissionLook.current().calmTicks();
     }
 
     /**
@@ -146,7 +250,7 @@ public final class TransmissionOverlay {
     private static boolean showable(TransmissionPayload payload) {
         try {
             // Found now, not when the player is looking at the screen.
-            build(payload);
+            build(new Queued(payload, false));
             return true;
         } catch (RuntimeException e) {
             if (DROPPED.add(payload.transmission())) {
@@ -161,7 +265,7 @@ public final class TransmissionOverlay {
      * The comms log still holds them.
      */
     public static void withdraw(Set<Identifier> transmissions) {
-        PENDING.removeIf(payload -> transmissions.contains(payload.transmission()));
+        PENDING.removeIf(queued -> transmissions.contains(queued.payload().transmission()));
         Transmission shown = current == null ? null : current.transmission();
         if (shown != null && transmissions.contains(shown.id())) {
             drop();
@@ -170,6 +274,7 @@ public final class TransmissionOverlay {
 
     /** Forgets everything on screen and waiting. */
     public static void reset() {
+        waits = false;
         PENDING.clear();
         RADIO.clear();
         drop();
@@ -180,7 +285,8 @@ public final class TransmissionOverlay {
      * tick. Nothing is lost: the comms log reads from the server. Does nothing when nothing is on screen.
      */
     public static void dismiss() {
-        if (current != null) {
+        // One that waits has not been seen: the key is not for it.
+        if (current != null && !waits) {
             drop();
         }
     }
@@ -209,7 +315,20 @@ public final class TransmissionOverlay {
         boolean stale = shownRadio != null
                 && !shownRadio.waitsOut()
                 && ++radioAge > TransmissionLook.current().radioWaitTicks();
-        if (client.gui.screen() != null) {
+        waits = stillWaits(client);
+        Queued next = PENDING.peek();
+        // One the player asked for does not stand behind one that waits.
+        if (waits && current != null && next != null && next.asked()) {
+            PENDING.remove();
+            putBack(current);
+            PENDING.addFirst(next);
+            waits = false;
+        }
+        if (waits) {
+            // One that comes back has its whole time on screen: it was not being read.
+            heldTicks = 0;
+        }
+        if (client.gui.screen() != null || waits) {
             if (stale) {
                 drop();
             }
@@ -234,7 +353,7 @@ public final class TransmissionOverlay {
 
     /** Puts the next transmission on screen, or with none queued the waiting radio line; false with neither. */
     private static boolean start() {
-        TransmissionPayload next = PENDING.poll();
+        Queued next = PENDING.poll();
         if (next != null) {
             current = build(next);
         } else if (!RADIO.isEmpty()) {
@@ -251,10 +370,13 @@ public final class TransmissionOverlay {
 
     private static DeepSound sound(Current next) {
         Transmission transmission = next.transmission();
-        if (transmission == null || transmission.sender().equals(HAL)) {
+        if (transmission == null
+                || transmission.sender().equals(HAL)
+                || transmission.sender().equals(MANY_SOURCES_HAL)) {
             return DeepSound.RADIO_HAL;
         }
         return next.framing() == Transmission.Framing.UNKNOWN
+                        || transmission.sender().equals(MANY_SOURCES)
                 ? DeepSound.TRANSMISSION_MENACE
                 : DeepSound.TRANSMISSION_INCOMING;
     }
@@ -265,8 +387,20 @@ public final class TransmissionOverlay {
     }
 
     /** True while a transmission or a radio line is on screen. */
+    // test-seam: a client test tells a message that waits from one that is gone, which drawn() alone does not
     public static boolean active() {
         return current != null;
+    }
+
+    /** True while a transmission or a radio line is drawn: one that waits is not. */
+    public static boolean drawn() {
+        return current != null && !waits;
+    }
+
+    /** How many letters of {@link #bodyFull} are set in italics, from its start: all but the closing line of a song. */
+    static int italicLength() {
+        Transmission shown = current == null ? null : current.transmission();
+        return shown != null && shown.italic() ? bodyFull().lastIndexOf(PARAGRAPH) : 0;
     }
 
     /** The arrival sound of the transmission or radio line on screen, whether or not the engine plays it. */
@@ -295,6 +429,30 @@ public final class TransmissionOverlay {
      */
     public static int filed() {
         return current == null ? 0 : current.filed();
+    }
+
+    /** What the message on screen, and those filed with it, paid: the line under it, or empty. */
+    static Optional<String> bonusLine() {
+        if (current == null || current.transmission() == null) {
+            return Optional.empty();
+        }
+        return bonusLine(current.transmission(), current.filedBonus());
+    }
+
+    /**
+     * Why the account moved (#2752): what {@code transmission} paid, or with {@code filedBonus} from those filed ahead
+     * of it, what they all paid. Empty where nothing was paid. It says nothing of the account, which may be full and
+     * keep the pay for later.
+     */
+    static Optional<String> bonusLine(Transmission transmission, long filedBonus) {
+        long own = transmission.bonusDollars();
+        if (own + filedBonus == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(Component.translatable(
+                        filedBonus > 0 ? "deepcharter.transmission.bonus_total" : "deepcharter.transmission.bonus",
+                        Money.format(own + filedBonus))
+                .getString());
     }
 
     /** The header typed so far, or empty when nothing is on screen. */
@@ -332,7 +490,12 @@ public final class TransmissionOverlay {
         Component header = transmission.framing() == Transmission.Framing.RELAY
                 ? Component.translatable(key, sender, String.format(Locale.ROOT, "%,d", transmission.loopOn(day)))
                 : Component.translatable(key, sender);
-        return translate(key, header);
+        String line = translate(key, header).stripTrailing();
+        if (!transmission.echoes()) {
+            return line;
+        }
+        String echoed = new StringBuilder(sender).reverse().toString();
+        return line + "\n" + translate(ECHO_KEY, Component.translatable(ECHO_KEY, echoed));
     }
 
     /** The day of the world the client is in, counted from 0; 0 before a world is loaded. */
@@ -349,9 +512,7 @@ public final class TransmissionOverlay {
     /** The text of {@code payload}'s transmission with its fields filled, closed by the framing's last line. */
     static String body(TransmissionPayload payload) {
         Transmission transmission = TransmissionCatalog.require(payload.transmission());
-        return fill(translate(transmission.bodyKey()), payload.charter(), payload.director())
-                + PARAGRAPH
-                + translate(transmission.framing().endKey());
+        return fill(translate(transmission.bodyKey()), payload) + PARAGRAPH + translate(transmission.endKey());
     }
 
     /** A radio line types out as a transmission does, with no typing clicks under it: it is a voice. */
@@ -367,10 +528,11 @@ public final class TransmissionOverlay {
                 framing,
                 new Typewriter(header, silent),
                 new Typewriter(translate(line.bodyKey()), silent),
-                0);
+                null);
     }
 
-    private static Current build(TransmissionPayload payload) {
+    private static Current build(Queued queued) {
+        TransmissionPayload payload = queued.payload();
         Transmission transmission = TransmissionCatalog.require(payload.transmission());
         String header = header(transmission);
         String body = body(payload);
@@ -381,7 +543,7 @@ public final class TransmissionOverlay {
                 transmission.framing(),
                 new Typewriter(header, hook),
                 new Typewriter(body, hook),
-                payload.filed());
+                queued);
     }
 
     private static String translate(String key) {

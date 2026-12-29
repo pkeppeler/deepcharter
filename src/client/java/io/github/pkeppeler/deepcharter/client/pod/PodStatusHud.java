@@ -43,6 +43,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -692,6 +693,28 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_dry");
 
     /**
+     * The warnings of {@link #URGENCY} that cost no life or hull while they stand, and may stand for a whole climb: a
+     * load, soot, a tank or a rack running low, a brace that waits. A transmission does not wait for these (#2752); it
+     * waits for every other warning, a new one included.
+     */
+    private static final Set<String> PATIENT = Set.of(
+            "hud.deepcharter.pod.no_fuel_carried",
+            "hud.deepcharter.pod.no_fuel_can",
+            "hud.deepcharter.pod.no_fuel_bring",
+            "hud.deepcharter.pod.stranded",
+            "hud.deepcharter.pod.low_fuel_carried",
+            "hud.deepcharter.pod.low_fuel_can",
+            "hud.deepcharter.pod.overloaded_falls",
+            "hud.deepcharter.pod.overloaded",
+            "hud.deepcharter.pod.loose",
+            "hud.deepcharter.pod.soot_limp",
+            "hud.deepcharter.pod.brace_dry",
+            "hud.deepcharter.pod.brace_dear",
+            "hud.deepcharter.pod.brace_waits",
+            "hud.deepcharter.pod.coolant_low",
+            "hud.deepcharter.pod.lining_dry");
+
+    /**
      * The kind of each line of the readout, by its lang key: the standing values and the notes named here, and every
      * warning of {@link #URGENCY}. A line with a key in neither fails the readout, so a new line must say what it is.
      */
@@ -752,6 +775,13 @@ public final class PodStatusHud {
                         "The readout line " + contents.getKey() + " has no kind in PodStatusHud.KINDS");
             }
             return kind;
+        }
+
+        /** Whether this is a warning that costs life or hull: an {@link Kind#ALERT} that is not {@link #PATIENT}. */
+        public boolean threatens() {
+            return kind() == Kind.ALERT
+                    && text.getContents() instanceof TranslatableContents contents
+                    && !PATIENT.contains(contents.getKey());
         }
 
         boolean hasKey(String key) {
