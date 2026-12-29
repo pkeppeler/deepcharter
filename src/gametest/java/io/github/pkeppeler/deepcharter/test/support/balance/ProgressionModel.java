@@ -602,7 +602,7 @@ public final class ProgressionModel {
      * What the pilot buys at this stop with {@code account} dollars there; empty when they save on or want nothing. A
      * pod that is ready for the next layer, or in the last one, gets more only while the account also holds what each
      * crewmate is short of. A pod that is short of something the first pilot has not got yet buys it with what the
-     * first pilot leaves, and with all there is when the first pilot is a layer further down.
+     * first pilot leaves, or with all there is when the first pilot is a layer further down.
      */
     private Optional<Buy> buysNow(Pod pod, List<Pod> pods, List<Buy> wares, double account) {
         Pod lead = pods.getFirst();
@@ -610,16 +610,17 @@ public final class ProgressionModel {
         boolean shares = pilot.get(Assumption.READY_SHARES) > 0;
         if (next.isPresent() || pod == lead || !shares) {
             boolean served = shares && (pod.readyFor > pod.layer() || pod.layer() == whatIf.layers());
-            double kept = served
+            // A pod on its way further down waits for the crewmates it has left a layer behind (#2813): they are short
+            // of what the crew needs first.
+            double kept = shares
                     ? pods.stream()
+                            .filter(mate -> served || mate.layer() < pod.layer())
                             .flatMap(mate -> shortOf(mate, wares).map(buy -> paid(mate, buy)).stream())
                             .mapToDouble(dollars -> dollars)
                             .sum()
                     : 0;
             return next.filter(buy -> paid(pod, buy) + kept <= account);
         }
-        // (A) A crewmate still a layer behind does not wait for what the first pilot saves for to go deeper yet: a
-        // radiator for layer 6 comes before a brace for layer 7 that costs five times as much (#2813).
         double leads = lead.layer() > pod.layer()
                 ? 0
                 : next(lead, lead, wares).map(buy -> paid(lead, buy)).orElse(0.0);

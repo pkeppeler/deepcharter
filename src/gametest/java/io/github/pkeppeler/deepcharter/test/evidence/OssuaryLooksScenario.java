@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -61,6 +62,8 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     private static final int RENDER_DISTANCE = 8;
     private static final int LAMP = 4;
 
+    private static final int ENTRANCE = 22;
+
     /** The light of a pod's best lamp, as the pod in the picture has. */
     private static final int LAMP_LIGHT = 15;
 
@@ -77,6 +80,23 @@ public class OssuaryLooksScenario extends EvidenceScenario {
 
     @Override
     protected void run(ClientGameTestContext context) {
+        inTheLayer(context, world -> {
+            CharterId charter = ready(context, world);
+            long seed = world.getServer()
+                    .computeOnServer(server -> server.overworld().getSeed());
+            warmUp(context, world, List.of(wall(seed), hearth(seed), furnace(seed), vault(seed)));
+            look(context, world, charter, 1);
+            for (int i = 0; i < 2 && System.getenv(FIRST_ONLY) == null; i++) {
+                String pack = i == 0 ? TestPacks.OSSUARY_B : TestPacks.OSSUARY_C;
+                ClientPacks.enable(context, pack);
+                look(context, world, charter, i + 2);
+                ClientPacks.disable(context, pack);
+            }
+        });
+    }
+
+    /** Runs {@code shots} in a fresh world, with nothing on the screen but the layer. */
+    static void inTheLayer(ClientGameTestContext context, Consumer<TestSingleplayerContext> shots) {
         ClientChecks.withHudHidden(context, () -> {
             try (TestSingleplayerContext world = context.worldBuilder()
                     .setUseConsistentSettings(false)
@@ -87,17 +107,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 EvidencePins.lightFlickerOff = true;
                 EvidencePins.vignetteHidden = true;
                 EvidencePins.handsHidden = true;
-                ClientChecks.withRenderDistance(context, RENDER_DISTANCE, () -> {
-                    CharterId charter = ready(context, world);
-                    warmUp(context, world);
-                    look(context, world, charter, 1);
-                    for (int i = 0; i < 2 && System.getenv(FIRST_ONLY) == null; i++) {
-                        String pack = i == 0 ? TestPacks.OSSUARY_B : TestPacks.OSSUARY_C;
-                        ClientPacks.enable(context, pack);
-                        look(context, world, charter, i + 2);
-                        ClientPacks.disable(context, pack);
-                    }
-                });
+                ClientChecks.withRenderDistance(context, RENDER_DISTANCE, () -> shots.accept(world));
             } finally {
                 EvidencePins.reset();
             }
@@ -105,10 +115,8 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     }
 
     /** Makes the ground of every shot first: the first look would else be shot before its far chunks are there. */
-    private static void warmUp(ClientGameTestContext context, TestSingleplayerContext world) {
-        long seed =
-                world.getServer().computeOnServer(server -> server.overworld().getSeed());
-        for (Shot shot : List.of(wall(seed), hearth(seed), furnace(seed), vault(seed))) {
+    private static void warmUp(ClientGameTestContext context, TestSingleplayerContext world, List<Shot> shots) {
+        for (Shot shot : shots) {
             world.getServer().runOnServer(server -> stand(server, shot.eye(), shot.target()));
             ClientWait.arrived(context, world.getServer());
             world.getServer().runOnServer(server -> {
@@ -127,15 +135,15 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     private void look(ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, int look) {
         long seed =
                 world.getServer().computeOnServer(server -> server.overworld().getSeed());
-        shoot(context, world, charter, vault(seed), "a-rib-vaults-look-" + look, true, true);
-        shoot(context, world, charter, rib(seed), "a-rib-vaults-near-look-" + look, true, true);
-        shoot(context, world, charter, furnace(seed), "b-old-furnaces-look-" + look, true, true);
-        shoot(context, world, charter, hearth(seed), "b-old-furnaces-hearth-look-" + look, true, false);
-        shoot(context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-shut", true, true);
-        shoot(context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-open", false, true);
+        shoot(this, context, world, charter, vault(seed), "a-rib-vaults-look-" + look, true, true);
+        shoot(this, context, world, charter, rib(seed), "a-rib-vaults-near-look-" + look, true, true);
+        shoot(this, context, world, charter, furnace(seed), "b-old-furnaces-look-" + look, true, true);
+        shoot(this, context, world, charter, hearth(seed), "b-old-furnaces-hearth-look-" + look, true, false);
+        shoot(this, context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-shut", true, true);
+        shoot(this, context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-open", false, true);
         // The client waits at the wall already, so its chunks are there to be searched.
         Shot lids = world.getServer().computeOnServer(server -> lids(TestLayers.level(server, LAYER)));
-        shoot(context, world, charter, lids, "c-watching-wall-lids-look-" + look, true, false);
+        shoot(this, context, world, charter, lids, "c-watching-wall-lids-look-" + look, true, false);
     }
 
     private static CharterId ready(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -154,6 +162,31 @@ public class OssuaryLooksScenario extends EvidenceScenario {
         });
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         return charter;
+    }
+
+    /**
+     * The two great places by the pod's own lamp, from outside and from the cab, and the great figure from the cab as a
+     * pod comes into its hall ({@link OssuaryPlacesScenario}).
+     */
+    static void places(EvidenceScenario by, ClientGameTestContext context, TestSingleplayerContext world) {
+        CharterId charter = ready(context, world);
+        long seed =
+                world.getServer().computeOnServer(server -> server.overworld().getSeed());
+        warmUp(context, world, List.of(furnace(seed), vault(seed)));
+        shoot(by, context, world, charter, vault(seed), "rib-vaults", true, true);
+        shoot(by, context, world, charter, furnace(seed), "great-furnace", true, true);
+        shoot(by, context, world, charter, entrance(seed), "great-furnace-entrance", true, true);
+    }
+
+    /** The pod at the hall's far side, {@value #ENTRANCE} blocks before the middle, where it looks at the figure. */
+    private static Shot entrance(long seed) {
+        CarvedPlace place = new CarvedPlace(OldFurnacesFeature.great(seed), Direction.EAST);
+        return new Shot(
+                at(place, ENTRANCE + 2, 13, 5),
+                at(place, -14, 11, 0),
+                at(place, ENTRANCE - 3, 8, 0),
+                at(place, -16, 13, 0),
+                List.of());
     }
 
     /** Down the length of a vault, by the pod's own lamp alone. */
@@ -212,7 +245,8 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 .above(up));
     }
 
-    private void shoot(
+    private static void shoot(
+            EvidenceScenario by,
             ClientGameTestContext context,
             TestSingleplayerContext world,
             CharterId charter,
@@ -225,9 +259,9 @@ public class OssuaryLooksScenario extends EvidenceScenario {
         PodEntity pod = park(world, charter, shot, lit);
         // tick-wait: the lights part sets its light block and the beam reaches full length over the pod's next ticks
         context.waitTicks(40);
-        settled(context, name);
+        settled(by, context, name);
         if (cab) {
-            fromTheCab(context, world, pod, shot, name);
+            fromTheCab(by, context, world, pod, shot, name);
         }
         world.getServer().runOnServer(server -> {
             player(server).stopRiding();
@@ -241,11 +275,16 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 context,
                 "the pilot out of the pod",
                 client -> ClientSession.player(client).getVehicle() == null);
-        frame(context);
+        by.frame(context);
     }
 
-    private void fromTheCab(
-            ClientGameTestContext context, TestSingleplayerContext world, PodEntity pod, Shot shot, String name) {
+    private static void fromTheCab(
+            EvidenceScenario by,
+            ClientGameTestContext context,
+            TestSingleplayerContext world,
+            PodEntity pod,
+            Shot shot,
+            String name) {
         world.getServer().runOnServer(server -> {
             if (!player(server).startRiding(pod)) {
                 throw new AssertionError("the player could not mount the Hauler");
@@ -263,15 +302,15 @@ public class OssuaryLooksScenario extends EvidenceScenario {
             ClientSession.player(client).setYRot(aim.yaw() - 18);
             ClientSession.player(client).setXRot(aim.pitch());
         });
-        settled(context, name + "-cab");
+        settled(by, context, name + "-cab");
     }
 
-    private void settled(ClientGameTestContext context, String name) {
+    private static void settled(EvidenceScenario by, ClientGameTestContext context, String name) {
         ClientWait.until(context, "the world drawn for " + name, ClientWait::isWorldDrawn);
         // tick-wait: a light resend redraws sections that already count as drawn
         context.waitTicks(20);
         ClientWait.until(context, "the world drawn again for " + name, ClientWait::isWorldDrawn);
-        screenshot(context, name);
+        by.screenshot(context, name);
     }
 
     private static void stand(MinecraftServer server, Vec3 eye, Vec3 target) {
