@@ -60,7 +60,9 @@ public final class NotePlacer {
     /** Blocks kept past the ground of the Undertow's fight, which begins at the Lymphium. */
     private static final int LAIR_MARGIN = 16;
 
-    /** Blocks from the middle of a clearing of the Halls that are the Great Listener's: its floor is 20, and a stride. */
+    /**
+     * Blocks from the middle of a clearing of the Halls that are the Great Listener's: its floor is 20, and a stride.
+     */
     private static final int LISTENER_REACH = 28;
 
     /** Where a crew has been lately: a place every second, for ten of them. */

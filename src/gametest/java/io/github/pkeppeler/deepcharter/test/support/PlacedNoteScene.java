@@ -20,7 +20,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** A player in the real world who comes down on a placed Note's zone (#2760), until the game sets it for their charter. */
+/**
+ * A player in the real world who comes down on a placed Note's zone (#2760), until the game sets it for their charter.
+ */
 public final class PlacedNoteScene {
     /** Rows they sink at each step, as a pod that bores. */
     private static final int STEP = 1;
@@ -46,7 +48,9 @@ public final class PlacedNoteScene {
         });
     }
 
-    /** Sinks through the rock over {@code note}'s zone at the column {@code x}, {@code z}, and returns where it is set. */
+    /**
+     * Sinks through the rock over {@code note}'s zone at the column {@code x}, {@code z}, and returns where it is set.
+     */
     public static BlockPos comeDown(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, PlacedNote note, int x, int z) {
         singleplayer.getServer().runOnServer(server -> {

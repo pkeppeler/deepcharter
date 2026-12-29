@@ -23,9 +23,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * One player of a charter who goes from over layer 3 down to the last crust as a crew would, for how many of the placed
- * Notes (#2760) they meet: straight down one column, or with a walk in each hall, on which they go to a lamp they see and to a radio they hear. It cuts nothing: where a pod would
- * bore it goes slowly through the rock, and there it sees nothing. It has a placer of its own, which looks as often as
- * the game's does. What it has met it works out itself, by the distance and the open way between.
+ * Notes (#2760) they meet: straight down one column, or with a walk in each hall, on which they go to a lamp they see
+ * and to a radio they hear. It cuts nothing: where a pod would bore it goes slowly through the rock, and there it sees
+ * nothing. It has a placer of its own, which looks as often as the game's does. What it has met it works out itself,
+ * by the distance and the open way between.
  */
 public final class NoteCrewBot {
     /** Blocks a tick in open space, and ticks a block in rock: faster than any drill there, so a hard case. */

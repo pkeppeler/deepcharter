@@ -442,7 +442,9 @@ public class PlacedNotesTest {
         });
     }
 
-    /** The Great Listener's lair can only be in a clearing of the Singing Halls. Roz's page is never in one, or by it. */
+    /**
+     * The Great Listener's lair can only be in a clearing of the Singing Halls. Roz's page is never in one, or by it.
+     */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void rozsPageInTheHallsIsNeverInAClearing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
