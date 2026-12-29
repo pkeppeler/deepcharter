@@ -479,7 +479,7 @@ public final class RecoveryUnits {
         for (ServerPlayer rider : mark.people()) {
             Answer answer = Answer.of(mark.body(), rider);
             // At their ears: it starts farther off than a sound at its place carries.
-            SoundPackets.playTo(rider, DeepSound.CREATURE_TALLY_CLICK, SoundSource.HOSTILE, 0.8f);
+            SoundPackets.playTo(rider, DeepSound.CREATURE_RECOVERY_CHIME, SoundSource.HOSTILE, 1f);
             // action-bar: creature.deepcharter.recovery_comes_pilot creature.deepcharter.recovery_comes_operator
             // action-bar: creature.deepcharter.recovery_comes_navigator creature.deepcharter.recovery_comes_rider
             // action-bar: creature.deepcharter.recovery_comes_foot

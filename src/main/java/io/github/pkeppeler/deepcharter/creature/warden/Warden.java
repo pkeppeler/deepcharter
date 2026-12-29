@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.creature.warden;
 
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -11,6 +12,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -39,6 +41,9 @@ public final class Warden extends Entity {
 
     private static final EntityDataAccessor<Integer> GESTURE =
             SynchedEntityData.defineId(Warden.class, EntityDataSerializers.INT);
+
+    /** Heard where it refuses, 16 blocks off, and a little farther. */
+    private static final float VOLUME = 1.5f;
 
     /** The way to the gate, by which it waves; at rest it looks the other way, to whoever comes. */
     private float gateYaw;
@@ -80,6 +85,29 @@ public final class Warden extends Entity {
 
     private void turn(Gesture next) {
         entityData.set(GESTURE, next.ordinal());
+        switch (next) {
+            case RESTS -> {}
+            case REFUSES ->
+                level().playSound(
+                                null,
+                                getX(),
+                                getEyeY(),
+                                getZ(),
+                                DeepSound.CREATURE_WARDEN_REFUSE.event(),
+                                SoundSource.NEUTRAL,
+                                VOLUME,
+                                1f);
+            case WAVES ->
+                level().playSound(
+                                null,
+                                getX(),
+                                getEyeY(),
+                                getZ(),
+                                DeepSound.CREATURE_WARDEN_WAVE.event(),
+                                SoundSource.NEUTRAL,
+                                VOLUME,
+                                1f);
+        }
         since = 0;
     }
 

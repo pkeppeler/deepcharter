@@ -83,6 +83,14 @@ public class SoundEventsTest {
             "creature.tally_clamp",
             "creature.tally_break",
             "creature.tally_take",
+            "creature.recovery_chime",
+            "creature.recovery_clamp",
+            "creature.recovery_siphon",
+            "creature.recovery_blow",
+            "creature.recovery_let_go",
+            "creature.recovery_break",
+            "creature.warden_refuse",
+            "creature.warden_wave",
             "creature.undertow_stir",
             "creature.undertow_draw",
             "creature.undertow_coil",
@@ -282,7 +290,8 @@ public class SoundEventsTest {
      * So is the chord of a machine coming online (#1267), the one terminal sound with no original, and the gate breaker
      * and the lamps coming on (#2198, {@code town.*}).
      * So are the Tally's take and the Retained's dread bed (#1450): the original has no Tally and no music for a
-     * grip. So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
+     * grip. Nor has it a Recovery unit or a warden (#930, {@code creature.recovery_*}, {@code creature.warden_*}).
+     * So are a light going out and a fuse fizzling (#1937), {@code light.*}: the original has no flare,
      * no lamp that burns down and no fuse. Nor has it a fuse tin that turns up in the dig (#2193, {@code fuse.*}).
      * So is Hal keying his radio (#2203), {@code radio.*}: nobody talks to the pod in the original. So is the suit's
      * warning (#1700), {@code suit.*}: nobody leaves the pod in it. So are soot scraped out ({@code repair.scrape})
@@ -302,6 +311,8 @@ public class SoundEventsTest {
                 || path.equals("terminal.online")
                 || path.startsWith("town.")
                 || path.equals("creature.tally_take")
+                || path.startsWith("creature.recovery_")
+                || path.startsWith("creature.warden_")
                 || path.startsWith("creature.undertow_")
                 || path.startsWith("creature.limpet_")
                 || path.startsWith("creature.listener_")

@@ -87,6 +87,16 @@ public enum DeepSound {
     CREATURE_TALLY_CLAMP("creature.tally_clamp"),
     CREATURE_TALLY_BREAK("creature.tally_break"),
     CREATURE_TALLY_TAKE("creature.tally_take"),
+    /** A Recovery unit (#930): on its way, taking hold, an ore in its hose, struck, letting go, and broken. */
+    CREATURE_RECOVERY_CHIME("creature.recovery_chime"),
+    CREATURE_RECOVERY_CLAMP("creature.recovery_clamp"),
+    CREATURE_RECOVERY_SIPHON("creature.recovery_siphon"),
+    CREATURE_RECOVERY_BLOW("creature.recovery_blow"),
+    CREATURE_RECOVERY_LET_GO("creature.recovery_let_go"),
+    CREATURE_RECOVERY_BREAK("creature.recovery_break"),
+    /** A warden of Checkpoint (#930). */
+    CREATURE_WARDEN_REFUSE("creature.warden_refuse"),
+    CREATURE_WARDEN_WAVE("creature.warden_wave"),
     CREATURE_RETAINED_DREAD("creature.retained_dread"),
     /** The Hush (#920): a noise crosses its skin, it comes down, it closes on something, a charge drives it up. */
     CREATURE_HUSH_RIPPLE("creature.hush_ripple"),

@@ -4645,9 +4645,9 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Problem.** Layer 6 is where the Company turns on the crew that feeds it, and nothing in the game takes what a pod carries but a Tally's pinch. CREATURES gives act 3 the Recovery unit: a machine that takes cargo outright and bills you for it.
 
-**Built so far: the visit itself.** What brings one is built too, but only the zones below the authorised area have a rate, and none of them is on the map yet: so none comes in play. The measured rate and the sounds come in later steps. It borrows the Tally's sounds until then.
+**Built so far: the visit itself.** What brings one is built too, but only the zones below the authorised area have a rate, and none of them is on the map yet: so none comes in play. The measured rate comes in a later step.
 
-**Its body.** A riveted tank on six legs with a hose on its back, lit by its own amber lamps, so that it is seen in the dark. Each thing it does has a look of its own. Coming, it walks. On a hull it lies flat and its lamps turn red. From a roof it lets its mouth down over the windscreen, red in the throat, as a pilot sees nothing of a roof. It never sits on a pod's back, which no seat sees. Its hose swallows while it drinks, and stands still while nobody is aboard. Before a person it rears up. With ore it leaves low, its hose full. A blow makes it reel.
+**Its body.** A riveted tank on six legs with a hose on its back, lit by its own amber lamps, so that it is seen in the dark. Each thing it does has a look of its own. Coming, it walks. On a hull it lies flat and its lamps turn red. From a roof it lets its mouth down over the windscreen, red in the throat, as a pilot sees nothing of a roof. It never sits on a pod's back, which no seat sees. Its hose swallows while it drinks, and stands still while nobody is aboard. Before a person it rears up. With ore it leaves low, its hose full. A blow makes it reel. Its sounds are its own: a polite recorded chime, six iron feet and a seal, a gulp for each ore, a hollow tank under a blow, a receipt as it lets go. The chime is over the drill and well under the pod's alarms.
 
 **A visit, in order.**
 
@@ -4721,7 +4721,7 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **What one does.** It stands at its post and turns to whoever is nearest within 24 blocks, 5 degrees a tick. Whoever comes within 16, in its sight, is refused, palm up, for 2.5 s, and then waved through for 3.5 s: it turns to the gate and sweeps its arm that way. Once for each time they come: it does so again only for somebody who has gone past 24 blocks and returned. A crew that comes together is refused together.
 
-**Its body.** A tall, narrow bronze coat with a speaker's grille for a face, a small amber lamp, and one long arm. A second lamp in its palm is red as it refuses, so that the hand is seen across the hall.
+**Its body.** A tall, narrow bronze coat with a speaker's grille for a face, a small amber lamp, and one long arm. A second lamp in its palm is red as it refuses, so that the hand is seen across the hall. A ratchet and one flat note go with the refusal, a turnstile that runs round and two rising notes with the wave.
 
 **What it never does.** It harms nobody, says nothing yet and holds nothing. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
 

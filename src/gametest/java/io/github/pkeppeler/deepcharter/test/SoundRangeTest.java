@@ -99,6 +99,7 @@ public class SoundRangeTest {
         AT_EARS.put(
                 DeepSound.CREATURE_ALARM_DRONE,
                 "DrifterAlarm, SoundPackets.playTo every player in a ringing band: a warning, meant to carry");
+        AT_EARS.put(DeepSound.CREATURE_RECOVERY_CHIME, "RecoveryUnits, SoundPackets.playTo each of whom one comes for");
         AT_EARS.put(DeepSound.CREATURE_RETAINED_DREAD, "DreadBed, Attenuation.NONE for the player a Retained holds");
         AT_EARS.put(DeepSound.MUSIC_TERMINAL, "TerminalMusic, Attenuation.NONE while a terminal screen is open");
         for (DeepSound sound : List.of(DeepSound.HYMN_COLONY, DeepSound.HYMN_LAYER_1, DeepSound.HYMN_LAYER_2)) {
@@ -139,6 +140,8 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_LISTENER_LEAVE, 3.5f); // as far as its steps
         LOUDER.put(DeepSound.CREATURE_LISTENER_CUT, 2f); // Listener.CUT_VOLUME
         LOUDER.put(DeepSound.CREATURE_LISTENER_BREAK, 2f); // Listener.BREAK_VOLUME: a charge is thrown from afar
+        LOUDER.put(DeepSound.CREATURE_WARDEN_REFUSE, 1.5f); // Warden.VOLUME
+        LOUDER.put(DeepSound.CREATURE_WARDEN_WAVE, 1.5f); // Warden.VOLUME
         LOUDER.put(DeepSound.POD_SONAR_BURST, 3f); // PodSonarBurst.VOLUME: a very loud ping
         LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.TOOL_WINCH, 1.2f); // PodTether: a winch that hauls is loud
@@ -211,6 +214,9 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_LISTENER_WAKE, 64f);
         FADES.put(DeepSound.CREATURE_LISTENER_WALK, 56f);
         FADES.put(DeepSound.CREATURE_LISTENER_LEAVE, 56f);
+        // A warden (#930) refuses whoever is 16 blocks off.
+        FADES.put(DeepSound.CREATURE_WARDEN_REFUSE, 24f);
+        FADES.put(DeepSound.CREATURE_WARDEN_WAVE, 24f);
         // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
         // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
         FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);

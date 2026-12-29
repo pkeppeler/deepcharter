@@ -381,7 +381,7 @@ public final class RecoveryUnit extends PathfinderMob {
         target.takeHold(position());
         setPos(target.seat());
         RecoveryUnits.hold(target, this);
-        cry(level, DeepSound.CREATURE_TALLY_CLAMP);
+        cry(level, DeepSound.CREATURE_RECOVERY_CLAMP);
         target.tellHeld();
         target.show(hose, siphoned, cut);
     }
@@ -401,7 +401,7 @@ public final class RecoveryUnit extends PathfinderMob {
         int due = tuning.hoseAfter(siphoned);
         int now = Math.min(due, ores);
         if (now > hose) {
-            cry(level, DeepSound.CREATURE_TALLY_CLICK);
+            cry(level, DeepSound.CREATURE_RECOVERY_SIPHON);
             target.tellTaken(now, blowsLeft());
         } else if (now < hose && now > 0) {
             // Thrown out, sold or stowed meanwhile: it takes what is left and no more.
@@ -428,13 +428,13 @@ public final class RecoveryUnit extends PathfinderMob {
 
     /** Lets go and leaves with what is in its hose: only now does that leave the hold or the pack. */
     void letGo(ServerLevel level) {
+        cry(level, DeepSound.CREATURE_RECOVERY_LET_GO);
         RecoveryMark target = mark;
         for (; target != null && hose > 0; hose--) {
             target.takeCheapest().ifPresent(carried::add);
         }
         if (target != null && !carried.isEmpty()) {
             payer = target.charter();
-            cry(level, DeepSound.CREATURE_TALLY_TAKE);
             RecoveryUnits.tell(
                     target,
                     Component.translatable(
@@ -479,7 +479,7 @@ public final class RecoveryUnit extends PathfinderMob {
      * still. One that had left gives back what it carried.
      */
     void breakApart(ServerLevel level, Optional<ServerPlayer> by) {
-        cry(level, DeepSound.CREATURE_TALLY_BREAK);
+        cry(level, DeepSound.CREATURE_RECOVERY_BREAK);
         level.sendParticles(BODY, getX(), getY() + 0.4, getZ(), 24, 0.35, 0.3, 0.35, 0);
         Component line =
                 carried.isEmpty() ? Component.translatable("creature.deepcharter.recovery_broken") : giveBack(level);
@@ -524,7 +524,7 @@ public final class RecoveryUnit extends PathfinderMob {
         // A client sees it reel.
         level.broadcastDamageEvent(this, source);
         if (left > 0) {
-            cry(level, DeepSound.CREATURE_TALLY_CLICK);
+            cry(level, DeepSound.CREATURE_RECOVERY_BLOW);
             // action-bar: creature.deepcharter.recovery_blow creature.deepcharter.recovery_blow_shackle
             // action-bar: creature.deepcharter.recovery_blow_free
             hand.sendOverlayMessage(
