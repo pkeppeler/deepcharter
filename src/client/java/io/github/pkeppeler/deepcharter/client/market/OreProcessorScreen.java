@@ -620,35 +620,53 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 contentLeft(MARGIN),
                 underHeader(),
                 tuning.phosphorColor());
-        List<String> lines = priceLines();
-        for (int i = 0; i < lines.size(); i++) {
-            int[] at = sheetRowAt(i, lines.size());
+        for (SheetRow row : sheetRows()) {
             // The bright phosphor, as the heading: the dim green reads weakly over the scanlines at 320 x 240.
-            CrtDraw.glowText(graphics, font, lines.get(i), at[0], at[1], tuning.phosphorColor());
+            CrtDraw.glowText(graphics, font, row.line(), row.x(), row.y(), tuning.phosphorColor());
         }
     }
 
-    /** Where the price sheet draws row {@code i} of {@code rows}: column by column, as many as the width holds. */
-    private int[] sheetRowAt(int i, int rows) {
-        int column = widestPrice() + 3 * GAP;
-        int columns = Math.max(1, contentWidth(MARGIN) / column);
-        int perColumn = (rows + columns - 1) / columns;
-        return new int[] {contentLeft(MARGIN) + (i / perColumn) * column, sheetRowsTop() + (i % perColumn) * priceStep()
-        };
+    /** A line of the price sheet and where it is drawn. */
+    private record SheetRow(String line, int x, int y) {}
+
+    /**
+     * The price sheet's lines, column by column, in as many columns as the width holds. Each column is as wide as its
+     * own longest line: the dear ores of the deep layers have the longest names and prices, and stand together.
+     */
+    private List<SheetRow> sheetRows() {
+        List<String> lines = priceLines();
+        for (int columns = lines.size(); columns > 1; columns--) {
+            List<SheetRow> rows = sheetRows(lines, columns);
+            if (rows.stream().allMatch(row -> row.x() + CrtText.width(font, row.line()) <= contentRight(MARGIN))) {
+                return rows;
+            }
+        }
+        return sheetRows(lines, 1);
+    }
+
+    private List<SheetRow> sheetRows(List<String> lines, int columns) {
+        int perColumn = Math.ceilDiv(lines.size(), columns);
+        List<SheetRow> rows = new ArrayList<>();
+        int x = contentLeft(MARGIN);
+        int widest = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            int row = i % perColumn;
+            if (i > 0 && row == 0) {
+                x += widest + 3 * GAP;
+                widest = 0;
+            }
+            rows.add(new SheetRow(lines.get(i), x, sheetRowsTop() + row * priceStep()));
+            widest = Math.max(widest, CrtText.width(font, lines.get(i)));
+        }
+        return rows;
     }
 
     // test-seam: OreProcessorClientTest asserts the price sheet's geometry, which is private to this screen
     public boolean priceSheetFits() {
-        List<String> lines = priceLines();
-        int right = contentLeft(MARGIN) + contentWidth(MARGIN);
         int backTop = contentBottom(MARGIN) - BUTTON_HEIGHT;
-        for (int i = 0; i < lines.size(); i++) {
-            int[] at = sheetRowAt(i, lines.size());
-            if (at[0] + font.width(lines.get(i)) > right || at[1] + font.lineHeight > backTop) {
-                return false;
-            }
-        }
-        return true;
+        return sheetRows().stream()
+                .allMatch(row -> row.x() + CrtText.width(font, row.line()) <= contentRight(MARGIN)
+                        && row.y() + font.lineHeight <= backTop);
     }
 
     /** How many ore rows fit between the heading and the back button. */
