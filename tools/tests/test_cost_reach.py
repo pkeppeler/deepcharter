@@ -384,7 +384,7 @@ class ThisTreeTest(unittest.TestCase):
 
     def test_no_window_is_wide_and_each_layer_has_files_of_its_own(self):
         bands = [line.split("\t")[1] for line in c.table(c.FolderTree(c.ROOT)).splitlines() if "\t" in line]
-        for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4", "layer_5"):
+        for band in ("surface", "layer_1", "layer_2", "layer_3", "layer_4", "layer_5", "layer_6"):
             self.assertIn(band, bands)
 
     def test_generation_code_asks_for_no_entry_by_name_that_the_walk_misses(self):
@@ -427,6 +427,11 @@ NAMED = {
     ("StrataPrefill", "NOISE_SETTINGS"): "the campaign's own settings, which every window's generator names",
     ("StrataRule", "NOISE"): "the codec of a noise that the rule's data names",
     ("ConvoyNine", "NOISE"): "the noise of the Drowned Road, which the generator's own settings name, so the walk has it",
+    ("StillRiversFeature", "NOISE"): "the codec of the noise each river of the feature's data names, and the settings name it too",
+    ("StillRiversFeature", "BIOME"): "the tag of layer 6's own biomes, which the generator's biome source names",
+    ("AirFaceLiningFeature", "FEATURE"): "the codec of the later features that a lining's data names, which the walk follows",
+    ("CrateCaveFeature", "FEATURE"): "the codec of the features whose ground the caves' data names, which the walk follows",
+    ("DrawsAfterLining", "FEATURE"): "looks up the features that those two name in their data",
     ("LayerChain", "DIMENSION"): "a level's key: which layer a level is",
     ("LayerChain", "DIMENSION_TYPE"): "a level's rows: a window has a type of its own, and a shipped type reaches every band",
     ("PendingStructures", "DIMENSION"): "a level's key, read from saved data",

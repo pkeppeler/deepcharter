@@ -9,6 +9,8 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.RoomSeal;
+import io.github.pkeppeler.deepcharter.layer.gen.DrawsAfterLining.Cell;
+import io.github.pkeppeler.deepcharter.layer.gen.DrawsAfterLining.Drawn;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import java.util.ArrayList;
@@ -20,7 +22,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
@@ -39,9 +43,11 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  * only its own chunk (ADR 0088): a cave's centre is moved in from the chunk's sides so its box and the rock round it
  * fit inside, and its air stays out of a neighbour's lining's reach ({@link #EDGE}).
  *
- * @param caves the cave of each layer
+ * @param caves   the cave of each layer
+ * @param clearOf features of the layer whose ground no cave cuts, though it looks like any rock: a river's bank and bed
+ *                (#2717)
  */
-public record CrateCaveFeature(List<Cave> caves) implements Feature {
+public record CrateCaveFeature(List<Cave> caves, List<ResourceKey<Feature>> clearOf) implements Feature {
     /** Sets the caves' random apart from any other feature seeded from the same chunk. */
     private static final int SALT = 1653_000;
 
@@ -115,9 +121,13 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                 .apply(instance, Cave::new));
     }
 
-    public static final MapCodec<CrateCaveFeature> CODEC = RecordCodecBuilder.mapCodec(
-            instance -> instance.group(Cave.CODEC.listOf().fieldOf("caves").forGetter(CrateCaveFeature::caves))
-                    .apply(instance, CrateCaveFeature::new));
+    public static final MapCodec<CrateCaveFeature> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                    Cave.CODEC.listOf().fieldOf("caves").forGetter(CrateCaveFeature::caves),
+                    ResourceKey.codec(Registries.FEATURE)
+                            .listOf()
+                            .optionalFieldOf("clear_of", List.of())
+                            .forGetter(CrateCaveFeature::clearOf))
+            .apply(instance, CrateCaveFeature::new));
 
     public static void register() {
         Registry.register(
@@ -141,6 +151,7 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
         long decoration = random.setDecorationSeed(
                 level.getSeed(), chunk.getPos().getMinBlockX(), chunk.getPos().getMinBlockZ());
         boolean placed = false;
+        List<Drawn> drawn = DrawsAfterLining.all(clearOf, level, chunk.getPos());
         for (int entry = 0; entry < caves.size(); entry++) {
             Cave cave = caves.get(entry);
             random.setFeatureSeed(decoration, entry, SALT);
@@ -156,7 +167,7 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
                         chunk.getPos().getMinBlockX() + random.nextInt(16),
                         band.get().minY() + row,
                         chunk.getPos().getMinBlockZ() + random.nextInt(16));
-                if (carve(chunk, random, at, cave, band.get())) {
+                if (carve(chunk, random, at, cave, band.get(), drawn)) {
                     placed = true;
                     break;
                 }
@@ -181,9 +192,10 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
     /**
      * Carves one cave round {@code origin} and stands its crates on its floor, if the rock there allows it: its half
      * width gains {@code 0} to {@link #WIDTH_JITTER} blocks along each of x and z, drawn in that order first, and its
-     * centre moves in from the chunk's sides to fit.
+     * centre moves in from the chunk's sides to fit. It cuts nothing of {@code drawn}.
      */
-    public static boolean carve(ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band) {
+    public static boolean carve(
+            ChunkAccess chunk, RandomSource random, BlockPos origin, Cave cave, Band band, List<Drawn> drawn) {
         ChunkPos chunkPos = chunk.getPos();
         int rx = cave.halfWidth() + random.nextInt(WIDTH_JITTER + 1);
         int rz = cave.halfWidth() + random.nextInt(WIDTH_JITTER + 1);
@@ -198,7 +210,8 @@ public record CrateCaveFeature(List<Cave> caves) implements Feature {
         for (int dx = -rx - 1; dx <= rx + 1; dx++) {
             for (int dy = -ry - 1; dy <= ry + 1; dy++) {
                 for (int dz = -rz - 1; dz <= rz + 1; dz++) {
-                    if (!isSolidGround(chunk.getBlockState(pos.set(cx + dx, cy + dy, cz + dz)))) {
+                    if (!isSolidGround(chunk.getBlockState(pos.set(cx + dx, cy + dy, cz + dz)))
+                            || DrawsAfterLining.at(drawn, cx + dx, cy + dy, cz + dz) != Cell.LEFT) {
                         return false;
                     }
                 }

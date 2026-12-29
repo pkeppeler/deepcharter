@@ -51,7 +51,7 @@ public final class StageFile {
     /** The crew as it comes to {@code stage}. */
     public static Crew at(Climb climb, Stage stage) {
         return switch (stage) {
-            case LAYER_2, LAYER_3, LAYER_4, LAYER_5 ->
+            case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6 ->
                 climb.before().stream()
                         .filter(crew -> crew.layer() == stage.layer())
                         .findFirst()

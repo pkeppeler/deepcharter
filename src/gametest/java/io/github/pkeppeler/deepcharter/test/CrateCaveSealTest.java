@@ -213,7 +213,7 @@ public class CrateCaveSealTest {
                 LAYER, 0, 0, 2, 3, 1.0F, 1, CrateCaveFeature.MAX_HALF_WIDTH, CrateCaveFeature.MAX_HALF_HEIGHT);
         expect(
                 helper,
-                CrateCaveFeature.carve(chunk, RandomSource.create(0), centre, largest, band),
+                CrateCaveFeature.carve(chunk, RandomSource.create(0), centre, largest, band, List.of()),
                 "the feature would not carve its largest cave at %s in rock laced with %d lava sources",
                 centre,
                 laced);

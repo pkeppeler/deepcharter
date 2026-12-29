@@ -346,6 +346,44 @@
           }
         ]
       }
+    },
+    "rutherfordium_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "shards",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "rutherfordium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
+    },
+    "dubnium_overlay": {
+      "params": [
+        "seed",
+        "variant"
+      ],
+      "recipe": {
+        "kind": "cutout",
+        "layers": [
+          {
+            "op": "net",
+            "seed": "$seed",
+            "variant": "$variant",
+            "ramp": "dubnium_look",
+            "dark": "ore_shadow.0",
+            "shadow": "ore_shadow.1"
+          }
+        ]
+      }
     }
   },
   "recipes": {
@@ -850,6 +888,62 @@
       "template": "ruby_overlay",
       "args": {
         "seed": 132884,
+        "variant": 3
+      }
+    },
+    "block/rutherfordium_ore_overlay_0": {
+      "template": "rutherfordium_overlay",
+      "args": {
+        "seed": 117051,
+        "variant": 0
+      }
+    },
+    "block/rutherfordium_ore_overlay_1": {
+      "template": "rutherfordium_overlay",
+      "args": {
+        "seed": 124970,
+        "variant": 1
+      }
+    },
+    "block/rutherfordium_ore_overlay_2": {
+      "template": "rutherfordium_overlay",
+      "args": {
+        "seed": 132889,
+        "variant": 2
+      }
+    },
+    "block/rutherfordium_ore_overlay_3": {
+      "template": "rutherfordium_overlay",
+      "args": {
+        "seed": 140808,
+        "variant": 3
+      }
+    },
+    "block/dubnium_ore_overlay_0": {
+      "template": "dubnium_overlay",
+      "args": {
+        "seed": 124975,
+        "variant": 0
+      }
+    },
+    "block/dubnium_ore_overlay_1": {
+      "template": "dubnium_overlay",
+      "args": {
+        "seed": 132894,
+        "variant": 1
+      }
+    },
+    "block/dubnium_ore_overlay_2": {
+      "template": "dubnium_overlay",
+      "args": {
+        "seed": 140813,
+        "variant": 2
+      }
+    },
+    "block/dubnium_ore_overlay_3": {
+      "template": "dubnium_overlay",
+      "args": {
+        "seed": 148732,
         "variant": 3
       }
     }

@@ -134,7 +134,7 @@ public final class HandbookTriggers {
             Set.of(FIND_PROSPECTOR, TOW_PROSPECTOR, RESTORE_PROSPECTOR, REACH_WORKINGS_FLOOR);
 
     private static final Set<HullCause> HAZARD_HURTS =
-            Set.of(HullCause.LAVA, HullCause.HARD_LANDING, HullCause.GAS_BLAST);
+            Set.of(HullCause.LAVA, HullCause.HARD_LANDING, HullCause.GAS_BLAST, HullCause.HOT_ROCK);
 
     /** Layer 1, the Claim, and layer 2, the Old Workings. */
     private static final int THE_CLAIM = 1;
