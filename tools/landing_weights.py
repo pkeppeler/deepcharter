@@ -185,9 +185,9 @@ class Tree:
             return [f"{', '.join(heavy)} is over the {limit:.0f} s a {suite.name} shard holds: split it, no number of shards fits it"]
         if not fits(count):
             enough = next(n for n in range(count + 1, count + len(classes) + 1) if fits(n))
-            return [f"{suite.count_name}={count} no longer fits the {suite.name} weights, {enough} would: raise it and the matrix in {suite.workflow}"]
+            return [f"{suite.count_name}={count} no longer fits the {suite.name} weights, {enough} would: raise it in {suite.workflow}"]
         if count - 1 - spare > 0 and fits(count - 1 - spare):
-            return [f"{suite.count_name}={count} is more than {spare} over what the {suite.name} weights need: lower it and the matrix in {suite.workflow}"]
+            return [f"{suite.count_name}={count} is more than {spare} over what the {suite.name} weights need: lower it in {suite.workflow}"]
         return []
 
 

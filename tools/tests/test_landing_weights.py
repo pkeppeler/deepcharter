@@ -140,7 +140,7 @@ class TreeTest(unittest.TestCase):
         with self.run_of({"NewClientTest": 90.4}):
             said = self.add(tree)
         self.assertEqual(ci_shards.parse_weights(tree.root / CLIENT.weights_file)["NewClientTest"], 90)
-        self.assertEqual(said[1:], ["test weights (warning): CLIENT_SHARDS=2 no longer fits the client weights, 3 would: raise it and the matrix in client-tests.yml"])
+        self.assertEqual(said[1:], ["test weights (warning): CLIENT_SHARDS=2 no longer fits the client weights, 3 would: raise it in client-tests.yml"])
 
     def test_a_class_heavier_than_a_shard_is_named_to_be_split(self):
         tree = self.tree({"NewClientTest": None}, 1)
