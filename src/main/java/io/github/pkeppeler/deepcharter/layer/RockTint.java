@@ -74,8 +74,8 @@ public final class RockTint {
     /** The Switchboard: a pale sea-blue, as approved with Ruby. */
     static final int SWITCHBOARD = 0x74A4B0;
 
-    /** The Cinder Crust's scoria: a burnt brown-grey; the scoria's home colour. */
-    static final int CINDER_CRUST = 0x8A7A74;
+    /** The Cinder Crust's scoria: a cold ash grey; the scoria's home colour. */
+    static final int CINDER_CRUST = 0x7A7478;
     /** The Arteries: a dull blood red, the look Rutherfordium was approved on (docs/design/ore-looks/). */
     static final int ARTERIES = 0xB86454;
     /** Checkpoint: a warm grey, as approved with Dubnium. */
