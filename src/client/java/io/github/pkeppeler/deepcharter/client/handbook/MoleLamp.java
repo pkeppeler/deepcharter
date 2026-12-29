@@ -41,6 +41,7 @@ public final class MoleLamp {
 
     private static List<Vec3> lamps = List.of();
     private static int ticks;
+    private static int drawn;
 
     private MoleLamp() {}
 
@@ -76,8 +77,15 @@ public final class MoleLamp {
         return lamps;
     }
 
+    /** How many are drawn in the last frame: none for a camera so near that it sees the glass. */
+    // test-seam: as above
+    public static int drawn() {
+        return drawn;
+    }
+
     private static void submit(LevelRenderContext context) {
         MoleLampLook look = MoleLampLook.current();
+        drawn = 0;
         for (Vec3 lamp : lamps) {
             Vec3 to = lamp.subtract(context.levelState().cameraRenderState.pos);
             double away = to.length();
@@ -86,6 +94,7 @@ public final class MoleLamp {
             }
             double share =
                     Math.min(1, (look.farthest() - away) / FADE) * Math.min(1, (away - NEAREST) / (WHOLE - NEAREST));
+            drawn++;
             context.submitNodeCollector()
                     .submitCustomGeometry(
                             context.poseStack(),

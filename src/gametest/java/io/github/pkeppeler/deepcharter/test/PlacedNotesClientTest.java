@@ -9,12 +9,14 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.PlacedNoteScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Comparator;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -55,18 +57,14 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
     private static void checkMole(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, HeardSounds radio) {
         BlockPos mole = PlacedNoteScene.comeDown(context, singleplayer, PlacedNote.MOLE, X, Z);
-        singleplayer.getServer().runOnServer(server -> {
-            Vec3 feet = PlacedNoteScene.standBy(
-                    TestLayers.level(server, PlacedNote.MOLE.layer()),
-                    Vec3.atLowerCornerWithOffset(mole, 1, 3.1, 1),
-                    0.6,
-                    1.8,
-                    1.62,
-                    2.5,
-                    4);
-            // arrived-ok: across the hall the player is in, whose chunks they hold
-            server.getPlayerList().getPlayers().getFirst().teleportTo(feet.x, feet.y, feet.z);
-        });
+        standBy(context, singleplayer, mole, 18, 22);
+        ClientWait.until(context, "the light of its lamp from 20 blocks", client -> MoleLamp.drawn() == 1);
+        standBy(context, singleplayer, mole, 5, 6);
+        ClientWait.until(
+                context,
+                "its glass alone from 6 blocks",
+                client -> MoleLamp.lamps().size() == 1 && MoleLamp.drawn() == 0);
+        standBy(context, singleplayer, mole, 2.5, 4);
         ClientWait.until(
                 context,
                 "MOLE-0117 before the player",
@@ -83,7 +81,14 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
                 "the one lamp that burns on it",
                 client -> MoleLamp.lamps().size() == 1
                         && MoleLamp.lamps().getFirst().closerThan(Vec3.atLowerCornerWithOffset(mole, 1, 1.5, 1), 1.5));
-        context.getInput().lookAt(mole.offset(0, 2, 0));
+        // Its nearest cell: the far ones may be out of a hand's reach.
+        context.getInput()
+                .lookAt(context.computeOnClient(client -> BlockPos.betweenClosedStream(
+                                mole.above(), mole.offset(1, Mole0117Block.HEIGHT - 1, 1))
+                        .map(BlockPos::immutable)
+                        .min(Comparator.comparingDouble(cell -> Vec3.atCenterOf(cell)
+                                .distanceToSqr(ClientSession.player(client).getEyePosition())))
+                        .orElseThrow()));
         context.waitTicks(3); // tick-wait: the crosshair picks the block
         context.getInput().pressKey(options -> options.keyUse);
         ClientWait.screen(context, HandbookScreen.class);
@@ -99,5 +104,30 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
                 radio.started().size() == heard,
                 "nothing crackles once the log is filed, though "
                         + (radio.started().size() - heard) + " did");
+    }
+
+    private static void standBy(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            BlockPos mole,
+            double least,
+            double most) {
+        Vec3 to = singleplayer.getServer().computeOnServer(server -> {
+            Vec3 feet = PlacedNoteScene.standBy(
+                    TestLayers.level(server, PlacedNote.MOLE.layer()),
+                    Vec3.atLowerCornerWithOffset(mole, 1, 3.1, 1),
+                    0.6,
+                    1.8,
+                    1.62,
+                    least,
+                    most);
+            // arrived-ok: across the hall the player is in, whose chunks they hold
+            server.getPlayerList().getPlayers().getFirst().teleportTo(feet.x, feet.y, feet.z);
+            return feet;
+        });
+        ClientWait.until(
+                context,
+                "the player at " + to,
+                client -> ClientSession.player(client).position().closerThan(to, 0.1));
     }
 }

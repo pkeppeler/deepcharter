@@ -28,9 +28,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The placed Notes (#2760) where the game sets them, as a crew comes upon them: each by its lamp from
- * afar, from some steps off, and open to read; MOLE-0117 from a Prospector's seat too. The zones are split over two scenarios, each short enough to
- * be recorded in CI.
+ * The placed Notes (#2760) where the game sets them, as a crew comes upon them: each by its lamp from afar, from some
+ * steps off, and open to read; MOLE-0117 from a Prospector's seat too. The zones are split over two scenarios, each
+ * short enough to be recorded in CI.
  */
 final class PlacedNotesScenes {
     private static final int X = 420;

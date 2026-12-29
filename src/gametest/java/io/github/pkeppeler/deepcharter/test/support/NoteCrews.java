@@ -16,12 +16,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Crews on their way through layers 3 to 5, for how many of the placed Notes (#2760) they meet: those that bore straight
- * down ({@code PlacedNotesCrewTest}) and those that explore ({@code PlacedNotesExplorerTest}). A smoke run sends one.
- * {@code DEEPCHARTER_NOTE_CREWS=<n>} sends n, every one at a place of its own thousands of blocks from the next, and
- * prints {@code [note-crews]} lines. The hymn sheet lies by the convoy, where no crew here comes, so it is out of the
- * count. What is asked is no more than the unluckiest of the measured crews met (docs/design/mechanics.md), and that
- * each has MOLE-0117 in a wreck locator's reach.
+ * Crews on their way through layers 3 to 5, for how many of the placed Notes (#2760) they meet: those that bore
+ * straight down ({@code PlacedNotesCrewTest}) and those that explore ({@code PlacedNotesExplorerTest}). A smoke run
+ * sends one. {@code DEEPCHARTER_NOTE_CREWS=<n>} sends n, every one at a place of its own thousands of blocks from the
+ * next, and prints {@code [note-crews]} lines. The hymn sheet lies by the convoy, where no crew here comes, so it is
+ * out of the count. What is asked is no more than the unluckiest of the measured crews met (docs/design/mechanics.md),
+ * and that each has MOLE-0117 in a wreck locator's reach.
  */
 public final class NoteCrews {
     private static final Logger LOGGER = LoggerFactory.getLogger(NoteCrews.class);
