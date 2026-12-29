@@ -49,6 +49,10 @@ public record GreatListenerPose(Phase phase, Drop drop, long heldUntil, List<Leg
     private static final int STUCK_TICKS = 6;
 
     private static final int BACK_TICKS = 18;
+    /** Ticks after a strike until its foot is home. */
+    static final int AWAY_TICKS = STUCK_TICKS + BACK_TICKS;
+    /** Ticks in which what a pose jumps by is made up: a burst has all of its legs down at once. */
+    static final int EASE_TICKS = 8;
     /** Blocks further up that its foot hangs before a strike, over a pod too, and how far it draws back. */
     private static final double HANGS = 4;
 
@@ -69,6 +73,8 @@ public record GreatListenerPose(Phase phase, Drop drop, long heldUntil, List<Leg
 
     /** What a crew sees of a node. */
     public enum Node {
+        /** Its foot is not on the ground. */
+        AWAY,
         SHUT,
         /** It would take a charge. */
         LIT,
@@ -178,7 +184,12 @@ public record GreatListenerPose(Phase phase, Drop drop, long heldUntil, List<Leg
                 Leg::new);
 
         Leg(BlockPos foot) {
-            this(foot, Optional.empty(), Optional.empty(), Node.SHUT, 0);
+            this(foot, Optional.empty(), Optional.empty(), Node.AWAY, 0);
+        }
+
+        /** Drawn up as it is, with nothing going on but that it is broken. */
+        Leg broken() {
+            return new Leg(foot, Optional.empty(), fold.map(was -> new Fold(was.since(), Fold.LATER)), Node.AWAY, 0);
         }
 
         /** Where it stands. */
@@ -217,6 +228,17 @@ public record GreatListenerPose(Phase phase, Drop drop, long heldUntil, List<Leg
     /** Ticks since {@code strike} was announced, at which it stands still while a burst holds it. */
     private double lifted(Strike strike, double now) {
         return GreatListenerTuning.DEFAULT.strike().liftTicks() - (strike.falls() - Math.max(now, (double) heldUntil));
+    }
+
+    /** Ticks until {@code strike} falls, which stand still while a burst holds it; less than 0 once it has. */
+    public double left(Strike strike, double now) {
+        return GreatListenerTuning.DEFAULT.strike().liftTicks() - lifted(strike, now);
+    }
+
+    /** What is left of the time from the lift of {@code strike} to its fall, from 1 to 0. */
+    public double closes(Strike strike, double now) {
+        return Mth.clamp(
+                left(strike, now) / GreatListenerTuning.DEFAULT.strike().liftTicks(), 0, 1);
     }
 
     /**

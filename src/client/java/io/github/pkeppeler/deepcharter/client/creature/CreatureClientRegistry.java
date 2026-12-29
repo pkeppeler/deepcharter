@@ -17,6 +17,7 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.LIMPET, LimpetRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LISTENER, ListenerRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.GREAT_LISTENER, GreatListenerRenderer::new);
+        GreatListenerRings.register();
         SporeGasParticles.register();
         DrifterPuffs.register();
         UndertowSilt.register();

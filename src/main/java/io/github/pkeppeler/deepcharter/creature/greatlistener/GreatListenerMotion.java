@@ -16,8 +16,6 @@ public final class GreatListenerMotion {
     private static final double ASLEEP_UP = 3;
     /** The lowest point of its cluster, in blocks over the floor: all of that goes into the roof as it leaves. */
     private static final double LOWEST = 9;
-    /** Ticks in which what a pose jumps by is made up. */
-    private static final int EASE_TICKS = 8;
     /** Blocks between an ankle and where it stands under which its foot is down, and its node can be reached. */
     private static final double HOME = 0.75;
 
@@ -25,6 +23,7 @@ public final class GreatListenerMotion {
     private static final float OPENS = 1 / 50f;
     private static final float LIGHTS = 1 / 25f;
     private static final float LIDS = 1 / 7f;
+    private static final float HOLDS = 1 / 6f;
 
     /** One leg, as last worked out. */
     private static final class Limb {
@@ -45,6 +44,8 @@ public final class GreatListenerMotion {
     private float openBefore;
     private float light;
     private float lightBefore;
+    private float held;
+    private float heldBefore;
 
     /** One client tick at {@code now}. */
     // test-seam: a server test looks at what a client draws
@@ -64,9 +65,11 @@ public final class GreatListenerMotion {
             }
             limb.ankle = ankle(limb, pose, leg, middle, now);
             limb.lidBefore = limb.lid;
-            boolean open = leg.node() != Node.SHUT
+            boolean open = (leg.node() == Node.LIT || leg.node() == Node.BURNS)
                     && limb.ankle.closerThan(leg.stand().add(0, GreatListenerPose.ANKLE, 0), HOME);
-            limb.lid = first ? (open ? 1 : 0) : Mth.approach(limb.lid, open ? 1 : 0, LIDS);
+            // They slide open, and clap shut: an open node takes a charge.
+            limb.lid = !open ? 0 : first ? 1 : Mth.approach(limb.lid, 1, LIDS);
+            limb.lidBefore = open ? limb.lidBefore : 0;
         }
         last = pose;
         boolean awake = pose.phase() == Phase.WARNS || pose.phase() == Phase.LISTENS;
@@ -83,6 +86,8 @@ public final class GreatListenerMotion {
         upBefore = up;
         openBefore = open;
         lightBefore = light;
+        heldBefore = held;
+        held = Mth.approach(held, pose.isHeld(now) ? 1 : 0, HOLDS);
         up = first ? wantsUp : towards(up, wantsUp, speed);
         open = first ? (awake ? 1 : 0) : Mth.approach(open, awake ? 1 : 0, OPENS);
         light = first ? wantsLight : Mth.approach(light, wantsLight, LIGHTS);
@@ -99,7 +104,7 @@ public final class GreatListenerMotion {
     }
 
     private static Vec3 ankle(Limb limb, GreatListenerPose pose, Leg leg, Vec3 middle, double now) {
-        double left = 1 - GreatListenerPose.smooth((now - limb.jumped) / EASE_TICKS);
+        double left = 1 - GreatListenerPose.smooth((now - limb.jumped) / GreatListenerPose.EASE_TICKS);
         return pose.ankle(leg, middle, now).add(limb.jump.scale(left));
     }
 
@@ -126,6 +131,11 @@ public final class GreatListenerMotion {
     /** How far its cluster is spread, from 0 to 1. */
     public float open(float partialTick) {
         return Mth.lerp(partialTick, openBefore, open);
+    }
+
+    /** How far a sonar burst has hold of it, from 0 to 1. */
+    public float held(float partialTick) {
+        return Mth.lerp(partialTick, heldBefore, held);
     }
 
     /** How bright its nerve is, from 0 to 1. */

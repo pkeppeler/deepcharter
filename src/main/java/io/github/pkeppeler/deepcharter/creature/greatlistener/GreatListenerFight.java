@@ -87,6 +87,8 @@ final class GreatListenerFight {
 
         /** Ticks until it strikes there. */
         int lifts;
+        /** Ticks until its foot is home after a strike. */
+        int away;
         /** Ticks until it stands again: folded, and for the last {@code riseTicks} of them on its way up. */
         int folded;
         /** Ticks that its node stays shut. */
@@ -108,7 +110,7 @@ final class GreatListenerFight {
         }
 
         boolean stands() {
-            return folded == 0 && over == null;
+            return folded == 0 && over == null && away == 0;
         }
     }
 
@@ -257,6 +259,7 @@ final class GreatListenerFight {
         for (Leg leg : legs) {
             leg.over = null;
             leg.lifts = 0;
+            leg.away = 0;
             leg.shut = 0;
             leg.pod = false;
         }
@@ -291,6 +294,7 @@ final class GreatListenerFight {
     private void tendLegs(ServerLevel level, List<PodEntity> working) {
         GreatListenerTuning.Legs tuning = GreatListenerTuning.DEFAULT.legs();
         for (Leg leg : legs) {
+            leg.away = Math.max(0, leg.away - 1);
             leg.folded = Math.max(0, leg.folded - 1);
             if (leg.folded == tuning.riseTicks()) {
                 GreatListenerSound.rise(level, leg.foot);
@@ -398,6 +402,7 @@ final class GreatListenerFight {
                 if (--leg.lifts <= 0 && leg.over != null) {
                     places.add(leg.over);
                     leg.over = null;
+                    leg.away = GreatListenerPose.AWAY_TICKS;
                 }
             }
             if (!places.isEmpty()) {
@@ -502,13 +507,7 @@ final class GreatListenerFight {
 
     /** Which of {@code places} a body stands under, the first of them. */
     private static Optional<Vec3> under(List<Vec3> places, AABB body) {
-        return places.stream().filter(at -> isUnder(at, body)).findFirst();
-    }
-
-    private static boolean isUnder(Vec3 at, AABB body) {
-        double radius = GreatListenerTuning.DEFAULT.strike().radius();
-        return at.distanceToSqr(body.getCenter()) <= radius * radius
-                || body.distanceToSqr(at) <= (radius - 1) * (radius - 1);
+        return places.stream().filter(at -> GreatListenerRing.isUnder(at, body)).findFirst();
     }
 
     /**
@@ -592,7 +591,7 @@ final class GreatListenerFight {
 
     /** Why {@code leg}'s node takes no charge now, and what opens it; null when it does. */
     private @Nullable Component whyNot(Leg leg) {
-        if (leg.over != null) {
+        if (leg.over != null || leg.away > 0) {
             return line("node_up");
         }
         if (leg.folded > 0) {
@@ -621,22 +620,10 @@ final class GreatListenerFight {
         return legs.stream().anyMatch(leg -> leg.fuse > 0);
     }
 
-    /** The leg whose node {@code player} looks at within reach, with no block before it. */
     private Optional<Leg> aimed(ServerPlayer player) {
-        double half = GreatListenerTuning.DEFAULT.legs().nodeSize() / 2;
-        Vec3 eye = player.getEyePosition();
-        double reach = player.blockInteractionRange();
-        Vec3 to = eye.add(player.getLookAngle().scale(reach));
-        double wall = player.pick(reach, 1f, false).getLocation().distanceToSqr(eye);
-        return legs.stream()
-                .filter(leg -> {
-                    AABB node = AABB.ofSize(leg.node(), 2 * half, 2 * half, 2 * half);
-                    return node.contains(eye)
-                            || node.clip(eye, to)
-                                    .filter(hit -> hit.distanceToSqr(eye) <= wall + 0.01)
-                                    .isPresent();
-                })
-                .min(Comparator.comparingDouble(leg -> leg.node().distanceToSqr(eye)));
+        int found =
+                GreatListenerNodes.aimed(player, legs.stream().map(Leg::node).toList());
+        return found < 0 ? Optional.empty() : Optional.of(legs.get(found));
     }
 
     /** The charge on {@code leg}'s node goes off: a blow for whoever is there and whoever set it, and it rings. */
@@ -752,6 +739,11 @@ final class GreatListenerFight {
             return false;
         }
         stunned = GreatListenerTuning.DEFAULT.will().stunTicks();
+        for (Leg leg : legs) {
+            if (!isDown() || leg.away > 0) {
+                leg.away = GreatListenerPose.EASE_TICKS;
+            }
+        }
         // Its legs come down whole, or it would be held with no node to reach.
         down = GreatListenerTuning.DEFAULT.legs().downTicks();
         quiet = 0;
@@ -849,7 +841,14 @@ final class GreatListenerFight {
                     phase == Phase.WARNS ? GreatListenerPose.Phase.WARNS : GreatListenerPose.Phase.LEAVES,
                     pose.drop().up(now),
                     0,
-                    lair.feet().stream().map(GreatListenerPose.Leg::new).toList());
+                    // Driven off, it takes its broken legs with it as they hang.
+                    phase == Phase.WARNS
+                            ? lair.feet().stream()
+                                    .map(GreatListenerPose.Leg::new)
+                                    .toList()
+                            : pose.legs().stream()
+                                    .map(GreatListenerPose.Leg::broken)
+                                    .toList());
         }
         long held = stunned > 0 ? now + stunned : 0;
         List<GreatListenerPose.Leg> shown = new ArrayList<>();
@@ -875,7 +874,9 @@ final class GreatListenerFight {
                                 : GreatListenerPose.Fold.LATER));
         GreatListenerPose.Node node = leg.fuse > 0
                 ? GreatListenerPose.Node.BURNS
-                : whyNot(leg) == null ? GreatListenerPose.Node.LIT : GreatListenerPose.Node.SHUT;
+                : !isDown() || !leg.stands()
+                        ? GreatListenerPose.Node.AWAY
+                        : whyNot(leg) == null ? GreatListenerPose.Node.LIT : GreatListenerPose.Node.SHUT;
         return new GreatListenerPose.Leg(leg.stand, strike, fold, node, leg.fuse > 0 ? now + leg.fuse : 0);
     }
 

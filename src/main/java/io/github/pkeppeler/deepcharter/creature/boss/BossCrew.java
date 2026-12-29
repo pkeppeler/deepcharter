@@ -9,13 +9,14 @@ import java.util.List;
 import java.util.stream.Stream;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 /** The people and the pods a boss's fight is with. */
 public final class BossCrew {
     private BossCrew() {}
 
     /** Whether {@code player} can be in a fight at all: alive, and neither a spectator nor in creative. */
-    public static boolean fights(ServerPlayer player) {
+    public static boolean fights(Player player) {
         return !player.isSpectator() && !player.isCreative() && player.isAlive();
     }
 

@@ -50,6 +50,7 @@ public final class GreatListener {
         GreatListenerCall.init();
         GreatListenerSigns.init();
         GreatListenerBodies.init();
+        GreatListenerNodes.init();
         ServerLifecycleEvents.SERVER_STARTED.register(GreatListener::wakeAgain);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
         ServerTickEvents.END_LEVEL_TICK.register(level -> {

@@ -500,12 +500,15 @@ public class GreatListenerFightTest {
                         float share =
                                 hall.pods.getFirst().maxHull() * TUNING.strike().hullShare();
                         expect(helper, lost < share + 0.01f, "one strike, not %s", lost);
-                        hall.look(person, hall.at(7, 7), hall.at(9, 9).add(0, 2.5, 0));
-                        expect(helper, !hall.plants(person), "the node by the pods is shut");
                         struck[1] = hall.ticks;
                     }
+                    if (struck[1] > 0 && hall.ticks == struck[1] + 30) {
+                        // Its foot is home, and the pods have only just stopped.
+                        hall.look(person, hall.at(7, 7), hall.at(9, 9).add(0, 2.5, 0));
+                        expect(helper, !hall.plants(person), "the node by the pods is shut");
+                    }
                     // What a person reads is on its way for a tick.
-                    if (struck[1] > 0 && hall.ticks == struck[1] + 3) {
+                    if (struck[1] > 0 && hall.ticks == struck[1] + 33) {
                         expect(helper, told(person, "node_pod"), "and says why: %s", person.actionBarMessages());
                         hall.succeed();
                     }
@@ -817,12 +820,15 @@ public class GreatListenerFightTest {
                     if (hall.ticks == WARNED) {
                         hall.decoy(15, 15);
                     }
+                    if (hall.ticks == WARNED + DOWN / 2 + 10) {
+                        // Their feet are on the ground after 8 ticks: a node opens no sooner than that is seen.
+                        expect(helper, hall.open().size() == 4, "four nodes: %s", hall.open());
+                        hall.succeed();
+                    }
                     if (hall.ticks == WARNED + DOWN / 2) {
                         expect(helper, hall.open().isEmpty(), "they are on their way");
                         PodEntity pod = hall.pods.getFirst();
                         PodSonarBurst.BURST.invoker().onBurst(new SonarPing(pod, hall.level, pod.position(), 32, 32));
-                        expect(helper, hall.open().size() == 4, "four nodes: %s", hall.open());
-                        hall.succeed();
                     }
                 });
     }
