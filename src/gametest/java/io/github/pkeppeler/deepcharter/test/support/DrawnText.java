@@ -17,6 +17,7 @@ import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Vector2f;
 import org.jspecify.annotations.Nullable;
@@ -72,6 +73,28 @@ public final class DrawnText {
     /** Renders {@code screen} into a recorder and returns the strings it drew outside any widget. Client thread. */
     public static List<Drawn> of(Screen screen) {
         return of(screen, -1, -1);
+    }
+
+    /**
+     * The colour (RGB) of the style of each {@code codePoint} that {@code screen} draws outside any widget, or -1 where
+     * its style has none and it takes the colour of its string. Client thread.
+     */
+    public static List<Integer> styleColors(Screen screen, int codePoint) {
+        Recorder recorder = new Recorder(Minecraft.getInstance());
+        screen.extractRenderStateWithTooltipAndSubtitles(recorder, -1, -1, 0f);
+        return recorder.styled.stream()
+                .flatMap(text -> {
+                    List<Integer> colors = new ArrayList<>();
+                    text.accept((index, style, drawn) -> {
+                        if (drawn == codePoint) {
+                            TextColor color = style.getColor();
+                            colors.add(color == null ? -1 : color.getValue());
+                        }
+                        return true;
+                    });
+                    return colors.stream();
+                })
+                .toList();
     }
 
     /** Like {@link #of(Screen)} with the mouse at ({@code mouseX}, {@code mouseY}), for what only a hovered thing draws. */
@@ -145,6 +168,7 @@ public final class DrawnText {
 
         private final List<Drawn> drawn = new ArrayList<>();
         private final List<Fill> fills = new ArrayList<>();
+        private final List<FormattedCharSequence> styled = new ArrayList<>();
         private @Nullable CursorType cursor;
         private final Deque<Box> scissors = new ArrayDeque<>();
         private final Vector2f corner = new Vector2f();
@@ -203,21 +227,25 @@ public final class DrawnText {
 
         @Override
         public void text(Font font, FormattedCharSequence text, int x, int y, int color) {
+            keep(text);
             record(plain(text), font.width(text), font, x, y, color);
         }
 
         @Override
         public void text(Font font, FormattedCharSequence text, int x, int y, int color, boolean shadow) {
+            keep(text);
             record(plain(text), font.width(text), font, x, y, color);
         }
 
         @Override
         public void text(Font font, Component text, int x, int y, int color) {
+            keep(text.getVisualOrderText());
             record(text.getString(), font.width(text), font, x, y, color);
         }
 
         @Override
         public void text(Font font, Component text, int x, int y, int color, boolean shadow) {
+            keep(text.getVisualOrderText());
             record(text.getString(), font.width(text), font, x, y, color);
         }
 
@@ -234,6 +262,12 @@ public final class DrawnText {
         @Override
         public void centeredText(Font font, FormattedCharSequence text, int x, int y, int color) {
             record(plain(text), font.width(text), font, x - font.width(text) / 2, y, color);
+        }
+
+        private void keep(FormattedCharSequence text) {
+            if (!insideWidget()) {
+                styled.add(text);
+            }
         }
 
         private void record(String text, int width, Font font, int x, int y, int color) {

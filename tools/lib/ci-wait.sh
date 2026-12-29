@@ -114,6 +114,7 @@ cancel_unfinished() {
   rows=$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=100" --paginate \
     --jq '.workflow_runs[] | [.id, .name, .status, .conclusion] | @tsv' 2>/dev/null) \
     || { say "could not list the runs of ${sha:0:9} to cancel them"; return 0; }
+  # shellcheck disable=SC2013 # a run id is one word
   for run_id in $(awk -F'\t' '$3 != "completed" { print $1 }' <<<"$rows"); do
     say "cancelling run $run_id of the retired head ${sha:0:9}"
     gh api -X POST "repos/$repo/actions/runs/$run_id/cancel" >/dev/null 2>&1 || say "could not cancel run $run_id"

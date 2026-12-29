@@ -23,6 +23,8 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param marginRuleAlpha opacity of the pencil line beside a margin note, in the margin ink
  * @param topMargin      space between the top of the sheet and a page's first line
  * @param contentTop     half the distance from the top of the sheet to the first margin note
+ * @param noticeTop      space between the top of the cover and a revised book's line
+ * @param noticeShift    how much further down the cover's first line then starts
  * @param paragraphGap   space between paragraphs
  * @param marginGap      space between the text column and the margin column
  * @param shadowColor    the sheet's drop shadow
@@ -54,6 +56,8 @@ public record HandbookScreenTuning(
         int marginRuleAlpha,
         int topMargin,
         int contentTop,
+        int noticeTop,
+        int noticeShift,
         int paragraphGap,
         int marginGap,
         int shadowColor,
@@ -95,6 +99,8 @@ public record HandbookScreenTuning(
                 alpha(d, "marginRuleAlpha"),
                 d.integer("topMargin", 0),
                 d.integer("contentTop", 0),
+                d.integer("noticeTop", 0),
+                d.integer("noticeShift", 0),
                 d.integer("paragraphGap", 0),
                 d.integer("marginGap", 0),
                 d.color("shadowColor"),

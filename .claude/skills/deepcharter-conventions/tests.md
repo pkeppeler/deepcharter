@@ -37,6 +37,10 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A pixel test compares against a reference read from the same frame (the region the criterion is about, such as the walls a cover must blend into), never against the value the code under test builds its own colour from: that only proves the code drew what it was given (#1188). A pixel test whose criterion is absolute (dark, black) may instead compare against a named ceiling constant whose comment states the criterion and the value the bug read, as `UnderwaterFog.DARK` does (#1187).
 - An underwater pixel test leaves the water for 60 ticks before a shot that needs fresh eyes: `getWaterVision()` reads 0 as soon as the eye is dry, while the stored vision falls by only 10 of 600 a tick (#2496).
 - A test of a once-only behaviour triggers it a second time and asserts on what the player receives, not on the flag that records it.
+- A HUD overlap test seats its player in a pod with every pod part that has a HUD element.
+- A test that something can be found lays the crowd it is found in, up to the list's cap.
+- A state that hides something on screen is tested at every reader of its "is showing" accessor: keys, popups, ducking.
+- A rule that leaves cells open for another pod is tested with the placing pod at a second position too.
 - A test's Javadoc claims only what its assertions check; a claim no assertion would fail on is deleted or given an assertion.
 - A test bar loosened for a deliberate design change is loosened per item with its reason beside it, never as a blanket constant, and an exemption's premise is asserted by a test (#1881 review).
 - A price or yield a PR calls "about one run's net" is tested against the run at the terminal that pays it, colony or outpost (#1883 review).

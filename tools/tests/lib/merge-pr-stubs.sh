@@ -23,7 +23,7 @@ export MAIN_SHA
 # gh_list (tools/lib/gh-rest.sh) retries a transient failure without sleeping here.
 export GH_LIST_SLEEP=0
 OLD_MAIN=$(printf 'b%.0s' {1..40})
-# shellcheck source=lib/gh-fixture.sh
+# shellcheck source=/dev/null
 source "$FIXTURE_LIB"
 # The roadmap runs through tools/py, which runs the stub uv on the version .python-version names.
 roadmap_line="uv run --no-project --python $(cat "$tools/../.python-version") python -I tools/roadmap.py"

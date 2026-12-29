@@ -26,12 +26,15 @@ public final class LeftoverGuard implements ModInitializer {
     /** The test that ticks now. Server thread only. */
     private static @Nullable GameTestInfo ticking;
 
+    /** The server tick whose end {@link #check} last passed. */
+    private static int checkedAtEndOfTick = -1;
+
     @Override
     public void onInitialize() {
         // After the finished tests' mocks have left, which MockPlayers does in a phase before this one.
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server instanceof GameTestServer) {
-                check(server);
+                checkedAtEndOfTick = check(server);
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ServerDistances.forget());
@@ -40,8 +43,10 @@ public final class LeftoverGuard implements ModInitializer {
     /**
      * Throws for what no test can be named for: an online player {@link MockPlayers} does not know, a mock joined with
      * no owner outside every test's tick, and a distance changed there. Nothing would take them away.
+     *
+     * @return the server's tick count
      */
-    public static void check(MinecraftServer server) {
+    public static int check(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             MockPlayer mock = MockPlayers.find(player.getUUID());
             String name = player.getGameProfile().name();
@@ -56,6 +61,12 @@ public final class LeftoverGuard implements ModInitializer {
             }
         }
         ServerDistances.check(server);
+        return server.getTickCount();
+    }
+
+    /** The server tick whose end was last checked, so that a test sees that the ends of ticks are checked at all. */
+    public static int checkedAtEndOfTick() {
+        return checkedAtEndOfTick;
     }
 
     /** {@code GameTestInfoMixin} calls it as the test's tick begins. */
