@@ -182,7 +182,7 @@ public class HandbookChaptersSixToNineTest {
                 "Tier 2 scanners mark lava and VOIDs. Brake falls with the rotor. Seep sounders hiss at gas.");
         CANON.put(
                 base + "staying_safe.text.3",
-                "With the Brickworks powered, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring. Deep down lined walls crack beside a lingering pod: mend the crack with %1$s or slag brick. Mended places hold longer.");
+                "With the Brickworks powered, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring. Deep down lined walls crack beside a lingering pod: mend it with %1$s or slag brick.");
         CANON.put(
                 base + "staying_safe.text.4",
                 "Deeper, lava bites: heat shields, radiators and coolant (%s cells a canister) help.");
@@ -192,17 +192,17 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(
                 base + "staying_safe.text.6",
                 "Below the Claim hands are slow. The repair station sells hand and rock drills.");
-        CANON.put(base + "staying_safe.text.7", "An outpost is as safe as its shell: seal and light it.");
+        CANON.put(base + "staying_safe.text.7", "An outpost is its shell: seal and light it.");
         CANON.put(
                 base + "staying_safe.text.8",
-                "Some things hunt by sound. Pings call them. Drilled crystal wakes Listeners: go quiet. Geophones hear silently.");
+                "Pings call what hunts by sound. Drilled crystal wakes Listeners: go quiet. Geophones hear silently.");
         CANON.put(
                 base + "staying_safe.text.9",
                 "The Retained never cross a light tower's %2$s m of light. A tank lasts %1$s minutes.");
         CANON.put(
                 base + "staying_safe.text.10",
-                "Limpets crack seals. Pull them from outside (%1$s), sprint with a radiator (%2$s+%3$s), reach dry air, or use the operator's arm (%1$s).");
-        CANON.put(base + "staying_safe.text.11", "When Scabs come, rest the drill. Once shut in, push or dig.");
+                "Limpets crack seals. Pull them from outside (%1$s), sprint with a radiator (%2$s+%3$s), reach dry air, or the operator's arm (%1$s).");
+        CANON.put(base + "staying_safe.text.11", "When Scabs come, rest the drill. Once shut, push or dig.");
     }
 
     private static String directive(String chapter, String name) {

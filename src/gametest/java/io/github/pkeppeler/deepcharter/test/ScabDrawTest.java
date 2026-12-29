@@ -71,8 +71,10 @@ public class ScabDrawTest {
 
     private static final int X = 36864;
     private static final int LANE = 96;
-    /** The first shaft of this one starts in a cave, and those of the other two do not. */
+    /** The one bore of a default run: from a cave down through enough rock to draw a pair. */
     private static final int SMOKE_LANE = 1;
+
+    private static final int SMOKE_BORE = 2;
 
     private static final int Z = 36864;
     private static final int STEP = 64;
@@ -121,7 +123,7 @@ public class ScabDrawTest {
         TestTicks.each(helper, () -> {
             Bore now = bore[0];
             if (now == null) {
-                now = new Bore(helper, level, pilot, lane, done[0]);
+                now = new Bore(helper, level, pilot, lane, System.getenv(BORES_ENV) == null ? SMOKE_BORE : done[0]);
                 bore[0] = now;
             }
             if (!now.tick()) {

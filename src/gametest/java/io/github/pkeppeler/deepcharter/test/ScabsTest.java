@@ -175,6 +175,8 @@ public class ScabsTest {
             if (stage[0] == null) {
                 return;
             }
+            // What the hot rock takes off a hull is another test's.
+            stage[0].pod().setHull(stage[0].pod().maxHull());
             if (watch.tick(stage[0], ticks[0]++)) {
                 stage[0].scabs().forEach(Scab::discard);
                 pilot.leave();
@@ -723,6 +725,44 @@ public class ScabsTest {
             }
             expect(helper, stage.scabs().isEmpty(), "a pair came to a lined mouth");
             return ticks - began[0] > 900;
+        });
+    }
+
+    /** The key is the pilot's own choice, and who presses it over a crew is told what a brick there does to them. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aMouthOverACrewIsTold(GameTestHelper helper) {
+        MockPlayer below = MockPlayers.join(helper, "scab-below");
+        PodEntity mole = TestEntities.create(PodRegistry.POD, TestLayers.level(helper, 6));
+        drill(helper, 32, false, (stage, ticks) -> {
+            stage.pilot().setInput(Input.EMPTY);
+            if (ticks == 0) {
+                PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
+            }
+            if (ticks == 20 || ticks == 80) {
+                if (ticks == 80) {
+                    mole.setNoGravity(true);
+                    mole.setPos(Vec3.atBottomCenterOf(stage.shaft().offset(5, -10, 1)));
+                    stage.level().addFreshEntity(mole);
+                    below.teleportTo(stage.level(), mole.position(), 0f, 0f);
+                    expect(helper, below.player().startRiding(mole), "the crew below could not board");
+                    for (BlockPos cell : BlockPos.betweenClosed(
+                            stage.shaft().offset(-1, 0, -1), stage.shaft().offset(4, 0, 4))) {
+                        if (stage.level().getBlockState(cell).is(SlagBrick.BLOCK)) {
+                            stage.level().removeBlock(cell, false);
+                        }
+                    }
+                }
+                PodLining.toggle(stage.pilot().player());
+            }
+            if (ticks < 140) {
+                return false;
+            }
+            stage.pilot().readSent();
+            long told = said(stage.pilot().chatMessages(), "deepcharter.pod.lining.mouth_crew");
+            expect(helper, told == 1, "a pilot with a crew below for one press of two was told %s times", told);
+            below.leave();
+            mole.discard();
+            return true;
         });
     }
 

@@ -55,6 +55,7 @@
   "deepcharter.pod.lining.done": "Slab lined: %s slag brick placed, %s left",
   "deepcharter.pod.lining.first_crack": "Lava leans on this wall. A pod that lingers cracks a brick, and then it spits. Move off, or lay it again with slag brick (%s).",
   "deepcharter.pod.lining.mended": "Crack mended. Bricks left: %2$s",
+  "deepcharter.pod.lining.mouth_crew": "A crew is %s m below this mouth, and a brick there shuts them in. Dig out any that lies over their shaft.",
   "deepcharter.pod.lining.mouth": "Mouth lined, bricks: %s, %s left. Press again for ring",
   "deepcharter.pod.lining.no_power": "No power to line",
   "deepcharter.pod.lining.nothing": "Nothing here to line",

@@ -582,6 +582,13 @@ public final class PodLining {
         Plan all = planned(pod, HAND_REACH, false);
         List<Cell> mouth = all.lavaInReach() ? List.of() : mouth(pod);
         if (!mouth.isEmpty() && available(pod, player, state) > 0) {
+            // In chat, for the count of the bricks takes the action bar. The bricks are the pilot's own choice.
+            Function<BlockPos, OptionalInt> overACrew = overACrew(pod);
+            mouth.stream()
+                    .map(cell -> overACrew.apply(cell.pos()))
+                    .reduce(OptionalInt.empty(), PodLining::higher)
+                    .ifPresent(feet -> player.sendSystemMessage(Component.translatable(
+                            "deepcharter.pod.lining.mouth_crew", Math.max(1, pod.getBlockY() - feet))));
             modify(pod, current -> current.begun(false, Part.MOUTH));
             return;
         }
