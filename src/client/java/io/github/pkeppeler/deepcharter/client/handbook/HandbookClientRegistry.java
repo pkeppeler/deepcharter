@@ -19,6 +19,7 @@ public final class HandbookClientRegistry {
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(HandbookSyncPayload.TYPE, (payload, context) -> {
+            ClientHandbook.setRevision(payload.revision());
             List<Identifier> finished = List.copyOf(ClientHandbook.set(payload.completed()));
             StepToast.show(context.client(), finished);
         });
