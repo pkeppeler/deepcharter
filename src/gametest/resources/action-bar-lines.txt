@@ -211,7 +211,7 @@ message.deepcharter.towing.attached_tether  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.being_towed
 message.deepcharter.towing.detached
 message.deepcharter.towing.lapsed
-message.deepcharter.towing.parted
+message.deepcharter.towing.parted  -29999 | -999 | -29999
 message.deepcharter.towing.picked  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.picked_more  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.put_away

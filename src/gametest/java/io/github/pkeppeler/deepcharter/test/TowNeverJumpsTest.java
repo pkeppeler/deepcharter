@@ -21,6 +21,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -359,6 +360,77 @@ public class TowNeverJumpsTest {
     }
 
     /**
+     * Two kinds of block hold a tow, and the pilot reads that it is rubble. Once one kind is broken the pilot reads the
+     * name of the other, not of what is gone.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    public void aStuckTowNamesTheBlockThatStillHoldsIt(GameTestHelper helper) {
+        int hall = 16;
+        int z = Z + hall * STEP;
+        Dig dig = (level, at) -> {
+            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 5, at, at + 9, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
+            RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 3, at + 4, LayerBlocks.GREEN_SHALE);
+            RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 5, at + 6, LayerBlocks.PACKED_SHALE);
+        };
+        Vec3 lies = new Vec3(X + 4, FLOOR, z + 5);
+        Vec3 start = lies.add(6, 0, 0);
+        MockPlayer pilot = MockPlayers.join(helper, "names-the-block");
+        int broken = 60;
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                age -> start.add(Math.min(9.2, age * SPEED), 0, 0),
+                (tower, towed, age) -> {
+                    if (age == 1) {
+                        pilot.teleportTo((ServerLevel) tower.level(), start, 0f, 0f);
+                        expect(helper, pilot.player().startRiding(tower, true, false), "the pilot could not board");
+                    }
+                    if (age == broken) {
+                        expect(
+                                helper,
+                                stuckOn(pilot).equals(List.of("message.deepcharter.towing.rubble")),
+                                "the pilot should have read of rubble, not of %s",
+                                stuckOn(pilot));
+                        RoomCarver.carve(
+                                (ServerLevel) tower.level(),
+                                X + 12,
+                                X + 12,
+                                FLOOR + 3,
+                                FLOOR + 3,
+                                z + 3,
+                                z + 4,
+                                Blocks.AIR);
+                    }
+                    if (age < broken + TowTuning.DEFAULT.stuckRepeatTicks() + 20) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            stuckOn(pilot).getLast().equals(LayerBlocks.PACKED_SHALE.getDescriptionId()),
+                            "the pilot should read what still holds the tow, not %s",
+                            stuckOn(pilot));
+                    pilot.leave();
+                    return true;
+                });
+    }
+
+    /** What each line on a stuck tow that {@code pilot} read so far named, by its lang key, without repeats. */
+    private static List<String> stuckOn(MockPlayer pilot) {
+        pilot.readSent();
+        return pilot.actionBarMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents told
+                        && told.getKey().equals("message.deepcharter.towing.stuck_on"))
+                .map(line -> ((TranslatableContents) line.getContents()).getArgs()[0])
+                .map(name -> ((TranslatableContents) ((Component) name).getContents()).getKey())
+                .distinct()
+                .toList();
+    }
+
+    /**
      * A tower that a teleporter sets into a place too small for its tow leaves it where it was, off the cable, and the
      * pilot is told.
      */
@@ -374,10 +446,13 @@ public class TowNeverJumpsTest {
             RoomCarver.carve(level, X + 33, X + 33, FLOOR, FLOOR + 1, at + 10, at + 10, Blocks.AIR);
         };
         MockPlayer pilot = MockPlayers.join(helper, "no-room-pilot");
+        MockPlayer aboard = MockPlayers.join(helper, "no-room-aboard");
         stage(helper, 12, dig, start, lies, age -> age < 10 ? start : there, (tower, towed, age) -> {
             if (age == 1) {
                 pilot.teleportTo((ServerLevel) tower.level(), start, 0f, 0f);
                 expect(helper, pilot.player().startRiding(tower, true, false), "the pilot could not board");
+                aboard.teleportTo((ServerLevel) towed.level(), lies, 0f, 0f);
+                expect(helper, aboard.player().startRiding(towed, true, false), "nobody could board the tow");
             }
             expect(
                     helper,
@@ -390,15 +465,21 @@ public class TowNeverJumpsTest {
             if (age < 20) {
                 return false;
             }
-            pilot.readSent();
-            expect(
-                    helper,
-                    !PodTowing.isTowed(towed)
-                            && pilot.actionBarMessages().stream()
-                                    .anyMatch(line -> line.getContents() instanceof TranslatableContents told
-                                            && told.getKey().equals("message.deepcharter.towing.parted")),
-                    "the cable should have parted and the pilot have read it, it is on a cable: %s",
-                    PodTowing.isTowed(towed));
+            expect(helper, !PodTowing.isTowed(towed), "the cable should have parted");
+            BlockPos left = BlockPos.containing(lies);
+            for (MockPlayer rider : List.of(pilot, aboard)) {
+                rider.readSent();
+                expect(
+                        helper,
+                        rider.actionBarMessages().stream()
+                                .anyMatch(line -> line.getContents() instanceof TranslatableContents told
+                                        && told.getKey().equals("message.deepcharter.towing.parted")
+                                        && List.of(told.getArgs())
+                                                .equals(List.of(left.getX(), left.getY(), left.getZ()))),
+                        "%s should have read where the tow was left",
+                        rider.player().getScoreboardName());
+            }
+            aboard.leave();
             pilot.leave();
             return true;
         });

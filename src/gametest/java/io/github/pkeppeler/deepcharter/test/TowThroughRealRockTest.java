@@ -706,13 +706,25 @@ public class TowThroughRealRockTest {
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 4000)
     public void aBadgerDrivesItsDriftARowLowerAndBringsAHaulerHome(GameTestHelper helper) {
+        driftARowLower(helper, DRIFT_Z, false);
+    }
+
+    /**
+     * As above, by a pilot who hooks first: the wreck is on the cable and stuck at the mouth when its line says that
+     * the way is too low. The cable stays on: the Badger sinks a slab where it is, drives back to the wreck, and on.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 4000)
+    public void aBadgerThatHookedFirstGoesBackAndDigsTheFloorDeeper(GameTestHelper helper) {
+        driftARowLower(helper, DRIFT_Z + 16, true);
+    }
+
+    private static void driftARowLower(GameTestHelper helper, int z, boolean hookedFirst) {
         ServerLevel level = TestLayers.level(helper, 1);
         int x = DRIFT_X;
-        int z = DRIFT_Z;
         int floor = DRIFT_FLOOR;
         int end = x + 13 + DRIFT;
         Vec3 lies = new Vec3(x + 4, floor, z + 4);
-        MockPlayer pilot = MockPlayers.join(helper, "second-pass");
+        MockPlayer pilot = MockPlayers.join(helper, hookedFirst ? "hooked-first" : "second-pass");
         PodEntity[] pods = {null, null};
         Dig[] dig = {null};
         List<BlockPos> chunks = new ArrayList<>();
@@ -740,9 +752,12 @@ public class TowThroughRealRockTest {
             board(pilot, pods[0]);
             dig[0] = new Dig(
                     pods[0], pilot, List.of(new Leg(Direction.DOWN, 1), new Leg(Direction.EAST, end - 1 - (x + 8))));
+            if (hookedFirst) {
+                PodTowing.attach(pods[0], pods[1]);
+            }
         });
         int[] age = {0};
-        int[] stage = {0};
+        int[] stage = {hookedFirst ? 4 : 0};
         int[] in = {0};
         TestTicks.each(helper, () -> {
             Dig digging = dig[0];
@@ -796,6 +811,36 @@ public class TowThroughRealRockTest {
                                 wreck.position());
                         pilot.leave();
                         helper.succeed();
+                    }
+                }
+                case 4 -> {
+                    // Into the drift, until the line says what is wrong.
+                    badger.setYRot(Direction.EAST.toYRot());
+                    pilot.setInput(Inputs.FORWARD);
+                    pilot.readSent();
+                    if (pilot.actionBarMessages().stream()
+                            .anyMatch(line -> line.getContents() instanceof TranslatableContents told
+                                    && told.getKey().equals("message.deepcharter.towing.stuck_low"))) {
+                        pilot.setInput(Input.EMPTY);
+                        // Under the wreck, so that all of it comes down.
+                        int back = (int) Math.ceil(badger.getX()) - (x + 11);
+                        dig[0] = new Dig(
+                                badger, pilot, List.of(new Leg(Direction.DOWN, 1), new Leg(Direction.WEST, back)));
+                        stage[0]++;
+                    }
+                }
+                case 5 -> {
+                    digging.tick();
+                    if (digging.done()) {
+                        dig[0] = new Dig(badger, pilot, List.of(new Leg(Direction.EAST, (int)
+                                Math.floor(end - 1 - badger.getX()))));
+                        stage[0]++;
+                    }
+                }
+                case 6 -> {
+                    digging.tick();
+                    if (digging.done()) {
+                        stage[0] = 2;
                     }
                 }
                 default -> throw new IllegalStateException("stage " + stage[0]);

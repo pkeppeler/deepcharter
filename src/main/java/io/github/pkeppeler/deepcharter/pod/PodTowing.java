@@ -225,8 +225,10 @@ public final class PodTowing {
         final ArrayDeque<Double> outs = new ArrayDeque<>();
         /** Ticks in a row that it has followed. */
         int freeTicks;
-        /** What the crew reads of this case: decided once, when it is first said. */
+        /** What the crew reads of this case: decided when it is first said, and again once a named block is gone. */
         private @Nullable Component stuckLine;
+        /** The blocks that {@link #stuckLine} names, empty when it names none. */
+        private Map<BlockPos, Block> named = Map.of();
         /** Whether the tower's crew has heard the chime for this case. */
         boolean chimed;
         /** The game time from which the tower's crew may be told of it again. */
@@ -1049,7 +1051,8 @@ public final class PodTowing {
         towed.level().getBlockCollisions(towed, box.expandTowards(wanted)).forEach(blocks::add);
         List<AABB> laid = laidInto(box, blocks);
         Vec3 moved = collide(wanted, box, blocks);
-        line.resting = wanted.y < 0 && moved.y > wanted.y + EPSILON;
+        boolean floor = wanted.y < 0 && moved.y > wanted.y + EPSILON;
+        line.resting = floor;
         Vec3 fallen = restOnTower(tower, towed, held.add(moved));
         Vec3 next = fallen;
         Vec3 pivot = anchor;
@@ -1106,6 +1109,11 @@ public final class PodTowing {
         line.velocity = carried ? Vec3.ZERO : withoutPullAgainstLine(moved, next.subtract(pivot));
         Vec3 dragged = next.subtract(towed.position());
         towed.setPos(next);
+        if (towed.getControllingPassenger() != null) {
+            // With no collision of its own the pod keeps the answer it had when it was hooked. A wreck may: its rotor
+            // would fold out in the air.
+            towed.setOnGround(floor && next.y <= held.y + EPSILON);
+        }
         trail(towed, dragged);
         towed.setDeltaMovement(Vec3.ZERO);
         towed.resetFallDistance();
@@ -1134,13 +1142,17 @@ public final class PodTowing {
         towed.resetFallDistance();
     }
 
-    /** Takes the cable off {@code towed}, which had no room to come along, and tells those aboard its tower. */
+    /** Takes the cable off {@code towed}, which had no room to come along, and tells those aboard both pods where it is. */
     private static void part(PodEntity tower, PodEntity towed) {
         detach(towed);
-        for (Entity rider : tower.getPassengers()) {
-            if (rider instanceof ServerPlayer crew) {
-                crew.sendOverlayMessage(Component.translatable("message.deepcharter.towing.parted"));
-                SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
+        BlockPos at = towed.blockPosition();
+        for (PodEntity pod : List.of(tower, towed)) {
+            for (Entity rider : pod.getPassengers()) {
+                if (rider instanceof ServerPlayer crew) {
+                    crew.sendOverlayMessage(Component.translatable(
+                            "message.deepcharter.towing.parted", at.getX(), at.getY(), at.getZ()));
+                    SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
+                }
             }
         }
     }
@@ -1330,6 +1342,7 @@ public final class PodTowing {
                 line.sayStuckAt = 0;
                 line.chimed = false;
                 line.stuckLine = null;
+                line.named = Map.of();
             }
             return;
         }
@@ -1349,6 +1362,10 @@ public final class PodTowing {
             return;
         }
         boolean chime = !line.chimed;
+        if (line.named.entrySet().stream()
+                .anyMatch(block -> !towed.level().getBlockState(block.getKey()).is(block.getValue()))) {
+            line.stuckLine = null;
+        }
         for (Entity rider : tower.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
                 if (line.stuckLine == null) {
@@ -1375,6 +1392,7 @@ public final class PodTowing {
     private static Component stuckLine(PodEntity tower, PodEntity towed, Line line) {
         Map<BlockPos, Block> inTheWay =
                 inTheWay(tower, towed, line, Math.max(towed.getBbWidth(), towed.getBbHeight()) + CAUSE_STRETCH);
+        line.named = Map.of();
         int top = Mth.floor(hullAt(towed, startOfTick(towed)).maxY - EPSILON);
         if (inTheWay.size() > CAUSE_BLOCKS && inTheWay.keySet().stream().allMatch(at -> at.getY() == top)) {
             return Component.translatable("message.deepcharter.towing.stuck_low");
@@ -1382,6 +1400,7 @@ public final class PodTowing {
         if (inTheWay.isEmpty() || inTheWay.size() > CAUSE_BLOCKS) {
             return stuckLine(towed.chassis());
         }
+        line.named = Map.copyOf(inTheWay);
         Set<Block> kinds = new HashSet<>(inTheWay.values());
         // Lava at one of them runs in as soon as it is broken, or makes it anew with water.
         boolean lava = inTheWay.keySet().stream()
