@@ -650,7 +650,10 @@ final class TestSiteTable {
         claim("PodLightsTest", 0, 5600, 5615, 5600, 5615);
         claim("PodLightsTest", 1, 3498, 3502, 3498, 3502);
 
-        row("CrewBelowTest", 1, 4955, 5040, 96, 35, 49011, 49020);
+        // A grid of 5 by 9 plots, row by row: CrewBelowTest.Plot.
+        for (int south = 0; south < 9 * 40; south += 40) {
+            row("CrewBelowTest", 1, 4955, 5010, 80, 5, 49011 + south, 49020 + south);
+        }
 
         row("PodLinerTest", 1, 5199, 5210, 48, 26, 3411, 3421);
 

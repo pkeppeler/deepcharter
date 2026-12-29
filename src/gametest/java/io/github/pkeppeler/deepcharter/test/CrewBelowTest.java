@@ -48,20 +48,33 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Server GameTests for the rule that nothing that works by itself closes the way up of a crew below (#2743): the
  * liner and the coolant beside, under and past a second pod, and the lines that tell the upper pilot. In layer 1. Each
- * test has its own X, far enough from the next that no crew of one is within another's reach. The upper pod is a Mole
- * at {@code x}, so its columns are {@code x - 1} and {@code x} and it rests on the column at {@code x} where a shaft
- * opens under the other.
+ * test has its own {@link Plot}. The upper pod is a Mole at {@code x}, so its columns are {@code x - 1} and {@code x}
+ * and it rests on the column at {@code x} where a shaft opens under the other.
  */
 public class CrewBelowTest {
     private static final AtomicInteger PLAYERS = new AtomicInteger();
 
-    private static final int Z = 49016;
     private static final int FLOOR = TestLayers.worldY(1, 150);
     private static final int DEPTH = 20;
     private static final int RACK = 200;
     private static final int TICKS = 600;
     /** How far west of the upper pod a test stages anything. */
     private static final int FAR = 40;
+
+    /**
+     * Where one test stages. The plots are a grid and no row: its neighbours share the chunks round their forced ones,
+     * and the class waits for far less new world (#2794). East to west, the crews of one, at most {@link #FAR} blocks
+     * west of its upper pod, stay more than the 32 blocks aside clear of the next one's cells; north to south the rows
+     * are further apart than that on their own. Never one plot under another: a crew keeps the cells over its own
+     * box open however far up they are.
+     */
+    private record Plot(int x, int z) {
+        private static final int COLUMNS = 5;
+
+        static Plot of(int number) {
+            return new Plot(5000 + 80 * (number % COLUMNS), 49016 + 40 * (number / COLUMNS));
+        }
+    }
 
     private static final String LINE = "deepcharter.pod.lining.crew_below";
     private static final String BOILED = "deepcharter.pod.lining.crew_below_boiled";
@@ -70,41 +83,43 @@ public class CrewBelowTest {
     private static final class Site {
         private final ServerLevel level;
         private final int x;
+        private final int z;
         private final List<MockPlayer> players = new ArrayList<>();
         private final List<PodEntity> pods = new ArrayList<>();
 
-        private Site(ServerLevel level, int x) {
+        private Site(ServerLevel level, Plot plot) {
             this.level = level;
-            this.x = x;
+            this.x = plot.x();
+            this.z = plot.z();
         }
 
         /** Rock under an open room as wide as the upper pod and the column east of it. */
         private void build() {
-            RoomCarver.carve(level, x - 14, x + 4, FLOOR - DEPTH - 1, FLOOR - 1, Z - 4, Z + 3, Blocks.STONE);
-            RoomCarver.carve(level, x - 14, x + 4, FLOOR, FLOOR + 6, Z - 4, Z + 3, Blocks.STONE);
+            RoomCarver.carve(level, x - 14, x + 4, FLOOR - DEPTH - 1, FLOOR - 1, z - 4, z + 3, Blocks.STONE);
+            RoomCarver.carve(level, x - 14, x + 4, FLOOR, FLOOR + 6, z - 4, z + 3, Blocks.STONE);
             open(x - 1, x + 1, FLOOR, FLOOR + 6);
         }
 
         private void open(int lowX, int highX, int lowY, int highY) {
-            RoomCarver.carve(level, lowX, highX, lowY, highY, Z - 1, Z, Blocks.AIR);
+            RoomCarver.carve(level, lowX, highX, lowY, highY, z - 1, z, Blocks.AIR);
         }
 
         private void lava(int atX, int atY) {
-            level.setBlock(new BlockPos(atX, atY, Z - 1), Blocks.LAVA.defaultBlockState(), 3);
+            level.setBlock(new BlockPos(atX, atY, z - 1), Blocks.LAVA.defaultBlockState(), 3);
         }
 
         private boolean isBrick(int atX, int atY) {
-            return level.getBlockState(new BlockPos(atX, atY, Z - 1)).is(SlagBrick.BLOCK);
+            return level.getBlockState(new BlockPos(atX, atY, z - 1)).is(SlagBrick.BLOCK);
         }
 
         private long bricks(int lowX, int highX, int lowY, int highY) {
-            return BlockPos.betweenClosedStream(lowX, lowY, Z - 1, highX, highY, Z)
+            return BlockPos.betweenClosedStream(lowX, lowY, z - 1, highX, highY, z)
                     .filter(cell -> level.getBlockState(cell).is(SlagBrick.BLOCK))
                     .count();
         }
 
         private PodEntity pod(int atX, int feetY) {
-            return pod(PodRegistry.POD, atX, feetY, Z);
+            return pod(PodRegistry.POD, atX, feetY, z);
         }
 
         private PodEntity pod(EntityType<PodEntity> type, double atX, double feetY, double atZ) {
@@ -192,9 +207,9 @@ public class CrewBelowTest {
         boolean at(Site site);
     }
 
-    private static void staged(GameTestHelper helper, int x, Stage stage, Check check) {
+    private static void staged(GameTestHelper helper, Plot plot, Stage stage, Check check) {
         ServerLevel level = TestLayers.level(helper, 1);
-        Site site = new Site(level, x);
+        Site site = new Site(level, plot);
         boolean[] built = {false};
         boolean[] done = {false};
         int[] ticking = {0};
@@ -205,8 +220,8 @@ public class CrewBelowTest {
                 built[0] = true;
             }
         };
-        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x, FLOOR, Z), ready);
-        FarChunks.awaitEntityTicking(helper, level, new BlockPos(x - FAR, FLOOR, Z), ready);
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(plot.x(), FLOOR, plot.z()), ready);
+        FarChunks.awaitEntityTicking(helper, level, new BlockPos(plot.x() - FAR, FLOOR, plot.z()), ready);
         TestTicks.each(helper, () -> {
             if (built[0] && !done[0] && check.at(site)) {
                 done[0] = true;
@@ -217,7 +232,8 @@ public class CrewBelowTest {
 
     /** A shaft from the floor down to a pod {@code down} rows below, over columns {@code atX - 1} and {@code atX}. */
     private static PodEntity crewBelow(GameTestHelper helper, Site site, int atX, int down) {
-        RoomCarver.carve(site.level, atX - 1, atX, FLOOR - down - 1, FLOOR - down - 1, Z - 1, Z, Blocks.STONE);
+        RoomCarver.carve(
+                site.level, atX - 1, atX, FLOOR - down - 1, FLOOR - down - 1, site.z - 1, site.z, Blocks.STONE);
         site.open(atX - 1, atX, FLOOR - down, FLOOR - 1);
         PodEntity below = site.pod(atX, FLOOR - down);
         site.board(helper, below);
@@ -227,12 +243,13 @@ public class CrewBelowTest {
     /** The shaft lies a block aside, and the upper pod sinks past the rows it lined first. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theShaftBesideStaysOpenForTheNextRingToo(GameTestHelper helper) {
-        int x = 5000;
+        Plot plot = Plot.of(0);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         boolean[] sunk = {false};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewBelow(helper, site, x - 1, 12);
@@ -268,11 +285,12 @@ public class CrewBelowTest {
     /** The crew went down, then sideways: it is not under the pod, and the shaft it came down is. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theFloorOverAShaftStaysOpenForACrewThatWentAside(GameTestHelper helper) {
-        int x = 5096;
+        Plot plot = Plot.of(1);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     site.open(x - 2, x - 1, FLOOR - 9, FLOOR - 1);
@@ -294,11 +312,12 @@ public class CrewBelowTest {
     /** Lava with a source beneath it is a lake and no shaft: the floor is lined as ever. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theFloorOverALakeIsLinedWithACrewAside(GameTestHelper helper) {
-        int x = 5192;
+        Plot plot = Plot.of(2);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     site.open(x - 10, x - 9, FLOOR - 9, FLOOR - 7);
@@ -320,11 +339,12 @@ public class CrewBelowTest {
     /** A crew whose pod is under the ring's column alone, one block past the upper pod's. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aCrewOneBlockAsideKeepsItsShaft(GameTestHelper helper) {
-        int x = 5288;
+        Plot plot = Plot.of(3);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewBelow(helper, site, x - 2, 6);
@@ -347,11 +367,12 @@ public class CrewBelowTest {
     /** Over the crew's own box no depth is too far: pods never drill up. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aCrewSeventyRowsDownTheSameShaftKeepsIt(GameTestHelper helper) {
-        int x = 5384;
+        Plot plot = Plot.of(4);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewBelow(helper, site, x - 1, 70);
@@ -372,17 +393,19 @@ public class CrewBelowTest {
      * A short shaft under the upper pod's floor, and a crewed pod {@code down} rows below in a room of its own with
      * its centre {@code across} blocks west of the lava: only the floor clause can leave the cell open.
      */
-    private static void aside(GameTestHelper helper, int x, int across, int down, boolean covered) {
+    private static void aside(GameTestHelper helper, Plot plot, int across, int down, boolean covered) {
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     int atX = x - 1 - across;
                     crewBelow(helper, site, atX, down);
                     // The upper part of the crew's own carve is rock again, so it is not under its shaft.
-                    RoomCarver.carve(site.level, atX - 1, atX, FLOOR - down + 3, FLOOR - 1, Z - 1, Z, Blocks.STONE);
+                    RoomCarver.carve(
+                            site.level, atX - 1, atX, FLOOR - down + 3, FLOOR - 1, site.z - 1, site.z, Blocks.STONE);
                     site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
                     site.lava(x - 1, FLOOR - 1);
                 },
@@ -404,44 +427,45 @@ public class CrewBelowTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aCrewGoneTwentyFiveAcrossKeepsTheFloorOpen(GameTestHelper helper) {
-        aside(helper, 5480, 25, 9, false);
+        aside(helper, Plot.of(5), 25, 9, false);
     }
 
     /** The rows are counted from the top of the lower pod, 3 over its feet: the 64th is left open. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theSixtyFourthRowOverAnAsideCrewStaysOpen(GameTestHelper helper) {
-        aside(helper, 5672, 9, 67, false);
+        aside(helper, Plot.of(7), 9, 67, false);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theSixtyFifthRowOverAnAsideCrewIsCovered(GameTestHelper helper) {
-        aside(helper, 5768, 9, 68, true);
+        aside(helper, Plot.of(8), 9, 68, true);
     }
 
     /** The lower Mole reaches 0.95 past its centre: it is within 32 of the lava with its centre 32 west, not 33. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void thirtyTwoBlocksAcrossStaysOpen(GameTestHelper helper) {
-        aside(helper, 5864, 32, 9, false);
+        aside(helper, Plot.of(9), 32, 9, false);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void thirtyThreeBlocksAcrossIsCovered(GameTestHelper helper) {
-        aside(helper, 5960, 33, 9, true);
+        aside(helper, Plot.of(10), 33, 9, true);
     }
 
     /** A tug's own box is under none of the cells; the wreck on its cable, wider, is under the lava. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theWreckOnACrewsCableCountsAsTheCrew(GameTestHelper helper) {
-        int x = 6056;
+        Plot plot = Plot.of(11);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     // Rock under the floor, so the floor clause does not apply.
                     site.open(x - 5, x - 1, FLOOR - 9, FLOOR - 7);
-                    PodEntity tug = site.pod(PodRegistry.TUG, x - 4.5, FLOOR - 9, Z - 0.5);
+                    PodEntity tug = site.pod(PodRegistry.TUG, x - 4.5, FLOOR - 9, site.z - 0.5);
                     site.board(helper, tug);
                     PodTowing.attach(tug, site.pod(x - 1, FLOOR - 9));
                     site.lava(x - 1, FLOOR - 1);
@@ -460,11 +484,12 @@ public class CrewBelowTest {
     /** Cells left open with no lava in them are no news. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void openCellsWithNoLavaInThemAreNotTold(GameTestHelper helper) {
-        int x = 5576;
+        Plot plot = Plot.of(6);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewBelow(helper, site, x - 1, 12);
@@ -513,12 +538,13 @@ public class CrewBelowTest {
     }
 
     /** The lava at the hull is quenched: to the layer's rock, but to air where rock would plug a crew's way up. */
-    private static void atTheHull(GameTestHelper helper, int x, boolean crewed) {
+    private static void atTheHull(GameTestHelper helper, Plot plot, boolean crewed) {
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
-        BlockPos floor = new BlockPos(x - 1, FLOOR - 1, Z - 1);
+        BlockPos floor = new BlockPos(x - 1, FLOOR - 1, plot.z() - 1);
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(cooled(helper, site));
                     if (crewed) {
@@ -531,21 +557,22 @@ public class CrewBelowTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAtTheHullPlugsNoShaftOverACrew(GameTestHelper helper) {
-        atTheHull(helper, 6344, true);
+        atTheHull(helper, Plot.of(14), true);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAtTheHullSetsRockWithNobodyBelow(GameTestHelper helper) {
-        atTheHull(helper, 6440, false);
+        atTheHull(helper, Plot.of(15), false);
     }
 
     /** The same for the lava the nozzles reach ahead of the drill, in the shaft beside the bore. */
-    private static void ahead(GameTestHelper helper, int x, boolean crewed, Input drill) {
+    private static void ahead(GameTestHelper helper, Plot plot, boolean crewed, Input drill) {
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
-        BlockPos beside = new BlockPos(x - 2, FLOOR - 1, Z - 1);
+        BlockPos beside = new BlockPos(x - 2, FLOOR - 1, plot.z() - 1);
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     if (crewed) {
                         site.open(x - 3, x - 2, FLOOR - 12, FLOOR - 2);
@@ -564,12 +591,12 @@ public class CrewBelowTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAheadPlugsNoShaftOverACrew(GameTestHelper helper) {
-        ahead(helper, 6152, true, SPRINT);
+        ahead(helper, Plot.of(12), true, SPRINT);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAheadSetsRockWithNobodyBelow(GameTestHelper helper) {
-        ahead(helper, 6248, false, SPRINT);
+        ahead(helper, Plot.of(13), false, SPRINT);
     }
 
     /**
@@ -578,11 +605,11 @@ public class CrewBelowTest {
      */
     private static void roofedFlood(GameTestHelper helper, Site site) {
         int x = site.x;
-        RoomCarver.carve(site.level, x - 2, x - 1, FLOOR - 9, FLOOR - 7, Z - 2, Z - 1, Blocks.AIR);
+        RoomCarver.carve(site.level, x - 2, x - 1, FLOOR - 9, FLOOR - 7, site.z - 2, site.z - 1, Blocks.AIR);
         PodEntity below = site.pod(x - 1, FLOOR - 9);
-        below.setPos(x - 1, FLOOR - 9, Z - 1);
+        below.setPos(x - 1, FLOOR - 9, site.z - 1);
         site.board(helper, below);
-        for (int z = Z - 3; z <= Z - 1; z++) {
+        for (int z = site.z - 3; z <= site.z - 1; z++) {
             site.level.setBlock(new BlockPos(x - 1, FLOOR - 1, z), Blocks.LAVA.defaultBlockState(), 3);
         }
     }
@@ -590,18 +617,18 @@ public class CrewBelowTest {
     /** The drill going sideways, west: the lava of the next slab's floor is over the crew's shaft. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantAheadOfASidewaysDrillPlugsNoShaftOverACrew(GameTestHelper helper) {
-        ahead(helper, 6536, true, FORWARD);
+        ahead(helper, Plot.of(16), true, FORWARD);
     }
 
     /** The nozzles boil the lava of a roofed flood off each time, so the hull holds while the rack lasts. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void lavaThatComesBackOverACrewIsBoiledOffEachTime(GameTestHelper helper) {
-        int x = 6632;
+        Plot plot = Plot.of(17);
         List<PodEntity> upper = new ArrayList<>();
         int[] ticks = {0};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(cooled(helper, site));
                     roofedFlood(helper, site);
@@ -634,19 +661,21 @@ public class CrewBelowTest {
      * to move off, is not held back by it. Each names the 12 m from its own feet to those of a pod 12 rows below.
      * With {@code operatorOnly} the one aboard sits at the launcher.
      */
-    private static void bothLines(GameTestHelper helper, int x, boolean operatorOnly) {
+    private static void bothLines(GameTestHelper helper, Plot plot, boolean operatorOnly) {
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         int[] quenched = {-1};
         int[] ticks = {0};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     site.open(x - 2, x + 1, FLOOR, FLOOR + 6);
                     if (operatorOnly) {
-                        RoomCarver.carve(site.level, x - 2, x + 1, FLOOR, FLOOR + 3, Z - 2, Z + 1, Blocks.AIR);
+                        RoomCarver.carve(
+                                site.level, x - 2, x + 1, FLOOR, FLOOR + 3, site.z - 2, site.z + 1, Blocks.AIR);
                     }
-                    PodEntity pod = site.pod(operatorOnly ? PodRegistry.BADGER : PodRegistry.POD, x, FLOOR, Z);
+                    PodEntity pod = site.pod(operatorOnly ? PodRegistry.BADGER : PodRegistry.POD, x, FLOOR, site.z);
                     MockPlayer pilot = site.board(helper, pod);
                     fitLiner(helper, pilot, pod);
                     fitCoolant(helper, pilot, pod);
@@ -691,24 +720,24 @@ public class CrewBelowTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void moveOffIsNotSwallowedByTheLinersLine(GameTestHelper helper) {
-        bothLines(helper, 6728, false);
+        bothLines(helper, Plot.of(18), false);
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void anOperatorAloneAboardReadsBothLines(GameTestHelper helper) {
-        bothLines(helper, 6824, true);
+        bothLines(helper, Plot.of(19), true);
     }
 
     /** The rock that would have saved the pod would have shut the crew in: once the rack is dry the hull burns. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aDryRackOverACrewLetsTheHullBurn(GameTestHelper helper) {
-        int x = 6920;
+        Plot plot = Plot.of(20);
         List<PodEntity> upper = new ArrayList<>();
         float[] dry = {-1f};
         int[] ticks = {0};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     PodEntity pod = cooled(helper, site);
                     PodCoolant.setQuenches(pod, 2);
@@ -740,12 +769,13 @@ public class CrewBelowTest {
     /** A ring due after the coolant's line says nothing: "lining by hand" would not be what to do about it now. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theLinersLineIsHeldBackAfterTheCoolants(GameTestHelper helper) {
-        int x = 7016;
+        Plot plot = Plot.of(21);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         boolean[] due = {false};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     PodEntity pod = cooled(helper, site);
                     fitLiner(helper, site.players.getFirst(), pod);
@@ -775,7 +805,7 @@ public class CrewBelowTest {
 
     /** A room for a pod west of the upper pod, with its feet {@code down} rows below, and the pod in it, crewed. */
     private static PodEntity crewAside(GameTestHelper helper, Site site, int atX, int down) {
-        RoomCarver.carve(site.level, atX - 1, atX, FLOOR - down, FLOOR - down + 2, Z - 1, Z, Blocks.AIR);
+        RoomCarver.carve(site.level, atX - 1, atX, FLOOR - down, FLOOR - down + 2, site.z - 1, site.z, Blocks.AIR);
         PodEntity below = site.pod(atX, FLOOR - down);
         site.board(helper, below);
         return below;
@@ -787,11 +817,12 @@ public class CrewBelowTest {
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theLinerKeepsAShaftOpenLevelWithTheCrewsTunnel(GameTestHelper helper) {
-        int x = 7112;
+        Plot plot = Plot.of(22);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewAside(helper, site, x - 10, 5);
@@ -811,12 +842,13 @@ public class CrewBelowTest {
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void coolantKeepsAShaftOpenLevelWithTheCrewsTunnel(GameTestHelper helper) {
-        int x = 7208;
+        Plot plot = Plot.of(23);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
-        BlockPos floor = new BlockPos(x - 1, FLOOR - 1, Z - 1);
+        BlockPos floor = new BlockPos(x - 1, FLOOR - 1, plot.z() - 1);
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(cooled(helper, site));
                     crewAside(helper, site, x - 10, 2);
@@ -841,14 +873,15 @@ public class CrewBelowTest {
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void everyFloorRowNoLowerThanTheCrewsFeetStaysOpen(GameTestHelper helper) {
-        int x = 7304;
+        Plot plot = Plot.of(24);
+        int x = plot.x();
         List<PodEntity> pods = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     pods.add(cooled(helper, site));
-                    RoomCarver.carve(site.level, x - 11, x - 10, FLOOR - 7, FLOOR + 1, Z - 1, Z, Blocks.AIR);
+                    RoomCarver.carve(site.level, x - 11, x - 10, FLOOR - 7, FLOOR + 1, site.z - 1, site.z, Blocks.AIR);
                     PodEntity below = site.pod(x - 10, FLOOR - 7);
                     site.board(helper, below);
                     pods.add(below);
@@ -857,10 +890,10 @@ public class CrewBelowTest {
                 site -> {
                     List<String> wrong = new ArrayList<>();
                     for (int down = 1; down <= 7; down++) {
-                        pods.get(1).setPos(x - 10, FLOOR - down, Z);
+                        pods.get(1).setPos(x - 10, FLOOR - down, site.z);
                         for (int row = 1; row <= 4; row++) {
-                            OptionalInt kept =
-                                    CrewCellsProbe.keptFor(pods.getFirst(), new BlockPos(x - 1, FLOOR - row, Z - 1));
+                            OptionalInt kept = CrewCellsProbe.keptFor(
+                                    pods.getFirst(), new BlockPos(x - 1, FLOOR - row, site.z - 1));
                             OptionalInt expected = row <= down ? OptionalInt.of(FLOOR - down) : OptionalInt.empty();
                             if (!kept.equals(expected)) {
                                 wrong.add("crew " + down + " down, row " + row + ": " + kept);
@@ -877,16 +910,18 @@ public class CrewBelowTest {
     /** A pod's own lamps stand in its bore as light blocks, which do not make the shaft under a cell any less dug. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aLampInTheShaftStillReadsAsDug(GameTestHelper helper) {
-        int x = 7400;
+        Plot plot = Plot.of(25);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewAside(helper, site, x - 10, 9);
                     site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
-                    site.level.setBlock(new BlockPos(x - 1, FLOOR - 2, Z - 1), Blocks.LIGHT.defaultBlockState(), 3);
+                    site.level.setBlock(
+                            new BlockPos(x - 1, FLOOR - 2, site.z - 1), Blocks.LIGHT.defaultBlockState(), 3);
                     site.lava(x - 1, FLOOR - 1);
                 },
                 site -> {
@@ -903,11 +938,12 @@ public class CrewBelowTest {
     /** A crew beside at the same level climbs past none of the floor, which is lower than its feet. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theFloorIsLinedOverACrewBesideAtTheSameLevel(GameTestHelper helper) {
-        int x = 7496;
+        Plot plot = Plot.of(26);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewAside(helper, site, x - 10, 0);
@@ -928,12 +964,13 @@ public class CrewBelowTest {
     /** Past 30 s the liner says it again. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1000)
     public void theLinersLineComesBackAfterThirtySeconds(GameTestHelper helper) {
-        int x = 7592;
+        Plot plot = Plot.of(27);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         int[] ticks = {0};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     // Aside: the lava that runs down the shaft for those 30 s would burn a pod under it out.
@@ -949,7 +986,7 @@ public class CrewBelowTest {
                                 .setAttached(
                                         PodLiner.STATE,
                                         Versioned.of(new PodLiner.State(
-                                                Optional.of(new PodLiner.Anchor(FLOOR + 4, x - 1, Z - 1)))));
+                                                Optional.of(new PodLiner.Anchor(FLOOR + 4, x - 1, site.z - 1)))));
                     }
                     if (ticks[0] < 640) {
                         return false;
@@ -964,11 +1001,12 @@ public class CrewBelowTest {
     /** And so does the coolant. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1000)
     public void theCoolantsLineComesBackAfterThirtySeconds(GameTestHelper helper) {
-        int x = 7688;
+        Plot plot = Plot.of(28);
+        int x = plot.x();
         int[] ticks = {0};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     cooled(helper, site);
                     crewBelow(helper, site, x - 1, 12);
@@ -991,11 +1029,12 @@ public class CrewBelowTest {
     /** Two crews keep one cell open: the line names the nearer one. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theNearestOfTwoCrewsIsNamed(GameTestHelper helper) {
-        int x = 7784;
+        Plot plot = Plot.of(29);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewAside(helper, site, x - 10, 6);
@@ -1018,17 +1057,18 @@ public class CrewBelowTest {
     /** The wreck is within 32 blocks and its crewed tug is not. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aWreckWithinReachCountsThoughItsTugStandsOutside(GameTestHelper helper) {
-        int x = 7880;
+        Plot plot = Plot.of(30);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
-                    RoomCarver.carve(site.level, x - 38, x - 31, FLOOR - 9, FLOOR - 7, Z - 1, Z, Blocks.AIR);
+                    RoomCarver.carve(site.level, x - 38, x - 31, FLOOR - 9, FLOOR - 7, site.z - 1, site.z, Blocks.AIR);
                     PodEntity tug = TestEntities.create(PodRegistry.TUG, site.level);
-                    tug.setPos(x - 36.5, FLOOR - 9, Z - 0.5);
+                    tug.setPos(x - 36.5, FLOOR - 9, site.z - 0.5);
                     site.level.addFreshEntity(tug);
                     site.pods.add(tug);
                     site.board(helper, tug);
@@ -1049,10 +1089,11 @@ public class CrewBelowTest {
     /** A crew beside at the same level keeps a cell open that the coolant reaches: it is told as 1 m, not as none. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aCrewAtTheSameLevelIsNeverNamedNoMetresDown(GameTestHelper helper) {
-        int x = 7976;
+        Plot plot = Plot.of(31);
+        int x = plot.x();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     cooled(helper, site);
                     // Two columns west: clear of the upper pod's hull, within the nozzles' reach of one.
@@ -1075,12 +1116,13 @@ public class CrewBelowTest {
     /** The floor clause is for the floor: over the upper pod's own roof a crew aside keeps nothing open (#2754). */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aCrewAsideKeepsNothingOpenOverTheUpperPodsRoof(GameTestHelper helper) {
-        int x = 8072;
+        Plot plot = Plot.of(32);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
-        BlockPos roof = new BlockPos(x - 1, FLOOR + 3, Z - 1);
+        BlockPos roof = new BlockPos(x - 1, FLOOR + 3, plot.z() - 1);
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(cooled(helper, site));
                     crewAside(helper, site, x - 10, 9);
@@ -1106,11 +1148,12 @@ public class CrewBelowTest {
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void theRingBesideTheFloorIsLaidOverACrewThatIsAside(GameTestHelper helper) {
-        int x = 8168;
+        Plot plot = Plot.of(33);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     crewAside(helper, site, x - 10, 9);
@@ -1131,12 +1174,13 @@ public class CrewBelowTest {
     /** While something holds the pilot, the line goes to chat and leaves the action bar to the way out. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aHeldPilotReadsTheLineInChat(GameTestHelper helper) {
-        int x = 8264;
+        Plot plot = Plot.of(34);
+        int x = plot.x();
         List<PodEntity> upper = new ArrayList<>();
         int[] ticks = {0};
         staged(
                 helper,
-                x,
+                plot,
                 site -> {
                     upper.add(liner(helper, site));
                     // The Undertow's coil stays on a seated pilot; a limpet lets go at their next suit second.
