@@ -17,6 +17,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionEvents;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -39,6 +41,16 @@ import net.minecraft.world.phys.Vec3;
 public class WardenTest {
     /** Checkpoint's recording. */
     private static final Identifier HALT = Identifier.fromNamespaceAndPath("deepcharter", "t38");
+    /** The charters it has gone out to, once for each time. */
+    private static final List<CharterId> HALTED = new ArrayList<>();
+
+    static {
+        TransmissionEvents.FIRED.register((server, charter, transmission) -> {
+            if (transmission.id().equals(HALT)) {
+                HALTED.add(charter);
+            }
+        });
+    }
 
     private static final WardenTuning TUNING = WardenTuning.DEFAULT;
     private static final int GESTURES = TUNING.refuseTicks() + TUNING.waveTicks();
@@ -213,16 +225,12 @@ public class WardenTest {
         return post.at().add(4, 0, 0);
     }
 
-    /** How often the charter of whoever visits has been told to halt. */
+    /** How often Checkpoint's recording has gone out to the charter of whoever visits. */
     private static long halts(Post post) {
-        MinecraftServer server = post.level().getServer();
-        CharterId charter = Charters.readableCharterOf(
-                        server, post.person().player().getUUID())
-                .orElseThrow()
-                .id();
-        return TransmissionData.get(server).progress(charter).fired().stream()
-                .filter(HALT::equals)
-                .count();
+        return Charters.readableCharterOf(
+                        post.level().getServer(), post.person().player().getUUID())
+                .map(charter -> HALTED.stream().filter(charter.id()::equals).count())
+                .orElse(0L);
     }
 
     /** Its face follows whoever is nearest, a little at a time; with nobody there it looks away from the gate. */

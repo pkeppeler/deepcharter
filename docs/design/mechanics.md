@@ -4772,17 +4772,15 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **Its body.** A tall, narrow bronze coat with a speaker's grille for a face, a small amber lamp, and one long arm. A second lamp in its palm is red as it refuses, so that the hand is seen across the hall. A ratchet and one flat note go with the refusal, a turnstile that runs round and two rising notes with the wave.
 
-**What it never does.** It harms nobody, says nothing yet and holds nothing. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
+**What it never does.** It harms nobody and holds nobody. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
 
 **Where they stand.** Four, on the side of the gate that a crew comes from: one before each booth and one to each side of the gate, with the arm on the gate's side. None stands inside a booth, whose barred windows hide a palm and a wave. `Wardens` puts one at each post with somebody within 96 blocks. They are not saved. Glass hides nobody from them.
 
 **The hall itself.** No Recovery unit comes to anybody in it, none goes through it, and one that holds a pod or a person there lets go with nothing. The altimeter reads PLEASE PROCEED under the depth instead of how far past the authorised area the crew is (`CheckpointPresence`).
 
-**What they say.** The first time they refuse a member of a charter, Checkpoint's recording comes to all of it (T38, once for each charter). Its panel lies over the gate, so all four keep their palms up for the 10 s that it is on the screen and wave after it: HALT goes with the palm, and Please proceed with the wave. Nobody has to wait for it. From then on they refuse for 2.5 s and say nothing.
+**What they say.** The first time they refuse a member of a charter, Checkpoint's recording comes to all of it (T38, once for each charter). Its panel lies over the gate, so each that has refused keeps its palm up until the 10 s are over that it is on the screen, and waves then: HALT goes with the palm, and Please proceed with the wave. Nobody has to wait for it. From then on they refuse for 2.5 s and say nothing.
 
 **Knobs.** `WardenTuning`.
-
-**Open.** T38, once for each charter, waits for the later messages.
 
 **Tests:** `WardenTest`, `CompanyMachinesClientTest`.
 

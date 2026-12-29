@@ -36,6 +36,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -53,8 +54,8 @@ import org.slf4j.LoggerFactory;
  * asks for bore each zone's real ground, ore aboard, and at each look of the draw the test asks whether one could come
  * to them, and if not why. None is let come. The share that comes out for each zone has to be the one that the balance
  * model goes by ({@link Hazards#recoveryOpen}), within {@value #BAND}: ground or a way that has changed turns it red,
- * and then the shares are measured again with 20 shafts. It bores {@value #USUAL} shafts in each zone, or
- * {@value #DIVES_ENV}{@code =<n>}, and prints lines that start with {@code [recovery-dive]}.
+ * and then the shares are measured again with all {@value #ALL} shafts, {@value #DIVES_ENV}{@code =20}. It bores two in
+ * each zone, and prints lines that start with {@code [recovery-dive]}.
  *
  * <p>The bot holds the drill key and brakes a fall. Lava that has burnt it for {@value #LAVA_TICKS} ticks is bricked up
  * round it, as a pilot does with a liner or by hand; it never sees any before, so lava is at it oftener than at a pilot
@@ -64,13 +65,19 @@ import org.slf4j.LoggerFactory;
 public class RecoveryDiveTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryDiveTest.class);
     private static final String DIVES_ENV = "DEEPCHARTER_RECOVERY_DIVES";
-    private static final int USUAL = 1;
-    /** How far the share of so few shafts may be from that of twenty. */
+    /** The shafts of each zone that a measurement bores, each at a place of its own: the figures of the model are of all. */
+    private static final int ALL = 20;
+    /** Those that every run bores: together they were as open as all of them in each zone, within 0.01. */
+    private static final List<Integer> USUAL = List.of(3, 4);
+    /** How far the share of so few shafts may be from that of all. */
     private static final double BAND = 0.10;
 
-    private static final int DIVES = Integer.parseInt(Optional.ofNullable(System.getenv(DIVES_ENV))
+    private static final List<Integer> SHAFTS = Optional.ofNullable(System.getenv(DIVES_ENV))
             .filter(text -> !text.isBlank())
-            .orElse(String.valueOf(USUAL)));
+            .map(text -> IntStream.range(0, Math.min(ALL, Integer.parseInt(text)))
+                    .boxed()
+                    .toList())
+            .orElse(USUAL);
 
     private static final int LAYER = 6;
     private static final int X = 61008;
@@ -197,11 +204,12 @@ public class RecoveryDiveTest {
         ServerLevel level = TestLayers.level(helper.getLevel().getServer(), LAYER);
         LayerChain.Band band = TestLayers.band(level, LAYER);
         List<Dive> dives = new ArrayList<>();
-        int wanted = DIVES * Zones.count(LAYER);
+        int wanted = SHAFTS.size() * Zones.count(LAYER);
         for (int i = 0; i < wanted; i++) {
-            int zone = i / DIVES;
-            BlockPos place =
-                    new BlockPos(X + i * STEP + 8, Zones.span(band, zone).high(), Z + 8);
+            int zone = i / SHAFTS.size();
+            int shaft = SHAFTS.get(i % SHAFTS.size());
+            BlockPos place = new BlockPos(
+                    X + (zone * ALL + shaft) * STEP + 8, Zones.span(band, zone).high(), Z + 8);
             FarChunks.awaitEntityTicking(
                     helper, level, place, () -> dives.add(start(helper, level, band, zone, place)));
         }
@@ -257,6 +265,12 @@ public class RecoveryDiveTest {
         over.forEach(dive -> byZone.computeIfAbsent(dive.zone.id().getPath(), id -> new ArrayList<>())
                 .add(dive));
         byZone.forEach((zone, dives) -> {
+            LOGGER.info(
+                    "[recovery-dive] {}, open looks of each shaft: {}",
+                    zone,
+                    dives.stream()
+                            .map(dive -> (dive.pod.getBlockX() - X) / STEP % ALL + ": " + dive.open + "/" + dive.looks)
+                            .toList());
             int looks = dives.stream().mapToInt(dive -> dive.looks).sum();
             int open = dives.stream().mapToInt(dive -> dive.open).sum();
             double minutes =
