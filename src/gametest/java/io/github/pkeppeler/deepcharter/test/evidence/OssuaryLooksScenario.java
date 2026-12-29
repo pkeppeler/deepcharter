@@ -89,6 +89,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 EvidencePins.handsHidden = true;
                 ClientChecks.withRenderDistance(context, RENDER_DISTANCE, () -> {
                     CharterId charter = ready(context, world);
+                    warmUp(context, world);
                     look(context, world, charter, 1);
                     for (int i = 0; i < 2 && System.getenv(FIRST_ONLY) == null; i++) {
                         String pack = i == 0 ? TestPacks.OSSUARY_B : TestPacks.OSSUARY_C;
@@ -101,6 +102,26 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 EvidencePins.reset();
             }
         });
+    }
+
+    /** Makes the ground of every shot first: the first look would else be shot before its far chunks are there. */
+    private static void warmUp(ClientGameTestContext context, TestSingleplayerContext world) {
+        long seed = world.getServer().computeOnServer(server -> server.overworld().getSeed());
+        for (Shot shot : List.of(wall(seed), hearth(seed), furnace(seed), vault(seed))) {
+            world.getServer().runOnServer(server -> stand(server, shot.eye(), shot.target()));
+            ClientWait.arrived(context, world.getServer());
+            world.getServer().runOnServer(server -> {
+                BlockPos middle = BlockPos.containing(shot.eye());
+                for (int dx = -RENDER_DISTANCE; dx <= RENDER_DISTANCE; dx++) {
+                    for (int dz = -RENDER_DISTANCE; dz <= RENDER_DISTANCE; dz++) {
+                        TestLayers.level(server, LAYER)
+                                .getChunk((middle.getX() >> 4) + dx, (middle.getZ() >> 4) + dz);
+                    }
+                }
+            });
+            // tick-wait: the chunks made just now are lit and sent over the next ticks
+            context.waitTicks(100);
+        }
     }
 
     private void look(ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, int look) {
