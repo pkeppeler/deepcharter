@@ -978,6 +978,16 @@
                 "deepcharter:arteries",
                 "deepcharter:checkpoint"
               ]
+            },
+            {
+              "min_y": -1792,
+              "height": 256,
+              "biomes": [
+                "deepcharter:rib_vaults",
+                "deepcharter:old_furnaces",
+                "deepcharter:watching_wall",
+                "deepcharter:floor_of_bones"
+              ]
             }
           ],
           "unbuilt": "deepcharter:unbuilt_depth"
@@ -1350,6 +1360,14 @@
     "deepcharter:campaign_layer_6_floor": {
       "$from": "minecraft:overworld",
       "type": "deepcharter:campaign_layer_6_floor"
+    },
+    "deepcharter:campaign_layer_7": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_7"
+    },
+    "deepcharter:campaign_layer_7_floor": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_7_floor"
     },
     "deepcharter:tall_layer_floor": {
       "type": "deepcharter:tall_layer_floor",

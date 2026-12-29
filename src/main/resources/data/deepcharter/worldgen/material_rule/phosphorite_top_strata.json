@@ -1,0 +1,15 @@
+{
+  "type": "deepcharter:strata",
+  "contacts": [
+    {
+      "y": -1549,
+      "upper": "deepcharter:scoria",
+      "style": "interbedded",
+      "length": 25
+    }
+  ],
+  "bottom": "deepcharter:phosphorite",
+  "noise": "deepcharter:claim_contact",
+  "amplitude": 0,
+  "surface_depth_multiplier": 0
+}

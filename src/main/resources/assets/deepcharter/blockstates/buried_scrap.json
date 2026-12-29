@@ -255,6 +255,38 @@
       {
         "model": "deepcharter:block/buried_scrap_scoria_9"
       }
+    ],
+    "host=phosphorite": [
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_0"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_1"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_2"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_3"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_4"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_5"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_6"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_7"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_8"
+      },
+      {
+        "model": "deepcharter:block/buried_scrap_phosphorite_9"
+      }
     ]
   }
 }

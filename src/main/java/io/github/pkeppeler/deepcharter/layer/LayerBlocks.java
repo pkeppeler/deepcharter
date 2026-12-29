@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -225,6 +226,21 @@ public final class LayerBlocks {
                     .lightLevel(state -> LayerTuning.DEFAULT.arteryLight())
                     .requiresCorrectToolForDrops()));
     /**
+     * The phosphorite of layer 7, the Ossuary (#2813): what the Company's survey calls rock that is bone. The noise
+     * settings fill the layer's ground with it, and the zone fill turns it into ore and hazards.
+     */
+    public static final Block PHOSPHORITE = registerBlock(id("phosphorite"), LayerBlocks::rock);
+    /** The bone of the ribs that stand out of layer 7's vaults (#2813), its grain along the block's axis. */
+    public static final Block VAULT_BONE = registerBlock(id("vault_bone"), LayerBlocks::vaultBone);
+    /** The bronze of the figures in layer 7's Old Furnaces (#2813), long cold. */
+    public static final Block COLD_BRONZE = registerBlock(id("cold_bronze"), LayerBlocks::rock);
+    /** The bronze masks heaped before a furnace of layer 7 (#2813). */
+    public static final Block MASK_HEAP = registerBlock(id("mask_heap"), LayerBlocks::rubble);
+    /** What the fires of the Old Furnaces left on their walls and floors (#2813). */
+    public static final Block HEARTH_SOOT = registerBlock(id("hearth_soot"), LayerBlocks::rock);
+    /** An eye in the bone of the Watching Wall (#2813): {@link WatchingEyeBlock}. */
+    public static final Block WATCHING_EYE = registerBlock(id("watching_eye"), LayerBlocks::watchingEye);
+    /**
      * The columnar basalt of layer 3 (#504): a hexagonal column that lines each face of the basalt open to the caverns
      * ({@link io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature}). It passes light, and the client
      * draws it and the core as columns before a dark body (ADR 0259).
@@ -346,6 +362,22 @@ public final class LayerBlocks {
         return stone(key, 1.5F);
     }
 
+    private static Block vaultBone(ResourceKey<Block> key) {
+        return new RotatedPillarBlock(BlockBehaviour.Properties.of()
+                .setId(key)
+                .strength(1.5F, 6.0F)
+                .sound(SoundType.BONE_BLOCK)
+                .requiresCorrectToolForDrops());
+    }
+
+    private static Block watchingEye(ResourceKey<Block> key) {
+        return new WatchingEyeBlock(BlockBehaviour.Properties.of()
+                .setId(key)
+                .strength(1.5F, 6.0F)
+                .sound(SoundType.BONE_BLOCK)
+                .requiresCorrectToolForDrops());
+    }
+
     private static Block rubble(ResourceKey<Block> key) {
         return stone(key, 2.0F);
     }
@@ -437,6 +469,7 @@ public final class LayerBlocks {
             case 4 -> SILTSTONE;
             case 5 -> HORNFELS;
             case 6 -> SCORIA;
+            case 7 -> PHOSPHORITE;
             default -> throw new IllegalStateException("Layer " + layer + " has no rock block yet");
         };
     }

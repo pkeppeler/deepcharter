@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "deepcharter:block/phosphorite_0",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 8156778
+      }
+    ]
+  }
+}

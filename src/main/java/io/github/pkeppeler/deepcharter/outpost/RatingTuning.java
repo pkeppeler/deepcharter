@@ -29,7 +29,8 @@ public record RatingTuning(List<Ratings> layers, int maxLevel) {
                     new Ratings(1, 2, 1, 2),
                     new Ratings(1, 3, 2, 2),
                     new Ratings(1, 4, 2, 3),
-                    new Ratings(3, 4, 2, 3)),
+                    new Ratings(3, 4, 2, 3),
+                    new Ratings(3, 4, 2, 4)),
             5);
 
     public RatingTuning {

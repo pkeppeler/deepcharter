@@ -29,11 +29,12 @@ public final class CampaignBands {
     public static final Band LAYER_4 = new Band("layer 4", -1024, 256);
     public static final Band LAYER_5 = new Band("layer 5", -1280, 256);
     public static final Band LAYER_6 = new Band("layer 6", -1536, 256);
-    public static final Band UNBUILT = new Band("unbuilt depth", -2032, 496);
+    public static final Band LAYER_7 = new Band("layer 7", -1792, 256);
+    public static final Band UNBUILT = new Band("unbuilt depth", -2032, 240);
 
     /** Top to bottom. */
     public static final List<Band> ALL =
-            List.of(SURFACE, LAYER_1, LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6, UNBUILT);
+            List.of(SURFACE, LAYER_1, LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6, LAYER_7, UNBUILT);
 
     /** The layers, top to bottom: index 0 is layer 1. */
     public static final List<Band> LAYERS = ALL.subList(1, ALL.size() - 1);

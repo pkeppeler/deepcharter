@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "deepcharter:block/vault_bone_0",
+    "end": "deepcharter:block/vault_bone_end"
+  }
+}

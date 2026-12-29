@@ -1,0 +1,16 @@
+{
+  "type": "deepcharter:air_face_lining",
+  "layer": 7,
+  "rock": "deepcharter:phosphorite",
+  "lining": "deepcharter:phosphorite",
+  "depth": 1,
+  "seals": [
+    "deepcharter:gas_pocket",
+    "deepcharter:company_rock"
+  ],
+  "before": [
+    "deepcharter:rib_vaults",
+    "deepcharter:old_furnaces",
+    "deepcharter:watching_wall"
+  ]
+}

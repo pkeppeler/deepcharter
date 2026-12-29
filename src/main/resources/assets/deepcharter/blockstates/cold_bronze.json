@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/cold_bronze_0"
+      },
+      {
+        "model": "deepcharter:block/cold_bronze_1"
+      },
+      {
+        "model": "deepcharter:block/cold_bronze_2"
+      },
+      {
+        "model": "deepcharter:block/cold_bronze_3"
+      }
+    ]
+  }
+}

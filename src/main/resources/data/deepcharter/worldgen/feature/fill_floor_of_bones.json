@@ -1,0 +1,33 @@
+{
+  "type": "deepcharter:zone_fill",
+  "layer": 7,
+  "zone": 3,
+  "ores": [
+    {
+      "block": "deepcharter:emerald_ore",
+      "chance": 0.007366
+    },
+    {
+      "block": "deepcharter:ruby_ore",
+      "chance": 0.003683
+    },
+    {
+      "block": "deepcharter:rutherfordium_ore",
+      "chance": 0.001842
+    },
+    {
+      "block": "deepcharter:dubnium_ore",
+      "chance": 0.0009208
+    }
+  ],
+  "hazards": [
+    {
+      "block": "deepcharter:company_rock",
+      "chance": 0.06
+    },
+    {
+      "block": "deepcharter:gas_pocket",
+      "chance": 0.01
+    }
+  ]
+}

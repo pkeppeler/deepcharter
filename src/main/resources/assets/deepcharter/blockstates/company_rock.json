@@ -1415,6 +1415,183 @@
         "weight": 2,
         "y": 270
       }
+    ],
+    "crack=0,host=phosphorite": [
+      {
+        "model": "deepcharter:block/company_rock_joint_0",
+        "weight": 4
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0",
+        "weight": 4,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0",
+        "weight": 4,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0",
+        "weight": 4,
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1",
+        "weight": 4
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1",
+        "weight": 4,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1",
+        "weight": 4,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1",
+        "weight": 4,
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2",
+        "weight": 2
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2",
+        "weight": 2,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2",
+        "weight": 2,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2",
+        "weight": 2,
+        "y": 270
+      }
+    ],
+    "crack=1,host=phosphorite": [
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_1",
+        "weight": 4
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_1",
+        "weight": 4,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_1",
+        "weight": 4,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_1",
+        "weight": 4,
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_1",
+        "weight": 4
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_1",
+        "weight": 4,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_1",
+        "weight": 4,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_1",
+        "weight": 4,
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_1",
+        "weight": 2
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_1",
+        "weight": 2,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_1",
+        "weight": 2,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_1",
+        "weight": 2,
+        "y": 270
+      }
+    ],
+    "crack=2,host=phosphorite": [
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_2",
+        "weight": 4
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_2",
+        "weight": 4,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_2",
+        "weight": 4,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_0_wide_2",
+        "weight": 4,
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_2",
+        "weight": 4
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_2",
+        "weight": 4,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_2",
+        "weight": 4,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_1_wide_2",
+        "weight": 4,
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_2",
+        "weight": 2
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_2",
+        "weight": 2,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_2",
+        "weight": 2,
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/company_rock_joint_2_wide_2",
+        "weight": 2,
+        "y": 270
+      }
     ]
   }
 }

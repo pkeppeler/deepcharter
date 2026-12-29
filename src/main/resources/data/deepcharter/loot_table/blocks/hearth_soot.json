@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "deepcharter:blocks/hearth_soot",
+  "pools": [
+    {
+      "rolls": 1,
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "deepcharter:hearth_soot"
+        }
+      ]
+    }
+  ]
+}
