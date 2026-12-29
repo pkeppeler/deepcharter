@@ -33,7 +33,7 @@ MOST_CHAPTER_WORDS = 1360
 MET = "deepcharter:handbook/met/"
 JAVA = ROOT / "src"
 MET_IN_CODE = re.compile(r'directive\("met/([a-z_]+)"\)')
-CONTROLS_STEP = re.compile(r'step\("met/([a-z_]+)"\)')
+CONTROLS_MET = re.compile(r"^    [A-Z_]+\(HandbookTriggers\.MET_([A-Z_]+)\)", re.MULTILINE)
 PAGE = re.compile(r"deepcharter\.handbook\.chapter\.deepcharter\.([a-z0-9_]+)\.text\.(\d+)")
 
 
@@ -238,12 +238,12 @@ class HandbookLengthTest(unittest.TestCase):
 
     def test_everything_a_player_can_meet_binds_a_page_or_a_controls_sheet(self) -> None:
         sources = {path.name: path.read_text(encoding="utf-8")
-                   for pattern in ("HandbookTriggers.java", "HandbookControls.java")
+                   for pattern in ("HandbookTriggers.java", "ControlSheet.java")
                    for path in JAVA.rglob(pattern)}
         met = set(MET_IN_CODE.findall(sources["HandbookTriggers.java"]))
         bound = {after.removeprefix(MET) for chapter in chapters().values() for after in chapter["pages"]
                  if after.startswith(MET)}
-        bound |= set(CONTROLS_STEP.findall(sources["HandbookControls.java"]))
+        bound |= {name.lower() for name in CONTROLS_MET.findall(sources["ControlSheet.java"])}
         self.assertTrue(met)
         self.assertEqual(met - bound, set())
 

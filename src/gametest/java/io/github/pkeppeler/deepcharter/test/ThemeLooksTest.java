@@ -147,6 +147,7 @@ public class ThemeLooksTest {
                         8,
                         4,
                         5,
+                        3,
                         4,
                         0x66000000,
                         0xFFF1E4C3,
@@ -921,6 +922,7 @@ public class ThemeLooksTest {
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"minGuiWidth\": 0 }")), "minGuiWidth");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"hullLowFraction\": 1.5 }")), "hullLowFraction");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"heatRisePerTick\": 0 }")), "heatRisePerTick");
+        rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"heatHotSlab\": 2 }")), "heatHotSlab");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"ribbonFuelSegments\": 0 }")), "ribbonFuelSegments");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"ribbonHullKind\": 2 }")), "ribbonHullKind");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"cameraInstalled\": 2 }")), "cameraInstalled");

@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
+import org.jspecify.annotations.Nullable;
 
 /** Drawing helpers of the paper look. Every colour comes from {@link HandbookScreenTuning}. */
 final class PaperDraw {
@@ -123,7 +124,7 @@ final class PaperDraw {
      * marks themselves are not drawn. A redacted part is always drawn as bars, never as text. Returns the y below the last line.
      */
     static int redacted(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int width, int color) {
-        List<List<Piece>> lines = redactedLines(font, text, width, color);
+        List<List<Piece>> lines = redactedLines(font, text, width, color, null);
         int lineY = y;
         for (List<Piece> line : lines) {
             redactedLine(graphics, font, line, x, lineY, color);
@@ -149,12 +150,19 @@ final class PaperDraw {
     /** A black bar over a redacted run of words. */
     record Bar(int x, int width) implements Piece {}
 
-    /** The lines {@link #redacted} draws {@code text} in, wrapped to {@code width}, without drawing them. */
-    static List<List<Piece>> redactedLines(Font font, String text, int width, int color) {
+    /**
+     * The lines {@link #redacted} draws {@code text} in, wrapped to {@code width}, without drawing them. The first
+     * starts with {@code lead}, in its own ink, if there is one.
+     */
+    static List<List<Piece>> redactedLines(Font font, String text, int width, int color, @Nullable Component lead) {
         int spaceWidth = font.width(" ");
         List<List<Piece>> lines = new ArrayList<>();
         List<Piece> line = new ArrayList<>();
         int cursor = 0;
+        if (lead != null) {
+            line.add(new Word(lead, 0));
+            cursor = font.width(lead) + spaceWidth;
+        }
         boolean previousRedacted = false;
         for (RedactionText.Token token : RedactionText.parse(text)) {
             Component word = ink(Component.literal(token.text()), color);

@@ -126,7 +126,7 @@ SHARED = {
     "fuelColor": "#F0A010", "hullColor": "#58B05A", "depthColor": "#F2D21E", "heatColor": "#FF6A1E", "cargoColor": "#6FB7C9", "lowColor": "#FF3A2A",
     # The return gauge's mark on the fuel bar (#1275): cold white, apart from the fuel's amber and the warning red.
     "returnColor": "#E8F4FF",
-    "offColor": "#141B19", "hullLowFraction": 0.3, "heatRisePerTick": 0.08, "heatFallPerTick": 0.02, "plateGap": 1, "chatGap": 2, "chatReadable": 140,
+    "offColor": "#141B19", "hullLowFraction": 0.3, "heatRisePerTick": 0.08, "heatFallPerTick": 0.02, "heatHotSlab": 0.6, "plateGap": 1, "chatGap": 2, "chatReadable": 140,
     "digitsW": DIGIT_W, "digitsH": DIGIT_H, "digitsGap": DIGIT_GAP, "digitsNarrowW": DIGIT_NARROW_W,
     "heatWarning": 0.5, "scannerTitleGap": 2, "lampGap": 2, "tallyGap": 3, "warningGap": 8, "titleGap": 1, "titleTextHeight": 7, "iconWidth": 5, "iconGap": 1,
     "cameraInstalled": 0, "cameraStaticPerHull": 4.0, "cameraStaticFallPerTick": 0.03, "cameraStaticDots": 2400, "cameraDotSize": 2,

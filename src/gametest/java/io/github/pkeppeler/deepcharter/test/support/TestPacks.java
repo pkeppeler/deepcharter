@@ -19,6 +19,8 @@ public final class TestPacks implements ModInitializer {
 
     /** Has one bad colour in {@code crt.json}, so a reload with it must fail and name the pack. */
     public static final String BAD_CRT = "bad_crt";
+    /** Sets the handbook's parts far apart, so a text that fits one sheet takes several. */
+    public static final String AIRY_HANDBOOK = "airy_handbook";
     /** Turns the handbook's ink red. */
     public static final String RED_INK = "red_ink";
     /** Texture density B (#336, docs/design/texture-density.md): a richer 16x for the rock, the ores, Company rock and the surface. */
@@ -63,6 +65,7 @@ public final class TestPacks implements ModInitializer {
         for (String pack : new String[] {
             AMBER_CRT,
             BAD_CRT,
+            AIRY_HANDBOOK,
             RED_INK,
             TEXTURE_DENSITY_B,
             TEXTURE_DENSITY_C,

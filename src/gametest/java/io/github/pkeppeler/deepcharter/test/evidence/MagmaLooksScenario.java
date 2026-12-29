@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.EvidenceWorld;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
@@ -115,9 +116,12 @@ public class MagmaLooksScenario extends EvidenceScenario {
             player.onUpdateAbilities();
             player.setPermanentlyInvulnerable(true);
             Charters.found(server, player.getUUID(), "Magma Looks Co.");
-            return Charters.charterOfOrThrow(server, player.getUUID())
+            CharterId founded = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
+            // The messages of the layers above are past for a crew this deep.
+            TransmissionTriggers.passTo(server, founded, LAYER, Zones.count(LAYER) - 1, true, List.of());
+            return founded;
         });
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         return charter;

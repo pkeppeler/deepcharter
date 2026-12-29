@@ -492,7 +492,7 @@ class OwnCuesTest(unittest.TestCase):
             for event in (
                 "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
                 "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
-                "light.flare", "pod.hull_burning", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low",
+                "light.flare", "pod.hull_burning", "pod.hot_rock", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low",
                 "pod.lining_tick", "pod.lining_creak", "pod.lining_spit",
                 "creature.alarm_drone",
                 "creature.drifter_burst", "creature.hush_hold", "creature.hush_tighten", "creature.hush_let_go",
@@ -519,7 +519,7 @@ class OwnCuesTest(unittest.TestCase):
     WARNINGS = {
         "cave_in.creak": ("cave_in.bolt", "tool.bolt_shot", "tool.winch", "light.flare"),
         "grain.tighten": ("grain.squeeze", "drill.skate", "grain.soak"),
-        "pod.hull_burning": ("pod.glaze_burn", "pod.lining_place", "pod.brick_press", "cargo.jettison"),
+        "pod.hull_burning": ("pod.hot_rock", "pod.glaze_burn", "pod.lining_place", "pod.brick_press", "cargo.jettison"),
         # The crack that opens warns of lava on the hull; the hairline before it only informs.
         "pod.lining_creak": ("pod.lining_tick", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "cargo.jettison", "scanner.ping"),
         "pod.seep_hiss": ("cargo.collect", "cargo.full", "pod.lining_place", "pod.brick_press", "scanner.ping"),

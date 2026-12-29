@@ -162,7 +162,7 @@ deepcharter.pod.drill.hard_rock  5 | 7 | @block.deepcharter.hornfels | @deepchar
 deepcharter.pod.drill.hot_rock  110
 deepcharter.pod.drill.hot_rock.best  110
 deepcharter.pod.drill.hot_rock.never_fits  110 | @deepcharter.chassis.hauler
-deepcharter.pod.drill.hot_rock_low  110 | 440
+deepcharter.pod.drill.hot_rock_low  110 | 440 | @key.keyboard.right.control
 deepcharter.pod.drill.last_crust
 deepcharter.pod.fuse_box.empty
 deepcharter.pod.fuse_box.no_room

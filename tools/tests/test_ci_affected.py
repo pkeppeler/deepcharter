@@ -83,6 +83,19 @@ def plan(
         return affected.plan(changed, head_ref, set(labels), FULL["server"], FULL["client"], root, texts if old is not None else None, log)
 
 
+def with_marked(marked: dict[str, int], read: Callable[[Path], dict[str, int]]) -> Callable[[Path], dict[str, int]]:
+    """`read` over the repo's weights file as a landing would leave it that measured these classes for the first time."""
+
+    def reader(path: Path) -> dict[str, int]:
+        kept = [line for line in path.read_text().splitlines() if line.split(" ")[0] not in marked]
+        with tempfile.TemporaryDirectory() as directory:
+            landed = Path(directory) / path.name
+            landed.write_text("\n".join(kept + [f"{name} {seconds} # measured in batches #1" for name, seconds in marked.items()]) + "\n")
+            return read(landed)
+
+    return reader
+
+
 def names(result: dict[str, str], suite: str) -> list[str]:
     return [n for n in result[f"{suite}-classes"].split(",") if n]
 
@@ -348,13 +361,23 @@ class WalkedTest(unittest.TestCase):
     def test_what_a_pod_file_runs_fits_one_wave_of_client_jobs(self):
         wave = int(affected.shards.budgets(REPO)["client-wave-shards"])
         # Over the wave before #2735, at 11: its change reaches every later start by name. The room is for a new stage's classes or a
-        # weight refresh, so that neither fails an unrelated PR.
-        over = {"PodMovement": 13}
+        # weight refresh, so that neither fails an unrelated PR. Layer 6's two classes (#2717) took it from 12 to 14: still two waves.
+        over = {"PodMovement": 14}
         for path in affected._POD_OVER_HOLE:
             with self.subTest(path):
                 self.assertTrue((REPO / path).is_file(), f"{path}: moved or renamed, so name its new place in _POD_OVER_HOLE")
-                count = int(affected.plan([path], "1-x", set(), 16, 34, REPO)["client-count"])
-                self.assertLessEqual(count, over.get(Path(path).stem, wave))
+                self.assertLessEqual(self.client_jobs(path, affected.shards.settled_weights), over.get(Path(path).stem, wave))
+
+    def client_jobs(self, path: str, read_weights: Callable[[Path], dict[str, int]]) -> int:
+        return int(affected.plan([path], "1-x", set(), 16, 34, REPO, read_weights=read_weights)["client-count"])
+
+    def test_marked_lines_that_would_not_fit_the_wave_leave_it_alone(self):
+        path = affected._POD_OVER_HOLE[0]
+        marked = {c.rsplit(".", 1)[-1]: 100 for c in affected.scanned(REPO)[1] if not c.endswith("Scenario")}
+        self.assertGreater(self.client_jobs(path, with_marked(marked, affected.shards.parse_weights)), int(affected.shards.budgets(REPO)["client-wave-shards"]))
+        # Without a line each counts as the default, as it did before a landing measured it.
+        unlisted = self.client_jobs(path, lambda file: {n: s for n, s in affected.shards.parse_weights(file).items() if n not in marked})
+        self.assertEqual(unlisted, self.client_jobs(path, with_marked(marked, affected.shards.settled_weights)))
 
     def test_the_container_rule_reads_the_real_screen_and_menu(self):
         _, client, _ = affected.scanned(REPO)
@@ -584,7 +607,7 @@ class JsonWiredTest(unittest.TestCase):
             path = f"src/gametest/java/{name.replace('.', '/')}.java"
             with self.subTest(name):
                 self.assertTrue((REPO / path).is_file())
-                result = affected.plan([path], "1-slug", set(), 16, 34)
+                result = affected.plan([path], "1-slug", set(), 16, 34, read_weights=affected.shards.settled_weights)
                 self.assertEqual(("true", "true"), (result["server-full"], result["client-full"]))
 
 
@@ -993,12 +1016,18 @@ class RealTreeSelectionTest(unittest.TestCase):
 class RealTreeTest(unittest.TestCase):
     full = (16, 34)
 
-    def real(self, changed: list[str], head_ref: str = "1-slug", old: dict[str, str] | None = None) -> dict[str, str]:
+    def real(
+        self,
+        changed: list[str],
+        head_ref: str = "1-slug",
+        old: dict[str, str] | None = None,
+        read_weights: Callable[[Path], dict[str, int]] = affected.shards.settled_weights,
+    ) -> dict[str, str]:
         def texts(path: str) -> tuple[str | None, str | None]:
             new = (REPO / path).read_text() if (REPO / path).is_file() else None
             return (old or {}).get(path, new), new
 
-        return affected.plan(changed, head_ref, set(), *self.full, texts=texts if old is not None else None)
+        return affected.plan(changed, head_ref, set(), *self.full, texts=texts if old is not None else None, read_weights=read_weights)
 
     def test_a_docs_change_runs_no_game_test(self):
         result = self.real(["docs/design/mechanics.md"])
@@ -1043,7 +1072,7 @@ class RealTreeTest(unittest.TestCase):
         everyone = len(names(whole, "server")) + len(names(whole, "client")) if whole["server-full"] == "false" else 10**6
         self.assertLess(selected, everyone / 2, "horizontalSpeed changed: its readers, not every test that names PodTuning")
 
-    def test_a_known_pr_the_low_fuel_alarm_1699_selects_its_sound_tests(self):
+    def low_fuel_alarm(self, read_weights: Callable[[Path], dict[str, int]]) -> dict[str, str]:
         # #1699's shape on today's tree: it pointed two sound events at new files and changed which alarm the beep plays. The old side is
         # synthetic (today's files with those two edits undone), so the figures are today's, not #1699's; its real ones, planned on the
         # tree it landed, are in ADR 0122's table (4 server shards and 6 client shards: 27 jobs, from 59, at today's 40 client shards).
@@ -1052,11 +1081,29 @@ class RealTreeTest(unittest.TestCase):
         events = json.loads((REPO / sounds).read_text())
         before = {k: v for k, v in events.items() if k not in ("fuel.low", "alarm.fuel_critical")}
         beep_text = (REPO / beep).read_text()
-        result = self.real([sounds, beep], old={sounds: json.dumps(before), beep: beep_text.replace("ALARM_FUEL_CRITICAL", "FUEL_LOW")})
+        old = {sounds: json.dumps(before), beep: beep_text.replace("ALARM_FUEL_CRITICAL", "FUEL_LOW")}
+        return self.real([sounds, beep], old=old, read_weights=read_weights)
+
+    LOW_FUEL_ALARM_JOBS = 6
+
+    def test_a_known_pr_the_low_fuel_alarm_1699_selects_its_sound_tests(self):
+        result = self.low_fuel_alarm(affected.shards.settled_weights)
         self.assertIn("SoundEventsTest", names(result, "server"))
         self.assertIn("SoundWiringClientTest", names(result, "client"))
         self.assertEqual(("false", "false"), (result["server-full"], result["client-full"]))
-        self.assertLessEqual(int(result["client-count"]) + int(result["server-count"]), 6)
+        self.assertLessEqual(int(result["client-count"]) + int(result["server-count"]), self.LOW_FUEL_ALARM_JOBS)
+
+    def test_marked_lines_that_would_cost_the_low_fuel_alarm_a_job_leave_it_alone(self):
+        marked = {"AmbienceClientTest": 100, "CockpitHudClientTest": 100}
+
+        def jobs(read_weights: Callable[[Path], dict[str, int]]) -> int:
+            result = self.low_fuel_alarm(read_weights)
+            return int(result["client-count"]) + int(result["server-count"])
+
+        settled = jobs(with_marked(marked, affected.shards.settled_weights))
+        self.assertGreater(jobs(with_marked(marked, affected.shards.parse_weights)), settled)
+        # As many as before a landing measured them, which CI has seen green.
+        self.assertEqual(settled, jobs(lambda file: {n: s for n, s in affected.shards.settled_weights(file).items() if n not in marked}))
 
     def test_the_panel_button_sprite_runs_client_tests(self):
         result = self.real(["src/main/resources/assets/deepcharter/textures/gui/sprites/panel/button.png"])
