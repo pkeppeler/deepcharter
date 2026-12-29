@@ -52,6 +52,7 @@ HEADER = """\
 # ignored. Stale numbers only unbalance the shards, never drop a test. Classes that share a campaign environment share a shard,
 # whatever their weights. Refresh from build-shard job logs when the shard wall times drift apart, averaging several runs:
 # runner speed alone moved the suite from 16 to 31 minutes.
+# A line that ends in `# one run: batch #<n>` was added when that batch landed (tools/landing_weights.py), from its run alone.
 """
 
 _BATCH = re.compile(r"Running test environment '([^']+)' batch (\d+) \((\d+) tests\)")

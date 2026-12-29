@@ -6,7 +6,8 @@
 # one needs --solo with the reason it cannot wait (P0 or P0.5, it unblocks other work, or nothing else passes within about
 # 30 minutes); without it a single PR is refused with exit 2.
 # Merges review-passed PRs (one or more: a single PR is a batch of one, #1567) with one CI run, as one squashed commit
-# per PR landed by a fast-forward push. The roadmap is regenerated into the landing, as one more commit before the push.
+# per PR landed by a fast-forward push. The roadmap is regenerated into the landing, as one more commit before the push, which
+# also holds a weights line for each test class that had none (tools/landing_weights.py, #2780).
 # Steps, retries and the exit status: .claude/skills/deepcharter-conventions/merging.md ("Batches") and ADR 0106.
 # The exit trap closes an open batch PR and deletes its branch unless it landed. Shares the merge lock with
 # merge-queue.sh (exit 3 when one is running).
@@ -105,6 +106,9 @@ stopped=
 not_attempted=()
 near_deadline=()
 stale_parts=()
+weight_notes=() # what tools/landing_weights.py said of the batches that landed
+land_notes=()   # the same of the landing being prepared
+landed_heads=() # "<batch pr> <head sha>" of every batch that landed
 batch_heads=() # "<batch pr> <head sha>" of every batch opened, for the deadline warnings read before the summary
 build_seq=0
 # Chains: chain_prev[n] is the nearest listed PR (preflight-refused ones too) whose head is an ancestor of n's head
@@ -376,17 +380,31 @@ drop_land_wt() {
   land_wt=
 }
 
+# test_weights <add|drift> <batch pr> <head sha>: runs the landing tree's tools/landing_weights.py on it and sets $weights_said, its
+# lines for the summary. Never fails: a tool that breaks is one more line, and what it wrote is undone.
+test_weights() {
+  weights_said=
+  git -C "$land_wt" cat-file -e HEAD:tools/landing_weights.py 2>/dev/null || return 0
+  if ! weights_said=$(cd "$land_wt" && "$root/tools/py" tools/landing_weights.py "$1" --batch "$2" --sha "$3" --logs "$tmp/logs-$3"); then
+    git -C "$land_wt" checkout -q -- "${weights_files[@]}" || true
+    weights_said="test weights (warning): tools/landing_weights.py $1 failed on batch #$2: its error is above"
+  fi
+}
+weights_files=(gradle/client-test-weights.txt gradle/server-test-weights.txt)
+
 # prepare_landing <batch pr> <pr>...: sets $land_sha, the commit to push to main: the CI-verified batch head, replayed
 # onto origin/main when main moved only by generated files since the batch was built (no job reads them, so the CI
-# verdict still holds), plus one commit regenerating the roadmap as it reads once the batch has landed (#1567). Returns
-# 1 with $land_why when main moved by anything else or the replay does not apply: the caller rebuilds the batch.
-# A roadmap that cannot be generated is a warning, not a stop: the next regeneration catches it up.
+# verdict still holds), plus one commit: the roadmap as it reads once the batch has landed (#1567), and the test weights the
+# batch measured (#2780), which only change how the next run cuts its shards. Returns 1 with $land_why when main moved by
+# anything else or the replay does not apply: the caller rebuilds the batch.
+# A roadmap or weights that cannot be generated are a warning, not a stop: the next landing catches them up.
 prepare_landing() {
-  local bpr_n=$1 main_now moved n branch args=() tree_moved
+  local bpr_n=$1 main_now moved n branch args=() tree_moved subject=
   shift
   main_now=$(git rev-parse origin/main) || { land_why="could not read origin/main"; return 1; }
   land_sha=$b_sha
   land_why=
+  land_notes=()
   if [[ $main_now != "$b_base" ]]; then
     moved=$(moved_code_paths "$b_base" "$main_now") || { land_why="could not read what origin/main changed"; return 1; }
     [[ -z $moved ]] || { land_why="origin/main moved"; return 1; }
@@ -413,12 +431,23 @@ prepare_landing() {
     if (cd "$land_wt" && "$root/tools/py" tools/roadmap.py ${args[@]+"${args[@]}"} --hide "$bpr_n" >/dev/null); then
       if [[ -n $(git -C "$land_wt" status --porcelain -- docs/ROADMAP.md) ]]; then
         git -C "$land_wt" add docs/ROADMAP.md
-        git -C "$land_wt" commit -q --no-verify -m "Regenerate roadmap after batch #$bpr_n"
+        subject="Regenerate roadmap after batch #$bpr_n"
       fi
     else
       echo "WARNING: the roadmap could not be generated; landing batch PR #$bpr_n without it" >&2
     fi
   fi
+  test_weights add "$bpr_n" "$b_sha"
+  [[ -z $weights_said ]] || land_notes+=("$weights_said")
+  if [[ -n $(git -C "$land_wt" status --porcelain -- "${weights_files[@]}") ]]; then
+    git -C "$land_wt" add -- "${weights_files[@]}"
+    if [[ -n $subject ]]; then
+      subject+=$'\n\n'"Test weights added for the classes that had none (tools/landing_weights.py)."
+    else
+      subject="Add test weights after batch #$bpr_n"
+    fi
+  fi
+  [[ -z $subject ]] || git -C "$land_wt" commit -q --no-verify -m "$subject"
   land_sha=$(git -C "$land_wt" rev-parse HEAD)
   drop_land_wt
 }
@@ -451,6 +480,19 @@ note_ci_warnings() {
       *) stale_parts+=("part ${name#tool-tests-part } of batch #$1") ;;
     esac
   done <<<"$jobs"
+}
+
+# note_weight_drift <batch pr> <head sha>: adds to weight_notes the classes whose line is far below what the landed batch measured
+# (#2780). It reads every shard's log, so it runs after the landings, on the tree the batch tested.
+note_weight_drift() {
+  land_wt=$tmp/drift
+  if git worktree add --detach "$land_wt" "$2" >/dev/null 2>&1; then
+    test_weights drift "$1" "$2"
+    [[ -z $weights_said ]] || weight_notes+=("$weights_said")
+  else
+    weight_notes+=("test weights (warning): batch #$1 was not compared: could not create a worktree at ${2:0:9}")
+  fi
+  drop_land_wt
 }
 
 # warned_line <label> <entry>...: the summary's line of those entries, a repeat dropped; nothing without one.
@@ -537,6 +579,8 @@ process_group() {
         # --no-verify: the sha is CI-verified, and .githooks/pre-push checks the working tree, not the pushed sha.
         elif push_out=$(git push --no-verify origin "$land_sha:refs/heads/main" 2>&1); then
           say "landed batch PR #$bpr: ${land_sha:0:9} is origin/main"
+          landed_heads+=("$bpr $sha")
+          weight_notes+=(${land_notes[@]+"${land_notes[@]}"})
           open_bpr=
           comment "$bpr" "Landed on main as $land_sha by a fast-forward push."$'\n\n'"$footer" || say "could not comment on batch PR #$bpr"
           close_pr "$bpr" || true
@@ -614,6 +658,9 @@ fi
 for head_read in ${batch_heads[@]+"${batch_heads[@]}"}; do
   note_ci_warnings "${head_read% *}" "${head_read#* }"
 done
+for head_read in ${landed_heads[@]+"${landed_heads[@]}"}; do
+  note_weight_drift "${head_read% *}" "${head_read#* }"
+done
 
 echo "batch: summary"
 echo "  merged:  ${merged[*]:-none}"
@@ -623,6 +670,8 @@ echo "  branches deleted: ${branches_deleted[*]:-none}"
 ((${#branches_left[@]} == 0)) || echo "  branches left (warning): ${branches_left[*]}"
 warned_line "client shards near their deadline" ${near_deadline[@]+"${near_deadline[@]}"}
 warned_line "tool-test parts past their weights" ${stale_parts[@]+"${stale_parts[@]}"}
+# A log that cannot be read is said before the landing and again after it: once is enough.
+((${#weight_notes[@]} == 0)) || printf '%s\n' "${weight_notes[@]}" | awk '!seen[$0]++ { print "  " $0 }'
 if [[ -n $stopped ]]; then
   echo "  stopped: $stopped"
   echo "  not attempted: ${not_attempted[*]:-none}"
