@@ -25,7 +25,7 @@ payoff_least 0.05
 # The user decided the first two (2026-12-27, #928: "exempt both"). The rest is what was stated as of 2026-12-27.
 stated damped_head
 stated sonar_burst
-stated brace
+stated brace 1
 stated coolant 3
 stated console
 stated lights
