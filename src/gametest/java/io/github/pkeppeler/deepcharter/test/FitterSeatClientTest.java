@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFitter;
-import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodPress;
@@ -25,6 +24,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.FitterScenes;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -44,12 +44,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.Blocks;
 
 /**
  * The fitter's seat as its rider sees it (#713), on the four-seat chassis of the test mod: the pod screen's button
@@ -77,7 +75,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                 PodLining.modify(pod, state -> LiningStocks.state(40, 12, 0, false, false));
                 require(player.startRiding(pod, true, false), "the player should board");
             });
-            awaitSeat(context, PodSeat.PILOT);
+            FitterScenes.awaitSeat(context, PodSeat.PILOT);
             try {
                 for (int[] window : WINDOWS) {
                     context.getInput().resizeWindow(window[0], window[1]);
@@ -151,7 +149,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
         PodScreen screen = open(context);
         context.takeScreenshot("fitter-seat-screen-" + width);
         click(context, screen, FITTER);
-        awaitSeat(context, PodSeat.FITTER);
+        FitterScenes.awaitSeat(context, PodSeat.FITTER);
         ClientWait.until(context, "the screen closed on the seat's view", client -> client.gui.screen() == null);
         ClientWait.until(context, "the fitter's panel", FitterHud::shown);
         context.runOnClient(FitterSeatClientTest::expectThePanelFits);
@@ -170,7 +168,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
             pod(client).setAttached(PodFitter.STATE, Versioned.of(PodFitter.State.NONE));
         });
         click(context, open(context), CONTROLS);
-        awaitSeat(context, PodSeat.PILOT);
+        FitterScenes.awaitSeat(context, PodSeat.PILOT);
         context.runOnClient(client -> require(!FitterHud.shown(client), "the pilot has no fitter's panel"));
         if (context.computeOnClient(client -> client.gui.screen() != null)) {
             context.setScreen(() -> null);
@@ -185,7 +183,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                 tip(context, screen).contains("stands still"),
                 "a pilot's press needs the pod still: " + tip(context, screen));
         click(context, screen, FITTER);
-        awaitSeat(context, PodSeat.FITTER);
+        FitterScenes.awaitSeat(context, PodSeat.FITTER);
 
         RealInput.key(context, InputConstants.KEY_R, 0);
         ClientWait.until(
@@ -206,12 +204,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
 
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodEntity pod = PodScreenLayoutClientTest.pod(player, id);
-            PodFootprint foot = PodFootprint.of(pod);
-            for (int z = 0; z < foot.width(); z++) {
-                BlockPos beside = new BlockPos(foot.lowX() - 1, foot.feetY() - 1, foot.lowZ() + z);
-                pod.level().setBlockAndUpdate(beside, Blocks.LAVA.defaultBlockState());
-            }
+            FitterScenes.lavaBeside(PodScreenLayoutClientTest.pod(player, id));
         });
         String covers = "FITTER COVERS LAVA";
         ClientWait.until(
@@ -253,7 +246,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
                 "the sticks on the cursor",
                 client -> screen.getMenu().getCarried().is(Items.STICK));
         click(context, screen, FITTER);
-        awaitSeat(context, PodSeat.FITTER);
+        FitterScenes.awaitSeat(context, PodSeat.FITTER);
         ClientWait.until(
                 context,
                 "the sticks back in the pack",
@@ -265,7 +258,7 @@ public class FitterSeatClientTest implements FabricClientGameTest {
             player.getInventory().setItem(slot, ItemStack.EMPTY);
         });
         click(context, open(context), CONTROLS);
-        awaitSeat(context, PodSeat.PILOT);
+        FitterScenes.awaitSeat(context, PodSeat.PILOT);
     }
 
     /** The lining key beside the rack is the pilot's, but not while a fitter is on watch: their press is refused. */
@@ -324,15 +317,6 @@ public class FitterSeatClientTest implements FabricClientGameTest {
         return context.computeOnClient(client -> String.join(
                 " ",
                 DrawnText.atCursor(screen).stream().map(DrawnText.Drawn::text).toList()));
-    }
-
-    private static void awaitSeat(ClientGameTestContext context, PodSeat seat) {
-        ClientWait.until(
-                context,
-                "the player in the " + seat + " seat",
-                client -> client.player != null
-                        && client.player.getVehicle() instanceof PodEntity pod
-                        && PodSeat.find(pod, client.player).equals(Optional.of(seat)));
     }
 
     private static PodEntity pod(Minecraft client) {

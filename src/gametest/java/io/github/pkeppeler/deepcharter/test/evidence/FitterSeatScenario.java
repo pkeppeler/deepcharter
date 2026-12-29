@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFitter;
-import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodPress;
@@ -19,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.FitterScenes;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
@@ -26,7 +26,6 @@ import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import java.util.Optional;
 import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.core.BlockPos;
@@ -36,7 +35,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -70,7 +68,7 @@ public class FitterSeatScenario extends EvidenceScenario {
                 two,
                 (real, mate) -> require(
                         real.startRiding(pod(real, OddPods.CREWED_TYPE), true, false), "boarding the four-seat pod"));
-        awaitSeat(context, PodSeat.PILOT);
+        FitterScenes.awaitSeat(context, PodSeat.PILOT);
         onServer(two, (real, mate) -> require(PodMenu.open(real, podOf(real)).isEmpty(), "the pod's screen opens"));
         ClientWait.screen(context, PodScreen.class);
         cleanStill(context, "pod-screen-two-seats-427x240");
@@ -83,7 +81,7 @@ public class FitterSeatScenario extends EvidenceScenario {
             real.closeContainer();
             PodSeats.swap(podOf(real), real, PodSeat.FITTER);
         });
-        awaitSeat(context, PodSeat.FITTER);
+        FitterScenes.awaitSeat(context, PodSeat.FITTER);
         ClientWait.until(context, "the fitter's panel", FitterHud::shown);
         context.waitTicks(80); // tick-wait: vanilla's dismount line fades
         cleanStill(context, "fitter-panel-idle");
@@ -106,7 +104,7 @@ public class FitterSeatScenario extends EvidenceScenario {
 
         onServer(two, (real, mate) -> {
             PodLining.toggle(real);
-            lavaBeside(podOf(real));
+            FitterScenes.lavaBeside(podOf(real));
         });
         ClientWait.until(
                 context,
@@ -121,7 +119,7 @@ public class FitterSeatScenario extends EvidenceScenario {
             PodLining.toggle(real);
             PodSeats.swap(podOf(real), real, PodSeat.FITTER);
         });
-        awaitSeat(context, PodSeat.PILOT);
+        FitterScenes.awaitSeat(context, PodSeat.PILOT);
     }
 
     /** Lava down the shaft on a fitter alone aboard, who reads the panel's line and the readout's. */
@@ -130,7 +128,7 @@ public class FitterSeatScenario extends EvidenceScenario {
             PodEntity pod = pod(real, OddPods.CREWED_TYPE);
             require(real.startRiding(pod, true, false), "boarding the four-seat pod");
         });
-        awaitSeat(context, PodSeat.PILOT);
+        FitterScenes.awaitSeat(context, PodSeat.PILOT);
         context.waitTicks(10); // tick-wait: the pod comes to rest, or its pilot may not leave the controls
         onServer(two, (real, mate) -> {
             PodEntity pod = podOf(real);
@@ -139,7 +137,7 @@ public class FitterSeatScenario extends EvidenceScenario {
             BlockPos over = pod.blockPosition().above(6);
             pod.level().setBlockAndUpdate(over, Blocks.LAVA.defaultBlockState());
         });
-        awaitSeat(context, PodSeat.FITTER);
+        FitterScenes.awaitSeat(context, PodSeat.FITTER);
         ClientWait.until(
                 context,
                 "the lava over the pod said",
@@ -163,7 +161,7 @@ public class FitterSeatScenario extends EvidenceScenario {
                 client -> PodStatusHud.fitterLine(podOf(ClientSession.player(client)))
                         .isPresent());
         cleanStill(context, "pilot-readout-fitter-watches");
-        onServer(two, (real, mate) -> lavaBeside(podOf(real)));
+        onServer(two, (real, mate) -> FitterScenes.lavaBeside(podOf(real)));
         ClientWait.until(
                 context,
                 "the fitter covering lava",
@@ -183,7 +181,7 @@ public class FitterSeatScenario extends EvidenceScenario {
             require(mate.startRiding(pod, true, false) && real.startRiding(pod, true, false), "both should board");
             PodSeats.swap(pod, real, PodSeat.OPERATOR);
         });
-        awaitSeat(context, PodSeat.OPERATOR);
+        FitterScenes.awaitSeat(context, PodSeat.OPERATOR);
         context.waitTicks(80); // tick-wait: vanilla's dismount line fades
         onServer(two, (real, mate) -> mate.stopRiding());
         context.waitTicks(5); // tick-wait: the line comes on the pod's next tick
@@ -207,18 +205,6 @@ public class FitterSeatScenario extends EvidenceScenario {
         return pod;
     }
 
-    /** Lava in the ground along one side of {@code pod}, in the row under its feet, shut in by the rock. */
-    private static void lavaBeside(PodEntity pod) {
-        PodFootprint foot = PodFootprint.of(pod);
-        for (int z = 0; z < foot.width(); z++) {
-            pod.level()
-                    .setBlock(
-                            new BlockPos(foot.lowX() - 1, foot.feetY() - 1, foot.lowZ() + z),
-                            Blocks.LAVA.defaultBlockState(),
-                            Block.UPDATE_ALL);
-        }
-    }
-
     private static PodEntity podOf(Player rider) {
         return TestEntities.vehicle(rider, PodEntity.class);
     }
@@ -233,14 +219,6 @@ public class FitterSeatScenario extends EvidenceScenario {
                     .orElseThrow();
             step.accept(real, mate);
         });
-    }
-
-    private static void awaitSeat(ClientGameTestContext context, PodSeat seat) {
-        ClientWait.until(
-                context,
-                "the client in the seat " + seat,
-                client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
-                        && PodSeat.find(pod, ClientSession.player(client)).equals(Optional.of(seat)));
     }
 
     /** A still without the toasts, the chat and the transmission, which are not what it is of. */

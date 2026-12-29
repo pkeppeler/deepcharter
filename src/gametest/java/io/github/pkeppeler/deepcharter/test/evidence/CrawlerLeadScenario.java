@@ -132,11 +132,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         clear(context);
         context.waitTick();
         screenshot(context, "objective-line");
-        world.getServer().runOnServer(server -> {
-            PodEntity pod = TestEntities.vehicle(player(server), PodEntity.class);
-            player(server).stopRiding();
-            pod.discard();
-        });
+        leavePod(world);
         ClientChecks.withHudHidden(context, () -> {
             look(context, world, Vec3.atCenterOf(pipe.offset(-3, 3, 2)), Vec3.atCenterOf(pipe.above(1)));
             settled(context);
@@ -190,11 +186,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         clear(context);
         context.waitTicks(3); // tick-wait: the view changes
         screenshot(context, "locator-reads-crawler");
-        world.getServer().runOnServer(server -> {
-            PodEntity pod = TestEntities.vehicle(player(server), PodEntity.class);
-            player(server).stopRiding();
-            pod.discard();
-        });
+        leavePod(world);
         look(context, world, place.add(-30, 7, 9), place.add(-19, 1, 0));
         settled(context);
         MockPlayer[] pilot = {null};
@@ -225,6 +217,14 @@ public class CrawlerLeadScenario extends EvidenceScenario {
             screenshot(context, "crawler-on-the-cable");
         });
         world.getServer().runOnServer(server -> pilot[0].leave());
+    }
+
+    private static void leavePod(TestSingleplayerContext world) {
+        world.getServer().runOnServer(server -> {
+            PodEntity pod = TestEntities.vehicle(player(server), PodEntity.class);
+            player(server).stopRiding();
+            pod.discard();
+        });
     }
 
     private static PodEntity pod(MinecraftServer server, PodEntity pod, CharterId charter, Vec3 at, float yaw) {
