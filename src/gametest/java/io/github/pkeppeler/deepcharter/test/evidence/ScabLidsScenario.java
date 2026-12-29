@@ -306,11 +306,14 @@ public class ScabLidsScenario extends EvidenceScenario {
         MockPlayer below = world.getServer()
                 .computeOnServer(server -> ScabHall.crew(server).getFirst());
         world.getServer().runOnServer(server -> {
-            BlockPos low = ScabHall.shaft().offset(8, -20, 0);
-            ScabHall.fill(server, low.offset(-4, 0, 0), low.offset(-1, 19, 3), Blocks.AIR.defaultBlockState());
+            ScabHall.fill(
+                    server,
+                    ScabHall.shaft().below(20),
+                    ScabHall.shaft().offset(3, -1, 3),
+                    Blocks.AIR.defaultBlockState());
         });
-        PodEntity deep = ScabHall.driven(world, below, new BlockPos(4, -20, 0));
-        ScabHall.board(context, world, new BlockPos(8, 0, 0));
+        PodEntity deep = ScabHall.driven(world, below, new BlockPos(0, -20, 0));
+        ScabHall.board(context, world, new BlockPos(4, 0, 0));
         world.getServer()
                 .runOnServer(server ->
                         PodLining.modify(ScabHall.pod(server), state -> LiningStocks.state(0, 20, 0, false, false)));

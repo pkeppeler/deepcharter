@@ -27,7 +27,7 @@ public final class TransmissionDismissKeys {
         KeyMappingHelper.registerKeyMapping(DISMISS);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (DISMISS.consumeClick()) {
-                if (TransmissionOverlay.active()) {
+                if (TransmissionOverlay.drawn()) {
                     TransmissionOverlay.dismiss();
                 } else if (!StepToast.dismissShown()) {
                     ObjectiveHud.toggle();

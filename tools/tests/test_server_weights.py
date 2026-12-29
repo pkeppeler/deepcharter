@@ -188,6 +188,12 @@ class ServerWeightsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one.log: no progress bar"):
             server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:4])})
 
+    def test_a_log_cut_off_before_its_first_bar_is_refused(self):
+        # No batch has ended: it would add nothing, and the file would be written without the shard's classes.
+        for lines in (1, 2):
+            with self.subTest(lines=lines), self.assertRaisesRegex(ValueError, "one.log: no progress bar"):
+                server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG[:lines])})
+
     def test_a_batch_too_short_for_a_bar_is_split_evenly(self):
         seconds = server_weights.run_seconds(self.tree, {"one.log": "\n".join(LOG)})[0]
         self.assertAlmostEqual(seconds["test.BetaTest"], 10 + 2)
@@ -271,8 +277,8 @@ class ServerWeightsTest(unittest.TestCase):
         self.assertEqual(server_weights.shard_classes(self.tree, f"{stamp(0)}   SHARD: 2/2"), ["test.AlphaTest"])
 
     def test_the_suite_time_is_read_in_minutes_too(self):
-        self.assertEqual(server_weights.parse_log(complete(1, "2.5 min")).suite_seconds, 150)
-        self.assertEqual(server_weights.parse_log(batch(1, "minecraft:default", 1)).holds, Counter())
+        self.assertEqual(server_weights.parse_log("\n".join([batch(1, "minecraft:default", 1), bar(1, "_"), complete(1, "2.5 min")])).suite_seconds, 150)
+        self.assertEqual(server_weights.parse_log(f"{batch(1, 'minecraft:default', 1)}\n{bar(1, '_')}").holds, Counter())
 
     def test_weights_are_the_mean_of_the_runs_that_ran_a_class_at_least_one(self):
         runs = [{"a.XTest": 10, "a.YTest": 0.1}, {"a.XTest": 13}]

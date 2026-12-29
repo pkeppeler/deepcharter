@@ -3,10 +3,12 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -14,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -23,7 +26,10 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * Client GameTest for #1429: text that does not fit a handbook sheet runs on to the next sheet. The shipped handbook,
@@ -82,23 +88,37 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                     client -> client.player != null && client.getConnection() != null);
             context.runOnClient(client -> {
                 List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
-                noTextRunsOffASheet(pages);
-                theSheetsOfATextPageDrawItsTextOnce(pages);
-                theCounterNumbersEverySheet(pages);
-                backRetracesNext(pages);
-                theArrowKeysTurnSheets(pages);
-                theContentsOpenAChaptersFirstSheet(pages);
-                thePageLinkOpensAChaptersFirstSheet(pages);
-                aResizeKeepsTheSheetInTheBook(pages);
+                int synced = ClientHandbook.revision();
+                // The book as issued, and as Rev. 2 prints it (#2753), whose text is longer.
+                for (int revision : new int[] {Revisions.FIRST, 2}) {
+                    ClientHandbook.setRevision(revision);
+                    theBookFlows(pages);
+                }
+                ClientHandbook.setRevision(synced);
             });
         }
     }
 
+    private static void theBookFlows(List<HandbookPage> pages) {
+        noTextRunsOffASheet(pages, id -> true);
+        // Unread, so that what a revision shows for an unopened page is on its sheet too.
+        noTextRunsOffASheet(pages, id -> false);
+        aContractParagraphThatFitsASheetIsWholeOnIt(pages);
+        theSheetsOfATextPageDrawItsTextOnce(pages);
+        theCounterNumbersEverySheet(pages);
+        backRetracesNext(pages);
+        theArrowKeysTurnSheets(pages);
+        theRightArrowStaysOnTheBooksLastSheet(pages);
+        theContentsOpenAChaptersFirstSheet(pages);
+        thePageLinkOpensAChaptersFirstSheet(pages);
+        aResizeKeepsTheSheetInTheBook(pages);
+    }
+
     /** Every sheet of every page, at each other size: no text the screen draws ends below the top of Back and Next. */
-    private static void noTextRunsOffASheet(List<HandbookPage> pages) {
+    private static void noTextRunsOffASheet(List<HandbookPage> pages, Predicate<Identifier> isRead) {
         List<String> problems = new ArrayList<>();
         for (Size size : OTHER_SIZES) {
-            HandbookScreen screen = screen(pages, size);
+            HandbookScreen screen = screen(pages, size, isRead);
             int limit = nextButton(screen).getY();
             for (Stop stop : walk(screen)) {
                 List<Drawn> below = stop.drawn().stream()
@@ -234,6 +254,19 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                 "the left arrow turns back to the first sheet");
     }
 
+    /** On the book's last sheet, where Next is inactive, the right arrow turns nothing. */
+    private static void theRightArrowStaysOnTheBooksLastSheet(List<HandbookPage> pages) {
+        HandbookScreen screen = screen(pages, SMALLEST);
+        Stop last = walk(screen).getLast();
+        require(last.sheet() > 0, "setup: the book's last page runs over several sheets at the minimum sheet");
+        require(screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)), "the right arrow is taken");
+        settle(screen);
+        require(
+                screen.page() == last.page() && counter(DrawnText.of(screen))[0] == last.number(),
+                "the right arrow should stay on sheet " + last.number() + " of " + describe(pages, last) + ", went to "
+                        + counter(DrawnText.of(screen))[0]);
+    }
+
     /** A contents entry opens the first sheet of its chapter, at the minimum sheet. */
     private static void theContentsOpenAChaptersFirstSheet(List<HandbookPage> pages) {
         HandbookScreen screen = screen(pages, SMALLEST);
@@ -331,8 +364,50 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
         return sizes;
     }
 
+    /**
+     * Every clause of Appendix A is drawn whole on one sheet, at the default window and the 320 x 240 GUI: each fits a
+     * sheet there. A redacted clause is read up to its bars.
+     */
+    private static void aContractParagraphThatFitsASheetIsWholeOnIt(List<HandbookPage> pages) {
+        List<String> split = new ArrayList<>();
+        for (Size size : List.of(DEFAULT, OTHER_SIZES.getFirst())) {
+            List<Stop> stops = walk(screen(pages, size));
+            for (int index = 0; index < pages.size(); index++) {
+                if (!(pages.get(index) instanceof HandbookPage.Contract contract)) {
+                    continue;
+                }
+                int page = index;
+                List<String> sheets = stops.stream()
+                        .filter(stop -> stop.page() == page)
+                        .map(stop -> normal(String.join(
+                                " ",
+                                stop.drawn().stream()
+                                        .filter(drawn -> !isCounter(drawn))
+                                        .map(Drawn::text)
+                                        .toList())))
+                        .toList();
+                String key = Revisions.key(
+                        HandbookScreen.contractKey(contract.part()),
+                        ClientHandbook.revision(),
+                        Language.getInstance()::has);
+                for (String clause : I18n.get(key).lines().toList()) {
+                    int bars = clause.indexOf("||");
+                    String read = normal(bars < 0 ? clause : clause.substring(0, bars));
+                    if (sheets.stream().noneMatch(sheet -> sheet.contains(read))) {
+                        split.add(size.name() + " at Rev. " + ClientHandbook.revision() + ": " + read);
+                    }
+                }
+            }
+        }
+        require(split.isEmpty(), "clauses of Appendix A split over two sheets:\n" + String.join("\n", split));
+    }
+
     private static HandbookScreen screen(List<HandbookPage> pages, Size size) {
-        HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
+        return screen(pages, size, id -> true);
+    }
+
+    private static HandbookScreen screen(List<HandbookPage> pages, Size size, Predicate<Identifier> isRead) {
+        HandbookScreen screen = new HandbookScreen(pages, isRead, id -> {}, List.of(), new HandbookMemory());
         screen.init(size.width(), size.height());
         return screen;
     }

@@ -28,5 +28,6 @@ public final class CreatureInit {
         Undertow.init();
         ScabCrust.init();
         Scabs.init();
+        HeldFlag.init();
     }
 }

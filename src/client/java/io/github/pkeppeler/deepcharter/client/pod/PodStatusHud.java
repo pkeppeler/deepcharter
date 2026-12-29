@@ -45,6 +45,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -192,10 +193,13 @@ public final class PodStatusHud {
      * The coolant line (#1666) of a pod with a coolant system: the canisters left in its rack over what it holds, a
      * part-used one as its share to a tenth, always shown. Under one canister left it is the low line, an alert, so a
      * pilot sees the rack run down before lava touches. Nothing for an unreadable rack, which the pump cannot fill
-     * either: the pod simply has no coolant then.
+     * either: the pod simply has no coolant then. Nor while lava burns the hull over an empty rack: {@link
+     * #coolantBurnLine} says then what to do, and the rack is said once (#2770).
      */
     public static Optional<Component> coolantLine(PodEntity pod) {
-        if (PodCoolant.tier(pod) == 0 || !PodCoolant.isReadable(pod)) {
+        if (PodCoolant.tier(pod) == 0
+                || !PodCoolant.isReadable(pod)
+                || (pod.hullBurning() && PodCoolant.quenches(pod) == 0)) {
             return Optional.empty();
         }
         String left = String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod));
@@ -806,6 +810,28 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_dry");
 
     /**
+     * The warnings of {@link #URGENCY} that cost no life or hull while they stand, and may stand for a whole climb: a
+     * load, soot, a tank or a rack running low, a brace that waits. A transmission does not wait for these (#2752); it
+     * waits for every other warning, a new one included.
+     */
+    private static final Set<String> PATIENT = Set.of(
+            "hud.deepcharter.pod.no_fuel_carried",
+            "hud.deepcharter.pod.no_fuel_can",
+            "hud.deepcharter.pod.no_fuel_bring",
+            "hud.deepcharter.pod.stranded",
+            "hud.deepcharter.pod.low_fuel_carried",
+            "hud.deepcharter.pod.low_fuel_can",
+            "hud.deepcharter.pod.overloaded_falls",
+            "hud.deepcharter.pod.overloaded",
+            "hud.deepcharter.pod.loose",
+            "hud.deepcharter.pod.soot_limp",
+            "hud.deepcharter.pod.brace_dry",
+            "hud.deepcharter.pod.brace_dear",
+            "hud.deepcharter.pod.brace_waits",
+            "hud.deepcharter.pod.coolant_low",
+            "hud.deepcharter.pod.lining_dry");
+
+    /**
      * The kind of each line of the readout, by its lang key: the standing values and the notes named here, and every
      * warning of {@link #URGENCY}. A line with a key in neither fails the readout, so a new line must say what it is.
      */
@@ -877,6 +903,13 @@ public final class PodStatusHud {
         private boolean isOfLid() {
             return text.getContents() instanceof TranslatableContents contents
                     && contents.getKey().startsWith("hud.deepcharter.pod.scab_");
+        }
+
+        /** Whether this is a warning that costs life or hull: an {@link Kind#ALERT} that is not {@link #PATIENT}. */
+        public boolean threatens() {
+            return kind() == Kind.ALERT
+                    && text.getContents() instanceof TranslatableContents contents
+                    && !PATIENT.contains(contents.getKey());
         }
 
         boolean hasKey(String key) {

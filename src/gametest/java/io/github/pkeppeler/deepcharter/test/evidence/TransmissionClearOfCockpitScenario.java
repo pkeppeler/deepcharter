@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.PlacementStage;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -107,7 +108,7 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                     client.gui.toastManager().clear();
                     client.gui.hud.setOverlayMessage(Component.empty(), false);
                     TransmissionOverlay.reset();
-                    TransmissionOverlay.enqueue(new TransmissionPayload(
+                    TransmissionOverlay.enqueue(Payloads.transmission(
                             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director"));
                 });
                 // The GIF: the panel arrives and types beside the cockpit, at GUI scale 2.
@@ -182,7 +183,7 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
                 refill(singleplayer);
                 panelStills(
                         context,
-                        new TransmissionPayload(
+                        Payloads.transmission(
                                 Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, transmission),
                                 "\uFF37".repeat(CharterTuning.DEFAULT.maxNameLength()),
                                 "W".repeat(16),
@@ -232,7 +233,7 @@ public class TransmissionClearOfCockpitScenario extends EvidenceScenario {
     private void panelStills(ClientGameTestContext context, String transmission, String where) {
         panelStills(
                 context,
-                new TransmissionPayload(
+                Payloads.transmission(
                         Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, transmission), "Clear Crew", "Director"),
                 where);
     }

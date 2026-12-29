@@ -13,6 +13,11 @@ public final class TestLaterStart {
         StageShaft.pave(level, new StageShaft.Step.Rim(mouth, width));
     }
 
+    /** The lowest row of air of {@code stage}'s way down, which the later start records as the crew's deepest. */
+    public static int foot(ServerLevel level, Stage stage) {
+        return StageShaft.foot(level, stage);
+    }
+
     /** How far a pod falls down {@code stage}'s shaft from a mouth at {@code mouth}. */
     public static int drop(ServerLevel level, Stage stage, BlockPos mouth) {
         return StageShaft.drop(level, stage, mouth);

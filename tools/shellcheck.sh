@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Single source of truth for the shellcheck pin and the files it checks. CI and .githooks/pre-push both call this.
 # Usage: tools/shellcheck.sh            lint the repo's shell scripts; warns if the local version is not the pin
+#        tools/shellcheck.sh --list     print the scripts it lints
 #        tools/shellcheck.sh install DIR  download the pinned release and put the binary at DIR/shellcheck (CI only)
 set -euo pipefail
 
@@ -10,6 +11,25 @@ SHELLCHECK_URL="https://github.com/koalaman/shellcheck/releases/download/v${SHEL
 SHELLCHECK_SHA256=8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+# Every `*.sh` and every file with a shell shebang that git tracks or would add, but the vendored tools under tooling/, which
+# change only with a new audit, and Gradle's own wrapper.
+scripts() {
+  cd "$root"
+  {
+    git ls-files --cached --others --exclude-standard -- '*.sh'
+    # git grep answers 1 for no match.
+    { git grep --untracked -I -n -E '^#!.*[/ ](ba)?sh( |$)' || [[ $? -eq 1 ]]; } | awk -F: '$2 == 1 { print $1 }'
+  } | grep -vE '^(tooling/|gradlew$)' | sort -u | while IFS= read -r file; do
+    # git still lists a tracked file that was deleted and not staged.
+    if [[ -f $file ]]; then printf '%s\n' "$file"; fi
+  done
+}
+
+if [[ ${1:-} == --list ]]; then
+  scripts
+  exit 0
+fi
 
 if [[ ${1:-} == install ]]; then
   dest=${2:?usage: tools/shellcheck.sh install DIR}
@@ -34,4 +54,15 @@ elif [[ $local_version != "$SHELLCHECK_VERSION" ]]; then
 fi
 
 cd "$root"
-shellcheck -x -P SCRIPTDIR tools/*.sh tools/tests/*.sh .claude/hooks/*.sh
+# A file with no shebang is sourced: it reads and sets its caller's variables, which shellcheck cannot see from the file alone
+# (SC2154, SC2034).
+listed=$(scripts)
+run=()
+sourced=()
+while IFS= read -r file; do
+  if [[ $(head -c 2 "$file") == '#!' ]]; then run+=("$file"); else sourced+=("$file"); fi
+done <<<"$listed"
+status=0
+[[ ${#run[@]} -eq 0 ]] || shellcheck -x -P SCRIPTDIR "${run[@]}" || status=1
+[[ ${#sourced[@]} -eq 0 ]] || shellcheck -x -P SCRIPTDIR -s bash -e SC2154,SC2034 "${sourced[@]}" || status=1
+exit "$status"
