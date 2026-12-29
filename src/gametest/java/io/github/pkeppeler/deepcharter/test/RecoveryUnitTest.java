@@ -2740,6 +2740,8 @@ public class RecoveryUnitTest {
                 return walker.shaft.told(walker.person, "foot_takes") && walker.shaft.told(walker.person, "won_back");
             }
             expect(helper, walker.ore(OreType.IRONIUM) < 3, "it has let go with ore");
+            double off = walker.sent().position().distanceTo(person.position());
+            expect(helper, off < 1, "it does not wait before them: %s blocks off after %s ticks", off, since);
             expect(
                     helper,
                     person.isWithinEntityInteractionRange(walker.sent().getBoundingBox(), 0),
@@ -2781,5 +2783,19 @@ public class RecoveryUnitTest {
                     }
                     return walker.freeAt >= 0 && walker.sent().getY() > person.getY() + 6;
                 });
+    }
+
+    /** Before somebody who looks at a wall from close by it stays beside the wall, and is not in it. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void beforeAWallItStaysOutOfTheRock(GameTestHelper helper) {
+        onFoot(
+                helper,
+                89,
+                walker -> {
+                    walker.carry(OreType.IRONIUM, 1);
+                    Vec3 wall = Vec3.atLowerCornerOf(walker.shaft.low).add(4.5, 0, 3.5);
+                    walker.person.teleportTo(walker.shaft.level, wall, -90f, 0f);
+                },
+                walker -> walker.freeAt >= 0);
     }
 }
