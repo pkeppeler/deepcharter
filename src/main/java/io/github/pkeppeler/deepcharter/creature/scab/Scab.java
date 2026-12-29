@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature.scab;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.List;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -14,6 +15,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.PathfinderMob;
@@ -25,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * A Scab (#931, CREATURES.md section 5): a slow thing of the Sleeper's that comes out of the lava of layer 6 and closes
  * the hole a hot drill has made. {@link Scabs} sends them two by two and lays the crust; this is the body that walks
- * there and back. It attacks nobody, and burns who touches it. It is not saved.
+ * there and back. It attacks nobody, and burns who touches it. Killing it rings the zone's alarm. It is not saved.
  */
 public final class Scab extends PathfinderMob {
     private static final ResourceKey<EntityType<?>> KEY =
@@ -145,6 +147,15 @@ public final class Scab extends PathfinderMob {
                     server,
                     damageSources().hotFloor(),
                     ScabTuning.DEFAULT.draw().burn());
+        }
+    }
+
+    /** Whatever kills one, the zone's alarm rings: they are the Sleeper's. */
+    @Override
+    public void die(DamageSource source) {
+        super.die(source);
+        if (level() instanceof ServerLevel server) {
+            DrifterAlarm.raise(server, getBlockY());
         }
     }
 

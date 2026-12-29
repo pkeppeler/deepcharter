@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
 import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
 import io.github.pkeppeler.deepcharter.creature.scab.Scab;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
@@ -13,6 +15,7 @@ import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
@@ -74,6 +77,8 @@ public class ScabsTest {
 
     private static final String MOUTHS = "deepcharter-test:scabs_mouths";
 
+    private static final String ALARM = "deepcharter-test:scabs_alarm";
+
     private static final String LEAKS = "deepcharter-test:scabs_leak";
 
     private static final int X = 36194;
@@ -102,7 +107,7 @@ public class ScabsTest {
         String state() {
             return "pod %.1f blocks down, drilling %s, %s rows bored, mode %s, spawn_mobs %s, difficulty %s, lava ticks %s"
                     .formatted(
-                            FLOOR - pod.getY(),
+                            shaft.getY() - pod.getY(),
                             pod.drilling(),
                             FreshBores.of(level, pod.getUUID()).size(),
                             pilot.player().gameMode(),
@@ -129,9 +134,13 @@ public class ScabsTest {
 
     /** Runs {@code watch} each tick on a Hauler with the best drill at the lip of what it will bore. */
     private static void drill(GameTestHelper helper, int column, boolean lava, Watch watch) {
+        drill(helper, column, FLOOR, lava, watch);
+    }
+
+    private static void drill(GameTestHelper helper, int column, int floor, boolean lava, Watch watch) {
         ServerLevel level = TestLayers.level(helper, 6);
         MinecraftServer server = level.getServer();
-        BlockPos shaft = new BlockPos(X + STEP * column, FLOOR, Z);
+        BlockPos shaft = new BlockPos(X + STEP * column, floor, Z);
         MockPlayer pilot = MockPlayers.join(helper, "scab-pilot-" + column);
         Stage[] stage = {null};
         int[] ticks = {0};
@@ -784,6 +793,61 @@ public class ScabsTest {
             }
             expect(helper, since < 700, "no crust once the flare was out: %s", stage.state());
             return stage.crust() > 0;
+        });
+    }
+
+    /**
+     * Killing a pair rings the alarm of its zone, and three come next, in little more than half the time. The hall is
+     * in the lowest third of the layer, where the alarm rings for no other test.
+     */
+    @GameTest(environment = ALARM, maxTicks = MAX_TICKS)
+    public void aKillBringsThreeAndSooner(GameTestHelper helper) {
+        Zones.Span lowest = Zones.span(TestLayers.band(TestLayers.level(helper, 6), 6), 2);
+        MockPlayer onFoot = MockPlayers.join(helper, "scab-alarmed");
+        int[] killed = {0};
+        drill(helper, 29, lowest.high() - 10, true, (stage, ticks) -> {
+            ServerLevel level = stage.level();
+            int y = stage.shaft().getY();
+            if (killed[0] == 0) {
+                expect(helper, ticks < 1000, "none came: %s", stage.state());
+                if (stage.scabs().isEmpty()) {
+                    return false;
+                }
+                expect(
+                        helper,
+                        stage.scabs().size() == DRAW.pair(),
+                        "%s came first",
+                        stage.scabs().size());
+                expect(helper, !DrifterAlarm.isRinging(level, y), "the alarm rings before a kill");
+                expect(helper, DrifterAlarm.isOfScabs(level, y), "the alarm of layer 6 names something else");
+                onFoot.teleportTo(level, Vec3.atBottomCenterOf(stage.shaft().offset(9, 0, 1)), 0f, 0f);
+                stage.scabs()
+                        .forEach(scab ->
+                                scab.hurtServer(level, level.damageSources().generic(), DRAW.health()));
+                expect(helper, stage.scabs().stream().noneMatch(Scab::isAlive), "a blow of 8 left one");
+                killed[0] = ticks;
+                long left = DrifterAlarm.ticksLeft(level, y);
+                expect(helper, left == DrifterTuning.DEFAULT.alarm().ticks(), "the alarm rings for %s ticks", left);
+                onFoot.readSent();
+                expect(
+                        helper,
+                        said(onFoot.actionBarMessages(), "creature.deepcharter.alarm_foot_scabs") == 1,
+                        "who is on foot was not told of the alarm");
+                return false;
+            }
+            int since = ticks - killed[0];
+            List<Scab> next = stage.scabs().stream().filter(Scab::isAlive).toList();
+            // What a pod gets free and the heat that draws them both pass at the alarm's pace.
+            int drilled = (DRAW.restTicks() + DRAW.warmTicks()) / DRAW.alarmTimes();
+            if (next.isEmpty()) {
+                expect(helper, since < 2 * drilled, "none came by %s ticks: %s", since, stage.state());
+                return false;
+            }
+            expect(helper, since >= drilled, "they came after %s ticks", since);
+            expect(helper, next.size() == DRAW.alarmPair(), "%s came under the alarm", next.size());
+            expect(helper, DrifterAlarm.warning(stage.pod()).isPresent(), "the pilot does not read of the alarm");
+            onFoot.leave();
+            return true;
         });
     }
 

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature.scab;
 
 import com.google.common.collect.MapMaker;
+import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -150,6 +151,9 @@ public final class Scabs {
         Heat before = HEAT.getOrDefault(pod, new Heat(0, now, 0));
         if (drills) {
             float gain = 1 - tuning.radiatorPart() * (1 - PodComponents.radiatorRatio(pod));
+            if (DrifterAlarm.isRinging(pod.level(), pod.getBlockY())) {
+                gain *= tuning.alarmTimes();
+            }
             return new Heat(Math.min(tuning.warmTicks(), before.ticks() + gain), now, before.nextLook());
         }
         // What is free stays free: only heat cools.
@@ -182,7 +186,10 @@ public final class Scabs {
         // Those on their way home count until they are gone, and those that left with their chunk do not.
         // entity-query: one on ground that is not loaded is gone, for it is never saved
         int out = level.getEntities(Scab.TYPE, Entity::isAlive).size();
-        if (out + tuning.pair() > tuning.most()) {
+        int come = Math.min(
+                DrifterAlarm.isRinging(level, pod.getBlockY()) ? tuning.alarmPair() : tuning.pair(),
+                tuning.most() - out);
+        if (come < tuning.pair()) {
             return;
         }
         List<FreshBores.Row> bored = FreshBores.of(level, pod.getUUID());
@@ -201,13 +208,13 @@ public final class Scabs {
             return;
         }
         List<Scab> scabs = new ArrayList<>();
-        for (int n = 0; n < tuning.pair(); n++) {
+        for (int n = 0; n < come; n++) {
             Scab scab = Scab.TYPE.create(level, EntitySpawnReason.EVENT);
             if (scab == null) {
                 throw new IllegalStateException(
                         "The Scab could not be created in " + level.dimension().identifier());
             }
-            // The second a step behind the first, and so a step from it at the mouth.
+            // Each a step behind the one before it, and so a step from it at the mouth.
             List<BlockPos> way = found.get().way();
             // From close by they set out later, so a crew always has as long to let go.
             int early = Math.max(0, tuning.minSteps() - way.size());

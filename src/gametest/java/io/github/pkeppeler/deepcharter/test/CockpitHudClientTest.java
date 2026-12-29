@@ -317,6 +317,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "coolant_low",
                         "coolant_priming",
                         "drifter_alarm",
+                        "lava_alarm",
                         "soot_limp",
                         "undertow_stirs",
                         "undertow_drifts",
@@ -1762,7 +1763,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("scab_turn", "Right Shift"),
                 line("scab_pushing", 99),
                 line("scab_too_heavy"),
-                line("scab_no_fuel"));
+                line("scab_no_fuel"),
+                line("lava_alarm", alarmSeconds));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("limpets_still", limpets),

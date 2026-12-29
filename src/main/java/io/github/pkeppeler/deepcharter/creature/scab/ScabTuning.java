@@ -65,6 +65,8 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
      * @param quietTicks   ticks without the drill after which they turn back
      * @param restTicks    ticks of drilling that a pod gets free once a pair has gone
      * @param pair         how many come
+     * @param alarmPair    how many come while the alarm of the zone rings, if the level has room for them
+     * @param alarmTimes   how many times as fast the rock heats then
      * @param most         the most in one level
      * @param minSteps     the fewest steps' worth of time from their showing to the mouth: a crew's warning
      * @param outFrom      blocks from a pod or a person on foot within which none comes out
@@ -86,6 +88,8 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             int quietTicks,
             int restTicks,
             int pair,
+            int alarmPair,
+            int alarmTimes,
             int most,
             int minSteps,
             int outFrom,
@@ -113,7 +117,7 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
             new Crust(400, 3600, 1.5f, 7, 1f),
             new Push(30, 40, 2f, 20, 0.03f, 0.05f),
             new Place(6000, 600, 4, 12, 64, 2, 5, 128),
-            new Draw(240, 0.5f, 0.75f, 100, 100, 400, 2, 6, 22, 4, 8, 96, 3000, 0.1, 10, 900, 5, 8f, 1f));
+            new Draw(240, 0.5f, 0.75f, 100, 100, 400, 2, 3, 2, 6, 22, 4, 8, 96, 3000, 0.1, 10, 900, 5, 8f, 1f));
 
     public ScabTuning {
         if (crust.coolTicks() < 1 || crust.crumbleTicks() < 1 || !(crust.hardness() > 0f)) {
@@ -129,10 +133,13 @@ public record ScabTuning(Crust crust, Push push, Place place, Draw draw) {
                 || draw.layTicks() < 1
                 || draw.stayTicks() < 1
                 || draw.pair() < 1
+                || draw.alarmPair() < draw.pair()
+                || draw.alarmTimes() < 1
                 || !(draw.speed() > 0)) {
             throw new IllegalArgumentException("a pair is one or more, and it looks, walks and lays");
         }
-        if (draw.minSteps() / draw.speed() < draw.quietTicks() + NOTICE_TICKS) {
+        // Each sets out a step nearer the mouth than the one before it.
+        if ((draw.minSteps() - draw.alarmPair() + 1) / draw.speed() < draw.quietTicks() + NOTICE_TICKS) {
             throw new IllegalArgumentException(
                     "a crew has 4 seconds to see a pair and let go, and is rid of it in time");
         }

@@ -11,6 +11,7 @@
 
 # Creatures
 creature.deepcharter.alarm_foot
+creature.deepcharter.alarm_foot_scabs
 creature.deepcharter.approach
 creature.deepcharter.bitten
 creature.deepcharter.dead

@@ -486,7 +486,11 @@ public final class PodStatusHud {
     /** The warning line shown while the alarm of the pod's zone rings (#973, {@link DrifterAlarm}): the seconds it has left. */
     public static Optional<Component> drifterAlarmLine(PodEntity pod) {
         return DrifterAlarm.warning(pod)
-                .map(state -> Component.translatable("hud.deepcharter.pod.drifter_alarm", state.seconds()));
+                .map(state -> Component.translatable(
+                        DrifterAlarm.isOfScabs(pod.level(), pod.getBlockY())
+                                ? "hud.deepcharter.pod.lava_alarm"
+                                : "hud.deepcharter.pod.drifter_alarm",
+                        state.seconds()));
     }
 
     /**
@@ -717,6 +721,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.low_fuel_carried",
             "hud.deepcharter.pod.low_fuel_can",
             "hud.deepcharter.pod.drifter_alarm",
+            "hud.deepcharter.pod.lava_alarm",
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
             "hud.deepcharter.pod.scab_no_fuel",
