@@ -151,6 +151,7 @@ ci-tool-tests.test.sh 10
 client-lock.test.sh 46
 client-test-log.test.sh 1
 cost-comment.test.sh 7
+cost-long-list.test.sh 30
 cost-pair.test.sh 10
 cost-reach.test.sh 11
 cost-run.test.sh 8
@@ -168,7 +169,7 @@ mark-ready.test.sh 6
 merge-batch-weights.test.sh 8
 merge-batch.test.sh 56
 merge-pr-build.test.sh 31
-merge-pr-lines.test.sh 115
+merge-pr-lines.test.sh 80
 merge-pr.test.sh 63
 merge-queue.test.sh 8
 near-deadline-words.test.sh 1
