@@ -10,9 +10,13 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.test.support.BoreBot;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -37,8 +41,10 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,13 +56,20 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The default run is one bore in one lane, which has to draw a pair. {@value #BORES_ENV}{@code =<n>} asks for n in
  * each lane, {@value #ROWS_ENV}{@code =<n>} for dives of n rows and {@value #RADIATOR_ENV}{@code =<tier>} for a
- * radiator. Three lanes, for a level has room for three pairs.
+ * radiator. {@value #RESTS_ENV}{@code =1} flies a crew that lets go of the drill a second after a pair is announced and
+ * waits until it has gone. A dive with a lid ends with the way home, with nearly all the pod can lift, through the
+ * lid and then through the same rows with it taken away: what it cost. Three lanes, for a level has room for three pairs.
  */
 public class ScabDrawTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScabDrawTest.class);
     private static final String BORES_ENV = "DEEPCHARTER_SCAB_BORES";
     private static final String RADIATOR_ENV = "DEEPCHARTER_SCAB_RADIATOR";
     private static final String ROWS_ENV = "DEEPCHARTER_SCAB_ROWS";
+    private static final String RESTS_ENV = "DEEPCHARTER_SCAB_RESTS";
+    private static final boolean RESTS = System.getenv(RESTS_ENV) != null;
+    /** Ticks in which a pilot reads the warning. */
+    private static final int NOTICES = 20;
+
     private static final int BORES = Math.min(25, asked(BORES_ENV, 1));
     private static final int RADIATOR = asked(RADIATOR_ENV, 0);
 
@@ -176,6 +189,9 @@ public class ScabDrawTest {
         private int firstPair = -1;
         private boolean out;
         private int most;
+        private int outSince;
+        private int rested;
+        private @Nullable Home home;
 
         private Bore(GameTestHelper helper, ServerLevel level, MockPlayer pilot, int lane, int number) {
             this.helper = helper;
@@ -239,7 +255,10 @@ public class ScabDrawTest {
             PodEntity hauler = TestEntities.create(PodRegistry.HAULER, level);
             hauler.setPos(low.getX() + WIDTH / 2.0, low.getY(), low.getZ() + WIDTH / 2.0);
             level.addFreshEntity(hauler);
-            ScannerPods.fit(level.getServer(), pilot.player(), hauler, ComponentTrack.DRILL, 5);
+            for (ComponentTrack track : List.of(
+                    ComponentTrack.DRILL, ComponentTrack.HULL, ComponentTrack.ENGINE, ComponentTrack.FUEL_TANK)) {
+                ScannerPods.fit(level.getServer(), pilot.player(), hauler, track, 5);
+            }
             if (RADIATOR > 0) {
                 ScannerPods.fit(level.getServer(), pilot.player(), hauler, ComponentTrack.RADIATOR, RADIATOR);
             }
@@ -267,6 +286,9 @@ public class ScabDrawTest {
         }
 
         private boolean drive(PodEntity pod) {
+            if (home != null) {
+                return home.tick();
+            }
             ticks++;
             // What the rock does to the hull and the tank is another measurement.
             pod.setFuel(100f);
@@ -293,7 +315,7 @@ public class ScabDrawTest {
             if (cave || rows.size() > DIVE_ROWS || ticks > MOST_TICKS || asides > 12) {
                 LOGGER.info(
                         "[scab-draw] lane {} bore {}: {} rows in {} ticks, drilled {}, ended {}, pairs {}, first {},"
-                                + " shut {}",
+                                + " shut {}, rested {}",
                         lane,
                         number,
                         rows.size(),
@@ -302,29 +324,103 @@ public class ScabDrawTest {
                         cave ? "cave" : asides > 12 ? "stuck" : "full",
                         pairs,
                         firstPair,
-                        standing());
+                        standing(),
+                        rested);
                 DIVES.incrementAndGet();
                 DRAWN.addAndGet(Math.min(pairs, 1));
                 expect(helper, most <= ScabTuning.DEFAULT.place().mostClosed(), "%s rows lay over one pod", most);
+                if (System.getenv(BORES_ENV) != null && standing() > 0) {
+                    home = new Home(pod);
+                    return false;
+                }
                 release();
                 return true;
+            }
+            outSince = out ? outSince + 1 : 0;
+            if (RESTS && outSince > NOTICES) {
+                rested++;
+                pilot.releaseInput();
+                return false;
             }
             pilot.setInput(input(pod));
             return false;
         }
 
-        /** Rows of the bore with crust in them now. */
-        private int standing() {
-            int standing = 0;
-            for (BlockPos row : rows) {
-                for (BlockPos cell : BlockPos.betweenClosed(row, row.offset(WIDTH - 1, 0, WIDTH - 1))) {
-                    if (level.getBlockState(cell).is(ScabCrust.BLOCK)) {
-                        standing++;
-                        break;
-                    }
+        /** The way up through the lid, and once more with it taken away. */
+        private final class Home {
+            private final PodEntity pod;
+            private final BlockPos low;
+            private final int top;
+            private final float[][] took = new float[2][];
+            private int run;
+            private int since;
+
+            private Home(PodEntity pod) {
+                this.pod = pod;
+                List<BlockPos> shut = rows.stream().filter(Bore.this::isShut).toList();
+                low = shut.getLast();
+                top = shut.getFirst().getY();
+                float room = PodLoad.of(pod).climbLimit() - PodLoad.of(pod).load();
+                pod.cargo().tryAdd(pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM), 0.95f * room);
+                below();
+            }
+
+            /** Sets the pod down under the lid. */
+            private void below() {
+                int height = pod.chassis().boreHeight() + 1;
+                for (BlockPos cell : BlockPos.betweenClosed(low.below(height), low.offset(WIDTH - 1, -1, WIDTH - 1))) {
+                    level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+                pod.setPos(low.getX() + WIDTH / 2.0, low.getY() - height, low.getZ() + WIDTH / 2.0);
+                pod.setDeltaMovement(Vec3.ZERO);
+                pod.setFuel(100f);
+                pod.setHull(pod.maxHull());
+                since = 0;
+            }
+
+            private boolean tick() {
+                since++;
+                pilot.setInput(Inputs.JUMP);
+                expect(helper, since < 2000, "the pod does not come up: %s under %s", pod.position(), low);
+                if (pod.getY() <= top + 1) {
+                    return false;
+                }
+                float litres = (100f - pod.fuel()) / 100f * PodStats.of(pod).tankLitres();
+                took[run++] = new float[] {since, pod.maxHull() - pod.hull(), litres};
+                if (run == 1) {
+                    rows.stream()
+                            .filter(Bore.this::isShut)
+                            .forEach(row -> BlockPos.betweenClosed(row, row.offset(WIDTH - 1, 0, WIDTH - 1))
+                                    .forEach(cell -> level.setBlock(
+                                            cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS)));
+                    below();
+                    return false;
+                }
+                LOGGER.info(
+                        "[scab-home] lane {} bore {}: {} ticks, {} of {} hull, {} L more than with no lid",
+                        lane,
+                        number,
+                        took[0][0] - took[1][0],
+                        took[0][1] - took[1][1],
+                        pod.maxHull(),
+                        took[0][2] - took[1][2]);
+                release();
+                return true;
+            }
+        }
+
+        private boolean isShut(BlockPos row) {
+            for (BlockPos cell : BlockPos.betweenClosed(row, row.offset(WIDTH - 1, 0, WIDTH - 1))) {
+                if (level.getBlockState(cell).is(ScabCrust.BLOCK)) {
+                    return true;
                 }
             }
-            return standing;
+            return false;
+        }
+
+        /** Rows of the bore with crust in them now. */
+        private int standing() {
+            return (int) rows.stream().filter(this::isShut).count();
         }
 
         private Input input(PodEntity pod) {
