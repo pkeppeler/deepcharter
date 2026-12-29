@@ -34,7 +34,7 @@ part brick_rack: 24, 48 from stock to tier 1
 part brick_press: 0, 1 from stock to tier 1
 part liner: 0, 1, 2 from stock to tier 2
 part sounder: 0, 1, 2 from stock to tier 2
-part brace: 0, 1 from stock to tier 1
+part brace: 0, 1, 2, 3 from stock to tier 3
 part heat_shield: 0, 1, 2, 3 from stock to tier 3
 part coolant: 0, 1, 2, 3 from stock to tier 3
 part console: 1, 0.6, 0.3, 0 from stock to tier 3
@@ -69,6 +69,10 @@ rock switchboard: einsteinium 0.7366%, fermium 0.3683%, mendelevium 0.1842%, nob
 rock cinder_crust: fermium 0.7366%, mendelevium 0.3683%, nobelium 0.1842%, lawrencium 0.09208%, emerald 0.04604%, ruby 0.02302%
 rock arteries: fermium 0.7366%, mendelevium 0.3683%, nobelium 0.1842%, lawrencium 0.09208%, emerald 0.04604%, ruby 0.02302%, rutherfordium 0.01151%
 rock checkpoint: nobelium 0.7366%, lawrencium 0.3683%, emerald 0.1842%, ruby 0.09208%, rutherfordium 0.04604%, dubnium 0.02302%
+rock rib_vaults: nobelium 0.7366%, lawrencium 0.3683%, emerald 0.1842%, ruby 0.09208%, rutherfordium 0.04604%, dubnium 0.02302%
+rock old_furnaces: nobelium 0.7366%, lawrencium 0.3683%, emerald 0.1842%, ruby 0.09208%, rutherfordium 0.04604%, dubnium 0.02302%
+rock watching_wall: lawrencium 0.7366%, emerald 0.3683%, ruby 0.1842%, rutherfordium 0.09208%, dubnium 0.04604%
+rock floor_of_bones: emerald 0.7366%, ruby 0.3683%, rutherfordium 0.1842%, dubnium 0.09208%
 income outpost: pays 80% of the colony's price
 income message t07: $100 once
 income message t09: $250 once
@@ -142,16 +146,20 @@ dive switchboard: 7.3 minutes, 26 ores for $120,000, $2,100 spent, home on weigh
 dive cinder_crust: 1.5 minutes, 2 ores for $12,000, $2,400 spent, home on end of the zone, 100 in 100 cut short and 0.0 wrecked
 dive arteries: 2.6 minutes, 6 ores for $42,000, $2,400 spent, home on weight, 100 in 100 cut short and 0.0 wrecked
 dive checkpoint: 2.0 minutes, 2 ores for $21,000, $2,500 spent, home on end of the zone, 100 in 100 cut short and 0.0 wrecked
+dive rib_vaults: 5.1 minutes, 18 ores for $260,000, $2,000 spent, home on end of the zone, 58 in 100 cut short and 0.0 wrecked
+dive old_furnaces: 6.5 minutes, 22 ores for $350,000, $1,400 spent, home on weight, 16 in 100 cut short and 0.0 wrecked
+dive watching_wall: 4.1 minutes, 11 ores for $210,000, $2,200 spent, home on end of the zone, 84 in 100 cut short and 0.0 wrecked
+dive floor_of_bones: 6.5 minutes, 18 ores for $590,000, $1,500 spent, home on weight, 21 in 100 cut short and 0.0 wrecked
 upgrade cargo_bay 1: $200, solo 3 min (2 to 3), straight down 3, crew of 4 first 3, all 3, straight down 3
 upgrade cargo_bay 2: $1,550, solo 60 min (50 to 70), straight down 50, crew of 4 first 46, all 70, straight down 42
 upgrade cargo_bay 3: $3,100, solo 200 min (160 to 250), straight down 70, crew of 4 first 180, all 210, straight down 65
 upgrade cargo_bay 4: $11,125, solo 290 min (240 to 350), straight down 135, crew of 4 first 280, all 310, straight down 120
-upgrade cargo_bay 5: $45,000, solo 450 min (360 to 500), straight down 280, crew of 4 first 440, all 450, straight down 230
+upgrade cargo_bay 5: $45,000, solo 440 min (350 to 490), straight down 270, crew of 4 first 420, all 440, straight down 230
 upgrade drill 1: $400, solo 6 min (5 to 16), straight down 6, crew of 4 first 6, all 10, straight down 6
 upgrade drill 2: $1,200, solo 46 min (38 to 54), straight down 36, crew of 4 first 36, all 48, straight down 22
 upgrade drill 3: $3,675, solo 220 min (180 to 260), straight down 85, crew of 4 first 200, all 220, straight down 70
 upgrade drill 4: $12,000, solo 300 min (250 to 360), straight down 145, crew of 4 first 290, all 310, straight down 130
-upgrade drill 5: $46,750, solo 430 min (310 to 440), straight down 260, crew of 4 first 400, all 430, straight down 230
+upgrade drill 5: $46,750, solo 430 min (310 to 440), straight down 260, crew of 4 first 400, all 440, straight down 230
 upgrade drill 6: $187,500, no built pod takes it
 upgrade fuel_tank 1: $500, solo 18 min (16 to 24), straight down 15, crew of 4 first 18, all 20, straight down 6
 upgrade fuel_tank 2: $975, solo 40 min (32 to 46), straight down 28, crew of 4 first 22, all 42, straight down 18
@@ -169,7 +177,7 @@ upgrade engine 1: $600, solo 26 min (22 to 32), straight down 18, crew of 4 firs
 upgrade engine 2: $1,250, solo 54 min (42 to 60), straight down 40, crew of 4 first 42, all 58, straight down 28
 upgrade engine 3: $4,150, solo 230 min (190 to 280), straight down 90, crew of 4 first 220, all 240, straight down 75
 upgrade engine 4: $13,875, solo 320 min (260 to 380), straight down 150, crew of 4 first 300, all 320, straight down 140
-upgrade engine 5: $56,250, solo 440 min (360 to 500), straight down 260, crew of 4 first 440, all 440, straight down 230
+upgrade engine 5: $56,250, solo 440 min (350 to 490), straight down 270, crew of 4 first 420, all 440, straight down 230
 upgrade engine 6: $225,000, no built pod takes it
 upgrade radiator 1: $1,000, solo 85 min (70 to 105), straight down 210, crew of 4 first 70, all 95, straight down 190
 upgrade radiator 2: $2,250, solo 150 min (120 to 175), straight down 210, crew of 4 first 135, all 150, straight down 190
@@ -193,6 +201,8 @@ upgrade liner 2: $1,775, solo 130 min (105 to 155), crew of 4 first 120, all 135
 upgrade sounder 1: $800, solo 80 min (65 to 90), crew of 4 first 58, all 85
 upgrade sounder 2: $1,800, solo 140 min (110 to 165), crew of 4 first 125, all 140
 upgrade brace 1: $400, solo 15 min (13 to 16), crew of 4 first 15, all 10
+upgrade brace 2: $449,900, solo 460 min (370 to 510), crew of 4 first 440, all 460
+upgrade brace 3: $737,500, solo 480 min (390 to 540), crew of 4 first 470, all 480
 upgrade heat_shield 1: $1,500, solo 120 min (95 to 140), crew of 4 first 105, all 125
 upgrade heat_shield 2: $2,625, solo 180 min (145 to 230), crew of 4 first 165, all 190
 upgrade heat_shield 3: $5,250, solo 250 min (200 to 300), crew of 4 first 240, all 250
@@ -239,17 +249,20 @@ answer pace layer 3: one player is ready after 155 min, 95 since they began on t
 answer pace layer 4: one player is ready after 270 min, 115 since they began on the layer above, a crew of 4 after 260 to 290
 answer pace layer 5: one player is ready after 350 min, 80 since they began on the layer above, a crew of 4 after 350 to 360
 answer pace layer 6: one player is ready after 420 min, 65 since they began on the layer above, a crew of 4 after 400 to 430
+answer pace layer 7: one player is ready after 420 min, 65 since they began on the layer above, a crew of 4 after 400 to 430
 answer pace layer 2, with no suits bought: one player is ready after 60 min
 answer pace layer 3, with no suits bought: one player is ready after 145 min
 answer pace layer 4, with no suits bought: one player is ready after 250 min
 answer pace layer 5, with no suits bought: one player is ready after 340 min
 answer pace layer 6, with no suits bought: one player is ready after 400 min
+answer pace layer 7, with no suits bought: one player is ready after 400 min
 answer pace layer 2, if a pilot knew in layer 1 what layer 2 asks (no limit): one player is ready after 58 min, a crew of 4 after 48 to 70
 answer crew layer 2: the last of 4 is ready 24 min after the first, WARNING: over 1.5 times as long
 answer crew layer 3: the last of 4 is ready 24 min after the first
 answer crew layer 4: the last of 4 is ready 32 min after the first
 answer crew layer 5: the last of 4 is ready 14 min after the first
 answer crew layer 6: the last of 4 is ready 24 min after the first
+answer crew layer 7: the last of 4 is ready 24 min after the first
 answer deeper stone_benches: a minute pays $170, and $160 in topsoil_claims above it, to the pod they have after 20 min; $240 and $220 with the best main parts
 answer deeper deep_claim: a minute pays $200, and $190 in stone_benches above it, to the pod they have after 40 min; $260 and $240 with the best main parts
 answer deeper upper_levels: a minute pays $430, and $260 in deep_claim above it, to the pod they have after 60 min; $430 and $260 with the best main parts
@@ -257,12 +270,12 @@ answer payoff cargo_bay 1: in layer 1, haul +19%, reach 0%, survive -10%, in a c
 answer payoff cargo_bay 2: in layer 1, haul +14%, reach 0%, survive -26%, in a crew of 4 +14% at most
 answer payoff cargo_bay 3: in layer 3, haul +13%, reach 0%, survive -14%, in a crew of 4 +12% at most
 answer payoff cargo_bay 4: in layer 4, haul +9.6%, reach 0%, survive -16%, in a crew of 4 +9.1% at most
-answer payoff cargo_bay 5: in layer 5, haul +8.0%, reach 0%, survive -10%, in a crew of 4 +5.2% at most
+answer payoff cargo_bay 5: in layer 7, haul +11%, reach 0%, survive -9.7%, in a crew of 4 +11% at most
 answer payoff drill 1: in layer 1, haul +9.6%, reach 0%, survive -4.7%, in a crew of 4 +9.6% at most
 answer payoff drill 2: in layer 2, haul +10%, reach 0%, survive -0.4%, in a crew of 4 +5.5% at most
 answer payoff drill 3: in layer 2, haul +6.0%, reach 0%, survive 0%, in a crew of 4 +3.6% at most
 answer payoff drill 4: in layer 4, haul +9.2%, reach 0%, survive 0%, in a crew of 4 +9.2% at most
-answer payoff drill 5: in layer 6, haul +13%, reach 0%, survive 0%, in a crew of 4 +134% at most
+answer payoff drill 5: in layer 6, haul +11%, reach 0%, survive 0%, in a crew of 4 +134% at most
 answer payoff fuel_tank 1: in layer 1, haul +13%, reach +30%, survive -8.3%, in a crew of 4 +30% at most
 answer payoff fuel_tank 2: in layer 1, haul -0.1%, reach +31%, survive 0%, in a crew of 4 +31% at most
 answer payoff fuel_tank 3: in layer 3, haul -0.5%, reach +47%, survive 0%, in a crew of 4 +47% at most
@@ -277,7 +290,7 @@ answer payoff engine 1: in layer 1, haul +25%, reach 0%, survive -20%, in a crew
 answer payoff engine 2: in layer 2, haul +22%, reach 0%, survive -18%, in a crew of 4 +18% at most
 answer payoff engine 3: in layer 3, haul +25%, reach 0%, survive -24%, in a crew of 4 +25% at most
 answer payoff engine 4: in layer 3, haul +17%, reach 0%, survive 0%, in a crew of 4 +14% at most
-answer payoff engine 5: in layer 5, haul +12%, reach 0%, survive -9.1%, in a crew of 4 +11% at most
+answer payoff engine 5: in layer 7, haul +12%, reach 0%, survive -8.6%, in a crew of 4 +12% at most
 answer payoff radiator 1: in layer 2, haul +5.0%, reach 0%, survive +15%, in a crew of 4 +15% at most
 answer payoff radiator 2: in layer 2, haul +8.1%, reach 0%, survive +26%, in a crew of 4 +26% at most
 answer payoff radiator 3: in layer 5, haul +0.9%, reach 0%, survive +27%, in a crew of 4 +26% at most
@@ -305,6 +318,8 @@ answer payoff lights 3: sight, stated and not measured
 answer payoff lights 4: sight, stated and not measured
 answer payoff spoil_hopper 1: slag brick, stated and not measured
 answer payoff brace 1: the breach crust, stated and not measured
+answer payoff brace 2: the breach crust, stated and not measured
+answer payoff brace 3: the breach crust, stated and not measured
 answer payoff coolant 3: lava past the next slab, stated and not measured
 answer payoff console 1: sight, stated and not measured
 answer payoff console 2: sight, stated and not measured
@@ -351,16 +366,20 @@ answer stakes layer 5, one player: minutes of digging for a wreck towed home 1.2
 answer stakes layer 5, a crew of 4: minutes of digging for a wreck towed home 0.3, a wreck given up 3.0, its main parts bought again 6.4, a dry tank 0.0, a lost hold 1.1, a gas pocket 0.0, lava 0.0
 answer stakes layer 6, one player: minutes of digging for a wreck towed home 1.5, a wreck given up 14.8, its main parts bought again 31.3, a dry tank 0.0, a lost hold 2.2, a gas pocket 0.0, lava 0.0
 answer stakes layer 6, a crew of 4: minutes of digging for a wreck towed home 0.4, a wreck given up 3.7, its main parts bought again 7.8, a dry tank 0.0, a lost hold 0.5, a gas pocket 0.0, lava 0.0
+answer stakes layer 7, one player: minutes of digging for a wreck towed home 0.3, a wreck given up 2.6, its main parts bought again 5.5, a dry tank 0.0, a lost hold 4.0, a gas pocket 0.0, lava 0.0
+answer stakes layer 7, a crew of 4: minutes of digging for a wreck towed home 0.1, a wreck given up 0.6, its main parts bought again 1.4, a dry tank 0.0, a lost hold 1.0, a gas pocket 0.0, lava 0.0
 answer choice layer 2, one player: ready after haul first 48, reach first 50, survive first 150 min, WARNING: over 1.5 times as long
 answer choice layer 3, one player: ready after haul first 100, reach first 90, survive first 180 min, WARNING: over 1.5 times as long
 answer choice layer 4, one player: ready after haul first 170, reach first 160, survive first 260 min, WARNING: over 1.5 times as long
 answer choice layer 5, one player: ready after haul first 220, reach first 240, survive first 390 min, WARNING: over 1.5 times as long
 answer choice layer 6, one player: ready after haul first 270, reach first 270, survive first 390 min
+answer choice layer 7, one player: ready after haul first 270, reach first 270, survive first 390 min
 answer choice layer 2, a crew of 4: ready after haul first 44, reach first 60, survive first 175 min, WARNING: over 1.5 times as long
 answer choice layer 3, a crew of 4: ready after haul first 105, reach first 90, survive first 200 min, WARNING: over 1.5 times as long
 answer choice layer 4, a crew of 4: ready after haul first 170, reach first 160, survive first 250 min, WARNING: over 1.5 times as long
 answer choice layer 5, a crew of 4: ready after haul first 240, reach first 240, survive first 370 min, WARNING: over 1.5 times as long
-answer choice layer 6, a crew of 4: ready after haul first 270, reach first 270, survive first 370 min
+answer choice layer 6, a crew of 4: ready after haul first 260, reach first 260, survive first 370 min
+answer choice layer 7, a crew of 4: ready after haul first 260, reach first 260, survive first 370 min
 answer choice cargo_bay 2: WARNING: engine 1 costs no more, does no less of anything and more of something
 answer choice drill 2: WARNING: sounder 1 costs no more, does no less of anything and more of something
 answer choice drill 3: WARNING: radiator 2 costs no more, does no less of anything and more of something
@@ -377,8 +396,9 @@ answer extras core for layer 3, one player: drill, engine, fuel_tank, cargo_bay,
 answer extras core for layer 4, one player: drill, engine, fuel_tank, cargo_bay; every other track is an extra
 answer extras core for layer 5, one player: drill, engine, fuel_tank, cargo_bay; every other track is an extra
 answer extras core for layer 6, one player: drill, hull, engine, fuel_tank, radiator, cargo_bay; every other track is an extra
-answer extras upgrades: 450 min for one player, 450 for a crew of 4
-answer extras everything, the tools too: 470 min for one player, 470 for a crew of 4
+answer extras core for layer 7, one player: drill, hull, engine, fuel_tank, radiator, cargo_bay; every other track is an extra
+answer extras upgrades: 480 min for one player, 480 for a crew of 4
+answer extras everything, the tools too: 500 min for one player, 500 for a crew of 4
 assumption aim_seconds: 8, worth measuring
 assumption seen_per_taken: 2, worth measuring
 assumption bore_yield: 0.7
@@ -393,6 +413,9 @@ assumption liner_misses: 0.0135
 assumption press_at: 1
 assumption gas_heard: 0.75
 assumption landings_missed: 0.05
+assumption beats_missed: 0.1
+assumption beat_rest: 1.1
+assumption beat_shrugged: 0.01
 assumption turn_back: 0.4
 assumption charges: 1
 assumption ready_haul: 0.5, worth measuring
