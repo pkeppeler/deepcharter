@@ -506,9 +506,17 @@ public class PodLavaWatchTest {
                                 }
                             }
                         }
+                        // In the chimney only the lava's own cell is open; in a cave every cell of the lid's row is.
+                        int wanted = openBeside ? 4 : 1;
+                        int lids = 0;
+                        for (BlockPos cell :
+                                BlockPos.betweenClosed(new BlockPos(x - 1, capY, Z - 1), new BlockPos(x, capY, Z))) {
+                            lids += level.getBlockState(cell).is(SlagBrick.BLOCK) ? 1 : 0;
+                        }
                         int used = BRICKS - carried(staged);
-                        if (used < 1 || used > 4) {
-                            throw failure(helper, "the cap takes 1 to 4 bricks, the pilot used %s", used);
+                        if (lids != wanted || used != wanted) {
+                            throw failure(
+                                    helper, "the cap takes %s bricks: %s lie there, %s were used", wanted, lids, used);
                         }
                     }
                     if (cappedAt[0] >= 0

@@ -20,7 +20,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -582,15 +582,15 @@ public final class PodLining {
         Plan all = planned(pod, HAND_REACH, false);
         boolean whole = !all.lavaInReach();
         List<Cell> plan = whole ? all.cells() : covering(all.cells());
-        if (PodLavaWatch.lavaAbove(pod) && covering(all.cells()).isEmpty()) {
-            // Lava that falls down the pod's own way up: a brick there would shut it in, and a ring holds none of it.
-            player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.shuts_you_in"));
-            return;
-        }
         if (plan.isEmpty()) {
             // Lava in reach that no brick can go over (an unloaded edge, a stranger in the cell) starts no ring either:
             // the pilot waits or moves.
-            player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.nothing"));
+            // action-bar: deepcharter.pod.lining.shuts_you_in deepcharter.pod.lining.no_lava
+            // action-bar: deepcharter.pod.lining.nothing
+            player.sendOverlayMessage(Component.translatable(
+                    all.keepsWayUp()
+                            ? "deepcharter.pod.lining.shuts_you_in"
+                            : all.keepsWayOut() ? "deepcharter.pod.lining.no_lava" : "deepcharter.pod.lining.nothing"));
             return;
         }
         if (available(pod, player, state) == 0) {
@@ -611,9 +611,18 @@ public final class PodLining {
         return readable(pod).filter(state -> available(pod, pilot, state) > 0).isPresent();
     }
 
-    /** Whether a press of the lining key now lays a brick over or beside lava. */
+    /**
+     * Whether a press of the lining key now covers the lava at the pod. Lava that comes from above is covered only by a
+     * brick in the roof.
+     */
     public static boolean canCover(PodEntity pod, ServerPlayer pilot) {
-        return hasBrick(pod, pilot) && !plan(pod, false).isEmpty();
+        if (!PodEvents.isPowered(pod) || !hasBrick(pod, pilot)) {
+            return false;
+        }
+        Plan all = planned(pod, HAND_REACH, false);
+        List<Cell> cells = covering(all.cells());
+        boolean fromAbove = all.keepsWayUp() || PodLavaWatch.lavaAbove(pod);
+        return fromAbove ? cells.stream().anyMatch(cell -> cell.part() == Part.LID) : !cells.isEmpty();
     }
 
     static boolean mayUseStores(PodEntity pod, ServerPlayer pilot) {
@@ -742,9 +751,13 @@ public final class PodLining {
     public record Cell(BlockPos pos, Part part) {}
 
     /**
-     * A plan's cells, and whether lava is in its reach: over the pod, in a ring or floor cell, or beside an open one.
+     * What a lining would lay, and what it leaves.
+     *
+     * @param lavaInReach lava is over the pod, in a ring or floor cell, or beside an open one
+     * @param keepsWayUp  lava over the pod, or on its way down to it, is left: a brick there shuts the pod in
+     * @param keepsWayOut open cells of a side the pod could drive out by are left: no lava can reach them
      */
-    private record Plan(List<Cell> cells, boolean lavaInReach) {}
+    private record Plan(List<Cell> cells, boolean lavaInReach, boolean keepsWayUp, boolean keepsWayOut) {}
 
     private static List<Cell> covering(List<Cell> cells) {
         return cells.stream().filter(cell -> cell.part() != Part.RING).toList();
@@ -888,18 +901,20 @@ public final class PodLining {
      * more than {@link #FLOOR_DEPTH}. With {@code lavaOnly} the ring keeps only the cells lava can reach: those joined
      * to lava by open cells ({@link #lavaReach}). The rest of the open ring is air that cannot flood, so a brick there
      * is wasted. A hand lining (not {@code lavaOnly}) takes them too, but for a side that the pod could drive out by:
-     * there it lays a brick only where lava can reach, or it would wall up the tunnel it came by.
+     * there it lays a brick only where lava can reach, or it would wall up the tunnel it came by ({@link #waysOut}),
+     * and from a row it has to rise to only on lava and beside it.
      *
      * <p>Over the pod both take lava and the open cells beside it, and by hand every open cell while the lava watch
      * reads lava from above, but never a cell of a way up as wide as its bore
-     * ({@link #waysUp}): no pod drills up, so a brick there shuts it in. Each cell carries its part: the roof is the
+     * ({@link #waysUp}), nor any while a row or two up it could drive out: no pod drills up, so a brick there shuts it
+     * in. Each cell carries its part: the roof is the
      * lid, then lava or a cell beside it, then the rest of the ring.
      */
     private static Plan planned(PodEntity pod, int reach, boolean lavaOnly) {
         ServerLevel level = (ServerLevel) pod.level();
         LoadedBlocks blocks = new LoadedBlocks(level);
         PodFootprint foot = PodFootprint.of(pod);
-        Set<Direction> ways = lavaOnly ? Set.of() : waysOut(blocks, foot);
+        Map<Direction, Integer> ways = waysOut(blocks, foot);
         Set<BlockPos> flooded =
                 lavaOnly || !ways.isEmpty() ? lavaReach(blocks, foot, Math.max(FLOOR_DEPTH, reach)) : Set.of();
         // Lava on its way down to the pod (the lava watch sees it, no ring reaches it) is stopped before it is here.
@@ -908,6 +923,8 @@ public final class PodLining {
         List<Cell> cells = new ArrayList<>();
         List<Cell> roof = new ArrayList<>();
         boolean lavaInReach = false;
+        boolean keepsWayOut = false;
+        boolean keepsWayUp = false;
         for (int y = foot.feetY() - Math.max(FLOOR_DEPTH, reach); y <= capY; y++) {
             for (int x = foot.lowX() - 1; x <= foot.lowX() + foot.width(); x++) {
                 for (int z = foot.lowZ() - 1; z <= foot.lowZ() + foot.width(); z++) {
@@ -924,8 +941,21 @@ public final class PodLining {
                     // The pod's own riders do not block its lining, even in the cell under the pod (a low seat puts
                     // them there); a stranger does.
                     boolean cracked = ring && SlagBrickBlock.isCracked(blocks.getBlockState(pos));
-                    boolean onlyFlooded = lavaOnly || (y >= foot.feetY() && isOn(ways, foot, pos));
-                    boolean reachedByLava = floor || lid || !onlyFlooded || cracked || flooded.contains(pos);
+                    int wayFrom = ring ? ways.getOrDefault(sideOf(foot, pos), Integer.MAX_VALUE) : Integer.MAX_VALUE;
+                    boolean wayOut = y >= wayFrom;
+                    boolean reachedByLava = floor || lid || !(lavaOnly || wayOut) || cracked || flooded.contains(pos);
+                    if (reachedByLava
+                            && wayOut
+                            && wayFrom > foot.feetY()
+                            && !cracked
+                            && urgency(blocks, foot, pos) > 1) {
+                        // The pod leaves over this cell while it hovers, and no drill cuts in the air. The roof stays
+                        // open there too, so a brick here holds nothing off.
+                        reachedByLava = false;
+                        keepsWayUp |= needsBrick(blocks.getBlockState(pos), false);
+                    } else {
+                        keepsWayOut |= !reachedByLava && wayOut && needsBrick(blocks.getBlockState(pos), false);
+                    }
                     if (reachedByLava
                             && !level.isOutsideBuildHeight(pos)
                             && blocks.canChange(pos)
@@ -948,37 +978,70 @@ public final class PodLining {
             }
         }
         if (!roof.isEmpty()) {
+            // From a pit in the floor of a tunnel the pod needs only a row or two of the roof to be up and away.
+            boolean needsRoof = ways.values().stream().anyMatch(row -> row > foot.feetY());
             Set<BlockPos> up = waysUp(blocks, foot);
-            roof.removeIf(cell -> up.contains(cell.pos()));
+            keepsWayUp |= roof.removeIf(cell -> needsRoof || up.contains(cell.pos()));
             cells.addAll(roof);
         }
         cells.sort(Comparator.comparingInt(
                         (Cell cell) -> cell.part() == Part.LID ? LID_URGENCY : urgency(blocks, foot, cell.pos()))
                 .thenComparingInt(cell -> cell.pos().getY())
                 .thenComparingLong(cell -> cell.pos().asLong()));
-        return new Plan(cells, lavaInReach || !covering(cells).isEmpty());
+        return new Plan(cells, lavaInReach || !covering(cells).isEmpty(), keepsWayUp, keepsWayOut);
     }
 
-    /** The sides of {@code foot} that are open over its whole face: a pod could drive out there, or came in. */
-    private static Set<Direction> waysOut(LoadedBlocks blocks, PodFootprint foot) {
-        Set<Direction> ways = EnumSet.noneOf(Direction.class);
-        for (Direction side : Direction.Plane.HORIZONTAL) {
-            BlockPos[] face = foot.faceAhead(side);
-            if (BlockPos.betweenClosedStream(face[0], face[1]).allMatch(cell -> isPassable(blocks, cell))) {
-                ways.add(side);
+    /**
+     * The sides a pod at {@code foot} could drive out by, or came in by, each with the row its feet are in when it
+     * does: the row it stands in, or one it can rise to while part of it is still in its place, as from a pit in the
+     * floor of a tunnel.
+     */
+    private static Map<Direction, Integer> waysOut(LoadedBlocks blocks, PodFootprint foot) {
+        Map<Direction, Integer> ways = new EnumMap<>(Direction.class);
+        BlockPos roof = new BlockPos(foot.lowX(), foot.feetY() + foot.height(), foot.lowZ());
+        for (int up = 0; up < foot.height(); up++) {
+            if (up > 0
+                    && !BlockPos.betweenClosedStream(
+                                    roof.above(up - 1), roof.offset(foot.width() - 1, up - 1, foot.width() - 1))
+                            .allMatch(cell -> isPassable(blocks, cell))) {
+                break;
+            }
+            int feet = foot.feetY() + up;
+            PodFootprint risen = new PodFootprint(foot.lowX(), foot.lowZ(), foot.width(), foot.height(), feet);
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                if (isWayOut(blocks, risen.faceAhead(side))) {
+                    ways.putIfAbsent(side, feet);
+                }
             }
         }
         return ways;
     }
 
-    /** Whether a cell of the ring lies on one of {@code sides} of {@code foot}. */
-    private static boolean isOn(Set<Direction> sides, PodFootprint foot, BlockPos cell) {
-        Direction side = cell.getX() < foot.lowX()
-                ? Direction.WEST
-                : cell.getX() >= foot.lowX() + foot.width()
-                        ? Direction.EAST
-                        : cell.getZ() < foot.lowZ() ? Direction.NORTH : Direction.SOUTH;
-        return sides.contains(side);
+    /**
+     * Whether a pod can leave through {@code face}: it is open but for slag brick, and not all of it is brick. What a
+     * lining laid there against lava does not make a wall of the rest.
+     */
+    private static boolean isWayOut(LoadedBlocks blocks, BlockPos[] face) {
+        boolean open = false;
+        for (BlockPos cell : BlockPos.betweenClosed(face[0], face[1])) {
+            if (isPassable(blocks, cell)) {
+                open = true;
+            } else if (!blocks.getBlockState(cell).is(SlagBrick.BLOCK)) {
+                return false;
+            }
+        }
+        return open;
+    }
+
+    /** The side of {@code foot} that a cell of its ring lies on. */
+    private static Direction sideOf(PodFootprint foot, BlockPos cell) {
+        if (cell.getX() < foot.lowX()) {
+            return Direction.WEST;
+        }
+        if (cell.getX() >= foot.lowX() + foot.width()) {
+            return Direction.EAST;
+        }
+        return cell.getZ() < foot.lowZ() ? Direction.NORTH : Direction.SOUTH;
     }
 
     /**

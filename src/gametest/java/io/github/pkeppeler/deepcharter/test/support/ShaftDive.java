@@ -79,7 +79,6 @@ public final class ShaftDive {
             EntityType<PodEntity> type,
             Map<ComponentTrack, Integer> parts,
             Lines lines,
-            int mostRows,
             double fullLoad,
             boolean gas) {}
 
@@ -388,9 +387,6 @@ public final class ShaftDive {
         }
         if (pod.hull() <= 0.4 * pod.maxHull()) {
             return "hull";
-        }
-        if (climb >= rig.mostRows()) {
-            return "rows";
         }
         if (pod.getY() <= TestLayers.band(level, layer).minY() + 8) {
             return "floor";

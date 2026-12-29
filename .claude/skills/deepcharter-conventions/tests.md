@@ -184,6 +184,7 @@ Stubs marked `// Filled by #N` belong to that issue. Tests live in `src/gametest
 - A test guard that skips on a missing local tool fails under `CI=true` instead, or names the CI step that guarantees the tool (as `tools/install-ffmpeg.sh` does for libvorbis).
 - A test that reads a workflow's command matches the whole line, anchored at its indent (#2524): a prefix or unanchored match passes a commented-out or extended command.
 - A test that finds files to compare by a pattern also asserts what the pattern finds in the real tree: a pattern that finds nothing passes (#1284).
+- A rule that reads the world the mod itself changes is tested with its own earlier work in place: a second press, a ring already laid (#2792).
 
 ## Client slots
 

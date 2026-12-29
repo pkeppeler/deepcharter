@@ -34,6 +34,10 @@ import net.minecraft.world.level.block.state.BlockState;
  * #2781 that leaked were (#2792): down 12, east 9, down 10, south 9, down 5. It then stands for a while and tells what
  * stone lies in it and where lava came in. With {@code roof} the test lays brick in place of lava over the pod as well,
  * which the lining key does not.
+ *
+ * <p>Only {@code StoneInShaftTest} flies one, when {@code DEEPCHARTER_STONE_DIGS} asks for it, in the columns that its
+ * claim in {@link TestSiteTable} covers. The two columns of #2781 belong to that issue's own test: a run there needs
+ * a claim of its own, which is not committed.
  */
 public final class LinedDig {
     private record Leg(Direction way, int blocks) {}

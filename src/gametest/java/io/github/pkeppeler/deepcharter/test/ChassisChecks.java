@@ -277,7 +277,7 @@ final class ChassisChecks {
                 return;
             }
             if (!begun[0]) {
-                RingPosts.stand(pod[0], SlagBrick.BLOCK.defaultBlockState());
+                RingPosts.stand(pod[0], Blocks.STONE.defaultBlockState());
                 // The floor is stone, so the ring is the four sides of the footprint, for the pod's whole height.
                 int cells = PodLining.plan(pod[0], true).size();
                 expect(
@@ -306,9 +306,9 @@ final class ChassisChecks {
                                         lowZ - 1,
                                         lowZ + width,
                                         SlagBrick.BLOCK)
-                                == ring,
-                        "the ring should be %d bricks",
-                        ring);
+                                == ring - RingPosts.COUNT,
+                        "the ring should be %d bricks beside its posts",
+                        ring - RingPosts.COUNT);
                 expect(helper, PodLining.plan(pod[0], true).isEmpty(), "nothing is left to line");
                 pod[0].discard();
                 helper.succeed();

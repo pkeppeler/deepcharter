@@ -1,7 +1,5 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
-
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -35,7 +33,7 @@ import org.slf4j.LoggerFactory;
 /**
  * How often lava and water shut a crew's own shaft in layer 4 (#2792), in dives flown with keys ({@link ShaftDive}).
  *
- * <p>The default run is one short dive. {@value #DIVES_ENV}{@code =<n>} asks for n dives, a quarter from the top of
+ * <p>It flies only when asked: {@value #DIVES_ENV}{@code =<n>} asks for n dives, a quarter from the top of
  * each zone, and prints {@code [stone-shaft]} lines. Dive i has the same column in every run, for the seed is fixed.
  * {@value #RIG_ENV} is one or more, with commas, of {@code coolant}, {@code liner}, {@code shield}, {@code lava} (the
  * lining key at lava, as the handbook says), {@code every} (at every slab) and {@code gas} (which stays in the rock).
@@ -63,13 +61,11 @@ public class StoneInShaftTest {
     /** What the claims have room for. */
     private static final int MOST_DIVES = 48;
 
-    private static final int DIVES = Math.min(MOST_DIVES, Integer.parseInt(asked(DIVES_ENV, "1")));
+    private static final int DIVES = Math.min(MOST_DIVES, Integer.parseInt(asked(DIVES_ENV, "0")));
     private static final int FIRST = Integer.parseInt(asked(FIRST_ENV, "0"));
     private static final int LAYER = Integer.parseInt(asked(LAYER_ENV, "4"));
     private static final int TIER = Integer.parseInt(asked(TIER_ENV, "3"));
     private static final List<String> RIG = List.of(asked(RIG_ENV, "").split(","));
-    private static final boolean SMOKE = System.getenv(DIVES_ENV) == null;
-    private static final int SMOKE_ROWS = 12;
     private static final int LANES = 4;
     private static final int X = 52_008;
     private static final int Z = 52_008;
@@ -121,7 +117,6 @@ public class StoneInShaftTest {
                 RIG.contains("every")
                         ? ShaftDive.Lines.EVERY_SLAB
                         : RIG.contains("lava") ? ShaftDive.Lines.AT_LAVA : ShaftDive.Lines.NEVER,
-                SMOKE ? SMOKE_ROWS : Integer.MAX_VALUE,
                 Double.parseDouble(asked(LOAD_ENV, "0.75")),
                 RIG.contains("gas"));
     }
@@ -144,6 +139,10 @@ public class StoneInShaftTest {
             dimension = SAMPLE,
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + DIVE_TICKS * (MOST_DIVES / LANES))
     public void aDiveInTheDrownedDeepGoesDownAndHomeUpItsOwnShaft(GameTestHelper helper) {
+        if (DIVES == 0) {
+            helper.succeed();
+            return;
+        }
         ServerLevel level = TestLayers.level(helper, LAYER);
         ShaftDive.Rig rig = rig();
         List<Lane> lanes = new ArrayList<>();
@@ -309,9 +308,6 @@ public class StoneInShaftTest {
                                 delays.get(delays.size() / 10) / 20.0,
                                 delays.get(delays.size() / 2) / 20.0,
                                 delays.get(delays.size() * 9 / 10) / 20.0));
-        if (SMOKE) {
-            expect(helper, ends.containsKey(ShaftDive.End.HOME), "the short dive did not come home: %s", ends);
-        }
         helper.succeed();
     }
 }

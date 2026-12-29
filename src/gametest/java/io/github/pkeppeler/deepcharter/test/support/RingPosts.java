@@ -8,7 +8,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A block on each side of a pod in the open, so that no side is a way out for it and the lining key rings the slab: a
- * side open over the pod's whole face stays open (#2792).
+ * side open over the pod's whole face stays open (#2792). It is in the top row, or the pod could rise over it, and is
+ * no slag brick, which counts as open.
  */
 public final class RingPosts {
     /** How many blocks {@link #stand} sets. */
@@ -18,8 +19,8 @@ public final class RingPosts {
 
     public static void stand(PodEntity pod, BlockState post) {
         for (Direction side : Direction.Plane.HORIZONTAL) {
-            BlockPos low = PodFootprint.of(pod).faceAhead(side)[0];
-            pod.level().setBlockAndUpdate(low, post);
+            BlockPos top = PodFootprint.of(pod).faceAhead(side)[1];
+            pod.level().setBlockAndUpdate(top, post);
         }
     }
 }

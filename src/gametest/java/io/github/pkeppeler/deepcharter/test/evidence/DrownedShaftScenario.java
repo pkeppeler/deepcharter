@@ -32,8 +32,9 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Evidence scenario "drowned-shaft" (#2792), a Badger in layer 4. Lava in the roof of its tunnel burns the hull, the
- * pilot reads which key bricks it and presses that: the roof is brick, and the tunnel behind stays open. Laden to 98%
- * of its limit the pod flies up its shaft through falling water. And with lava falling down its own shaft the key lays
+ * pilot reads which key bricks it and presses that: the readout names the roof, the roof is brick, the chat says no
+ * more, a second press says that no lava gets in, and the tunnel behind stays open. Laden to 98% of its limit the pod
+ * flies up its shaft through falling water. And with lava falling down its own shaft the key lays
  * no lid and says why. Both lines are shot in the default window and in the smallest GUI.
  */
 public class DrownedShaftScenario extends EvidenceScenario {
@@ -91,9 +92,14 @@ public class DrownedShaftScenario extends EvidenceScenario {
         small(context, "drowned-shaft-press-r-320");
         context.getInput().pressKey(LiningKeys.LINE);
         record(context, game, "the lining to start", PodLining::working);
+        screenshot(context, "drowned-shaft-lining-roof");
         record(context, game, "the lining to end", pod -> !PodLining.working(pod));
         frames(context, 6);
         screenshot(context, "drowned-shaft-roof-bricked");
+        small(context, "drowned-shaft-roof-bricked-320");
+        context.getInput().pressKey(LiningKeys.LINE);
+        frames(context, 3);
+        screenshot(context, "drowned-shaft-second-press");
         String wrong = game.getServer().computeOnServer(server -> {
             ServerLevel level = TestLayers.level(server, LAYER);
             if (!level.getBlockState(at(TUNNEL_X, ROOF, 0)).is(SlagBrick.BLOCK)) {
