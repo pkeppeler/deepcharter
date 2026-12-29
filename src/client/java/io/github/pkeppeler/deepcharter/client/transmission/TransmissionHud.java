@@ -355,12 +355,10 @@ public final class TransmissionHud {
         }
         // The count is read, so it has the text's colour; what follows it is dim.
         int bright = footer.size();
-        Optional<String> bonus = TransmissionOverlay.bonusLine();
         if (TransmissionOverlay.radioShown().isPresent()) {
             // No key hint and no log: it is gone in a moment.
-            bonus.ifPresent(line -> footer.addAll(wrap(font, line, textWidth)));
-            int height = 2 * padding + look.headerGap() + (header.size() + lines.size() + footer.size()) * step;
-            return new Wrapped(width, header, lines, List.copyOf(footer), bright, height);
+            int height = 2 * padding + look.headerGap() + (header.size() + lines.size()) * step;
+            return new Wrapped(width, header, lines, List.of(), 0, height);
         }
         // With the player's own bindings: how to dismiss it (#1949) and how to read it again (#1615).
         String hint = Component.translatable(
@@ -368,6 +366,7 @@ public final class TransmissionHud {
                         TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage(),
                         TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
                 .getString();
+        Optional<String> bonus = TransmissionOverlay.bonusLine();
         // One row for both where it fits: a row more and the panel reaches the HUD on a narrow GUI.
         String both = bonus.map(line -> line + " · " + hint).orElse(hint);
         if (font.width(both) <= textWidth) {

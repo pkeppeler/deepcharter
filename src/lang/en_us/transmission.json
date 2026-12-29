@@ -2,7 +2,7 @@
   "deepcharter.transmission.filed_hint": "Latest of %s messages; the rest are filed. [%s] reads them.",
   "deepcharter.transmission.framing.live": "▌INCOMING — %s",
   "deepcharter.transmission.framing.live.end": "▌END OF MESSAGE",
-  "deepcharter.transmission.framing.relay": "▌AUTOMATIC RELAY — POD %s — LOOP %s",
+  "deepcharter.transmission.framing.relay": "▌AUTOMATIC RELAY — POD %s — LOOP\u00a0%s",
   "deepcharter.transmission.framing.relay.end": "▌RELAY RESTARTS",
   "deepcharter.transmission.framing.unknown": "▌INCOMING — %s",
   "deepcharter.transmission.framing.unknown.end": "▌SIGNAL LOST",
