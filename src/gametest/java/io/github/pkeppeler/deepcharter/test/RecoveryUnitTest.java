@@ -1897,7 +1897,8 @@ public class RecoveryUnitTest {
                 freeAt = shaft.age();
             }
             expect(shaft.helper, !holds || !walks(), "a shackled person can walk or jump");
-            expect(shaft.helper, holds || walks(), "a free person cannot walk or jump");
+            // A hold that lapses with its unit is taken off at the end of that tick.
+            expect(shaft.helper, holds || walks() || shaft.age() == freeAt, "a free person cannot walk or jump");
         }
     }
 
@@ -2233,9 +2234,9 @@ public class RecoveryUnitTest {
         });
     }
 
-    /** Ore taken on the cursor ends no hold: the hose finds nothing when its time comes, and it goes with nothing. */
+    /** Ore thrown away ends no hold: the hose finds nothing when its time comes, and it goes with nothing. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
-    public void oreOnTheCursorEndsNoShackle(GameTestHelper helper) {
+    public void oreThrownAwayEndsNoShackle(GameTestHelper helper) {
         int first = RecoveryTuning.DEFAULT.foot().siphon().firstOreTicks();
         onFoot(
                 helper,
@@ -2248,15 +2249,14 @@ public class RecoveryUnitTest {
                     ServerPlayer person = walker.person.player();
                     if (walker.held() == 20) {
                         int slot = person.getInventory().findSlotMatchingItem(OreRegistry.stack(OreType.IRONIUM));
-                        person.containerMenu.setCarried(person.getInventory().removeItemNoUpdate(slot));
-                        expect(helper, walker.ore(OreType.IRONIUM) == 0, "it is on the cursor");
+                        person.getInventory().removeItemNoUpdate(slot);
+                        expect(helper, walker.ore(OreType.IRONIUM) == 0, "it is gone");
                     }
                     if (walker.freeAt < 0) {
                         return false;
                     }
                     int heldFor = walker.freeAt - walker.heldAt;
                     expect(helper, Math.abs(heldFor - first) <= SLACK, "it lets go after %s ticks", heldFor);
-                    expect(helper, person.containerMenu.getCarried().getCount() == 1, "the ore is on the cursor still");
                     if (!walker.sent().isRemoved()) {
                         return false;
                     }
@@ -2267,6 +2267,51 @@ public class RecoveryUnitTest {
                             "it does not say all the ore is there");
                     return walker.shaft.told(walker.person, "foot_let_go");
                 });
+    }
+
+    /** Ore picked up with the cursor is still theirs, and it is taken like the rest. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oreOnTheCursorIsTakenToo(GameTestHelper helper) {
+        onFoot(helper, 78, walker -> walker.carry(OreType.IRONIUM, 1), walker -> {
+            ServerPlayer person = walker.person.player();
+            if (walker.held() == 20) {
+                int slot = person.getInventory().findSlotMatchingItem(OreRegistry.stack(OreType.IRONIUM));
+                person.containerMenu.setCarried(person.getInventory().removeItemNoUpdate(slot));
+            }
+            if (walker.freeAt < 0) {
+                return false;
+            }
+            expect(helper, person.containerMenu.getCarried().isEmpty(), "the ore is on the cursor still");
+            return walker.shaft.told(walker.person, "takes");
+        });
+    }
+
+    /** A unit in a chunk that does not tick holds nobody, and takes nobody again as it wakes. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aUnitThatStandsStillHoldsNobody(GameTestHelper helper) {
+        int gone = 20;
+        int back = 60;
+        Vec3[] seat = {Vec3.ZERO};
+        onFoot(helper, 79, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            if (walker.held() == gone) {
+                seat[0] = walker.sent().position();
+                walker.sent().setPos(seat[0].add(0, 0, 4_000));
+                expect(
+                        helper,
+                        !walker.shaft.level.isPositionEntityTicking(
+                                walker.sent().blockPosition()),
+                        "nothing ticks there");
+            }
+            if (walker.held() < gone + 5) {
+                return false;
+            }
+            expect(helper, !RecoveryUnits.shackles(walker.person.player()), "it holds them from where nothing ticks");
+            expect(helper, walker.ore(OreType.IRONIUM) == 3, "it took from them");
+            if (walker.held() == back) {
+                walker.sent().setPos(seat[0]);
+            }
+            return walker.held() > back + 40;
+        });
     }
 
     /** The same of a pod's hold that is emptied. */

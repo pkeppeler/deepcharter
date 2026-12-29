@@ -132,7 +132,7 @@ final class PersonMark implements RecoveryMark {
         return false;
     }
 
-    /** The loose ores of the pack: not what is in a box or a bundle, nor what the cursor has picked up. */
+    /** The loose ores of the pack: not what is in a box or a bundle, and what the cursor has picked up. */
     @Override
     public int ores() {
         Inventory pack = person.getInventory();
@@ -141,25 +141,26 @@ final class PersonMark implements RecoveryMark {
             ItemStack stack = pack.getItem(slot);
             ores += OreRegistry.typeOf(stack).isPresent() ? stack.getCount() : 0;
         }
-        return ores;
+        ItemStack picked = person.containerMenu.getCarried();
+        return ores + (OreRegistry.typeOf(picked).isPresent() ? picked.getCount() : 0);
     }
 
     @Override
     public Optional<ItemStack> takeCheapest() {
         Inventory pack = person.getInventory();
-        int found = -1;
-        int least = Integer.MAX_VALUE;
+        ItemStack found = person.containerMenu.getCarried();
+        int least = OreRegistry.typeOf(found).map(OreType::value).orElse(Integer.MAX_VALUE);
         for (int slot = 0; slot < pack.getContainerSize(); slot++) {
             Optional<OreType> ore = OreRegistry.typeOf(pack.getItem(slot));
             if (ore.isPresent() && ore.get().value() < least) {
                 least = ore.get().value();
-                found = slot;
+                found = pack.getItem(slot);
             }
         }
-        if (found < 0) {
+        if (OreRegistry.typeOf(found).isEmpty()) {
             return Optional.empty();
         }
-        ItemStack ore = pack.getItem(found).split(1);
+        ItemStack ore = found.split(1);
         changed();
         return Optional.of(ore);
     }

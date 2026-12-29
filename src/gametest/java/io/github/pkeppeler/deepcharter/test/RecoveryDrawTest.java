@@ -224,6 +224,19 @@ public class RecoveryDrawTest {
         });
     }
 
+    /** A layer that is a level of its own, reached by a command, has no line: the row asks there every frame. */
+    @GameTest
+    public void aLayerOfItsOwnHasNoLine(GameTestHelper helper) {
+        for (int layer = 1; layer <= 2; layer++) {
+            ServerLevel level = TestLayers.layerDimension(helper.getLevel().getServer(), layer);
+            for (int y : new int[] {level.getMinY() - 50, level.getMinY(), level.getMaxY()}) {
+                int past = AuthorisedArea.metresPast(level, y);
+                expect(helper, past == 0, "%s past the line in %s", past, level.dimension());
+            }
+        }
+        helper.succeed();
+    }
+
     /** A crew that the Chairman has not written to is left alone; then it is a matter of chance. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void theyComeInActThreeAndByChance(GameTestHelper helper) {

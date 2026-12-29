@@ -12,9 +12,10 @@ public final class AuthorisedArea {
 
     private AuthorisedArea() {}
 
-    /** How many metres {@code y} is below the area; 0 inside it and in a level that is no part of the chain. */
+    /** How many metres {@code y} is below the area; 0 inside it and in every level but the campaign's. */
     public static int metresPast(Level level, int y) {
-        if (!LayerChain.isCampaign(level) && LayerChain.layerAt(level, y).isEmpty()) {
+        // A layer that is a level of its own lies inside the area, and knows no layer that is not there.
+        if (!LayerChain.isCampaign(level)) {
             return 0;
         }
         // The next layer starts where this one ends, also where none is built yet.

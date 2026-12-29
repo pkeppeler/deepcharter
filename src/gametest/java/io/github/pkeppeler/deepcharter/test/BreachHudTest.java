@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.AuthorisedArea;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -173,6 +175,34 @@ public class BreachHudTest implements FabricClientGameTest {
                     throw new AssertionError("The authorised row should give way to the SINK plate, is " + row);
                 }
             });
+
+            // An operator has no gauges, and their own panel.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.stopRiding();
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(player.level(), X, TestLayers.worldY(5, 0) - 137 - 60, Z, Set.of(), 0, 0, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SURVIVAL);
+                PodEntity badger = TestEntities.create(PodRegistry.BADGER, player.level());
+                badger.setPos(player.position());
+                badger.setOnGround(true);
+                player.level().addFreshEntity(badger);
+                if (!player.startRiding(badger) || PodSeats.swap(badger, player) != PodSeats.Swap.TO_LAUNCHER) {
+                    throw new AssertionError("the player could not take the operator's seat");
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the operator's seat",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && PodSeat.isOperator(pod, ClientSession.player(client)));
+            context.waitTicks(20);
+            assertPast(context, "the operator's seat", true);
+            context.takeScreenshot("past-authorised-operator");
         }
     }
 
