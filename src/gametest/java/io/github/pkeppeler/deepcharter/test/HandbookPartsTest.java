@@ -9,16 +9,20 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookParts;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTuning;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import io.github.pkeppeler.deepcharter.test.support.Failures;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 
@@ -81,6 +85,48 @@ public class HandbookPartsTest {
         HandbookParts.settle(server, director.player());
         expectUnread(helper, director, text(WELCOME, 2));
         helper.succeed();
+    }
+
+    /** Nothing is marked while the player's record or the handbook's cannot be read; the next join does it then. */
+    @GameTest
+    public void unreadableRecordsAreTriedAgain(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        found(helper, server, director);
+        set(director, WELCOME);
+        HandbookProgressData unreadable = HandbookProgressData.CODEC
+                .parse(NbtOps.INSTANCE, UnreadableChecks.futureData())
+                .getOrThrow();
+        WorldData.with(
+                server, HandbookProgressData.TYPE, unreadable, () -> HandbookParts.settle(server, director.player()));
+        expectUnread(helper, director, text(WELCOME, 1));
+
+        UnreadableChecks.makeUnreadable(director.player(), HandbookRegistry.READ_MARKS);
+        HandbookParts.settle(server, director.player());
+        Failures.expect(helper, !ReadMarks.isReadable(director.player()), "unreadable marks are left as they are");
+
+        set(director, WELCOME);
+        HandbookParts.settle(server, director.player());
+        expectRead(helper, director, text(WELCOME, 1));
+        helper.succeed();
+    }
+
+    /** A flood of requests is dropped past what a person paging through the book can send in a second. */
+    @GameTest(maxTicks = 60)
+    public void aFloodOfReadRequestsIsDropped(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        found(helper, server, director);
+        for (int sent = 0; sent < HandbookTuning.DEFAULT.readsPerSecond(); sent++) {
+            view(server, director, id("nothing"));
+        }
+        view(server, director, text(WELCOME, 1));
+        expectUnread(helper, director, text(WELCOME, 1));
+        helper.runAfterDelay(21, () -> {
+            view(server, director, text(WELCOME, 1));
+            expectRead(helper, director, text(WELCOME, 1));
+            helper.succeed();
+        });
     }
 
     @GameTest

@@ -63,7 +63,8 @@ public final class HandbookRunOnChecks {
         }
         ClientHandbook.setRevision(synced);
         theContentsListTheWholeBook(client);
-        aSheetThatOpensInsideATopicNamesIt(client);
+        aSheetThatOpensInsideATopicNamesIt(client, WIDE);
+        aSheetThatOpensInsideATopicNamesIt(client, NARROW);
         aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(client);
         aBookNobodyOpenedMarksNoSinglePart(client);
         aSheetReadsOnlyThePartsOnIt(client);
@@ -236,14 +237,17 @@ public final class HandbookRunOnChecks {
         }
     }
 
-    /** Each sheet of the controls starts with a topic's title, or its heading names the topic it runs on with. */
-    private static void aSheetThatOpensInsideATopicNamesIt(Minecraft client) {
+    /**
+     * Each sheet of the controls starts with a topic's title, or its heading names the topic it runs on with: only the
+     * scanner's, the one topic too tall for a sheet.
+     */
+    private static void aSheetThatOpensInsideATopicNamesIt(Minecraft client, int width) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         int page = pageOf(pages, HandbookPage.Controls.class);
         List<String> titles = Stream.of(ControlSheet.values())
                 .map(topic -> Component.translatable(topic.titleKey()).getString())
                 .toList();
-        HandbookScreen screen = screen(pages, WIDE, id -> true);
+        HandbookScreen screen = screen(pages, width, id -> true);
         HandbookSheets.open(screen, page);
         String topic = "";
         int inside = 0;
@@ -258,7 +262,7 @@ public final class HandbookRunOnChecks {
             topic = lines.stream().filter(titles::contains).reduce(topic, (first, second) -> second);
             HandbookSheets.next(screen);
         } while (screen.page() == page);
-        require(inside > 0, "setup: a topic runs over two sheets");
+        require(inside == 1, "only the scanner's topic is too long for one sheet, " + inside + " sheets open in one");
     }
 
     /** The last text of chapter 5 is new to a player who has read the rest. */

@@ -2,8 +2,10 @@ package io.github.pkeppeler.deepcharter.handbook;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Holder;
@@ -20,7 +22,8 @@ import net.minecraft.server.level.ServerPlayer;
  * and the sender's charter must be allowed to read all of it ({@link HandbookVisibility#FULL}), so a modified client
  * cannot mark a classified chapter; a Note must be one the sender's charter has found ({@link Notes#foundFor}); a
  * changed passage must be one the sender's revision prints ({@link Revisions}); any other part must be bound in the
- * sender's book ({@link HandbookParts}). A request that fails a check is dropped without a reply. A player whose saved
+ * sender's book ({@link HandbookParts}). A request that fails a check, or
+ * comes faster than {@link HandbookTuning#readsPerSecond}, is dropped without a reply. A player whose saved
  * read marks cannot be read is logged once and skipped.
  */
 public record HandbookReadPayload(Identifier entry) implements CustomPacketPayload {
@@ -28,6 +31,24 @@ public record HandbookReadPayload(Identifier entry) implements CustomPacketPaylo
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook_read"));
     public static final StreamCodec<RegistryFriendlyByteBuf, HandbookReadPayload> CODEC =
             StreamCodec.composite(Identifier.STREAM_CODEC, HandbookReadPayload::entry, HandbookReadPayload::new);
+
+    private static final int TICKS_PER_SECOND = 20;
+
+    /** How many requests a player has sent in second {@code second} of the server. */
+    private record Sent(int second, int count) {}
+
+    /** The last second each player sent anything in. Server thread. */
+    private static final Map<ServerPlayer, Sent> SENT = new WeakHashMap<>();
+
+    /** Counts a request of {@code player}, and says whether it is within what they may send in a second. */
+    private static boolean withinRate(MinecraftServer server, ServerPlayer player) {
+        int second = server.getTickCount() / TICKS_PER_SECOND;
+        Sent sent = SENT.merge(
+                player,
+                new Sent(second, 1),
+                (last, first) -> last.second() == second ? new Sent(second, last.count() + 1) : first);
+        return sent.count() <= HandbookTuning.DEFAULT.readsPerSecond();
+    }
 
     /** Registers the payload type and its receiver. */
     static void register() {
@@ -38,7 +59,7 @@ public record HandbookReadPayload(Identifier entry) implements CustomPacketPaylo
 
     /** Marks {@code entry} read for {@code player} if the request passes every check. */
     public static void handle(MinecraftServer server, ServerPlayer player, Identifier entry) {
-        if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, entry)) {
+        if (!withinRate(server, player) || !ReadMarks.isReadable(player) || ReadMarks.isRead(player, entry)) {
             return;
         }
         boolean allowed = Notes.exists(entry)

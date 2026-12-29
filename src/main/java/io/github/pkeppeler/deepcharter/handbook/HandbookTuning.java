@@ -11,10 +11,17 @@ package io.github.pkeppeler.deepcharter.handbook;
  *                             six blocks from its middle
  * @param pencilReachBlocks    how close to a structure a player must come to have reached the place a pencil path points to, in
  *                             blocks beyond its bounds (the edge cell is inside; N blocks out is in, N + 1 is out)
+ * @param readsPerSecond       how many entries a second one player may report as read; more are dropped. The whole book
+ * has                             about 50 parts and chapters, so paging through it with the arrow key held stays under
+ * it
  */
 public record HandbookTuning(
-        int progressPollTicks, int triggerPollTicks, int findProspectorBlocks, int pencilReachBlocks) {
-    public static final HandbookTuning DEFAULT = new HandbookTuning(10, 10, 10, 8);
+        int progressPollTicks,
+        int triggerPollTicks,
+        int findProspectorBlocks,
+        int pencilReachBlocks,
+        int readsPerSecond) {
+    public static final HandbookTuning DEFAULT = new HandbookTuning(10, 10, 10, 8, 60);
 
     public HandbookTuning {
         if (progressPollTicks < 1) {
@@ -28,6 +35,9 @@ public record HandbookTuning(
         }
         if (pencilReachBlocks < 1) {
             throw new IllegalArgumentException("pencilReachBlocks must be at least 1, got " + pencilReachBlocks);
+        }
+        if (readsPerSecond < 1) {
+            throw new IllegalArgumentException("readsPerSecond must be at least 1, got " + readsPerSecond);
         }
     }
 }

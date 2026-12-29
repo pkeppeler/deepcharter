@@ -1242,11 +1242,14 @@ public final class HandbookScreen extends Screen {
                         parts);
             }
             case HandbookPage.Controls controls -> {
-                List<RunOn.Part> parts = new ArrayList<>();
+                Run run = new Run(heading(tr("controls.label"), null, mapWidth()), new ArrayList<>());
+                int room = bottom() - bodyTop(run);
                 for (int at = 0; at < keys.size(); at++) {
-                    parts.add(new RunOn.Part(controlsLines(controls.sheets().get(at), stamp(index, at)), List.of()));
+                    run.parts()
+                            .add(new RunOn.Part(
+                                    controlsLines(controls.sheets().get(at), stamp(index, at), room), List.of()));
                 }
-                yield new Run(heading(tr("controls.label"), null, mapWidth()), parts);
+                yield run;
             }
             case HandbookPage.Contract contract -> {
                 List<RunOn.Part> parts = new ArrayList<>();
@@ -1282,9 +1285,10 @@ public final class HandbookScreen extends Screen {
 
     /**
      * A topic of the controls: its title, then its lines across the whole sheet, since no margin note stands beside
-     * them. The title is never left alone at the foot of a sheet.
+     * them. A topic taller than {@code room}, what a sheet holds, runs on between its lines, its title never alone at
+     * the foot of a sheet; any other is one paragraph, so it stays whole.
      */
-    private List<SheetFlow.Line> controlsLines(ControlSheet topic, @Nullable Component stamp) {
+    private List<SheetFlow.Line> controlsLines(ControlSheet topic, @Nullable Component stamp, int room) {
         int color = tuning().inkColor();
         List<SheetFlow.Line> lines = new ArrayList<>(inked(
                 Component.translatable(topic.titleKey()).withStyle(ChatFormatting.UNDERLINE),
@@ -1299,6 +1303,12 @@ public final class HandbookScreen extends Screen {
                 boolean opens = line.opensParagraph() && lines.size() > 1;
                 lines.add(new SheetFlow.Line(line.pitch(), line.draw(), opens));
             }
+        }
+        if (SheetFlow.height(lines) <= room) {
+            SheetFlow.Line title = lines.getFirst();
+            lines = new ArrayList<>(lines.stream()
+                    .map(line -> new SheetFlow.Line(line.pitch(), line.draw(), line == title))
+                    .toList());
         }
         return spaced(lines, tuning().paragraphGap());
     }
