@@ -75,9 +75,7 @@ public final class HeatBelow {
             Component roomier = Chassis.smallestTaking(radiator)
                     .map(TierRefusal::chassisName)
                     .orElseThrow(() -> new IllegalStateException("no pod takes the best radiator"));
-            return !sharp && cap >= drill
-                    ? line("too_small_drill", radiator, roomier, drill)
-                    : line("too_small", radiator, roomier);
+            return sharp ? line("too_small", radiator, roomier) : line("too_small_drill", radiator, roomier, drill);
         }
         if (cool && sharp) {
             return line("fitted");
@@ -96,7 +94,12 @@ public final class HeatBelow {
         int asked = heat();
         return held >= asked
                 ? line("suit_fitted", asked)
-                : line("suit", asked, held, Component.translatable("hud.deepcharter.suit.track.heat"), asked);
+                : line(
+                        "suit",
+                        asked,
+                        held,
+                        Component.translatable("hud.deepcharter.suit.track.heat"),
+                        SuitTrack.HEAT.maxTier());
     }
 
     private static Component line(String name, Object... with) {

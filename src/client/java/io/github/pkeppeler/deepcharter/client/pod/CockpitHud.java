@@ -228,6 +228,10 @@ public final class CockpitHud {
             "deepcharter.fuel.short.mix");
 
     private static double heat;
+    private static double burning;
+    /** What is left on the gauge of the last slab of hot rock. */
+    private static double seared;
+
     /** The pod whose slabs of hot rock {@link #hotSlabs} counts. */
     private static WeakReference<@Nullable PodEntity> hotPod = new WeakReference<>(null);
 
@@ -369,19 +373,29 @@ public final class CockpitHud {
         return heat;
     }
 
+    /** The part of {@link #heat} that is lava on the hull, eased: what heats the outside camera's lens. */
+    public static double burning() {
+        return burning;
+    }
+
     private static void tick(Minecraft client) {
         if (client.player == null || !(client.player.getVehicle() instanceof PodEntity pod)) {
             heat = 0;
+            burning = 0;
+            seared = 0;
+            // What the pod bores while nobody looks at the gauge is not shown later.
+            hotPod.clear();
             sinkHold = 0;
             return;
         }
         CockpitLook look = CockpitLook.current();
-        heat = pod.hullBurning()
-                ? Math.min(1.0, heat + look.heatRisePerTick())
-                : Math.max(0.0, heat - look.heatFallPerTick());
-        if (pod == hotPod.get() && pod.hotSlabs() != hotSlabs) {
-            heat = Math.max(heat, look.heatHotSlab());
-        }
+        burning = pod.hullBurning()
+                ? Math.min(1.0, burning + look.heatRisePerTick())
+                : Math.max(0.0, burning - look.heatFallPerTick());
+        seared = pod == hotPod.get() && pod.hotSlabs() != hotSlabs
+                ? look.heatHotSlab()
+                : Math.max(0.0, seared - look.heatFallPerTick());
+        heat = Math.max(burning, seared);
         hotPod = new WeakReference<>(pod);
         hotSlabs = pod.hotSlabs();
         if (pod.onGround()) {

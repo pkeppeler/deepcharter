@@ -303,7 +303,8 @@ public class DeepLavaTest {
                 new Case(PodRegistry.HAULER, 0, 0, 1, "needs_both", List.of(best, sharp)),
                 new Case(PodRegistry.BADGER, 4, sharp, 0, "too_small", List.of(best, hauler)),
                 new Case(PodRegistry.BADGER, 4, sharp - 1, 0, "too_small_drill", List.of(best, hauler, sharp)),
-                new Case(PodRegistry.POD, 0, 0, 0, "too_small", List.of(best, hauler)));
+                new Case(PodRegistry.PROSPECTOR, 3, 3, 0, "too_small_drill", List.of(best, hauler, sharp)),
+                new Case(PodRegistry.POD, 0, 0, 0, "too_small_drill", List.of(best, hauler, sharp)));
         ServerLevel level = helper.getLevel();
         Zones.Span zone = Zones.span(TestLayers.band(level, DEEP - 1), Zones.count(DEEP - 1) - 1);
         BlockPos over = new BlockPos(X + 128, zone.low() + 40, Z);
@@ -354,7 +355,9 @@ public class DeepLavaTest {
                             expect(
                                     helper,
                                     suit.getArgs()[0].equals(3)
-                                            && (each.suit() == 3 || suit.getArgs()[1].equals(each.suit())),
+                                            && (each.suit() == 3
+                                                    || (suit.getArgs()[1].equals(each.suit())
+                                                            && suit.getArgs()[3].equals(SuitTrack.HEAT.maxTier()))),
                                     "a suit with heat %s reads %s",
                                     each.suit(),
                                     List.of(suit.getArgs()));

@@ -3,7 +3,11 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
+import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.HandRefusal;
@@ -51,6 +55,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -311,6 +317,45 @@ public class HardRockTest {
             expect(helper, nextDive == each.times() + 1, "the next dive read %s in all", nextDive);
             pod.discard();
         }
+        helper.succeed();
+    }
+
+    /** A slab of hot rock is a hazard met, which opens the handbook's pages on staying safe. */
+    @GameTest
+    public void aSlabOfHotRockIsAHazardMet(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        MockPlayer rider = MockPlayers.join(helper, "hot-hazard");
+        HandbookChaptersOneToFiveTest.foundCharter(helper, server, rider);
+        PodEntity pod = TestEntities.create(PodRegistry.HAULER, level);
+        pod.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
+        level.addFreshEntity(pod);
+        expect(helper, rider.player().startRiding(pod, true, false), "the rider could not board");
+        Identifier met = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/met/hazard");
+        HandbookTriggers.pollMet(server, rider.player());
+        expect(
+                helper,
+                !HandbookProgress.completedFor(server, rider.player().getUUID()).contains(met),
+                "met too soon");
+        TestHotRock.bored(pod, LayerBlocks.SCORIA.defaultBlockState());
+        HandbookTriggers.pollMet(server, rider.player());
+        expect(
+                helper,
+                HandbookProgress.completedFor(server, rider.player().getUUID()).contains(met),
+                "a slab of hot rock is no hazard to the handbook");
+        pod.discard();
+        helper.succeed();
+    }
+
+    /** Scoria's spec sheet types the drill tier it asks for: this holds it to the tuning. */
+    @GameTest
+    public void scoriasSheetNamesTheDrillItAsksFor(GameTestHelper helper) {
+        String blurb = SpecSheets.of(LayerBlocks.SCORIA.asItem()).blurb().getString();
+        expect(
+                helper,
+                blurb.endsWith("Drill tier " + HardRockTuning.DEFAULT.scoriaTier() + "."),
+                "scoria's sheet reads: %s",
+                blurb);
         helper.succeed();
     }
 

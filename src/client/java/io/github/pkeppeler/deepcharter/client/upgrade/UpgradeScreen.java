@@ -80,6 +80,9 @@ import org.jspecify.annotations.Nullable;
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */
 public final class UpgradeScreen extends TerminalViewScreen {
+    /** The layer of the hot rock, which the radiator's note names. */
+    private static final int HOT_LAYER = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_6) + 1;
+
     private static final int MARGIN = 16;
     /**
      * The rows are this far apart. The track list scrolls when the tracks do not fit under the header, so a part track added later never squeezes the rows: only the
@@ -941,7 +944,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                         Mth.ceil(tuning.cost(now, most)),
                         Mth.ceil(tuning.cost(next, most)),
                         next,
-                        Math.round(LayerTuning.DEFAULT.lavaTimes(CampaignBands.lastLayer(), Float.MAX_VALUE)))
+                        Math.round(LayerTuning.DEFAULT.lavaTimes(HOT_LAYER, Float.MAX_VALUE)))
                 .getString()
                 .split("\n"));
     }

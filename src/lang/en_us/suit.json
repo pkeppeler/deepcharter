@@ -36,7 +36,7 @@
   "deepcharter.suit.heat_below.radiator": "radiator",
   "deepcharter.suit.heat_below.drill": "drill",
   "deepcharter.suit.heat_below.too_small": "This pod takes no tier %1$s radiator: a %2$s does.",
-  "deepcharter.suit.heat_below.too_small_drill": "This pod takes no tier %1$s radiator: a %2$s does. A tier %3$s drill fits this one.",
-  "deepcharter.suit.heat_below.suit_fitted": "On foot the ground there asks heat %1$s, and your suit has it.",
-  "deepcharter.suit.heat_below.suit": "On foot the ground there asks heat %1$s, and your suit has T%2$s. The Company Store sells SUIT %3$s up to T%4$s."
+  "deepcharter.suit.heat_below.too_small_drill": "This pod takes no tier %1$s radiator: a %2$s does, with a tier %3$s drill.",
+  "deepcharter.suit.heat_below.suit_fitted": "On foot the ground there asks heat T%1$s, and your suit has it.",
+  "deepcharter.suit.heat_below.suit": "On foot the ground there asks heat T%1$s, and your suit has T%2$s. The Company Store sells SUIT %3$s up to T%4$s."
 }
