@@ -40,10 +40,10 @@ CALL_TIMEOUT = 20
 FETCHES = 8
 PAGE = 100
 SUITES = (ci_shards.CLIENT, ci_shards.SERVER)
-# (times the line, seconds over it) from which a line is far below one run. Both must hold. Over the seven green batches of
-# 2026-12-28 and 29 no client class was 25 s over at 1.5 times. A server class takes its share of whatever its shard waits for, so
-# one run says less: single runs of a sound line were up to 48 s over, and the two classes at 50 were over in most of the seven.
-FAR_BELOW = {"client": (1.5, 25), "server": (1.5, 50)}
+# (times the line, seconds over it) from which a line is far below one run. Both must hold. Neither was reached in any of the eight
+# green batches of 2026-12-28 and 29, against the weights before #2780 or after it: at 1.5 times, a client class was under 25 s
+# over, a server class 56. A server class takes its share of whatever its shard waits for, so one run says less of it.
+FAR_BELOW = {"client": (1.5, 25), "server": (1.5, 60)}
 
 
 def simple(name: str) -> str:
