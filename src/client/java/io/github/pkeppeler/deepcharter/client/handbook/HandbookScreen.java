@@ -114,9 +114,9 @@ public final class HandbookScreen extends Screen {
     }
 
     private final List<HandbookPage> pages;
-    /** The index in {@link #pages} of the first page of each chapter, by chapter number. */
+    /** The index in {@link #pages} of each chapter, by chapter number. */
     private final Map<Integer, Integer> chapterPages;
-    /** The page of directives of each chapter, by chapter number. */
+    /** Each chapter, by chapter number. */
     private final Map<Integer, HandbookPage.Chapter> chapters;
 
     private final Predicate<Identifier> isRead;
@@ -125,8 +125,8 @@ public final class HandbookScreen extends Screen {
     private final Set<Identifier> reported = new HashSet<>();
     private final PartMarks marks;
     private final HandbookMemory memory;
-    /** The page index of each chapter's quest map, by chapter number. */
-    private final Map<Integer, Integer> mapPages;
+    /** How many chapters, from the first, have a tab and a row in the contents: one further on may have a text already. */
+    private final int listed;
     /** The index of the first page of any chapter: the pages before it are the intro. */
     private final int firstChapterPage;
     /** The index of the first pencil sheet, or -1 when no Note has drawn a path. */
@@ -141,10 +141,20 @@ public final class HandbookScreen extends Screen {
     private int sheet;
 
     private int previousSheet;
-    /** A page that runs on, as this window lays it out: the heading every sheet repeats, and its sheets. */
-    private record Laid(List<SheetFlow.Line> heading, List<RunOn.Sheet> sheets) {
-        private static final Laid NONE = new Laid(List.of(), List.of());
+    /**
+     * A page that runs on, as this window lays it out: the heading every sheet repeats, and its sheets. A chapter's
+     * first sheet has its {@code steps} in place of that heading; its {@code closing} note stands behind the last text.
+     */
+    private record Laid(
+            List<SheetFlow.Line> heading,
+            List<RunOn.Sheet> sheets,
+            @Nullable Steps steps,
+            @Nullable Closing closing) {
+        private static final Laid NONE = new Laid(List.of(), List.of(), null, null);
     }
+
+    /** A chapter's own margin note: its lines on sheet {@code sheet}, the first at {@code y}. */
+    private record Closing(List<FormattedCharSequence> lines, int sheet, int y) {}
 
     /**
      * Each page as {@link #layOutSheets} last laid it out, by page index: what is drawn, turned and marked read. No
@@ -220,23 +230,22 @@ public final class HandbookScreen extends Screen {
         this.runs = Collections.nCopies(this.pages.size(), Laid.NONE);
         Map<Integer, Integer> firstPages = new HashMap<>();
         Map<Integer, HandbookPage.Chapter> byNumber = new HashMap<>();
-        Map<Integer, Integer> maps = new HashMap<>();
+        int rows = Integer.MAX_VALUE;
         int firstPencil = -1;
         for (int index = 0; index < this.pages.size(); index++) {
             switch (this.pages.get(index)) {
                 case HandbookPage.Pencil pencil -> firstPencil = firstPencil < 0 ? index : firstPencil;
-                case HandbookPage.ChapterText text -> firstPages.putIfAbsent(text.number(), index);
+                case HandbookPage.Contents contents -> rows = contents.chapters();
                 case HandbookPage.Chapter chapter -> {
-                    firstPages.putIfAbsent(chapter.number(), index);
+                    firstPages.put(chapter.number(), index);
                     byNumber.put(chapter.number(), chapter);
-                    maps.put(chapter.number(), index);
                 }
                 default -> {}
             }
         }
         this.chapterPages = Map.copyOf(firstPages);
         this.chapters = Map.copyOf(byNumber);
-        this.mapPages = Map.copyOf(maps);
+        this.listed = Math.min(rows, firstPages.size());
         this.pencilPage = firstPencil;
         this.firstChapterPage =
                 firstPages.values().stream().min(Integer::compare).orElse(this.pages.size());
@@ -385,13 +394,31 @@ public final class HandbookScreen extends Screen {
         flipTo(index, 0);
     }
 
-    /** Next: the page's next sheet, or the next page. */
+    /**
+     * Next: the page's next sheet, or the next page. The cover leads straight to the chapter the player is on, while
+     * there is one: the slip, the letter and the contents between them are for who turns back (#2788).
+     */
     private void forward() {
-        if (sheet < sheetsOf(page) - 1) {
+        int open = pages.get(page) instanceof HandbookPage.Cover ? openChapter() : -1;
+        if (open >= 0) {
+            flipTo(open, 0);
+        } else if (sheet < sheetsOf(page) - 1) {
             flipTo(page, sheet + 1);
         } else if (page < pages.size() - 1) {
             flipTo(page + 1, 0);
         }
+    }
+
+    /** The index of the chapter the player is on, the one in full with a step not done yet; -1 when there is none. */
+    private int openChapter() {
+        for (int index = 0; index < pages.size(); index++) {
+            if (pages.get(index) instanceof HandbookPage.Chapter chapter
+                    && chapter.visibility() == HandbookVisibility.FULL
+                    && !chapter.isComplete()) {
+                return index;
+            }
+        }
+        return -1;
     }
 
     /** Back: the page's sheet before, or the last sheet of the page before. */
@@ -427,7 +454,6 @@ public final class HandbookScreen extends Screen {
     private void reportViewed() {
         Identifier viewed = switch (pages.get(page)) {
             case HandbookPage.Chapter chapter when chapter.visibility() == HandbookVisibility.FULL -> chapter.id();
-            case HandbookPage.ChapterText text -> text.id();
             default -> null;
         };
         if (viewed != null && !isRead.test(viewed) && reported.add(viewed)) {
@@ -443,10 +469,14 @@ public final class HandbookScreen extends Screen {
         }
     }
 
-    /** Remembers the page in view, and on a page that runs on the line at the top of the sheet. */
+    /**
+     * Remembers the page in view, and on a page that runs on the line at the top of the sheet. A chapter's first sheet
+     * is remembered as its steps: which text stands first under them changes as more are bound.
+     */
     private void remember() {
         List<RunOn.Sheet> run = sheets(page);
-        if (run.isEmpty() || run.get(sheet).lines().isEmpty()) {
+        boolean onSteps = pages.get(page) instanceof HandbookPage.Chapter && sheet == 0;
+        if (onSteps || run.isEmpty() || run.get(sheet).lines().isEmpty()) {
             memory.remember(pages.get(page), "", 0);
             return;
         }
@@ -454,9 +484,12 @@ public final class HandbookScreen extends Screen {
         memory.remember(pages.get(page), PartMarks.keys(pages.get(page)).get(top.part()), top.index());
     }
 
-    /** Opens page {@code index} on the sheet with the first part the player has not read, or its first sheet. */
+    /**
+     * Opens page {@code index} on its first sheet, or, if the player has had it open before, on the sheet with the
+     * first part they have not read.
+     */
     private void goToNew(int index) {
-        int part = marks.firstUnread(index);
+        int part = marks.isOpened(index) ? marks.firstUnread(index) : -1;
         flipTo(index, part < 0 ? 0 : RunOn.sheetOf(sheets(index), part, 0));
     }
 
@@ -610,12 +643,12 @@ public final class HandbookScreen extends Screen {
 
     /**
      * The tabs down the right edge of the sheet, stepped as far as the sheet is tall: the intro's first, then one for each chapter, then
-     * the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's opens its map, the last opens the
+     * the pencil sheet's once a Note has drawn a path. The intro's opens the cover, a chapter's opens its steps, the last opens the
      * pencil sheet. A tab is at index {@link #section} of the list.
      */
     private List<PaperButton> chapterTabs() {
         QuestMapTuning q = QuestMapTuning.current();
-        int count = mapPages.size() + 1 + (pencilPage >= 0 ? 1 : 0);
+        int count = listed + 1 + (pencilPage >= 0 ? 1 : 0);
         int pitch = Math.min(tuning().tabHeight() + q.chapterTabGap(), (paperHeight - q.chapterTabTop()) / count);
         int tabsTop = paperTop + q.chapterTabTop();
         int minPitch = font.lineHeight + q.chapterTabGap();
@@ -637,15 +670,10 @@ public final class HandbookScreen extends Screen {
                     tabHeight,
                     section == 0
                             ? Component.literal(INTRO_TAB)
-                            : section > mapPages.size()
+                            : section > listed
                                     ? Component.translatable("deepcharter.handbook.pencil.tab")
                                     : Component.literal(Integer.toString(section)),
-                    button -> goTo(
-                            target == 0
-                                    ? 0
-                                    : target > mapPages.size()
-                                            ? pencilPage
-                                            : Objects.requireNonNull(mapPages.get(target)))));
+                    button -> goTo(target == 0 ? 0 : target > listed ? pencilPage : firstPageOf(chapterPage(target)))));
             tab.setJoinsLeft();
             tabs.add(tab);
         }
@@ -654,18 +682,19 @@ public final class HandbookScreen extends Screen {
 
     /**
      * The section of the book the open page belongs to, whose tab reads as selected: 0 for the intro (cover, slip, letter and
-     * contents), a chapter's number for its text and map, the pencil sheet's own tab after the chapters, or -1 for the end pages and the Notes tab, which have no tab.
+     * contents), a chapter's number, the pencil sheet's own tab after the chapters, or -1 for what has no tab: a chapter
+     * the contents do not list yet, the end pages and the Notes tab.
      */
     public int section() {
         if (notesTab) {
             return -1;
         }
         if (pages.get(page) instanceof HandbookPage.Pencil) {
-            return mapPages.size() + 1;
+            return listed + 1;
         }
         int chapter = HandbookPage.chapterNumber(pages.get(page));
         if (chapter > 0) {
-            return chapter;
+            return chapter <= listed ? chapter : -1;
         }
         return page < firstChapterPage ? 0 : -1;
     }
@@ -771,6 +800,7 @@ public final class HandbookScreen extends Screen {
         }
         if (flipTicks == 0
                 && !notesTab
+                && sheet == 0
                 && pages.get(page) instanceof HandbookPage.Chapter chapter
                 && chapter.visibility() != HandbookVisibility.CLASSIFIED
                 && clickMap(chapter, event)) {
@@ -794,8 +824,8 @@ public final class HandbookScreen extends Screen {
         MapFrame frame = mapFrame(chapter);
         if (chapter.visibility() == HandbookVisibility.FULL) {
             QuestMap.Card card = indexCard(chapter);
-            if (card.link().contains(event.x(), event.y())) {
-                goTo(firstPageOf(chapter));
+            if (card.link() != null && card.link().contains(event.x(), event.y())) {
+                flipTo(page, ownTextSheet(chapter, shownStep(chapter)));
                 return true;
             }
             QuestMap.CardItem item = cardItemUnder(chapter, event.x(), event.y());
@@ -846,7 +876,9 @@ public final class HandbookScreen extends Screen {
             drawNotes(graphics);
         } else {
             HandbookPage.Chapter under =
-                    flipTicks == 0 && pages.get(shown) instanceof HandbookPage.Chapter chapter ? chapter : null;
+                    flipTicks == 0 && shownSheet == 0 && pages.get(shown) instanceof HandbookPage.Chapter chapter
+                            ? chapter
+                            : null;
             int hoveredStep = under == null ? -1 : stepUnder(under, mouseX, mouseY);
             QuestMap.CardItem atMouse = under == null ? null : cardItemAt(under, mouseX, mouseY);
             boolean opens = CatalogueScreens.canOpen();
@@ -876,7 +908,7 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Draws sheet {@code onSheet} (from 0) of page {@code index}; on a chapter's map, step {@code hoveredStep} and the
+     * Draws sheet {@code onSheet} (from 0) of page {@code index}; on a chapter's first, step {@code hoveredStep} and the
      * index card's item {@code hoveredItem} are under the mouse.
      */
     private void drawPage(
@@ -891,8 +923,12 @@ public final class HandbookScreen extends Screen {
             case HandbookPage.Letter letter -> drawLetter(graphics);
             case HandbookPage.Contents contents -> drawContents(graphics, contents, onSheet);
             case HandbookPage.Controls controls -> drawRun(graphics, index, onSheet);
-            case HandbookPage.ChapterText text -> drawRun(graphics, index, onSheet);
-            case HandbookPage.Chapter chapter -> drawChapter(graphics, chapter, hoveredStep, hoveredItem);
+            case HandbookPage.Chapter chapter -> {
+                if (onSheet == 0) {
+                    drawSteps(graphics, chapter, hoveredStep, hoveredItem);
+                }
+                drawRun(graphics, index, onSheet);
+            }
             case HandbookPage.Pencil pencil -> drawPencil(graphics, pencil);
             case HandbookPage.Appendix appendix -> drawAppendix(graphics);
             case HandbookPage.Contract contract -> drawRun(graphics, index, onSheet);
@@ -1197,10 +1233,12 @@ public final class HandbookScreen extends Screen {
                 "a margin column " + marginLineWidth() + " px wide and " + (marginBottom() - top) + " px deep");
     }
 
-    /** How directive {@code text} fits a clickable step box of the quest map, open or done. */
+    /** How step {@code step} of chapter {@code number} fits its clickable box of the quest map, open or done. */
     // test-seam: the lang-fit gate (#1559) measures every directive against the step box the screen lays out
-    public TextFit stepFit(Component text) {
-        int boxWidth = QuestMap.boxWidth(mapWidth());
+    public TextFit stepFit(int number, Identifier step) {
+        HandbookPage.Chapter chapter = chapterPage(number);
+        Component text = entry(chapter, step).text();
+        int boxWidth = mapLayout(chapter).boxWidth();
         int over = Stream.of(false, true)
                 .mapToInt(done -> QuestMap.stepOverflow(font, QuestMap.stepText(text, done), boxWidth))
                 .max()
@@ -1212,50 +1250,49 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * How the index card of step {@code step} of chapter {@code number} fits: its foot above the sheet's, and its
-     * head's "Step N" clear of the page link.
+     * How the index card of step {@code step} of chapter {@code number} fits: its foot above the steps', and its head's
+     * "Step N" clear of the widest page link.
      */
     // test-seam: the lang-fit gate (#1559) measures every directive against the card that shows it whole
     public TextFit indexCardFit(int number, Identifier step) {
         HandbookPage.Chapter chapter = chapterPage(number);
-        HandbookChapter.Entry entry = chapter.chapter().directives().stream()
-                .filter(directive -> directive.id().equals(step))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("chapter " + number + " has no step " + step));
-        QuestMap.Card card = indexCard(chapter, entry);
-        int sheetBottom = paperTop + paperHeight;
+        QuestMap.Card card = indexCard(chapter, entry(chapter, step), pageLink(sheetTotal()), true);
+        int stepsTop = mapFrame(chapter).clip().y();
         int labelRight = card.box().x()
                 + QuestMapTuning.current().cardInset()
                 + font.width(PaperDraw.ink(tr("quest.step", card.stepNumber()), 0));
         return new TextFit(
                 Math.max(
-                        card.box().bottom() - sheetBottom,
-                        labelRight - card.link().x()),
-                "a card " + card.box().w() + " px wide whose foot ends by the sheet's at " + sheetBottom
+                        card.box().bottom() - stepsTop,
+                        labelRight - Objects.requireNonNull(card.link()).x()),
+                "a card " + card.box().w() + " px wide whose foot ends above the steps at " + stepsTop
                         + ", its Step label clear of its page link");
+    }
+
+    private static HandbookChapter.Entry entry(HandbookPage.Chapter chapter, Identifier step) {
+        return chapter.chapter().directives().stream()
+                .filter(directive -> directive.id().equals(step))
+                .findFirst()
+                .orElseThrow(
+                        () -> new IllegalArgumentException("chapter " + chapter.number() + " has no step " + step));
     }
 
     /** Page {@code index} laid out, with the keys the player has bound now; {@link Laid#NONE} if it does not run on. */
     private Laid layOut(int index) {
         List<String> keys = PartMarks.keys(pages.get(index));
         return switch (pages.get(index)) {
-            case HandbookPage.ChapterText text -> {
+            case HandbookPage.Chapter chapter -> {
                 List<RunOn.Part> parts = new ArrayList<>();
                 for (int at = 0; at < keys.size(); at++) {
-                    Component words =
-                            RevisedText.of(printedText(text.id(), text.parts().get(at)), revision);
+                    Component words = RevisedText.of(
+                            printedText(chapter.id(), chapter.parts().get(at)), revision);
                     parts.add(part(
                             keys.get(at),
                             spaced(
                                     inked(words, tuning().inkColor(), textWidth, stamp(index, at)),
                                     tuning().paragraphGap())));
                 }
-                yield laid(
-                        heading(
-                                tr("chapter.label", text.number()),
-                                text.chapter().title(),
-                                textWidth),
-                        parts);
+                yield laidChapter(chapter, parts);
             }
             case HandbookPage.Controls controls -> {
                 List<SheetFlow.Line> heading = heading(tr("controls.label"), null, mapWidth());
@@ -1349,21 +1386,38 @@ public final class HandbookScreen extends Screen {
 
     /** {@code parts} cut into the sheets this window holds under {@code heading}. */
     private Laid laid(List<SheetFlow.Line> heading, List<RunOn.Part> parts) {
-        RunOn.Area area = new RunOn.Area(
-                bodyTop(heading),
+        return new Laid(heading, RunOn.sheets(parts, area(bodyTop(heading), bodyTop(heading))), null, null);
+    }
+
+    /** Where the parts of a page go: from {@code firstTop} on its first sheet, from {@code top} on the others. */
+    private RunOn.Area area(int firstTop, int top) {
+        return new RunOn.Area(
+                firstTop,
+                top,
                 bottom(),
                 font.lineHeight + 1,
                 marginBottom(),
                 font.lineHeight + 1,
                 tuning().paragraphGap());
-        return new Laid(heading, RunOn.sheets(parts, area));
+    }
+
+    /** A chapter: its steps, then its texts, {@code parts}, under them, then its own margin note. */
+    private Laid laidChapter(HandbookPage.Chapter chapter, List<RunOn.Part> parts) {
+        List<SheetFlow.Line> heading =
+                heading(tr("chapter.label", chapter.number()), chapter.chapter().title(), textWidth);
+        Steps steps = layOutSteps(chapter);
+        List<RunOn.Sheet> sheets = RunOn.sheets(parts, area(steps.bottom(), bodyTop(heading)));
+        return new Laid(heading, sheets, steps, closing(chapter, steps.bottom(), sheets));
     }
 
     /** A sheet of a page that runs on: its heading, the lines that fall on it, and the margin notes beside them. */
     private void drawRun(GuiGraphicsExtractor graphics, int index, int onSheet) {
-        List<SheetFlow.Line> heading = runs.get(index).heading();
-        RunOn.Sheet shown = sheets(index).get(onSheet);
-        SheetFlow.draw(graphics, heading, paperTop + tuning().topMargin());
+        Laid laid = runs.get(index);
+        List<SheetFlow.Line> heading = laid.heading();
+        RunOn.Sheet shown = laid.sheets().get(onSheet);
+        if (laid.steps() == null || onSheet > 0) {
+            SheetFlow.draw(graphics, heading, paperTop + tuning().topMargin());
+        }
         SheetFlow.draw(graphics, shown.continued(), bodyTop(heading));
         shown.lines().forEach(line -> line.line().draw().at(graphics, line.y()));
         shown.notes()
@@ -1372,6 +1426,15 @@ public final class HandbookScreen extends Screen {
                         note.lines(),
                         note.y(),
                         note.y() + note.lines().size() * (font.lineHeight + 1)));
+        Closing closing = laid.closing();
+        if (closing != null && closing.sheet() == onSheet) {
+            int right = textLeft + mapWidth() - QuestMapTuning.current().noteInset();
+            int y = closing.y();
+            for (FormattedCharSequence line : closing.lines()) {
+                graphics.text(font, line, right - font.width(line), y, Colors.opaque(tuning().marginInkColor()), false);
+                y += font.lineHeight + 1;
+            }
+        }
     }
 
     /**
@@ -1415,41 +1478,50 @@ public final class HandbookScreen extends Screen {
         return List.of(new SheetFlow.Line(font.lineHeight + 1, (graphics, y) -> {}, true));
     }
 
-    private void drawChapter(
+    private void drawSteps(
             GuiGraphicsExtractor graphics,
             HandbookPage.Chapter chapter,
             int hoveredStep,
             QuestMap.@Nullable CardItem hoveredItem) {
-        if (chapter.visibility() != HandbookVisibility.CLASSIFIED) {
+        if (chapter.visibility() == HandbookVisibility.CLASSIFIED) {
+            drawClassified(graphics, chapter, stepsOf(chapter));
+        } else {
             drawMap(graphics, chapter, hoveredStep, hoveredItem);
-            return;
         }
-        int y = PaperDraw.wrapped(
-                graphics,
-                font,
-                tr("chapter.label", chapter.number()),
-                textLeft,
-                paperTop + tuning().topMargin(),
-                textWidth,
-                tuning().faintInkColor());
-        int noteLines = font.split(tr("chapter.classified"), textWidth).size();
-        int noteHeight = noteLines * (font.lineHeight + 1);
-        // A short sheet gives up redaction bars before the note runs under Back and Next.
-        int bars = Mth.clamp((bottom() - y - 10 - noteHeight) / (font.lineHeight + 4), 0, 3);
-        for (int bar = 0; bar < bars; bar++) {
+    }
+
+    /**
+     * What stands in a classified chapter's place: its label, over a text of it its title too, redaction bars for its
+     * steps, and why.
+     */
+    private void drawClassified(GuiGraphicsExtractor graphics, HandbookPage.Chapter chapter, Steps steps) {
+        SheetFlow.draw(graphics, classifiedHeading(chapter), paperTop + tuning().topMargin());
+        int barsTop = steps.headingBottom() + 4;
+        for (int bar = 0; bar < steps.bars(); bar++) {
             PaperDraw.redaction(
                     graphics,
                     textLeft,
-                    y + 4 + bar * (font.lineHeight + 4),
+                    barsTop + bar * (font.lineHeight + 4),
                     textWidth * (9 - (chapter.number() + bar) % 3) / 10,
                     font.lineHeight);
         }
-        y += 3 * (font.lineHeight + 4) + 10;
-        if (bars < 3) {
-            y -= (3 - bars) * (font.lineHeight + 4);
-        }
+        int noteY = classifiedNoteTop(steps.headingBottom(), steps.bars());
         int noteEnd = PaperDraw.wrapped(
-                graphics, font, tr("chapter.classified"), textLeft, y, textWidth, tuning().inkColor());
+                graphics, font, tr("chapter.classified"), textLeft, noteY, textWidth, tuning().inkColor());
+        if (!chapter.parts().isEmpty()) {
+            // Its texts stand under the note, so the stamp goes over the bars.
+            if (steps.bars() > 0) {
+                PaperDraw.stamp(
+                        graphics,
+                        font,
+                        tr("chapter.stamp.classified"),
+                        centerX(),
+                        (barsTop + noteY) / 2,
+                        QuestMapTuning.current().classifiedStampDegrees(),
+                        tuning().stampColor());
+            }
+            return;
+        }
         int stampY = bottom() - 28;
         // The stamp's frame stands 3 px above its lettering; with no room under the note it is left out.
         if (stampY - 3 >= noteEnd) {
@@ -1458,8 +1530,101 @@ public final class HandbookScreen extends Screen {
         }
     }
 
-    /** The map's mouse-facing geometry: the heading it hangs under, the view the flowchart is clipped to, and the corner it grows from. */
-    private record MapFrame(int headingBottom, QuestMap.Rect clip, int originX, int originY) {}
+    private List<SheetFlow.Line> classifiedHeading(HandbookPage.Chapter chapter) {
+        List<SheetFlow.Line> lines = new ArrayList<>(
+                inked(tr("chapter.label", chapter.number()), tuning().faintInkColor(), textWidth, null));
+        if (!chapter.parts().isEmpty()) {
+            lines = spaced(lines, QuestMapTuning.current().headingGap());
+            lines.addAll(inked(chapter.chapter().title(), tuning().inkColor(), textWidth, null));
+        }
+        return lines;
+    }
+
+    private int classifiedNoteTop(int headingBottom, int bars) {
+        return headingBottom + bars * (font.lineHeight + 4) + 10;
+    }
+
+    /**
+     * A chapter's steps as this window lays them out, the same whatever texts are bound: the y its title ends at, the
+     * y its texts start at, and either its quest map with the frame it hangs in, or, for a classified chapter, how
+     * many redaction {@code bars} stand for it.
+     */
+    private record Steps(
+            int headingBottom, int bottom, @Nullable MapFrame frame, QuestMap.@Nullable Layout map, int bars) {}
+
+    private Steps layOutSteps(HandbookPage.Chapter chapter) {
+        if (chapter.visibility() == HandbookVisibility.CLASSIFIED) {
+            int headingBottom = bodyTop(classifiedHeading(chapter));
+            int noteHeight = font.split(tr("chapter.classified"), textWidth).size() * (font.lineHeight + 1);
+            // A short sheet gives up redaction bars before the note runs under Back and Next.
+            int bars = Mth.clamp((bottom() - headingBottom - 10 - noteHeight) / (font.lineHeight + 4), 0, 3);
+            int bottom = classifiedNoteTop(headingBottom, bars) + noteHeight + tuning().paragraphGap();
+            return new Steps(headingBottom, bottom, null, null, bars);
+        }
+        QuestMapTuning q = QuestMapTuning.current();
+        int width = headingWidth(chapter);
+        int titleEnd = paperTop
+                + tuning().topMargin()
+                + PaperDraw.wrappedHeight(font, tr("chapter.label", chapter.number()), width)
+                + q.headingGap()
+                + PaperDraw.wrappedHeight(font, chapter.chapter().title(), width);
+        // The rule under the title is below every card of the chapter, so picking another step moves nothing.
+        int headingBottom = Math.max(titleEnd, tallestCardBottom(chapter));
+        int top = headingBottom + q.ruleGap();
+        QuestMap.Rect clip = new QuestMap.Rect(
+                paperLeft + tuning().bindingWidth(), top, paperWidth - tuning().bindingWidth() - 1, bottom() - top);
+        QuestMap.Layout map =
+                QuestMap.layout(font, mapWidth(), clip.h() - q.mapPad(), QuestMap.model(chapters, chapter.number()));
+        MapFrame frame = new MapFrame(clip, textLeft, top + q.mapPad());
+        int bottom = frame.originY() + map.height() + q.loopPadBottom() + tuning().paragraphGap();
+        return new Steps(headingBottom, bottom, frame, map, 0);
+    }
+
+    /**
+     * How far down the tallest index card of {@code chapter} reaches, its shadow included. Read with every item in hand,
+     * so that what the player picks up does not count.
+     */
+    private int tallestCardBottom(HandbookPage.Chapter chapter) {
+        if (chapter.visibility() != HandbookVisibility.FULL) {
+            return 0;
+        }
+        int bottom = chapter.chapter().directives().stream()
+                .mapToInt(step -> indexCard(chapter, step, null, true).box().bottom())
+                .max()
+                .orElse(0);
+        return bottom + tuning().shadowOffset();
+    }
+
+    private Steps stepsOf(HandbookPage.Chapter chapter) {
+        return Objects.requireNonNull(
+                runs.get(firstPageOf(chapter)).steps(), "a chapter's steps are laid out in init(), which has not run");
+    }
+
+    /** Where chapter {@code chapter}'s own margin note goes, behind the last of its {@code sheets}. */
+    private @Nullable Closing closing(HandbookPage.Chapter chapter, int stepsBottom, List<RunOn.Sheet> sheets) {
+        if (chapter.visibility() != HandbookVisibility.FULL
+                || !Language.getInstance().has(marginKey(chapter.id()))) {
+            return null;
+        }
+        Component note = Component.translatable(marginKey(chapter.id()));
+        List<FormattedCharSequence> lines = font.split(
+                PaperDraw.ink(note, tuning().marginInkColor()),
+                QuestMapTuning.current().noteWidth());
+        RunOn.Sheet last = sheets.getLast();
+        int y = last.lines().isEmpty()
+                ? stepsBottom
+                : last.lines().getLast().y() + last.lines().getLast().line().pitch();
+        for (RunOn.PlacedNote beside : last.notes()) {
+            y = Math.max(y, beside.y() + beside.lines().size() * (font.lineHeight + 1) + tuning().paragraphGap());
+        }
+        int over = y + lines.size() * (font.lineHeight + 1) - 1 - bottom();
+        org.slf4j.LoggerFactory.getLogger("CLOSING")
+                .info("ch {} width {} h {} sheets {} over {}", chapter.number(), width, height, sheets.size(), over);
+        return new Closing(lines, sheets.size() - 1, y);
+    }
+
+    /** The map's mouse-facing geometry: the view the flowchart is clipped to, and the corner it grows from. */
+    private record MapFrame(QuestMap.Rect clip, int originX, int originY) {}
 
     private int mapWidth() {
         return paperLeft + paperWidth - tuning().padding() - textLeft;
@@ -1471,46 +1636,19 @@ public final class HandbookScreen extends Screen {
             return mapWidth();
         }
         QuestMapTuning q = QuestMapTuning.current();
-        return Math.max(q.headingMinWidth(), indexCard(chapter).box().x() - q.headingCardGap() - textLeft);
+        return Math.max(q.headingMinWidth(), cardLeft() - q.headingCardGap() - textLeft);
+    }
+
+    private int cardLeft() {
+        return QuestMap.cardLeft(paperLeft + paperWidth);
     }
 
     private MapFrame mapFrame(HandbookPage.Chapter chapter) {
-        int labelEnd = paperTop
-                + tuning().topMargin()
-                + font.split(PaperDraw.ink(tr("chapter.label", chapter.number()), 0), headingWidth(chapter))
-                                .size()
-                        * (font.lineHeight + 1);
-        int titleEnd = labelEnd
-                + QuestMapTuning.current().headingGap()
-                + font.split(PaperDraw.ink(chapter.chapter().title(), 0), headingWidth(chapter))
-                                .size()
-                        * (font.lineHeight + 1);
-        int top = titleEnd + QuestMapTuning.current().ruleGap();
-        QuestMap.Rect clip = new QuestMap.Rect(
-                paperLeft + tuning().bindingWidth(), top, paperWidth - tuning().bindingWidth() - 1, bottom() - top);
-        return new MapFrame(
-                titleEnd, clip, textLeft, top + QuestMapTuning.current().mapPad());
-    }
-
-    private @Nullable Component mapNote(HandbookPage.Chapter chapter) {
-        return chapter.visibility() == HandbookVisibility.FULL
-                        && Language.getInstance().has(marginKey(chapter.id()))
-                ? Component.translatable(marginKey(chapter.id()))
-                : null;
+        return Objects.requireNonNull(stepsOf(chapter).frame(), "a classified chapter has no map");
     }
 
     private QuestMap.Layout mapLayout(HandbookPage.Chapter chapter) {
-        Component note = mapNote(chapter);
-        int noteLines = note == null
-                ? 0
-                : font.split(PaperDraw.ink(note, 0), QuestMapTuning.current().noteWidth())
-                        .size();
-        return QuestMap.layout(
-                mapWidth(),
-                mapFrame(chapter).clip().h() - QuestMapTuning.current().mapPad(),
-                QuestMap.model(chapters, chapter.number()),
-                font.lineHeight,
-                noteLines);
+        return Objects.requireNonNull(stepsOf(chapter).map(), "a classified chapter has no map");
     }
 
     private int heldItems(Item item) {
@@ -1519,24 +1657,55 @@ public final class HandbookScreen extends Screen {
                 : 0;
     }
 
-    private String seePageLink(HandbookPage.Chapter chapter) {
-        return I18n.get("deepcharter.handbook.quest.see_page", sheetNumber(firstPageOf(chapter), 0));
+    /**
+     * The link of the card of {@code step}: to the sheet with the step's own text. None when the step has no text in
+     * the book, or when it stands under the steps themselves.
+     */
+    private @Nullable String seePageLink(HandbookPage.Chapter chapter, HandbookChapter.Entry step) {
+        int sheet = ownTextSheet(chapter, step);
+        return sheet == 0 ? null : pageLink(sheetNumber(firstPageOf(chapter), sheet));
+    }
+
+    private static String pageLink(int number) {
+        return I18n.get("deepcharter.handbook.quest.see_page", number);
+    }
+
+    /** The sheet of {@code chapter}, from 0, that the text {@code step} binds starts on; 0 too when it binds none. */
+    private int ownTextSheet(HandbookPage.Chapter chapter, HandbookChapter.Entry step) {
+        for (int at = 0; at < chapter.parts().size(); at++) {
+            int text = chapter.parts().get(at) - 1;
+            if (text < chapter.chapter().pages().size()
+                    && chapter.chapter().pages().get(text).equals(step.id())) {
+                return RunOn.sheetOf(sheets(firstPageOf(chapter)), at, 0);
+            }
+        }
+        return 0;
+    }
+
+    private HandbookChapter.Entry shownStep(HandbookPage.Chapter chapter) {
+        return QuestMap.shown(chapter, memory.picked(chapter.number()));
     }
 
     private QuestMap.Card indexCard(HandbookPage.Chapter chapter) {
-        return indexCard(chapter, QuestMap.shown(chapter, memory.picked(chapter.number())));
+        HandbookChapter.Entry step = shownStep(chapter);
+        return indexCard(chapter, step, seePageLink(chapter, step), isDone(chapter, step));
     }
 
-    private QuestMap.Card indexCard(HandbookPage.Chapter chapter, HandbookChapter.Entry step) {
+    private QuestMap.Card indexCard(
+            HandbookPage.Chapter chapter, HandbookChapter.Entry step, @Nullable String link, boolean done) {
         return QuestMap.card(
                 font,
                 step,
                 chapter.chapter().directives().indexOf(step) + 1,
                 paperLeft + paperWidth,
                 paperTop,
-                seePageLink(chapter),
-                chapter.completed().contains(step.id()),
+                link,
+                done,
                 this::heldItems);
+    }
+
+    private static boolean isDone(HandbookPage.Chapter chapter, HandbookChapter.Entry step) {
+        return chapter.completed().contains(step.id());
     }
 
     // test-seam: where the index card of a chapter's picked step draws the icon of {@code item}, which the client test
@@ -1590,7 +1759,6 @@ public final class HandbookScreen extends Screen {
                 - mapLayout(chapter).height();
     }
 
-    /** The first page of a chapter in the book: its text if it has any, else its map. */
     private int firstPageOf(HandbookPage.Chapter chapter) {
         return Objects.requireNonNull(
                 chapterPages.get(chapter.number()),
@@ -1643,6 +1811,7 @@ public final class HandbookScreen extends Screen {
             QuestMap.@Nullable CardItem hoveredItem) {
         boolean full = chapter.visibility() == HandbookVisibility.FULL;
         MapFrame frame = mapFrame(chapter);
+        int headingBottom = stepsOf(chapter).headingBottom();
         int y = PaperDraw.wrapped(
                 graphics,
                 font,
@@ -1661,9 +1830,9 @@ public final class HandbookScreen extends Screen {
                 tuning().inkColor());
         graphics.fill(
                 textLeft,
-                frame.headingBottom() + 1,
+                headingBottom + 1,
                 textLeft + mapWidth(),
-                frame.headingBottom() + 2,
+                headingBottom + 2,
                 Colors.opaque(tuning().inkColor()));
         QuestMap.Model model = QuestMap.model(chapters, chapter.number());
         QuestMap.Layout layout = mapLayout(chapter);
@@ -1675,20 +1844,26 @@ public final class HandbookScreen extends Screen {
                 frame.originX(),
                 frame.originY(),
                 frame.clip(),
-                mapNote(chapter),
                 tr("chapter.stamp.classified"),
                 pickable(chapter),
                 hoveredStep);
-        int stampX = textLeft + QuestMapTuning.current().stampLeft();
-        int stampY = paperTop + tuning().topMargin() + QuestMapTuning.current().stampTop();
         if (chapter.visibility() == HandbookVisibility.PREVIEW) {
-            PaperDraw.stamp(graphics, font, tr("chapter.stamp.coming"), stampX, stampY, 8, tuning().stampColor());
+            headingStamp(
+                    graphics,
+                    chapter,
+                    tr("chapter.stamp.coming"),
+                    QuestMapTuning.current().headingStampDegrees());
         } else if (chapter.isComplete()) {
-            PaperDraw.stamp(graphics, font, tr("chapter.stamp.complete"), stampX, stampY, -10, tuning().stampColor());
+            headingStamp(
+                    graphics,
+                    chapter,
+                    tr("chapter.stamp.complete"),
+                    -QuestMapTuning.current().headingStampDegrees());
         }
         if (full) {
-            HandbookChapter.Entry step = QuestMap.shown(chapter, memory.picked(chapter.number()));
-            QuestMap.Card card = indexCard(chapter, step);
+            HandbookChapter.Entry step = shownStep(chapter);
+            String link = seePageLink(chapter, step);
+            QuestMap.Card card = indexCard(chapter, step, link, isDone(chapter, step));
             // lang-fit: index_card
             QuestMap.drawCard(
                     graphics,
@@ -1696,11 +1871,32 @@ public final class HandbookScreen extends Screen {
                     card,
                     step,
                     tr("quest.step", card.stepNumber()),
-                    seePageLink(chapter),
+                    link,
                     cycleTicks,
                     CatalogueScreens.canOpen(),
                     hoveredItem);
         }
+    }
+
+    /**
+     * The stamp of a chapter's first sheet, on the line of its label, clear of the label, the title and the index card.
+     * Left out where that line has no room for it: the steps' own boxes say the same.
+     */
+    private void headingStamp(
+            GuiGraphicsExtractor graphics, HandbookPage.Chapter chapter, Component stamp, int degrees) {
+        int left = textLeft + font.width(PaperDraw.ink(tr("chapter.label", chapter.number()), 0));
+        int right = textLeft + headingWidth(chapter);
+        if (right - left < PaperDraw.stampWidth(font, stamp)) {
+            return;
+        }
+        PaperDraw.stamp(
+                graphics,
+                font,
+                stamp,
+                (left + right) / 2,
+                paperTop + tuning().topMargin() + QuestMapTuning.current().stampTop(),
+                degrees,
+                tuning().stampColor());
     }
 
     /** The pencil sheet: its heading and rule, then a row for each path on it. The page is fixed: nothing on it drags or zooms. */

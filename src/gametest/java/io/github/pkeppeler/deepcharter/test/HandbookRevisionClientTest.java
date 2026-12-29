@@ -197,7 +197,7 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
     }
 
     private static int chapterOne(Minecraft client) {
-        return pageOf(client, page -> page instanceof HandbookPage.ChapterText);
+        return pageOf(client, page -> page instanceof HandbookPage.Chapter);
     }
 
     /** What the sheets of page {@code page} draw, joined into one line. The flip to it is let finish. */

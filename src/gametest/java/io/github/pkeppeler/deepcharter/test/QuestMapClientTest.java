@@ -90,7 +90,6 @@ public class QuestMapClientTest implements FabricClientGameTest {
             chapterTabsOpenTheirChapterMaps();
             aClassifiedChapterKeepsItsRedactedPage();
             pickingAStepMovesTheCard();
-            theLinkOnTheCardOpensTheChapterPage();
             nothingOnAHandbookPageMoves();
             aFlowchartStepIsPickedByAClickAndNeverDragged();
             theBookOpensWhereItWasLeft();
@@ -188,16 +187,6 @@ public class QuestMapClientTest implements FabricClientGameTest {
         throw new AssertionError("no map page for chapter " + chapter);
     }
 
-    private static int firstPage(int chapter) {
-        List<HandbookPage> pages = pages();
-        for (int index = 0; index < pages.size(); index++) {
-            if (HandbookPage.chapterNumber(pages.get(index)) == chapter) {
-                return index;
-            }
-        }
-        throw new AssertionError("no page for chapter " + chapter);
-    }
-
     private static List<String> texts(HandbookScreen screen) {
         return DrawnText.of(screen).stream().map(Drawn::text).toList();
     }
@@ -241,10 +230,6 @@ public class QuestMapClientTest implements FabricClientGameTest {
                         .getString()),
                 "the card is for the current step, the sixth: " + texts);
         require(texts.contains("Do thing 1.6"), "the card carries the instruction without a checkbox");
-        require(
-                texts.contains(Component.translatable("deepcharter.handbook.quest.see_page", firstPage(1) + 1)
-                        .getString()),
-                "the card links to the chapter's first page, p. " + (firstPage(1) + 1) + ": " + texts);
         require(
                 texts.containsAll(List.of("0/4", "0/2")),
                 "the card counts each target item against what is held: " + texts);
@@ -302,7 +287,6 @@ public class QuestMapClientTest implements FabricClientGameTest {
             case HandbookPage.Letter letter -> 0;
             case HandbookPage.Contents contents -> 0;
             case HandbookPage.Controls controls -> -1;
-            case HandbookPage.ChapterText text -> text.number();
             case HandbookPage.Chapter map -> map.number();
             case HandbookPage.Pencil pencil -> throw new AssertionError("these pages hold no pencil sheet");
             case HandbookPage.Appendix appendix -> -1;
@@ -376,17 +360,6 @@ public class QuestMapClientTest implements FabricClientGameTest {
                         .getString()),
                 "a click on step 2 puts its card up: " + texts);
         require(!texts.contains("0/4"), "step 2 needs no items, so the card shows none");
-    }
-
-    private static void theLinkOnTheCardOpensTheChapterPage() {
-        HandbookScreen screen = mapScreen(new HandbookMemory(), 1);
-        require(screen.page() == mapPage(1), "setup: on the map");
-        String link = Component.translatable("deepcharter.handbook.quest.see_page", firstPage(1) + 1)
-                .getString();
-        click(screen, drawn(screen, link).box());
-        require(
-                screen.page() == firstPage(1) && firstPage(1) != mapPage(1),
-                "the link goes to the chapter's first page " + firstPage(1) + ", got " + screen.page());
     }
 
     /** A click on an item of the index card opens the inventory with the parts catalogue looking that item up. */
@@ -707,8 +680,8 @@ public class QuestMapClientTest implements FabricClientGameTest {
 
     /**
      * Whatever chapter the player is on, at the default window the whole map is on the sheet: the layout leaves no pixel short, the
-     * stamp and every line of the margin note are drawn at full height (a string the scissor cuts is drawn shorter, or not at all), and
-     * nothing sits under Back or Next.
+     * stamp is drawn at full height (a string the scissor cuts is drawn shorter, or not at all), and nothing sits under
+     * Back or Next.
      */
     private static void everyShippedMapFitsTheSheetWhole() {
         Map<Identifier, HandbookChapter> chapters = shippedLike();
@@ -746,38 +719,8 @@ public class QuestMapClientTest implements FabricClientGameTest {
                         DrawnText.underWidget(text, buttons).isEmpty(),
                         where + ": " + DrawnText.underWidget(text, buttons).orElse(""));
             }
-            Identifier id = Identifier.fromNamespaceAndPath(
-                    DeepCharter.MOD_ID, chapterIds().get(chapter - 1));
-            List<String> whole = new ArrayList<>();
-            for (var line : font.split(
-                    Component.translatable(HandbookScreen.marginKey(id)),
-                    QuestMapTuning.current().noteWidth())) {
-                whole.add(DrawnText.plain(line));
-            }
-            for (String line : whole) {
-                require(
-                        drawn.stream()
-                                .anyMatch(entry ->
-                                        entry.text().equals(line) && entry.box().height() >= font.lineHeight),
-                        where + " draws the margin note line '" + line + "' whole: " + texts(screen));
-            }
-            List<Drawn> noteLines =
-                    drawn.stream().filter(entry -> whole.contains(entry.text())).toList();
             String stampText = Component.translatable("deepcharter.handbook.chapter.stamp.classified")
                     .getString();
-            for (Drawn line : noteLines) {
-                for (Drawn other : drawn) {
-                    if (other != line
-                            && !noteLines.contains(other)
-                            && !other.text().equals(stampText)) {
-                        require(
-                                !io.github.pkeppeler.deepcharter.test.support.ClientChecks.overlaps(
-                                        line.box(), other.box()),
-                                where + ": the margin note line '" + line.shortText() + "' overlaps '"
-                                        + other.shortText() + "'");
-                    }
-                }
-            }
             for (Drawn mark : drawn) {
                 if (!mark.text().equals(stampText)) {
                     continue;
@@ -853,10 +796,6 @@ public class QuestMapClientTest implements FabricClientGameTest {
         return new double[] {min, max};
     }
 
-    private static List<String> chapterIds() {
-        return shippedLike().keySet().stream().map(Identifier::getPath).toList();
-    }
-
     /** The scanner step is done and its iron is gone from the pack: the card still shows every need met, not 0/4. */
     private static void aDoneStepNeedsNothingMore() {
         Set<Identifier> all = done();
@@ -876,29 +815,22 @@ public class QuestMapClientTest implements FabricClientGameTest {
         require(!texts.contains("0/4"), "a done step's items are not shown as missing: " + texts);
     }
 
-    /** Chapter 2 unlocking its text pages puts pages before its map: the book reopens on the map, not on a page that moved there. */
+    /** Chapter 4, further on, is bound before the controls: the book reopens on them, not on what moved there. */
     private static void theBookReopensOnTheSamePageWhenProgressAddsPages() {
         HandbookMemory memory = new HandbookMemory();
         Map<Identifier, HandbookChapter> chapters = chapters();
         List<HandbookPage> before = HandbookPages.of(chapters, done());
         HandbookScreen first = new HandbookScreen(before, id -> true, id -> {}, List.of(), memory);
         first.init(WIDTH, HEIGHT);
-        int mapTwo = -1;
-        for (int index = 0; index < before.size(); index++) {
-            if (before.get(index) instanceof HandbookPage.Chapter map && map.number() == 2) {
-                mapTwo = index;
-            }
-        }
-        first.goTo(mapTwo);
+        first.goTo(before.size() - 1);
         Set<Identifier> more = done();
         more.add(directive(1, FIRST_CHAPTER_STEPS));
         List<HandbookPage> after = HandbookPages.of(chapters, more);
-        require(after.size() > before.size(), "setup: finishing chapter 1 adds text pages before chapter 2's map");
+        require(after.size() > before.size(), "setup: finishing chapter 1 binds one more chapter");
         HandbookScreen second = new HandbookScreen(after, id -> true, id -> {}, List.of(), memory);
         require(
-                after.get(second.page()) instanceof HandbookPage.Chapter map && map.number() == 2,
-                "the book reopens on chapter 2's map, page " + second.page() + " of " + after.size()
-                        + ", not on the page" + " number it was at before");
+                after.get(second.page()) instanceof HandbookPage.Controls,
+                "the book reopens on the controls, got page " + second.page() + " of " + after.size());
     }
 
     /** The fills of {@code on} that {@code off} does not draw: what the mouse alone adds to a frame. */

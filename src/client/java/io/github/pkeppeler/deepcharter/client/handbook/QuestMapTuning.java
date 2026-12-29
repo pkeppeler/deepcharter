@@ -19,7 +19,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param stepTextInset space between a step box's edge and its text
  * @param stepMaxLines most lines of a step's text; the last one ends in dots when it is cut
  * @param mapPad space between the chapter title's rule and the first row of steps
- * @param aheadGap space above the redaction bars and the note
+ * @param aheadGap space above the redaction bars
  * @param arrowHeadSize length of each barb of an arrow head
  * @param dashOn drawn pixels of a dashed line
  * @param dashOff gap pixels of a dashed line
@@ -32,8 +32,8 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param redactionBarPercent2 width of the second redaction bar, in percent of a step box
  * @param redactionBarPercent3 width of the third redaction bar, in percent of a step box
  * @param classifiedStampDegrees turn of the CLASSIFIED stamp over the redaction bars
- * @param noteWidth widest the margin note under the flowchart wraps
- * @param noteInset space between the flowchart's right edge and the margin note
+ * @param noteWidth widest a chapter's own margin note, behind its texts, wraps
+ * @param noteInset space between the steps' right edge and that note
  * @param cardWidth width of the index card
  * @param cardTop where the card's top sits against the sheet's top; negative is above it
  * @param cardMinY highest the card's top may sit on the screen
@@ -53,7 +53,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param anyCueGap space between an any-of slot's count and its "any" cue
  * @param cycleTicks how long an any-of slot's icon shows each alternative
  * @param itemCountTop distance from the top of an item icon to its count's text
- * @param stampLeft distance from the text column's left edge to the centre of the COMPLETE or COMING SOON stamp
+ * @param headingStampDegrees turn of the COMING SOON stamp beside a chapter's label; COMPLETE turns as far the other way
  * @param stampTop distance from the sheet's first line to the centre of that stamp
  * @param toastWidth width of the step-done popup
  * @param toastHeight least height of the step-done popup; it grows to fit a step that wraps to more lines
@@ -67,7 +67,6 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param slipWidth width of the new-spec-sheet slip
  * @param slipHeight least height of the new-spec-sheet slip; it grows to fit a name that wraps to more lines
  * @param slipMillis how long the new-spec-sheet slip shows
- * @param barsNoteGap space between the redaction bars and the margin note under them
  * @param dropLinkPercent where the black link from the row above drops to the bars, in percent of a step box's width
  * @param stampXPercent where the CLASSIFIED stamp's centre sits along the first bar, in percent of a step box's width
  * @param stampYOffset how far below the first bar's middle the CLASSIFIED stamp's centre sits
@@ -148,7 +147,7 @@ public record QuestMapTuning(
         int anyCueGap,
         int cycleTicks,
         int itemCountTop,
-        int stampLeft,
+        int headingStampDegrees,
         int stampTop,
         int toastWidth,
         int toastHeight,
@@ -161,7 +160,6 @@ public record QuestMapTuning(
         int slipWidth,
         int slipHeight,
         int slipMillis,
-        int barsNoteGap,
         int dropLinkPercent,
         int stampXPercent,
         int stampYOffset,
@@ -245,7 +243,7 @@ public record QuestMapTuning(
                 d.integer("anyCueGap", 0),
                 d.integer("cycleTicks", 1),
                 d.integer("itemCountTop", 0),
-                d.integer("stampLeft", 0),
+                d.integer("headingStampDegrees", -360, 360),
                 d.integer("stampTop", 0),
                 d.integer("toastWidth", 1),
                 d.integer("toastHeight", 1),
@@ -258,7 +256,6 @@ public record QuestMapTuning(
                 d.integer("slipWidth", 1),
                 d.integer("slipHeight", 1),
                 d.integer("slipMillis", 1),
-                d.integer("barsNoteGap", 0),
                 d.integer("dropLinkPercent", 0),
                 d.integer("stampXPercent", 0),
                 d.integer("stampYOffset", 0),

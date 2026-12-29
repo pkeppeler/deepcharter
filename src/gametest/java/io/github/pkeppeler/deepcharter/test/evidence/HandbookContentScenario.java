@@ -74,8 +74,7 @@ public class HandbookContentScenario extends EvidenceScenario {
             case HandbookPage.Letter letter -> "founders-letter";
             case HandbookPage.Contents contents -> "contents";
             case HandbookPage.Controls controls -> "controls";
-            case HandbookPage.ChapterText text -> "chapter-" + text.number() + "-text";
-            case HandbookPage.Chapter chapter -> "chapter-" + chapter.number() + "-directives";
+            case HandbookPage.Chapter chapter -> "chapter-" + chapter.number();
             case HandbookPage.Pencil pencil -> "pencil-" + pencil.part();
             case HandbookPage.Appendix appendix -> "end-of-chapters";
             case HandbookPage.Contract contract -> "appendix-a";

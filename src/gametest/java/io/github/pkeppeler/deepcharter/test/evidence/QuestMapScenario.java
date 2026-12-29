@@ -84,10 +84,6 @@ public class QuestMapScenario extends EvidenceScenario {
             openAt(context, page -> page instanceof HandbookPage.Letter);
             hold(context);
             screenshot(context, "tabs-intro-page");
-            openAt(context, page -> page instanceof HandbookPage.ChapterText text && text.number() == 1);
-            hold(context);
-            screenshot(context, "tabs-chapter-text-page");
-
             open(context, 1);
             hold(context);
             screenshot(context, "quest-map-chapter-1");

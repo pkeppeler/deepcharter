@@ -21,16 +21,18 @@ final class PartMarks {
     /** The read marks of each part of each page, by page index and place on the page. */
     private final List<List<List<Identifier>>> marks;
 
+    private final List<HandbookPage> pages;
     private final Predicate<Identifier> isRead;
     private final Consumer<Identifier> onViewed;
     private final Set<Identifier> reported = new HashSet<>();
     /**
-     * The marks not read when the book opened that show where their part stands: on a page with something read, or on
-     * one that has no row in the contents to say NEW.
+     * The marks not read when the book opened that show where their part stands: on a page opened before, or on one that
+     * has no row in the contents to say NEW.
      */
     private final Set<Identifier> fresh = new HashSet<>();
 
     PartMarks(List<HandbookPage> pages, int revision, Predicate<Identifier> isRead, Consumer<Identifier> onViewed) {
+        this.pages = pages;
         this.isRead = isRead;
         this.onViewed = onViewed;
         this.marks = pages.stream()
@@ -39,17 +41,26 @@ final class PartMarks {
                         .toList())
                 .toList();
         for (int page = 0; page < pages.size(); page++) {
-            List<Identifier> all =
-                    marks.get(page).stream().flatMap(List::stream).toList();
-            if (all.stream().anyMatch(isRead) || !hasRow(pages.get(page), pages)) {
-                all.stream().filter(isRead.negate()).forEach(fresh::add);
+            if (isOpened(page) || !hasRow(pages.get(page), pages)) {
+                marks.get(page).stream()
+                        .flatMap(List::stream)
+                        .filter(isRead.negate())
+                        .forEach(fresh::add);
             }
         }
     }
 
+    /** Whether the player has had page {@code page} open: they have read a part of it, or seen the chapter's steps. */
+    boolean isOpened(int page) {
+        return (pages.get(page) instanceof HandbookPage.Chapter chapter && isRead.test(chapter.id()))
+                || marks.get(page).stream()
+                        .flatMap(List::stream)
+                        .anyMatch(mark -> isRead.test(mark) || reported.contains(mark));
+    }
+
     /** Whether the contents list {@code page}: a chapter further on than the next has texts but no row yet. */
     private static boolean hasRow(HandbookPage page, List<HandbookPage> pages) {
-        return !(page instanceof HandbookPage.ChapterText text)
+        return !(page instanceof HandbookPage.Chapter text)
                 || pages.stream()
                         .anyMatch(other -> other instanceof HandbookPage.Contents contents
                                 && text.number() <= contents.chapters());
@@ -58,7 +69,7 @@ final class PartMarks {
     /** The lang keys of the parts of {@code page}, in order: none on a page that does not run on. */
     static List<String> keys(HandbookPage page) {
         return switch (page) {
-            case HandbookPage.ChapterText text ->
+            case HandbookPage.Chapter text ->
                 text.parts().stream()
                         .map(part -> HandbookParts.textKey(text.id(), part))
                         .toList();
@@ -74,7 +85,7 @@ final class PartMarks {
 
     /** Whether the server keeps marks for the parts of {@code page}: not for a chapter that names no steps. */
     private static boolean recorded(HandbookPage page) {
-        return !(page instanceof HandbookPage.ChapterText text)
+        return !(page instanceof HandbookPage.Chapter text)
                 || !text.chapter().pages().isEmpty();
     }
 

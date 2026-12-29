@@ -64,7 +64,7 @@ public class HandbookPageFlowScenario extends EvidenceScenario {
 
     private static int firstTextPage(List<HandbookPage> pages, int chapter) {
         for (int index = 0; index < pages.size(); index++) {
-            if (pages.get(index) instanceof HandbookPage.ChapterText text && text.number() == chapter) {
+            if (pages.get(index) instanceof HandbookPage.Chapter text && text.number() == chapter) {
                 return index;
             }
         }

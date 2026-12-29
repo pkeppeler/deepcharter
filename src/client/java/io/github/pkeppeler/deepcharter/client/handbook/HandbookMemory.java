@@ -15,11 +15,10 @@ public final class HandbookMemory {
     /** What {@link HandbookScreen#open} uses. */
     static final HandbookMemory SESSION = new HandbookMemory();
 
-    /** The page left open, by what it is rather than its place in the book, which moves when a chapter unlocks its text pages. */
+    /** The page left open, by what it is rather than its place in the book, which moves when a chapter is bound. */
     private String page = "";
 
-    private int chapter;
-    /** The lang key of the part at the top of the sheet left open, on a page that runs on; else empty. */
+    /** The lang key of the part at the top of the sheet left open; empty for a chapter's steps and a page of no parts. */
     private String part = "";
     /** Which line of that part, from 0, is at the top of the sheet. */
     private int line;
@@ -32,7 +31,6 @@ public final class HandbookMemory {
         this.part = part;
         this.line = line;
         this.page = key(page);
-        this.chapter = HandbookPage.chapterNumber(page);
     }
 
     String part() {
@@ -44,17 +42,11 @@ public final class HandbookMemory {
     }
 
     /**
-     * The index in {@code pages} of the page left open: the same page, else the map of the same chapter if its page is gone, else the
-     * cover.
+     * The index in {@code pages} of the page left open, else the cover.
      */
     int pageIn(List<HandbookPage> pages) {
         for (int index = 0; index < pages.size(); index++) {
             if (key(pages.get(index)).equals(page)) {
-                return index;
-            }
-        }
-        for (int index = 0; index < pages.size(); index++) {
-            if (chapter > 0 && pages.get(index) instanceof HandbookPage.Chapter map && map.number() == chapter) {
                 return index;
             }
         }
@@ -68,8 +60,7 @@ public final class HandbookMemory {
             case HandbookPage.Letter letter -> "letter";
             case HandbookPage.Contents contents -> "contents";
             case HandbookPage.Controls controls -> "controls";
-            case HandbookPage.ChapterText text -> "text:" + text.number();
-            case HandbookPage.Chapter map -> "map:" + map.number();
+            case HandbookPage.Chapter chapter -> "chapter:" + chapter.number();
             case HandbookPage.Pencil pencil -> "pencil:" + pencil.part();
             case HandbookPage.Appendix appendix -> "appendix";
             case HandbookPage.Contract contract -> "contract";
@@ -92,7 +83,6 @@ public final class HandbookMemory {
         SESSION.page = "";
         SESSION.part = "";
         SESSION.line = 0;
-        SESSION.chapter = 0;
         SESSION.picks.clear();
     }
 }

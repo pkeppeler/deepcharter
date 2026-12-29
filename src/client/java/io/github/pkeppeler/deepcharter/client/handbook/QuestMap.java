@@ -6,7 +6,6 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -56,7 +55,7 @@ final class QuestMap {
     record Model(HandbookPage.Chapter main, boolean bars) {}
 
     /** Where everything of a {@link Model} sits, in map pixels. */
-    record Layout(int columns, int boxWidth, List<Rect> main, List<Rect> bars, int noteY, int width, int height) {
+    record Layout(int columns, int boxWidth, List<Rect> main, List<Rect> bars, int height) {
         /** The index of the main step under map point ({@code x}, {@code y}), or -1. */
         int stepAt(double x, double y) {
             for (int i = 0; i < main.size(); i++) {
@@ -104,77 +103,50 @@ final class QuestMap {
     }
 
     /**
-     * Lays {@code model} out in a map {@code mapWidth} wide, with {@code noteLines} lines of margin note, in at most
-     * {@code availableHeight} pixels when that can be done. Steps run in rows of up to {@link
-     * QuestMapTuning#stepColumns()}, fewer on a narrow sheet. A map that is too tall puts the note beside the last row
-     * of steps when that row is partial (the empty columns beside it hold the note). The redaction bars with their
-     * stamp and the note always stay. Nothing is scaled.
+     * Lays {@code model} out in a map {@code mapWidth} wide: the steps in rows of as many as show every label whole,
+     * open or done, and the redaction bars with their stamp. Nothing is scaled. When rows that short make the map
+     * taller than {@code availableHeight}, they take the most that fit across and a long label is cut.
      */
-    // const-param: the screen passes font.lineHeight, which javac folds to 9 (a constant final field in 26.3's Font);
-    // the parameter keeps the layout tied to the font
-    static Layout layout(int mapWidth, int availableHeight, Model model, int lineHeight, int noteLines) {
-        Layout below = Objects.requireNonNull(
-                layoutOrNull(mapWidth, model, lineHeight, noteLines, false), "the plain layout always exists");
-        if (below.height() <= availableHeight) {
-            return below;
+    static Layout layout(Font font, int mapWidth, int availableHeight, Model model) {
+        int most = mostColumns(mapWidth);
+        for (int columns = most; columns > 0; columns--) {
+            Layout layout = layout(font, mapWidth, model, columns);
+            if (layout.height() <= availableHeight
+                    && model.main().chapter().directives().stream()
+                            .allMatch(step -> isWhole(font, step.text(), layout.boxWidth()))) {
+                return layout;
+            }
         }
-        Layout beside = layoutOrNull(mapWidth, model, lineHeight, noteLines, true);
-        return beside != null && beside.height() <= below.height() ? beside : below;
+        return layout(font, mapWidth, model, most);
     }
 
-    /**
-     * The layout with the note below the steps, or beside the last row of them; null when {@code beside} has no room
-     * for it.
-     */
-    private static @Nullable Layout layoutOrNull(
-            int mapWidth, Model model, int lineHeight, int noteLines, boolean beside) {
+    private static Layout layout(Font font, int mapWidth, Model model, int columns) {
         QuestMapTuning q = QuestMapTuning.current();
-        int columns = columns(mapWidth);
-        int boxWidth = boxWidth(mapWidth);
+        int boxWidth = (mapWidth - q.stepGap() * (columns - 1)) / columns;
         List<Rect> main = grid(model.main().chapter().directives().size(), columns, boxWidth);
-        int bottom = main.getLast().bottom();
-        int noteY = 0;
-        if (beside) {
-            int lastRow = main.size() % columns;
-            int freeLeft = lastRow == 0 ? mapWidth : lastRow * (boxWidth + q.stepGap());
-            if (noteLines == 0 || lastRow == 0 || freeLeft + q.noteWidth() > mapWidth - q.noteInset()) {
-                return null;
-            }
-            noteY = main.getLast().y();
-            bottom = Math.max(bottom, noteY + noteLines * (lineHeight + 1));
-        }
-        int height = bottom;
+        int height = main.getLast().bottom();
         List<Rect> bars = new ArrayList<>();
         if (model.bars()) {
-            int barsY = bottom + q.aheadGap();
+            int barsY = height + q.aheadGap();
             int[] percents = {q.redactionBarPercent1(), q.redactionBarPercent2(), q.redactionBarPercent3()};
             for (int i = 0; i < Math.min(columns, percents.length); i++) {
-                bars.add(new Rect(i * (boxWidth + q.stepGap()), barsY, boxWidth * percents[i] / 100, lineHeight));
+                bars.add(new Rect(i * (boxWidth + q.stepGap()), barsY, boxWidth * percents[i] / 100, font.lineHeight));
             }
-            if (!beside) {
-                noteY = barsY + lineHeight + q.barsNoteGap();
-            }
-            height = Math.max(barsY + lineHeight, barsY + lineHeight / 2 + q.stampYOffset() + q.stampReach());
-        } else if (!beside) {
-            noteY = bottom + q.aheadGap();
+            height = Math.max(barsY + font.lineHeight, barsY + font.lineHeight / 2 + q.stampYOffset() + q.stampReach());
         }
-        if (noteLines > 0) {
-            height = Math.max(height, noteY + noteLines * (lineHeight + 1));
-        }
-        return new Layout(columns, boxWidth, main, List.copyOf(bars), noteY, mapWidth, height);
+        return new Layout(columns, boxWidth, main, List.copyOf(bars), height);
     }
 
-    /** How many steps a map {@code mapWidth} wide puts in a row: fewer than the tuned most on a narrow sheet. */
-    private static int columns(int mapWidth) {
+    /** How many steps at most a map {@code mapWidth} wide puts in a row: fewer than the tuned most on a narrow sheet. */
+    private static int mostColumns(int mapWidth) {
         QuestMapTuning q = QuestMapTuning.current();
         return Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
     }
 
-    /** How wide each step box of a map {@code mapWidth} wide is. */
-    static int boxWidth(int mapWidth) {
-        QuestMapTuning q = QuestMapTuning.current();
-        int columns = columns(mapWidth);
-        return (mapWidth - q.stepGap() * (columns - 1)) / columns;
+    /** Whether a clickable box {@code boxWidth} wide shows all of {@code directive}, open and done. */
+    private static boolean isWhole(Font font, Component directive, int boxWidth) {
+        return stepOverflow(font, stepText(directive, false), boxWidth) <= 0
+                && stepOverflow(font, stepText(directive, true), boxWidth) <= 0;
     }
 
     /** How wide a line of step text is in a box {@code boxWidth} wide; a {@code clickable} box leaves the cue room. */
@@ -205,7 +177,6 @@ final class QuestMap {
             int originX,
             int originY,
             Rect clip,
-            @Nullable Component note,
             Component classified,
             boolean clickable,
             int hovered) {
@@ -238,14 +209,6 @@ final class QuestMap {
                     Colors.opaque(t.inkColor()));
         }
         drawBars(graphics, font, layout, classified);
-        if (note != null) {
-            int right = layout.width() - q.noteInset();
-            int y = layout.noteY();
-            for (var line : font.split(PaperDraw.ink(note, t.marginInkColor()), q.noteWidth())) {
-                graphics.text(font, line, right - font.width(line), y, Colors.opaque(t.marginInkColor()), false);
-                y += font.lineHeight + 1;
-            }
-        }
         graphics.pose().popMatrix();
         graphics.disableScissor();
     }
@@ -403,8 +366,8 @@ final class QuestMap {
         }
     }
 
-    /** The index card of a step, in screen pixels: its box, the link to the chapter's page, and each target item. */
-    record Card(Rect box, int stepNumber, Rect link, List<CardItem> items) {
+    /** The index card of a step, in screen pixels: its box, the link to its text, if it has one, and each target item. */
+    record Card(Rect box, int stepNumber, @Nullable Rect link, List<CardItem> items) {
         /** The item whose hit box holds screen point ({@code x}, {@code y}), or null. */
         @Nullable
         CardItem itemAt(double x, double y) {
@@ -415,6 +378,12 @@ final class QuestMap {
             }
             return null;
         }
+    }
+
+    /** The left edge of the index card on a sheet that ends at {@code paperRight}. */
+    static int cardLeft(int paperRight) {
+        QuestMapTuning q = QuestMapTuning.current();
+        return paperRight - q.cardRightInset() - q.cardWidth();
     }
 
     /**
@@ -428,12 +397,12 @@ final class QuestMap {
             int number,
             int paperRight,
             int paperTop,
-            String link,
+            @Nullable String link,
             boolean done,
             java.util.function.ToIntFunction<Item> have) {
         QuestMapTuning q = QuestMapTuning.current();
         int w = q.cardWidth();
-        int x = paperRight - q.cardRightInset() - w;
+        int x = cardLeft(paperRight);
         int y = Math.max(q.cardMinY(), paperTop + q.cardTop());
         int textWidth = w - 2 * q.cardInset() - 2;
         int lines = font.split(PaperDraw.ink(step.text(), 0), textWidth).size();
@@ -469,9 +438,12 @@ final class QuestMap {
             itemX += hitWidth + q.cardItemGap();
         }
         int h = q.cardTextTop() + lines * (font.lineHeight + 1) + rows * q.cardItemRow() + q.cardBottomPad();
-        int linkWidth = font.width(PaperDraw.ink(Component.literal(link), 0));
-        Rect linkBox =
-                new Rect(x + w - q.cardInset() - 2 - linkWidth, y + q.cardHeadTop(), linkWidth, font.lineHeight + 2);
+        Rect linkBox = null;
+        if (link != null) {
+            int linkWidth = font.width(PaperDraw.ink(Component.literal(link), 0));
+            linkBox = new Rect(
+                    x + w - q.cardInset() - 2 - linkWidth, y + q.cardHeadTop(), linkWidth, font.lineHeight + 2);
+        }
         return new Card(new Rect(x, y, w, h), number, linkBox, List.copyOf(items));
     }
 
@@ -495,7 +467,7 @@ final class QuestMap {
             Card card,
             HandbookChapter.Entry step,
             Component stepLabel,
-            String link,
+            @Nullable String link,
             int ticks,
             boolean opens,
             @Nullable CardItem hovered) {
@@ -516,19 +488,21 @@ final class QuestMap {
                 Colors.opaque(t.faintInkColor()),
                 false);
         Rect linkBox = card.link();
-        graphics.text(
-                font,
-                PaperDraw.ink(Component.literal(link), t.inkColor()),
-                linkBox.x(),
-                linkBox.y(),
-                Colors.opaque(t.inkColor()),
-                false);
-        graphics.fill(
-                linkBox.x(),
-                linkBox.y() + font.lineHeight,
-                linkBox.right(),
-                linkBox.y() + font.lineHeight + 1,
-                t.inkColor());
+        if (link != null && linkBox != null) {
+            graphics.text(
+                    font,
+                    PaperDraw.ink(Component.literal(link), t.inkColor()),
+                    linkBox.x(),
+                    linkBox.y(),
+                    Colors.opaque(t.inkColor()),
+                    false);
+            graphics.fill(
+                    linkBox.x(),
+                    linkBox.y() + font.lineHeight,
+                    linkBox.right(),
+                    linkBox.y() + font.lineHeight + 1,
+                    t.inkColor());
+        }
         graphics.fill(
                 box.x() + 1,
                 box.y() + q.cardHeadRule(),

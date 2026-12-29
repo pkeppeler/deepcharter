@@ -38,6 +38,13 @@ public final class ShippedHandbook {
         return HandbookPages.of(chapters(client), everything(client));
     }
 
+    /** The book of a player who has just signed on, with nothing else done or met. */
+    public static List<HandbookPage> signedOn(Minecraft client) {
+        return HandbookPages.of(
+                chapters(client),
+                Set.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/join_charter")));
+    }
+
     /** The whole book of a crew that has done, met and found everything: the pencil sheets of every Note too. */
     public static List<HandbookPage> everythingFound(Minecraft client) {
         return HandbookPages.withPencil(

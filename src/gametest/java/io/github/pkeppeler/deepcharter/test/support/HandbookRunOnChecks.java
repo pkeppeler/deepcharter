@@ -117,7 +117,7 @@ public final class HandbookRunOnChecks {
             for (int height = HEIGHT; height >= 150; height -= 6) {
                 HandbookScreen screen = screen(pages, width, height, id -> true);
                 for (int page = 0; page < pages.size(); page++) {
-                    if (pages.get(page) instanceof HandbookPage.ChapterText text) {
+                    if (pages.get(page) instanceof HandbookPage.Chapter text) {
                         notesOf(screen, page, text, width + " x " + height);
                     }
                 }
@@ -125,7 +125,7 @@ public final class HandbookRunOnChecks {
         }
     }
 
-    private static void notesOf(HandbookScreen screen, int page, HandbookPage.ChapterText text, String at) {
+    private static void notesOf(HandbookScreen screen, int page, HandbookPage.Chapter text, String at) {
         Deque<String> texts = new ArrayDeque<>();
         Deque<String> notes = new ArrayDeque<>();
         for (int part : text.parts()) {
@@ -139,6 +139,8 @@ public final class HandbookRunOnChecks {
                             ? squeezed(Component.translatable(margin).getString())
                             : "");
         }
+        String closing = squeezed(
+                Component.translatable(HandbookScreen.marginKey(text.id())).getString());
         HandbookSheets.open(screen, page);
         String restOfPart = "";
         String note = "";
@@ -150,8 +152,10 @@ public final class HandbookRunOnChecks {
                     .filter(line -> line.box().x() == left && line.color() != marginInk)
                     .skip(headingLines(text, drawn, left))
                     .toList();
-            Deque<Drawn> margin = new ArrayDeque<>(
-                    drawn.stream().filter(line -> line.color() == marginInk).toList());
+            // The chapter's own note, behind its last text, is HandbookStepsChecks's.
+            Deque<Drawn> margin = new ArrayDeque<>(drawn.stream()
+                    .filter(line -> line.color() == marginInk && !closing.contains(squeezed(line.text())))
+                    .toList());
             int noteEnd = 0;
             for (int index = 0; index < body.size(); index++) {
                 if (restOfPart.isEmpty()) {
@@ -199,7 +203,7 @@ public final class HandbookRunOnChecks {
     }
 
     /** The lines of the label and the title, which head every sheet of a chapter's text. */
-    private static int headingLines(HandbookPage.ChapterText text, List<Drawn> drawn, int left) {
+    private static int headingLines(HandbookPage.Chapter text, List<Drawn> drawn, int left) {
         String rest = squeezed(text.chapter().title().getString());
         int lines = 1;
         List<Drawn> column =
@@ -285,7 +289,7 @@ public final class HandbookRunOnChecks {
     private static void aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(Minecraft client) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         int page = chapter(pages, SAFETY);
-        HandbookPage.ChapterText text = (HandbookPage.ChapterText) pages.get(page);
+        HandbookPage.Chapter text = (HandbookPage.Chapter) pages.get(page);
         Identifier mark = mark(text, text.parts().getLast());
         for (int width : List.of(WIDE, NARROW)) {
             HandbookScreen screen = screen(pages, width, id -> !id.equals(mark));
@@ -359,7 +363,7 @@ public final class HandbookRunOnChecks {
     private static void aSheetReadsOnlyThePartsThatEndOnIt(Minecraft client) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         int page = chapter(pages, SAFETY);
-        HandbookPage.ChapterText text = (HandbookPage.ChapterText) pages.get(page);
+        HandbookPage.Chapter text = (HandbookPage.Chapter) pages.get(page);
         List<Identifier> viewed = new ArrayList<>();
         HandbookScreen screen = screen(pages, WIDE, HEIGHT, id -> false, viewed::add, new HandbookMemory());
         HandbookSheets.open(screen, page);
@@ -444,7 +448,7 @@ public final class HandbookRunOnChecks {
             HandbookSheets.open(open, chapter(held, SAFETY));
             require(HandbookSheets.next(open), "setup: chapter 5 has a second sheet");
             String sheet = HandbookSheets.text(open);
-            HandbookPage.ChapterText text = (HandbookPage.ChapterText) held.get(chapter(held, SAFETY));
+            HandbookPage.Chapter text = (HandbookPage.Chapter) held.get(chapter(held, SAFETY));
             String top = text.parts().stream()
                     .map(part -> HandbookScreen.chapterText(text.id(), part).getString())
                     .map(HandbookRunOnChecks::spaced)
@@ -464,7 +468,7 @@ public final class HandbookRunOnChecks {
         }
     }
 
-    private static Identifier mark(HandbookPage.ChapterText text, int part) {
+    private static Identifier mark(HandbookPage.Chapter text, int part) {
         return Revisions.passage(HandbookParts.textKey(text.id(), part));
     }
 
@@ -488,7 +492,7 @@ public final class HandbookRunOnChecks {
     /** The page of the text of chapter {@code number}. */
     private static int chapter(List<HandbookPage> pages, int number) {
         return pages.indexOf(pages.stream()
-                .filter(page -> page instanceof HandbookPage.ChapterText text && text.number() == number)
+                .filter(page -> page instanceof HandbookPage.Chapter text && text.number() == number)
                 .findFirst()
                 .orElseThrow());
     }

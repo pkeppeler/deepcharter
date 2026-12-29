@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.List;
 import java.util.function.Predicate;
@@ -18,8 +19,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * Every sheet of the whole handbook (#2767), everything found, at both sizes: the contents, the chapters' texts running
- * on, the controls and the end of the book. Chapter 5's last text is unread. It names no page by its number, so it also
+ * Every sheet Next turns to from the cover (#2767, #2788), at both sizes, of two books: of a player who has just signed
+ * on, nothing read, and with everything found, chapter 5's last text unread. It names no page by its number, so it also
  * runs on a tree from before the parts ran on, for the pictures of how it was.
  */
 public class HandbookSheetsScenario extends EvidenceScenario {
@@ -40,33 +41,47 @@ public class HandbookSheetsScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext _ = context.worldBuilder().create()) {
             ClientWait.until(context, "the player", client -> client.player != null && client.getConnection() != null);
-            List<HandbookPage> pages = context.computeOnClient(ShippedHandbook::everyChapterFull);
-            Predicate<Identifier> isRead = id -> !id.getPath().endsWith("staying_safe.text.10");
             for (Size size : SIZES) {
                 context.getInput().resizeWindow(size.width(), size.height());
                 context.runOnClient(client -> client.options.guiScale().set(2));
                 context.waitTicks(5); // tick-wait: the resize reaches the GUI
-                context.setScreen(() -> new HandbookScreen(pages, isRead, id -> {}, List.of(), new HandbookMemory()));
-                ClientWait.screen(context, HandbookScreen.class);
-                HandbookScreen screen =
-                        context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
-                for (int sheet = 1; sheet <= MAX_SHEETS; sheet++) {
-                    shoot(context, size, String.format("%s-sheet-%02d", size.name(), sheet));
-                    if (!context.computeOnClient(client -> nextIsActive(screen))) {
-                        break;
-                    }
-                    context.runOnClient(client -> screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)));
-                }
-                context.setScreen(() -> null);
+                walk(context, size, "signed-on", context.computeOnClient(ShippedHandbook::signedOn), id -> false);
+                walk(
+                        context,
+                        size,
+                        "full",
+                        context.computeOnClient(ShippedHandbook::everyChapterFull),
+                        id -> !id.getPath().endsWith("staying_safe.text.10"));
             }
             context.getInput()
                     .resizeWindow(SIZES.getFirst().width(), SIZES.getFirst().height());
         }
     }
 
+    /** From the cover, presses Next to the end of the book. A still is named by the number the sheet's counter shows. */
+    private void walk(
+            ClientGameTestContext context,
+            Size size,
+            String book,
+            List<HandbookPage> pages,
+            Predicate<Identifier> isRead) {
+        context.setScreen(() -> new HandbookScreen(pages, isRead, id -> {}, List.of(), new HandbookMemory()));
+        ClientWait.screen(context, HandbookScreen.class);
+        HandbookScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
+        for (int turn = 0; turn < MAX_SHEETS; turn++) {
+            context.waitTicks(HandbookScreenTuning.current().flipTicks() + 1); // tick-wait: the page flip
+            int number = context.computeOnClient(client -> HandbookSheets.number(screen));
+            shoot(context, size, String.format("%s-%s-%02d", size.name(), book, number));
+            if (!context.computeOnClient(client -> nextIsActive(screen))) {
+                break;
+            }
+            context.runOnClient(client -> screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)));
+        }
+        context.setScreen(() -> null);
+    }
+
     /** Frames are recorded in the default window only. */
     private void shoot(ClientGameTestContext context, Size size, String shot) {
-        context.waitTicks(HandbookScreenTuning.current().flipTicks() + 1); // tick-wait: the page flip
         if (!size.equals(SIZES.getFirst())) {
             resizedStill(context, shot);
             return;
