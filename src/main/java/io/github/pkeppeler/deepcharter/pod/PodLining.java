@@ -478,7 +478,8 @@ public final class PodLining {
     }
 
     /**
-     * Server only: changes the state with {@code change} and returns whether it did. A pod whose saved lining state this build cannot
+     * Server only: changes the state with {@code change} and returns whether it did. A pod whose saved lining
+     * state this build cannot
      * read is left as it is (logged once) and the answer is no.
      */
     public static boolean modify(PodEntity pod, UnaryOperator<State> change) {
@@ -727,7 +728,8 @@ public final class PodLining {
      * The floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one
      * under that (which the pod touches the moment it sinks into the slab below). The lid, lava over the
      * pod where its way up does not go on, goes first after a cracked brick that holds lava back (#715), then lava,
-     * then open cells beside lava, then the rest, lowest first. A side the pod could drive out by stays open. Rock, ore, company rock and a cell in or beside an unloaded chunk are never in it. With
+     * then open cells beside lava, then the rest, lowest first. A side the pod could drive out by stays open.
+     * Rock, ore, company rock and a cell in or beside an unloaded chunk are never in it. With
      * {@code whole} it is every such cell; otherwise only those cracked bricks, the lid and the lava with the open
      * cells beside it, which is empty once the lava is covered, where a covering lining stops (#1673).
      */
@@ -1002,7 +1004,8 @@ public final class PodLining {
 
     /**
      * The open cells that lava can flow into: every cell joined by open cells (air, fluid, a plant) to lava, within
-     * {@link PodLinerTuning#lavaSpread} blocks of the ring and {@link PodLinerTuning#lavaAbove} above the pod's box, down to the lowest row the ring covers. Lava is in the set itself.
+     * {@link PodLinerTuning#lavaSpread} blocks of the ring and {@link PodLinerTuning#lavaAbove} above the pod's
+     * box, down to the lowest row the ring covers. Lava is in the set itself.
      */
     private static Set<BlockPos> lavaReach(LoadedBlocks blocks, PodFootprint foot, int depth) {
         PodLinerTuning tuning = PodLinerTuning.DEFAULT;
@@ -1037,8 +1040,10 @@ public final class PodLining {
     }
 
     /**
-     * An open cell takes a brick: air, a pure fluid, or a block that gives way (a plant). A block that only holds a fluid, such as a
-     * waterlogged slab or chest, is not open. A floor cell takes one only when it is lava, because the drill bores the rest.
+     * An open cell takes a brick: air, a pure fluid, or a block that gives way (a plant). A block that only
+     * holds a fluid, such as a
+     * waterlogged slab or chest, is not open. A floor cell takes one only when it is lava, because the drill
+     * bores the rest.
      */
     private static boolean needsBrick(BlockState state, boolean floor) {
         if (floor) {
