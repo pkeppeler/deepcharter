@@ -223,6 +223,38 @@
       {
         "model": "deepcharter:block/emerald_ore_hornfels_9"
       }
+    ],
+    "host=scoria": [
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_0"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_1"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_2"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_3"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_4"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_5"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_6"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_7"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_8"
+      },
+      {
+        "model": "deepcharter:block/emerald_ore_scoria_9"
+      }
     ]
   }
 }

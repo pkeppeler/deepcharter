@@ -39,7 +39,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTest for a chunk made before layer 5 was built (#2563, ADR 0285): plain green shale from layer 4's crust
- * down, with no crust at the Lattice's floor. The drill goes through layer 4's crust and into the shale, and stops at
+ * down, with no crust at any floor under it. The drill goes through layer 4's crust and into the shale, and stops at
  * the last layer's floor rows all the same, and says so. Nothing else that takes rock away opens those rows either.
  */
 public class OldChunkFloorTest {
@@ -49,7 +49,7 @@ public class OldChunkFloorTest {
     private static final int REACH = 4;
     private static final String CRUST_LINE = "deepcharter.pod.drill.last_crust";
     private static final String DRY_LINE = "deepcharter.layer.dry_breach";
-    private static final int FLOOR = CampaignBands.LAYER_5.minY() + CampaignBands.crustRows();
+    private static final int FLOOR = CampaignBands.LAYER_6.minY() + CampaignBands.crustRows();
     private static final int BREACH = CampaignBands.LAYER_4.minY() + CampaignBands.crustRows();
 
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1500)
@@ -65,7 +65,7 @@ public class OldChunkFloorTest {
     /** Under the floor there is no layer, and a drill that got there all the same takes nothing. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1500)
     public void theDrillTakesNothingUnderTheLastFloor(GameTestHelper helper) {
-        int row = CampaignBands.LAYER_5.minY() - 40;
+        int row = CampaignBands.LAYER_6.minY() - 40;
         shaft(helper, X + 192, row, row, false);
     }
 
@@ -175,7 +175,7 @@ public class OldChunkFloorTest {
         int layer = CampaignBands.lastLayer();
         MockPlayer person = MockPlayers.join(helper, "old-chunk-told");
         person.player().setPermanentlyInvulnerable(true);
-        BlockPos at = new BlockPos(X + 72, CampaignBands.LAYER_5.maxY(), Z);
+        BlockPos at = new BlockPos(X + 72, CampaignBands.layer(layer).maxY(), Z);
         person.teleportTo(level, Vec3.atBottomCenterOf(at), 0f, 0f);
         FarChunks.whenBlocksLoaded(
                 helper, FarChunks.overBlocks(level, at.getX(), at.getZ(), at.getX(), at.getZ()), () -> {
@@ -238,7 +238,7 @@ public class OldChunkFloorTest {
     }
 
     private static boolean told(MockPlayer person) {
-        return times(person, "deepcharter.layer.old_ground") > 0;
+        return times(person, "deepcharter.layer.old_ground." + CampaignBands.lastLayer()) > 0;
     }
 
     private static long times(MockPlayer person, String key) {

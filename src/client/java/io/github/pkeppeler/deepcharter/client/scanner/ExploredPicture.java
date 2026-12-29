@@ -3,8 +3,8 @@ package io.github.pkeppeler.deepcharter.client.scanner;
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice.Cell;
@@ -230,7 +230,7 @@ final class ExploredPicture implements ClientExplored.Watcher {
     /** A scanned one. */
     private final Map<LiveCell, int[]> liveCells = new HashMap<>();
 
-    private record LiveCell(Cell cell, BlockState state, LatticeLook zone, int tint) {}
+    private record LiveCell(Cell cell, BlockState state, ZoneLook zone, int tint) {}
 
     /** The milliseconds the last drawing took, without its upload to the graphics card. */
     private double lastMillis;
@@ -714,7 +714,7 @@ final class ExploredPicture implements ClientExplored.Watcher {
 
         private int lastNumber;
         private int lastY;
-        private LatticeLook lastZone = LatticeLook.HOME;
+        private ZoneLook lastZone = ZoneLook.HOME;
         private int[] lastDrawn = new int[0];
 
         Grid(Shot shot) {
@@ -846,7 +846,7 @@ final class ExploredPicture implements ClientExplored.Watcher {
             Cell cell = scan.cell(ahead, up);
             BlockState state = scan.state(ahead, up);
             int y = scan.origin().getY() + up;
-            LatticeLook zone = LatticeLook.of(state, BlockPos.of(scan.posLong(ahead, up)));
+            ZoneLook zone = ZoneLook.of(state, BlockPos.of(scan.posLong(ahead, up)));
             boolean space = cell instanceof Cell.Air;
             return liveCells.computeIfAbsent(
                     new LiveCell(cell, state, zone, ScannerTint.quantise(RockTint.of(state, y))),
@@ -912,9 +912,9 @@ final class ExploredPicture implements ClientExplored.Watcher {
         private int[] remembered(int at) {
             int y = y(at);
             int number = reading[at];
-            LatticeLook zone = LatticeLook.hasLooks(y)
-                    ? LatticeLook.of(ClientExplored.reading(number).state(), pos(at))
-                    : LatticeLook.HOME;
+            ZoneLook zone = ZoneLook.hasLooks(y)
+                    ? ZoneLook.of(ClientExplored.reading(number).state(), pos(at))
+                    : ZoneLook.HOME;
             if (number != lastNumber || y != lastY || zone != lastZone) {
                 lastDrawn = remembered(number, y, zone);
                 lastNumber = number;
@@ -928,7 +928,7 @@ final class ExploredPicture implements ClientExplored.Watcher {
             return plane.pos(left + at % columns * blocks, top + at / columns * blocks, depth[at]);
         }
 
-        private int[] remembered(int number, int y, LatticeLook zone) {
+        private int[] remembered(int number, int y, ZoneLook zone) {
             Reading of = ClientExplored.reading(number);
             if (of.kind().isSpace()) {
                 return cells.computeIfAbsent(0, any -> darker(space()));

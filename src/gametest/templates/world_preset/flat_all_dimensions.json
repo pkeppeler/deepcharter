@@ -950,8 +950,7 @@
                 "deepcharter:spore_fields",
                 "deepcharter:quiet"
               ]
-            }
-         ,
+            },
             {
               "min_y": -1024,
               "height": 256,
@@ -969,6 +968,15 @@
                 "deepcharter:geode_fields",
                 "deepcharter:singing_halls",
                 "deepcharter:switchboard"
+              ]
+            },
+            {
+              "min_y": -1536,
+              "height": 256,
+              "biomes": [
+                "deepcharter:cinder_crust",
+                "deepcharter:arteries",
+                "deepcharter:checkpoint"
               ]
             }
           ],
@@ -1334,6 +1342,14 @@
     "deepcharter:campaign_layer_5_floor": {
       "$from": "minecraft:overworld",
       "type": "deepcharter:campaign_layer_5_floor"
+    },
+    "deepcharter:campaign_layer_6": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_6"
+    },
+    "deepcharter:campaign_layer_6_floor": {
+      "$from": "minecraft:overworld",
+      "type": "deepcharter:campaign_layer_6_floor"
     },
     "deepcharter:tall_layer_floor": {
       "type": "deepcharter:tall_layer_floor",

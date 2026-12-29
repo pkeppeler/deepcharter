@@ -199,3 +199,15 @@ Analysis scripts and the pools are not committed: the pools are machine data, an
   - buried crystal kept dark read 2.43x and 2.60x: it looks the same and gains nothing;
   - no crystal light at all read 1.64x, and is not the layer the user chose.
 - **Where this leads.** A chunk is made at its whole height, so each band adds its share to every new chunk whichever layer the player is in: net of their floors, about 11 ms of CPU a column for the surface, 12, 15, 14 and 17 for layers 1 to 4, and 40 for layer 5. Three runs in turn read a whole column at 185 ms with layer 5 and 158 without. The known way out is to fill a band only when a player comes near it ([#233](https://github.com/pkeppeler/deepcharter/issues/233)), to be weighed before layer 6. Nothing about it is decided here.
+
+## Layer 6 is held to its own figure
+
+[#2717](https://github.com/pkeppeler/deepcharter/issues/2717), 2026-12-29.
+
+- **The decision.** Layer 6, a new band, reads 1.993x `tall_layer` (3 runs of every world at `c8b22d499`: 1.883x, 2.066x and 2.033x), over a new band's 1.15x. It is held to that figure plus 15%, 2.292x, on layer 5's terms, and the figure is only ever lowered.
+- **What it costs.** Built up feature by feature, 3 runs of 6 rounds each with the reference in every run, of 1.87x: the shape and its rock 0.92x, the ore and hazard fill 0.45x, the lining 0.24x, the zones' own features (rivers, blisters, the hall) 0.15x, the crate caves 0.11x. The last two are near the scatter between runs, about 0.1x.
+- **What might save something.** A CPU profile puts about a third of the layer's work in the surface pass. It asks the strata rule again for each solid block, to write the rock that the noise fill already put there (ADR 0108). Layer 6's contacts are never moved by noise, so there the fill's guess is exact. Not tried.
+- **The old bands.** The 10 pairs against `fc0f5ff0a` read the six bands above at 1.005x to 1.048x, each within its 1.05x. No cause was found:
+  - The bands move together: the mean of the six in each pair runs from 0.96x to 1.14x, with 1.14x in the first pair. So they are closer to one reading than to six, 1.033x with a standard error of 0.017, or 1.022x without the first pair.
+  - Profiles of layers 2 and 5 on both trees, 2 runs each, give each part of the work (surface pass, noise fill, ore fill, light, lining) the same share on both to about one point in a hundred. Median CPU a column was 22.1 and 20.2 ms on main against 22.1 and 20.2 for layer 2, and 33.7 and 33.2 against 31.3 and 33.3 for layer 5.
+  - A cost that all bands share, of a percent or two, is not ruled out.

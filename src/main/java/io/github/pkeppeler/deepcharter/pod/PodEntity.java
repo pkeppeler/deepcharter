@@ -25,6 +25,9 @@ import org.jspecify.annotations.Nullable;
 
 /** A pod: a vehicle with seats and no walkable interior (ADR 0004). Part logic hooks in through tick() and the accessors. */
 public class PodEntity extends Entity implements HasCustomInventoryScreen {
+    /** The entity event of {@link #feelHotSlab}: one that vanilla gives no meaning on a plain entity. */
+    private static final byte HOT_SLAB_EVENT = 101;
+
     private static final String CHASSIS_KEY = "chassis";
     private static final String HULL_KEY = "hull";
     private static final String FUEL_KEY = "fuel";
@@ -169,6 +172,9 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         entityData.set(PodData.GLAZE_BRICKS, glazeBricks);
     }
 
+    // Not saved: a count of what the crew has seen.
+    private int hotSlabs;
+
     /** True while lava is burning the hull (set each tick by LavaHazard); the HUD shows it. Not saved: a loaded pod starts cool. */
     public boolean hullBurning() {
         return entityData.get(PodData.HULL_BURNING);
@@ -176,6 +182,29 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
 
     public void setHullBurning(boolean hullBurning) {
         entityData.set(PodData.HULL_BURNING, hullBurning);
+    }
+
+    /**
+     * The slabs of hot rock that took hull from the pod since it was loaded, on either side: the heat gauge jumps
+     * at each.
+     */
+    public int hotSlabs() {
+        return hotSlabs;
+    }
+
+    /** A slab of hot rock has taken hull: whoever sees the pod is told, once a slab. Server only. */
+    void feelHotSlab() {
+        hotSlabs++;
+        level().broadcastEntityEvent(this, HOT_SLAB_EVENT);
+    }
+
+    @Override
+    public void handleEntityEvent(byte event) {
+        if (event == HOT_SLAB_EVENT) {
+            hotSlabs++;
+        } else {
+            super.handleEntityEvent(event);
+        }
     }
 
     public float fuel() {

@@ -1,0 +1,2358 @@
+{
+  "recipes": {
+    "block/scoria_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_0.png"
+        }
+      ]
+    },
+    "block/scoria_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_1.png"
+        }
+      ]
+    },
+    "block/scoria_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_2.png"
+        }
+      ]
+    },
+    "block/scoria_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_3.png"
+        }
+      ]
+    },
+    "block/scoria_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_4.png"
+        }
+      ]
+    },
+    "block/scoria_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_5.png"
+        }
+      ]
+    },
+    "block/scoria_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_6.png"
+        }
+      ]
+    },
+    "block/scoria_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_7.png"
+        }
+      ]
+    },
+    "block/scoria_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_8.png"
+        }
+      ]
+    },
+    "block/scoria_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_9.png"
+        }
+      ]
+    },
+    "block/scoria_end_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_end_0.png"
+        }
+      ]
+    },
+    "block/scoria_end_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_end_1.png"
+        }
+      ]
+    },
+    "block/scoria_end_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_end_2.png"
+        }
+      ]
+    },
+    "block/scoria_end_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_end_3.png"
+        }
+      ]
+    },
+    "block/artery_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/artery_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/artery_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/artery_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/artery_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/artery_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/artery_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/artery_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_artery_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/scoria_cinder_crust_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_0.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_1.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_2.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_3.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_4.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_5.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_6.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_7.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_8.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_9.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_end_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_end_0.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_end_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_end_1.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_end_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_end_2.png"
+        }
+      ]
+    },
+    "block/scoria_cinder_crust_end_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_cinder_crust_end_3.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_0.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_1.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_2.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_3.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_4.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_5.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_6.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_7.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_8.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_9.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_end_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_end_0.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_end_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_end_1.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_end_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_end_2.png"
+        }
+      ]
+    },
+    "block/scoria_checkpoint_end_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_scoria_checkpoint_end_3.png"
+        }
+      ]
+    },
+    "block/river_0_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_0_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_0_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_1_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_1_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_2_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_2_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_3_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_3_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_4_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_4_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_5_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_5_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_6_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_6_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_7_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_7_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_0.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_1.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_2.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_3.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_4.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_5.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_6": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_6.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_7": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_7.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_8": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_8.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_9": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_9.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_10": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_10.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_11": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_11.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_12": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_12.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_13": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_13.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_14": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_14.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    },
+    "block/river_8_15": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "source",
+          "file": "magma/block_river_8_15.png"
+        }
+      ],
+      "animation": {
+        "frames": 25,
+        "frametime": 4
+      }
+    }
+  }
+}

@@ -7,7 +7,8 @@
     "hardpan": "hardpan",
     "black_shale": "black_shale",
     "siltstone": "siltstone",
-    "hornfels": "hornfels"
+    "hornfels": "hornfels",
+    "scoria": "scoria"
   },
   "variants": 10,
   "ends": 4,
@@ -26,6 +27,8 @@
     "lawrencium_ore",
     "emerald_ore",
     "ruby_ore",
+    "rutherfordium_ore",
+    "dubnium_ore",
     "cicatrium_ore",
     "claim_tools_find",
     "colony_relics_find",
