@@ -12,8 +12,8 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
     }
 
     /**
-     * Blocks across from a crew that comes in, within which its lair is laid where one can be. It is worked out from how
-     * far a ping is answered, so that the two never part.
+     * Blocks across from a crew that comes in, within which its lair is laid where one can be. It is worked out from
+     * how far a ping is answered, so that the two never part.
      */
     public int nearBlocks() {
         return call.answers() - lair.landBlocks();
