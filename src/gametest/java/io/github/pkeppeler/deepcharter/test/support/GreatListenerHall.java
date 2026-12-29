@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerTuning;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -92,6 +93,11 @@ public final class GreatListenerHall {
 
     public Vec3 at(double dx, double dz) {
         return Vec3.atBottomCenterOf(middle).add(dx, 0, dz);
+    }
+
+    /** Where the node is of a leg whose foot stands there. */
+    public Vec3 node(double dx, double dz) {
+        return at(dx, dz).add(0, GreatListenerTuning.DEFAULT.legs().nodeUp(), 0);
     }
 
     public MockPlayer person(String name, double dx, double dz) {

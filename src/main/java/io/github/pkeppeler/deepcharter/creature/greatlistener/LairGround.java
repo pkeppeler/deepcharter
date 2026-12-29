@@ -59,16 +59,15 @@ final class LairGround {
     }
 
     private final BlockGetter blocks;
-    private final GreatListenerTuning.Lair tuning;
+    private final GreatListenerTuning.Lair tuning = GreatListenerTuning.DEFAULT.lair();
     private final int side;
     private final int lowX;
     private final int lowZ;
     private final int[][] floor;
     private final int[][] roof;
 
-    private LairGround(BlockGetter blocks, BlockPos middle, GreatListenerTuning.Lair tuning) {
+    private LairGround(BlockGetter blocks, BlockPos middle) {
         this.blocks = blocks;
-        this.tuning = tuning;
         this.side = 2 * tuning.radius() + 1;
         this.lowX = middle.getX() - tuning.radius();
         this.lowZ = middle.getZ() - tuning.radius();
@@ -78,7 +77,7 @@ final class LairGround {
 
     /** Looks at the clearing whose middle column is {@code middle}'s. Its chunks are loaded. */
     static Look look(BlockGetter blocks, BlockPos middle, Zones.Span halls, Predicate<BlockState> built) {
-        LairGround ground = new LairGround(blocks, middle, GreatListenerTuning.DEFAULT.lair());
+        LairGround ground = new LairGround(blocks, middle);
         List<Integer> heights = ground.read(halls);
         if (heights.size() < LEAST_GROUND) {
             return new Look.No("no ground");

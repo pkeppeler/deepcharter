@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.test.support.GreatListenerHall;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
@@ -76,9 +77,7 @@ public class GreatListenerCallTest {
     private static long hums(MockPlayer person) {
         // Nothing loads the chunk that they are in, and a mock in one that is not loaded does not read by itself.
         person.readSent();
-        return person.soundsInTheWorld().stream()
-                .filter(DeepSound.CREATURE_GREAT_LISTENER_CALL.event().location()::equals)
-                .count();
+        return GreatListenerHall.heard(person, DeepSound.CREATURE_GREAT_LISTENER_CALL);
     }
 
     private static void ping(ServerLevel level, PodEntity pod, BlockPos from) {

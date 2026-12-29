@@ -284,7 +284,7 @@ public record GreatListenerPose(Phase phase, Drop drop, long heldUntil, List<Leg
 
     /** How high over the place its spike is. */
     private double height(Strike strike, double now) {
-        double left = GreatListenerTuning.DEFAULT.strike().liftTicks() - lifted(strike, now);
+        double left = left(strike, now);
         if (left <= 0) {
             return strike.on();
         }

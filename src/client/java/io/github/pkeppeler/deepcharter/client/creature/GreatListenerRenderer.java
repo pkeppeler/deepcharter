@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -73,14 +74,18 @@ public final class GreatListenerRenderer
                 && super.shouldRender(body, frustum, x, y, z, partialTick);
     }
 
+    /** The time that a frame shows: the motion was worked out at the start of this tick. */
+    static double drawnAt(Level level, float partialTick) {
+        return level.getGameTime() - 1.0 + partialTick;
+    }
+
     @Override
     public void extractRenderState(GreatListenerBody body, GreatListenerRenderState state, float partialTick) {
         GreatListenerMotion motion = body.motion();
         GreatListenerPose pose = motion.pose();
         Vec3 middle = body.middle();
         Vec3 from = body.position();
-        // The motion was worked out at the start of this tick.
-        double now = body.level().getGameTime() - 1.0 + partialTick;
+        double now = drawnAt(body.level(), partialTick);
         state.roof = (float) (body.roof() - from.y);
         state.up = (float) motion.up(partialTick);
         state.open = motion.open(partialTick);

@@ -301,7 +301,7 @@ public class GreatListenerBodyTest {
                 },
                 hall -> {
                     MockPlayer person = hall.people.getFirst();
-                    Vec3 near = hall.at(-9, 9).add(0, TUNING.legs().nodeUp(), 0);
+                    Vec3 near = hall.node(-9, 9);
                     if (hall.ticks == 5) {
                         hall.before(person, near);
                         expect(helper, !names(person), "no leg is down while it warns");
@@ -357,7 +357,7 @@ public class GreatListenerBodyTest {
                     if (set[0] > 0 && since == 10) {
                         expect(helper, names(person) && !hall.plants(person), "one that burns has it too");
                         // Another, which is shut meanwhile.
-                        hall.before(person, hall.at(-9, -9).add(0, TUNING.legs().nodeUp(), 0));
+                        hall.before(person, hall.node(-9, -9));
                         expect(helper, names(person) && !hall.plants(person), "and one that is shut");
                         hall.before(person, near);
                     }

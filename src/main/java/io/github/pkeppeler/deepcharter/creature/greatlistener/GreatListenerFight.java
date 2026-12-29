@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.repair.LooseCharges;
 import io.github.pkeppeler.deepcharter.suit.OnFoot;
 import io.github.pkeppeler.deepcharter.suit.SuitTicker;
 import java.util.ArrayList;
@@ -69,14 +70,6 @@ final class GreatListenerFight {
         LEAVES
     }
 
-    /** What came of a hand with a charge on a node. */
-    enum Planted {
-        /** There is no node before the hand. */
-        NONE,
-        SET,
-        REFUSED
-    }
-
     /** One of its legs, by where its foot stands. */
     private static final class Leg {
         final BlockPos stand;
@@ -106,7 +99,7 @@ final class GreatListenerFight {
         }
 
         Vec3 node() {
-            return foot.add(0, GreatListenerTuning.DEFAULT.legs().nodeUp(), 0);
+            return GreatListenerNodes.over(foot);
         }
 
         boolean stands() {
@@ -551,24 +544,24 @@ final class GreatListenerFight {
      * Whoever holds a charge before a node that stands sets it there, if the node is open. Beside one it is refused on
      * the whole floor: a click that misses would cut it, and under that are the wells.
      */
-    Planted plant(ServerPlayer player) {
+    LooseCharges.InHand.Does plant(ServerPlayer player) {
         if (phase == Phase.LEAVES || !BossCrew.fights(player) || !covers(player.position())) {
-            return Planted.NONE;
+            return LooseCharges.InHand.Does.NOTHING;
         }
         Optional<Leg> aimed = aimed(player);
         if (phase == Phase.WARNS || aimed.isEmpty()) {
             if (!isOnFloor(player.position())) {
                 // At the wall, on a ledge or in a tunnel under it a charge is what it is anywhere.
-                return Planted.NONE;
+                return LooseCharges.InHand.Does.NOTHING;
             }
             tell(player, line(openNodes().isEmpty() ? "not_yet" : "not_here"));
-            return Planted.REFUSED;
+            return LooseCharges.InHand.Does.REFUSES;
         }
         Leg leg = aimed.get();
         Component why = whyNot(leg);
         if (why != null) {
             tell(player, why);
-            return Planted.REFUSED;
+            return LooseCharges.InHand.Does.REFUSES;
         }
         leg.fuse = GreatListenerTuning.DEFAULT.legs().fuseTicks();
         leg.setter = Charters.readableCharterOf(player.level().getServer(), player.getUUID())
@@ -578,7 +571,7 @@ final class GreatListenerFight {
                 player,
                 Component.translatable(
                         "creature.deepcharter.great_listener_set", Math.ceilDiv(leg.fuse, TICKS_PER_SECOND)));
-        return Planted.SET;
+        return LooseCharges.InHand.Does.TAKES;
     }
 
     /** Whether {@code at} is where somebody stands who walks on its floor, on a mound on it or in a jump. */
@@ -847,9 +840,7 @@ final class GreatListenerFight {
                     0,
                     // Driven off, it takes its broken legs with it as they hang.
                     phase == Phase.WARNS
-                            ? lair.feet().stream()
-                                    .map(GreatListenerPose.Leg::new)
-                                    .toList()
+                            ? GreatListenerPose.asleep(lair).legs()
                             : pose.legs().stream()
                                     .map(GreatListenerPose.Leg::broken)
                                     .toList());

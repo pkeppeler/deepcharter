@@ -118,7 +118,7 @@ public class GreatListenerFightTest {
                                 "nothing rings, and no leg is down: ground %s, moves %s",
                                 hall.pods.getFirst().onGround(),
                                 hall.pods.getFirst().getDeltaMovement());
-                        hall.look(walker, hall.at(-7, -7), hall.at(-9, -9).add(0, 2.5, 0));
+                        hall.look(walker, hall.at(-7, -7), hall.node(-9, -9));
                         expect(helper, !hall.plants(walker), "there is no node to set it on");
                         hall.decoy(15, 15);
                     }
@@ -236,11 +236,7 @@ public class GreatListenerFightTest {
                     }
                     if (hall.ticks == WARNED + DOWN + 8) {
                         expect(helper, told(shooter, "node_shut"), "told why: %s", shooter.actionBarMessages());
-                        PodEntity pod = hall.pods.getFirst();
-                        int held = PodSonarBurst.BURST
-                                .invoker()
-                                .onBurst(new SonarPing(pod, hall.level, pod.position(), 32, 32));
-                        expect(helper, held == 1, "the burst holds it");
+                        expect(helper, burst(hall) == 1, "the burst holds it");
                         expect(helper, hall.open().size() >= 3, "with its nodes open: %s", hall.open());
                     }
                     if (hall.ticks == WARNED + DOWN + 60) {
@@ -412,7 +408,7 @@ public class GreatListenerFightTest {
                         hall.decoy(15, 15);
                     }
                     if (hall.ticks == WARNED + DOWN + 5) {
-                        hall.before(person, hall.at(-9, -9).add(0, 2.5, 0));
+                        hall.before(person, hall.node(-9, -9));
                         expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
                         expect(helper, hall.open().isEmpty(), "and the others are shut meanwhile: %s", hall.open());
                     }
@@ -504,7 +500,7 @@ public class GreatListenerFightTest {
                     }
                     if (struck[1] > 0 && hall.ticks == struck[1] + 30) {
                         // Its foot is home, and the pods have only just stopped.
-                        hall.look(person, hall.at(7, 7), hall.at(9, 9).add(0, 2.5, 0));
+                        hall.look(person, hall.at(7, 7), hall.node(9, 9));
                         expect(helper, !hall.plants(person), "the node by the pods is shut");
                     }
                     // What a person reads is on its way for a tick.
@@ -701,8 +697,7 @@ public class GreatListenerFightTest {
                     if (hall.ticks == 2) {
                         expect(
                                 helper,
-                                hall.people.getFirst().chatMessages().stream()
-                                        .anyMatch(line -> line.toString().contains("great_listener_heard")),
+                                read(hall.people.getFirst(), "heard"),
                                 "they are told that it has heard them: %s",
                                 hall.people.getFirst().chatMessages());
                         expect(
@@ -743,7 +738,7 @@ public class GreatListenerFightTest {
                         stray.teleportTo(hall.level, hall.at(25.5, 0), 0f, 0f);
                     }
                     if (hall.ticks == down) {
-                        hall.before(person, hall.at(-9, -9).add(0, 2.5, 0));
+                        hall.before(person, hall.node(-9, -9));
                         expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
                         hall.look(person, hall.at(0, 0), hall.at(1, 0));
                     }
@@ -827,8 +822,7 @@ public class GreatListenerFightTest {
                     }
                     if (hall.ticks == WARNED + DOWN / 2) {
                         expect(helper, hall.open().isEmpty(), "they are on their way");
-                        PodEntity pod = hall.pods.getFirst();
-                        PodSonarBurst.BURST.invoker().onBurst(new SonarPing(pod, hall.level, pod.position(), 32, 32));
+                        burst(hall);
                     }
                 });
     }
@@ -971,7 +965,7 @@ public class GreatListenerFightTest {
                         hall.decoy(-12, 0);
                     }
                     if (hall.ticks == WARNED + DOWN + 5) {
-                        hall.before(person, hall.at(9, 9).add(0, 2.5, 0));
+                        hall.before(person, hall.node(9, 9));
                         expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
                     }
                     if (blown[0] == 0 && GreatListener.folded(hall.level, hall.lair) == 1) {
@@ -1142,7 +1136,7 @@ public class GreatListenerFightTest {
                         hall.decoy(-12, 0);
                     }
                     if (hall.ticks == down) {
-                        hall.before(person, hall.at(9, 9).add(0, 2.5, 0));
+                        hall.before(person, hall.node(9, 9));
                         expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
                         hall.look(person, hall.at(25.5, 0), hall.at(0, 0));
                     }
@@ -1174,7 +1168,7 @@ public class GreatListenerFightTest {
                         hall.decoy(-12, 0);
                     }
                     if (hall.ticks == down) {
-                        hall.before(person, hall.at(9, 9).add(0, 2.5, 0));
+                        hall.before(person, hall.node(9, 9));
                         expect(helper, hall.plants(person), "it is set: %s", person.actionBarMessages());
                         hall.look(person, hall.at(25.5, 0), hall.at(0, 0));
                     }
@@ -1432,7 +1426,7 @@ public class GreatListenerFightTest {
                         hall.decoy(-12, 0);
                     }
                     if (hall.ticks == down) {
-                        hall.before(done, hall.at(9, 9).add(0, 2.5, 0));
+                        hall.before(done, hall.node(9, 9));
                         expect(helper, hall.plants(done), "it is set: %s", done.actionBarMessages());
                     }
                     if (hall.ticks == down + TUNING.legs().fuseTicks() + 5) {

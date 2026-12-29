@@ -145,11 +145,10 @@ public final class GreatListener {
     /** As a server that starts finds it: awake, with nothing yet done. */
     // test-seam: a server starts only once in a run
     public static boolean rouse(ServerLevel level, LairData.Lair lair) {
-        List<GreatListenerFight> fights = AWAKE.computeIfAbsent(level.dimension(), key -> new ArrayList<>());
-        if (fights.stream().anyMatch(fight -> fight.lair().equals(lair))) {
+        if (isAwake(level, lair)) {
             return false;
         }
-        fights.add(new GreatListenerFight(lair));
+        AWAKE.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(new GreatListenerFight(lair));
         return true;
     }
 
@@ -245,11 +244,9 @@ public final class GreatListener {
     /** A charge in the hand of {@code player}, who may be before a node. */
     private static LooseCharges.InHand.Does plant(ServerPlayer player) {
         for (GreatListenerFight fight : awake(player.level())) {
-            GreatListenerFight.Planted planted = fight.plant(player);
-            if (planted != GreatListenerFight.Planted.NONE) {
-                return planted == GreatListenerFight.Planted.SET
-                        ? LooseCharges.InHand.Does.TAKES
-                        : LooseCharges.InHand.Does.REFUSES;
+            LooseCharges.InHand.Does does = fight.plant(player);
+            if (does != LooseCharges.InHand.Does.NOTHING) {
+                return does;
             }
         }
         return LooseCharges.InHand.Does.NOTHING;

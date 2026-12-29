@@ -30,6 +30,11 @@ final class GreatListenerNodes {
                 (level, hit, viewer) -> isBefore(level, hit, viewer) ? Optional.of(NAME) : Optional.empty());
     }
 
+    /** Where the node is of a leg whose foot stands at {@code foot}. */
+    static Vec3 over(Vec3 foot) {
+        return foot.add(0, GreatListenerTuning.DEFAULT.legs().nodeUp(), 0);
+    }
+
     /**
      * The place in {@code nodes} of the one {@code player} looks at within reach, with no block before it; -1 for none.
      */
@@ -80,7 +85,6 @@ final class GreatListenerNodes {
     }
 
     private static List<Vec3> places(GreatListenerPose pose) {
-        double up = GreatListenerTuning.DEFAULT.legs().nodeUp();
-        return pose.legs().stream().map(leg -> leg.stand().add(0, up, 0)).toList();
+        return pose.legs().stream().map(leg -> over(leg.stand())).toList();
     }
 }

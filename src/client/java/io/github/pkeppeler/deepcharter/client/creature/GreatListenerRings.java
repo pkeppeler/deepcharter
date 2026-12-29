@@ -40,8 +40,8 @@ public final class GreatListenerRings {
         List<Laid> laid = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof GreatListenerBody body) {
-                // As the legs are drawn: the motion was worked out at the start of this tick.
-                laid.addAll(rings(level, body, level.getGameTime() - 1.0 + context.levelState().worldPartialTicks));
+                double now = GreatListenerRenderer.drawnAt(level, context.levelState().worldPartialTicks);
+                laid.addAll(rings(level, body, now));
             }
         }
         Vec3 camera = context.levelState().cameraRenderState.pos;

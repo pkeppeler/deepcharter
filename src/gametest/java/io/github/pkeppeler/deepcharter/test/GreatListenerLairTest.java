@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -224,11 +225,7 @@ public class GreatListenerLairTest {
                     .orElseThrow(() -> failure(helper, "the clearing at %s makes no lair", corner))
                     .middle()
                     .pos();
-            List<BlockPos> laid = BlockPos.betweenClosedStream(
-                            middle.offset(-RADIUS, -1, -RADIUS), middle.offset(RADIUS, -1, RADIUS))
-                    .map(BlockPos::immutable)
-                    .filter(at -> !Objects.equals(level.getBlockState(at), before.get(at)))
-                    .toList();
+            List<BlockPos> laid = laid(level, middle, before).toList();
             putBack(level, before);
             BlockPos low = laid.stream()
                     .map(at -> at.below(2))
@@ -347,7 +344,7 @@ public class GreatListenerLairTest {
     public void theChoiceIsOfAClearingThatNobodyKnows(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ChunkPos corner = corner(level, CHOSEN_CELL);
-        BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, middleRow(level), corner.getMinBlockZ() + 16);
+        BlockPos middle = middleOf(level, corner);
         MockPlayer crew = MockPlayers.join(helper, "LairCrew");
         List<ServerPlayer> all = List.of(crew.player());
         Lairs.Choice choice = new Lairs.Choice(level);
@@ -401,11 +398,7 @@ public class GreatListenerLairTest {
             expect(helper, looks < 1000, "with nothing else in reach it is taken in the end");
             // Now nothing is asked of the maps any more, but that nobody went under the floor.
             LairData.Lair lair = Lairs.lay(level, corner).orElseThrow();
-            BlockPos under = BlockPos.betweenClosedStream(
-                            lair.middle().pos().offset(-RADIUS, -1, -RADIUS),
-                            lair.middle().pos().offset(RADIUS, -1, RADIUS))
-                    .map(BlockPos::immutable)
-                    .filter(at -> !Objects.equals(level.getBlockState(at), untouched.get(at)))
+            BlockPos under = laid(level, lair.middle().pos(), untouched)
                     .findFirst()
                     .orElseThrow()
                     .below(3);
@@ -454,40 +447,24 @@ public class GreatListenerLairTest {
     public void itComesOnlyWhereNobodySees(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         whenAllIsThere(helper, SEEN_CELL, corner -> {
-            BlockPos middle = new BlockPos(corner.getMinBlockX() + 16, middleRow(level), corner.getMinBlockZ() + 16);
-            expect(
-                    helper,
-                    Lairs.barred(level, corner).isEmpty(),
-                    "with nobody there it may come, but: %s",
-                    Lairs.barred(level, corner));
+            BlockPos middle = middleOf(level, corner);
+            unbarred(helper, level, corner, "with nobody there it may come");
             MockPlayer watcher = MockPlayers.join(helper, "LairWatcher");
             // arrived-ok: a server GameTest's mock, sent into chunks the test holds entity-ticking
             watcher.teleportTo(level, Vec3.atCenterOf(middle), 0f, 0f);
             watcher.player().setGameMode(GameType.SURVIVAL);
             expect(helper, Lairs.barred(level, corner).isPresent(), "not before the eyes of somebody in the hall");
             watcher.player().setGameMode(GameType.SPECTATOR);
-            expect(
-                    helper,
-                    Lairs.barred(level, corner).isEmpty(),
-                    "a spectator is no bar, but: %s",
-                    Lairs.barred(level, corner));
+            unbarred(helper, level, corner, "a spectator is no bar");
             watcher.player().setGameMode(GameType.SURVIVAL);
             watcher.teleportTo(level, Vec3.atCenterOf(rockOver(helper, level, middle)), 0f, 0f);
-            expect(
-                    helper,
-                    Lairs.barred(level, corner).isEmpty(),
-                    "nor is somebody shut in the rock over the hall, but: %s",
-                    Lairs.barred(level, corner));
+            unbarred(helper, level, corner, "nor is somebody shut in the rock over the hall");
             PodEntity pod = TestEntities.create(PodRegistry.POD, level);
             pod.setPos(Vec3.atCenterOf(middle));
             level.addFreshEntity(pod);
             expect(helper, Lairs.barred(level, corner).isPresent(), "not where a pod is");
             pod.discard();
-            expect(
-                    helper,
-                    Lairs.barred(level, corner).isEmpty(),
-                    "once it is gone it may, but: %s",
-                    Lairs.barred(level, corner));
+            unbarred(helper, level, corner, "once it is gone it may");
             helper.succeed();
         });
     }
@@ -511,15 +488,7 @@ public class GreatListenerLairTest {
                 Files.createDirectories(server.getWorldPath(LevelResource.ROOT).resolve("deepcharter/explored"));
         Path copy = folder.resolve(copied + ".dat_old");
         Path broken = folder.resolve(damaged + ".dat");
-        TestCleanups.onFinish(helper, () -> {
-            for (Path file : List.of(copy, broken)) {
-                try {
-                    Files.deleteIfExists(file);
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
-            }
-        });
+        TestCleanups.onFinish(helper, () -> List.of(copy, broken).forEach(GreatListenerLairTest::delete));
         Files.writeString(broken, "damaged");
         LogCapture log = LogCapture.start(damaged.toString());
         List<CompletableFuture<?>> asked = new ArrayList<>();
@@ -611,9 +580,8 @@ public class GreatListenerLairTest {
                             .isEmpty()) {
                 return;
             }
-            BlockPos middle =
-                    new BlockPos(explored.getMinBlockX() + 16, middleRow(level), explored.getMinBlockZ() + 16);
-            BlockPos other = new BlockPos(seen.getMinBlockX() + 16, middleRow(level), seen.getMinBlockZ() + 16);
+            BlockPos middle = middleOf(level, explored);
+            BlockPos other = middleOf(level, seen);
             if (!ready[0]) {
                 ready[0] = true;
                 crew.player().setGameMode(GameType.SURVIVAL);
@@ -856,6 +824,22 @@ public class GreatListenerLairTest {
         Lairs.mend(level, new LairData.Lair(GlobalPos.of(level.dimension(), node), List.of(), node));
         expect(helper, level.getBlockState(node).is(LayerBlocks.NERVIUM_NODE), "the node stands again");
         helper.succeed();
+    }
+
+    /** The cells of the floor's row by {@code middle} that differ from what they were {@code before}. */
+    private static Stream<BlockPos> laid(ServerLevel level, BlockPos middle, Map<BlockPos, BlockState> before) {
+        return BlockPos.betweenClosedStream(middle.offset(-RADIUS, -1, -RADIUS), middle.offset(RADIUS, -1, RADIUS))
+                .map(BlockPos::immutable)
+                .filter(at -> !Objects.equals(level.getBlockState(at), before.get(at)));
+    }
+
+    /** The middle column of the clearing whose low corner chunk is {@code corner}, in the middle of the Halls. */
+    private static BlockPos middleOf(ServerLevel level, ChunkPos corner) {
+        return new BlockPos(corner.getMinBlockX() + 16, middleRow(level), corner.getMinBlockZ() + 16);
+    }
+
+    private static void unbarred(GameTestHelper helper, ServerLevel level, ChunkPos corner, String what) {
+        expect(helper, Lairs.barred(level, corner).isEmpty(), "%s, but: %s", what, Lairs.barred(level, corner));
     }
 
     /** A cell in the Geode Fields over {@code middle} with rock on every side. */

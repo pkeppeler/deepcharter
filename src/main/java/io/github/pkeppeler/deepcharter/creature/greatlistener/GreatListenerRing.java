@@ -38,7 +38,7 @@ public final class GreatListenerRing {
                 || body.distanceToSqr(at) <= (radius - 1) * (radius - 1);
     }
 
-    /** A corner of a piece, in the world. */
+    /** One piece, by its four corners in the world. */
     public record Piece(Vec3 a, Vec3 b, Vec3 c, Vec3 d) {}
 
     /**
