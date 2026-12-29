@@ -33,7 +33,7 @@ public final class BeatJar {
 
     /** Hull that a jar takes from {@code pod}. */
     public static float cost(PodEntity pod) {
-        return BeatTuning.DEFAULT.jar(PodBrace.tier(pod), pod.maxHull());
+        return pod.maxHull() * BeatTuning.DEFAULT.share(PodBrace.tier(pod));
     }
 
     /** {@code pod}'s drill turns in bone, this tick. Server only. */

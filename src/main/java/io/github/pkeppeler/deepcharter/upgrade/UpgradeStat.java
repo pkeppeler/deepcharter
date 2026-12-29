@@ -85,7 +85,7 @@ public enum UpgradeStat {
             (float) PodSounderTuning.DEFAULT.tier(tier).slabsBelow()),
     BRACE_PATCH(ComponentTrack.BRACE, Shown.CHANGE, Unit.HP, tier -> PodBraceTuning.DEFAULT.hullPerOre()),
     /** The hull that a beat of layer 7 takes from a drill that turns in it (#2813), of the thickest hull. */
-    BRACE_BEAT(ComponentTrack.BRACE, Shown.CHANGE, Unit.HP, tier -> BeatTuning.DEFAULT.jar(tier, Float.MAX_VALUE)),
+    BRACE_BEAT(ComponentTrack.BRACE, Shown.CHANGE, Unit.SHARE, tier -> BeatTuning.DEFAULT.share(tier)),
     BRICK_HULL(
             ComponentTrack.HEAT_SHIELD,
             Shown.CHANGE,

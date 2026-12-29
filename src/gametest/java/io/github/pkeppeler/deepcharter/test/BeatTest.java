@@ -56,13 +56,21 @@ public class BeatTest {
         DIGS_THROUGH,
         /** Lets go a moment before each beat and drills on a moment after it. */
         KEEPS_TIME,
-        /** The same, but asleep at one beat in four. */
+        /** Is late by all that a stroke forgives, and pays nothing. */
+        LATE,
+        /** Is a tick later than that. */
+        TOO_LATE,
+        /** Keeps time, but is asleep at one beat in four. */
         MISSES_ONE_IN_FOUR;
 
         boolean drills(Beat beat) {
             boolean rests = beat.until() <= 5 || beat.since() <= BeatTuning.DEFAULT.stroke() + 3;
             long next = beat.until() <= 5 ? beat.number() + 1 : beat.number();
+            int forgiven = BeatTuning.DEFAULT.forgiven();
             return switch (this) {
+                // What is pressed now turns the drill in the next tick.
+                case LATE -> beat.since() < forgiven - 1 || !beat.strikes();
+                case TOO_LATE -> beat.since() < forgiven || !beat.strikes();
                 case DIGS_THROUGH -> true;
                 case KEEPS_TIME -> !rests;
                 case MISSES_ONE_IN_FOUR -> !rests || next % 4 == 0;
@@ -118,7 +126,7 @@ public class BeatTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void aPilotOnTheFloorOfBonesDigsBetweenTheBeats(GameTestHelper helper) {
-        fly(helper, 3, 8);
+        fly(helper, 3, 10);
     }
 
     private static void fly(GameTestHelper helper, int zone, int room) {
@@ -126,6 +134,7 @@ public class BeatTest {
         for (Pilot pilot : Pilot.values()) {
             flights.add(new Flight(zone, 0, pilot));
         }
+        flights.add(new Flight(zone, 1, Pilot.DIGS_THROUGH));
         flights.add(new Flight(zone, 2, Pilot.DIGS_THROUGH));
         flights.add(new Flight(zone, 3, Pilot.DIGS_THROUGH));
         ServerLevel level = TestLayers.level(helper, LAYER);
@@ -201,6 +210,12 @@ public class BeatTest {
                         each.jars,
                         each.beats);
                 through = flight.brace() == 0 ? each.ticks : through;
+            }
+            if (flight.pilot() == Pilot.LATE) {
+                expect(helper, each.jars == 0, "a pilot who is late by what a stroke forgives is jarred %s", each.jars);
+            }
+            if (flight.pilot() == Pilot.TOO_LATE) {
+                expect(helper, each.jars > 0, "a pilot who is a tick later than a stroke forgives is never jarred");
             }
             if (flight.pilot() == Pilot.KEEPS_TIME) {
                 expect(helper, each.jars == 0, "a pilot who lets go is jarred %s times", each.jars);
