@@ -22,7 +22,6 @@ import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.CrawlerStaging;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
-import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -236,14 +235,15 @@ public class SiphonChalkTest {
                     Runnable look =
                             () -> ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
                     long now = level.getGameTime();
-                    WorldData.with(server, CrawlerData.TYPE, CrawlerStaging.away(level, taken, now, Optional.empty()), () -> {
-                        look.run();
-                        expectRead(helper, pilot, 5, "while a crew has the wreck away");
-                        expect(
-                                helper,
-                                SiphonChalk.way(pilot.player()).isEmpty(),
-                                "the line leads to a wreck that is away");
-                    });
+                    WorldData.with(
+                            server, CrawlerData.TYPE, CrawlerStaging.away(level, taken, now, Optional.empty()), () -> {
+                                look.run();
+                                expectRead(helper, pilot, 5, "while a crew has the wreck away");
+                                expect(
+                                        helper,
+                                        SiphonChalk.way(pilot.player()).isEmpty(),
+                                        "the line leads to a wreck that is away");
+                            });
                     UnreadableChecks.assertSavedDataNoThrow(
                             helper,
                             "the chalk",

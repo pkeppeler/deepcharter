@@ -168,9 +168,7 @@ public class FitterSeatTest {
     /** What the fitter's seat does, and the keys for it. */
     private static Component atFitter() {
         return line(
-                "seat.at_fitter",
-                Component.keybind("key.deepcharter.line_slab"),
-                Component.keybind("key.inventory"));
+                "seat.at_fitter", Component.keybind("key.deepcharter.line_slab"), Component.keybind("key.inventory"));
     }
 
     private static MockPlayer join(GameTestHelper helper) {
