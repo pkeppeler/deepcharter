@@ -1718,6 +1718,17 @@ The runs are `EarlyRunModel`'s: a Mole with tier 2 parts nets $452 a layer 2 run
 - Tier 2, the hardened lens: slower to cook, faster to clear.
 - What the camera costs in idle fuel, once there is a number to compare with `PodFuel`.
 
+## The lights switch (#2820, A)
+
+**Problem.** A pod's lamps burned whenever it had power and a lights part, so nobody chose the dark, though the game already answers to it.
+
+**The mechanic.** A LIGHTS button on the pod's own screen, with no new key. Whoever may work the screen turns it, in flight too. Without a lights part, or power, it says which is missing and takes no press. It costs and saves nothing. Off means dark for everything that asks: the light block, the drawn beam, the lamp lenses and cab light on the model, and each rule that reads `PodLights` or the light around the pod. So a dark pod draws the Retained and Tallies, and a person on foot beside it loses its light.
+
+- **Kept** on the pod (`pod_light_switch`, version 1, synced): through leaving the seat, logging out, a restart, a tow and a wreck's restore. A new pod, and a pod saved before the switch, has its lamps on. A switch this build cannot read leaves them on and takes no press.
+- **Said.** The pilot's readout holds LIGHTS OFF as a note, small and steady, so a chosen dark is not taken for a broken part. No new alarm sounds. The first time the lamps go out below the surface, one line says what the dark brings, once for each person pressing or aboard.
+- **The part's figure** does not change: a spec sheet and the parts list say what the lamps give, not whether they shine.
+- **Open.** Whether a dark pod should also be quieter or cooler is not decided. How often a crew uses the switch is not measured.
+
 ## The Retained at dark pods (#449, A)
 
 **Problem.** The lore says "Things come to dark pods" ([LORE.md](../LORE.md#6-motifs)) and the game had a placeholder that walked the rails and faded. The user (pkeppeler, 2026-10-11) wants the Retained as a normal mob: scary, to be avoided, never a boss, never an attack. "Them grabbing and draining a pod, its gas, but not attacking is good." They are seen "in caverns and shafts", and "even creepier, if they had a small glowing lamp so you could see them from a distance in the dark". The decisions are in [ADR 0046](../adr/0046-the-retained-are-a-monster-that-never-attacks-and-the-lamp-carrier-has-its-own-files.md).
