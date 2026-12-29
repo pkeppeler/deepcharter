@@ -53,7 +53,7 @@ HEADER = """\
 # whatever their weights. Refresh from build-shard job logs when the shard wall times drift apart, averaging several runs:
 # runner speed alone moved the suite from 16 to 31 minutes.
 # A line that ends in `# measured in batches #<n>...` is the mean of the landings of those batches (tools/landing_weights.py): the
-# shards are cut by it, and tools/tests/test_ci_budget.py counts the class as unlisted until the mark goes.
+# shards are cut by it, and the tool tests that bound something by this file leave it out until the mark goes.
 """
 
 _BATCH = re.compile(r"Running test environment '([^']+)' batch (\d+) \((\d+) tests\)")

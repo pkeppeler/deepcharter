@@ -30,6 +30,11 @@ weighed() {
     echo "class $name implements FabricClientGameTest {}" >"$d/src/gametest/java/test/$name.java"
   done
   printf 'class AlphaTest {\n    @GameTest\n    public void first(GameTestHelper h) {}\n}\n' >"$d/src/gametest/java/test/AlphaTest.java"
+  # The tests that say whether a mark may go: here they always pass.
+  mkdir -p "$d/tools/tests"
+  for name in test_ci_budget test_ci_affected; do
+    printf 'import unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        pass\n' >"$d/tools/tests/$name.py"
+  done
   git -C "$d" add -A
   git -C "$d" commit -q -m "weights $n"
   git -C "$d" push -q -f origin "$n-slug:refs/heads/$n-slug" "$n-slug:refs/pull/$n/head" 2>/dev/null

@@ -49,7 +49,7 @@ HEADER = """\
 # class; an entry for a class that no longer exists is ignored. Stale numbers only unbalance the shards, never
 # drop a test. Refresh from green client job logs when the shard wall times drift apart, with at least three runs, so one loaded runner does not skew a class.
 # A line that ends in `# measured in batches #<n>...` is the mean of the landings of those batches (tools/landing_weights.py): the
-# shards are cut by it, and tools/tests/test_ci_budget.py counts the class as unlisted until the mark goes.
+# shards are cut by it, and the tool tests that bound something by this file leave it out until the mark goes.
 """
 
 OVERHEAD_HEADER = """\
