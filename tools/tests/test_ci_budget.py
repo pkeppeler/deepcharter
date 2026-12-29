@@ -119,12 +119,6 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     return found
 
 
-def env_count(workflow: str, name: str) -> int:
-    match = re.search(rf"^\s+{name}: (\d+)\s*$", (REPO / ".github/workflows" / workflow).read_text(), re.M)
-    assert match, f"{workflow} has no {name}"
-    return int(match[1])
-
-
 class EveryJobStopsAtTheLimitTest(unittest.TestCase):
     def test_every_job_in_every_workflow_has_the_limit(self):
         self.assertTrue(workflow_files(REPO), "no workflow found: the scan glob is wrong")
@@ -165,8 +159,10 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server, cls.client, cls.environments = shards.scan()
-        cls.client_weights = shards.parse_weights(REPO / "gradle/client-test-weights.txt")
-        cls.server_weights = shards.parse_weights(REPO / "gradle/server-test-weights.txt")
+        # A line a landing wrote counts once enough runs bear it out: until then its class is the default here, so that one noisy
+        # run never turns main red (tools/landing_weights.py, #2780).
+        cls.client_weights = shards.settled_weights(REPO / shards.CLIENT.weights_file)
+        cls.server_weights = shards.settled_weights(REPO / shards.SERVER.weights_file)
         cls.budget = shards.budgets()
 
     def test_the_budgets_keep_the_worst_job_under_the_worst_seconds_on_a_slow_runner(self):
@@ -334,51 +330,33 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         }
         self.assertEqual({}, heavy, f"split these server classes: a build shard holds at most {budget} s (#1574)")
 
-    def test_the_client_shards_are_each_under_the_budget(self):
-        count = env_count("client-tests.yml", "CLIENT_SHARDS")
-        parts = shards.shards([[c] for c in self.client], count, self.client_weights, shards.DEFAULT_CLIENT_WEIGHT)
-        loads = shards.loads(parts, self.client_weights, shards.DEFAULT_CLIENT_WEIGHT)
-        self.assertLessEqual(
-            max(loads),
-            self.budget["client-shard-seconds"],
-            f"CLIENT_SHARDS={count} gives shard loads {sorted(loads)}: raise it (and the matrix) or rebalance the weights (#1574)",
-        )
+    def loads(self, suite: shards.Suite, count: int) -> list[int]:
+        classes, weights = (self.client, self.client_weights) if suite is shards.CLIENT else (self.server, self.server_weights)
+        return shards.suite_loads(suite, count, classes, self.environments, weights, self.budget[suite.budget_name])
 
-    def test_the_build_shards_are_each_under_the_budget(self):
-        count = env_count("ci.yml", "BUILD_SHARDS")
-        units = shards.campaign_units(self.server, self.environments)
-        parts = shards.shards(units, count, self.server_weights, shards.DEFAULT_SERVER_WEIGHT, self.budget["server-shard-seconds"])
-        loads = shards.loads(parts, self.server_weights, shards.DEFAULT_SERVER_WEIGHT)
-        self.assertLessEqual(
-            max(loads),
-            self.budget["server-shard-seconds"],
-            f"BUILD_SHARDS={count} gives shard loads {sorted(loads)}: raise it (and the matrix) or rebalance the weights (#1574)",
-        )
+    def test_the_shards_of_each_suite_are_under_the_budget(self):
+        for suite in (shards.CLIENT, shards.SERVER):
+            with self.subTest(suite.name):
+                count = shards.shard_count(suite)
+                loads = self.loads(suite, count)
+                self.assertLessEqual(
+                    max(loads),
+                    self.budget[suite.budget_name],
+                    f"{suite.count_name}={count} gives shard loads {sorted(loads)}: raise it (and the matrix) or rebalance the weights (#1574)",
+                )
 
     def test_a_shard_count_is_not_larger_than_the_suite_needs(self):
         # One shard under the allowed spare (spare-shards, gradle/ci-budget.txt) must break the budget.
         spare = int(self.budget["spare-shards"])
-        for name, workflow, count_name, suite in (
-            ("client", "client-tests.yml", "CLIENT_SHARDS", "client-shard-seconds"),
-            ("server", "ci.yml", "BUILD_SHARDS", "server-shard-seconds"),
-        ):
-            with self.subTest(name):
-                count = env_count(workflow, count_name)
-                if name == "client":
-                    units = [[c] for c in self.client]
-                    weights, default = self.client_weights, shards.DEFAULT_CLIENT_WEIGHT
-                else:
-                    units = shards.campaign_units(self.server, self.environments)
-                    weights, default = self.server_weights, shards.DEFAULT_SERVER_WEIGHT
-                limit = self.budget["server-shard-seconds"] if name == "server" else float("inf")
-                fewer = shards.loads(shards.shards(units, count - 1 - spare, weights, default, limit), weights, default)
+        for suite in (shards.CLIENT, shards.SERVER):
+            with self.subTest(suite.name):
+                count = shards.shard_count(suite)
                 self.assertGreater(
-                    max(fewer),
-                    self.budget[suite],
-                    f"{count_name}={count - 1 - spare} would still fit {self.budget[suite]} s, so {count} holds more than {spare}"
-                    f" spare shards: lower {count_name} in {workflow}",
+                    max(self.loads(suite, count - 1 - spare)),
+                    self.budget[suite.budget_name],
+                    f"{suite.count_name}={count - 1 - spare} would still fit {self.budget[suite.budget_name]} s, so {count} holds more than"
+                    f" {spare} spare shards: lower {suite.count_name} in {suite.workflow}",
                 )
-
 
 
 def java_kloc(root: Path) -> float:
