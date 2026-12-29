@@ -141,7 +141,7 @@ public final class Wrecks {
      * Server only: gives the pack back, which the hangar restore and the scrap do. Each stack goes to the player who
      * carried it, if they are online and alive. A stack whose pilot is offline, dead or gone goes to {@code holder}
      * (the Mole's owner) if they are online and alive; with neither it stays in the wreck. The hold is not
-     * touched. Unreadable saved pack is left alone. Returns how many stacks each player was given.
+     * touched. Unreadable saved pack is left alone. Returns one {@link Returned} for each pilot whose stacks it gave out.
      */
     public static List<Returned> returnPack(MinecraftServer server, PodEntity pod, Optional<UUID> holder) {
         Optional<ServerPlayer> fallback = holder.flatMap(id -> livePlayer(server, id));

@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
+import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -16,6 +18,7 @@ public final class PlayerHolds {
         return Hush.isHeld(player)
                 || LamplessFigure.holds(player.level(), player)
                 || Tally.clamps(player)
-                || SuitLimpet.on(player);
+                || SuitLimpet.on(player)
+                || (player.getVehicle() instanceof PodEntity pod && Undertow.coils(pod) > 0);
     }
 }
