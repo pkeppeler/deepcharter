@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -73,6 +74,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The Great Listener (#929) in a campaign world, from a crew's arrival to a restart: its lair is chosen and laid with
@@ -81,6 +83,9 @@ import org.joml.Matrix4f;
  */
 public class GreatListenerClientTest implements FabricClientGameTest {
     private static final Duration LIMIT = Duration.ofMinutes(4);
+
+    /** What is in view of one who looks straight up: the middle of the hall, and the body as it is drawn. */
+    private record Sight(boolean middle, boolean drawn) {}
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -187,7 +192,10 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 "a ring on the ground as wide as it hits, and one in it that closes",
                 client -> {
                     double[] wide = wide(client);
-                    return wide.length == 2 && Math.abs(wide[0] - radius) < 0.001 && wide[1] < radius - 0.5;
+                    return isAt(client, eastward)
+                            && wide.length == 2
+                            && Math.abs(wide[0] - radius) < 0.001
+                            && wide[1] < radius - 0.5;
                 },
                 client -> Arrays.toString(wide(client)));
         // In the picture too, and not only worked out: the middle of it, clear of the HUD's own amber.
@@ -206,10 +214,13 @@ public class GreatListenerClientTest implements FabricClientGameTest {
         });
     }
 
-    /** How far each of the rings on the ground reaches from the place it lies round. */
+    /** How far each of the rings on the ground reaches from the place it lies round, none while there is no body. */
     private static double[] wide(Minecraft client) {
+        return body(client).map(body -> wide(client, body)).orElseGet(() -> new double[0]);
+    }
+
+    private static double[] wide(Minecraft client, GreatListenerBody body) {
         ClientLevel level = Objects.requireNonNull(client.level, "in a world");
-        GreatListenerBody body = body(client);
         Vec3 at = body.motion().pose().legs().stream()
                 .flatMap(leg -> leg.strike().stream())
                 .max(Comparator.comparingLong(GreatListenerPose.Strike::falls))
@@ -225,7 +236,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
 
     /** With the mouse, as a player does it: the charge goes on the node, and leaves the hand. */
     private static void aClickSetsACharge(ClientGameTestContext context, TestServerContext server, LairData.Lair lair) {
-        server.runOnServer(running -> {
+        Vec3 place = server.computeOnServer(running -> {
             ServerPlayer player = player(running);
             Vec3 middle = Vec3.atBottomCenterOf(lair.middle().pos());
             // The one farthest from the decoy, which no leg strikes near.
@@ -237,12 +248,14 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             Aim aim = Aim.from(feet.add(0, player.getEyeHeight(), 0), node);
             GreatListenerCampaign.to(running, feet, aim.yaw(), aim.pitch());
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE)));
+            return feet;
         });
         ClientWait.arrived(context, server);
         ClientWait.until(
                 context,
-                "the charge in the client's hand",
+                "the player by the node on the client too, with the charge in hand",
                 client -> client.player != null
+                        && isAt(client, place)
                         && client.player.getMainHandItem().is(RepairRegistry.item(Consumable.DYNAMITE)));
         context.takeScreenshot("great-listener-node");
         airRunsOut(context, server);
@@ -314,7 +327,9 @@ public class GreatListenerClientTest implements FabricClientGameTest {
         ClientWait.until(
                 context,
                 "the client is told that it sleeps",
-                client -> body(client).pose().phase() == GreatListenerPose.Phase.SLEEPS);
+                client -> body(client)
+                        .filter(body -> body.pose().phase() == GreatListenerPose.Phase.SLEEPS)
+                        .isPresent());
         itHangsInTheRoof(context, server, lair, false);
     }
 
@@ -324,39 +339,55 @@ public class GreatListenerClientTest implements FabricClientGameTest {
         Vec3 edge = Vec3.atBottomCenterOf(lair.middle().pos()).add(17, 1, 0);
         server.runOnServer(running -> GreatListenerCampaign.to(running, edge, 0, 0));
         ClientWait.arrived(context, server);
+        // All in one poll: from high over the hall the client has the body already, and it drops it on the way here and
+        // gets it again. It moves its player, and gives the body its pose, in ticks of its own.
+        AtomicReference<@Nullable Sight> seen = new AtomicReference<>();
         ClientWait.until(
                 context,
-                "its body on the client",
-                client -> client.level != null
-                        && Streams.stream(client.level.entitiesForRendering())
-                                .anyMatch(GreatListenerBody.class::isInstance));
-        // The client moves its player, and gives the body its pose, in ticks of its own.
-        ClientWait.until(context, "the player at the edge, and the body in its pose", client -> {
-            GreatListenerPose pose = body(client).pose();
-            return ClientSession.player(client).position().subtract(edge).horizontalDistance() < 0.5
-                    && !pose.legs().isEmpty()
-                    && body(client).motion().pose().equals(pose);
-        });
-        context.runOnClient(client -> {
-            GreatListenerBody body = body(client);
-            Vec3 eye = ClientSession.player(client).getEyePosition();
-            Frustum up = new Frustum(
-                    new Matrix4f().rotationX(-Mth.HALF_PI),
-                    new Matrix4f().perspective(70 * Mth.DEG_TO_RAD, 1, 0.05f, 512));
-            up.prepare(eye.x, eye.y, eye.z);
-            ClientChecks.require(!up.isVisible(body.getBoundingBox()), "the middle of the hall is out of this view");
-            ClientChecks.require(
-                    drawn == client.getEntityRenderDispatcher().shouldRender(body, up, eye.x, eye.y, eye.z, 1f),
-                    "from the edge, looking up, it should be " + (drawn ? "drawn" : "gone"));
-        });
+                "the player at the edge, and the body there in its pose",
+                client -> {
+                    seen.set(
+                            isAt(client, edge)
+                                    ? body(client)
+                                            .filter(GreatListenerClientTest::isInItsPose)
+                                            .map(body -> straightUp(client, body))
+                                            .orElse(null)
+                                    : null);
+                    return seen.get() != null;
+                },
+                client -> "the player at " + ClientSession.player(client).position() + ", the body " + body(client));
+        Sight sight = Objects.requireNonNull(seen.get(), "seen by the poll");
+        ClientChecks.require(!sight.middle(), "the middle of the hall is out of this view");
+        ClientChecks.require(
+                drawn == sight.drawn(), "from the edge, looking up, it should be " + (drawn ? "drawn" : "gone"));
     }
 
-    private static GreatListenerBody body(Minecraft client) {
-        return Streams.stream(Objects.requireNonNull(client.level, "in a world").entitiesForRendering())
+    private static Sight straightUp(Minecraft client, GreatListenerBody body) {
+        Vec3 eye = ClientSession.player(client).getEyePosition();
+        Frustum up = new Frustum(
+                new Matrix4f().rotationX(-Mth.HALF_PI), new Matrix4f().perspective(70 * Mth.DEG_TO_RAD, 1, 0.05f, 512));
+        up.prepare(eye.x, eye.y, eye.z);
+        return new Sight(
+                up.isVisible(body.getBoundingBox()),
+                client.getEntityRenderDispatcher().shouldRender(body, up, eye.x, eye.y, eye.z, 1f));
+    }
+
+    /** Whether the client has moved its own player to {@code place}, a little after the server did. */
+    private static boolean isAt(Minecraft client, Vec3 place) {
+        return ClientSession.player(client).position().subtract(place).horizontalDistance() < 0.5;
+    }
+
+    private static boolean isInItsPose(GreatListenerBody body) {
+        return !body.pose().legs().isEmpty() && body.motion().pose().equals(body.pose());
+    }
+
+    /** The body, while the client has one: it comes and goes as its player moves. */
+    private static Optional<GreatListenerBody> body(Minecraft client) {
+        return Optional.ofNullable(client.level).stream()
+                .flatMap(level -> Streams.stream(level.entitiesForRendering()))
                 .filter(GreatListenerBody.class::isInstance)
                 .map(GreatListenerBody.class::cast)
-                .findFirst()
-                .orElseThrow();
+                .findFirst();
     }
 
     private static LairData.Lair lairOf(TestServerContext server) {
