@@ -90,10 +90,10 @@ public final class BreachHud {
     }
 
     /**
-     * The two lines under the altimeter below the authorised area ({@link AuthorisedArea}), which say how far below, or,
-     * in Checkpoint's hall, to go on;
-     * short, as the scanner's bezel leaves little room beside them. Empty inside the area, and wherever the altimeter
-     * is. In the cockpit they hang under the gauge titles, where a fast sink's plate takes their place while it is up.
+     * The two lines under the altimeter below the authorised area ({@link AuthorisedArea}), which say how far below,
+     * or, in Checkpoint's hall, to go on; short, as the scanner's bezel leaves little room beside them. Empty inside
+     * the area, and wherever the altimeter is. In the cockpit they hang under the gauge titles, where a fast sink's
+     * plate takes their place while it is up.
      */
     private static Optional<Reading> pastAuthorised(
             Minecraft client, int guiWidth, int guiHeight, BreachEffects.Offset jitter) {
