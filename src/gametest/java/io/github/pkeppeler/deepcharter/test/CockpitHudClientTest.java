@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.creature.DrifterTuning;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
@@ -349,7 +350,16 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "limpets_fix_dry",
                         "limpets_fix_hand",
                         "limpets_fix_room",
-                        "limpets_fix_refuel")
+                        "limpets_fix_refuel",
+                        "scab_shut",
+                        "scab_aside",
+                        "scab_push",
+                        "scab_push_back",
+                        "scab_drill",
+                        "scab_turn",
+                        "scab_pushing",
+                        "scab_too_heavy",
+                        "scab_no_fuel")
                 .map(name -> "hud.deepcharter.pod." + name)
                 .collect(Collectors.toSet());
         if (!alerts.equals(expected)) {
@@ -357,7 +367,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
-                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
+                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow, a bore the Scabs shut and fuel to put in: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.spoil", 0, 0), 0);
@@ -1668,6 +1678,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         PodLimpetTuning limpetTuning = PodLimpetTuning.DEFAULT;
         int limpets = limpetTuning.most();
         int hot = limpetTuning.heatSeconds().get(1);
+        ScabTuning scabs = ScabTuning.DEFAULT;
         List<PodStatusHud.Line> alerts = List.of(
                 line("burning"),
                 line("overloaded"),
@@ -1732,7 +1743,26 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("limpets_fix_dry", limpetTuning.airRows()),
                 line("limpets_fix_hand", "Right Shift"),
                 line("limpets_fix_room"),
-                line("limpets_fix_refuel"));
+                line("limpets_fix_refuel"),
+                // A lid as far off as one is looked for, every row of it hot (#931), and rebound keys with long names.
+                line(
+                        "scab_shut",
+                        scabs.place().boreBlocks(),
+                        scabs.place().mostClosed(),
+                        scabs.place().mostClosed()),
+                line(
+                        "scab_aside",
+                        Component.translatable("hud.deepcharter.scab_side.behind"),
+                        31,
+                        scabs.place().mostClosed(),
+                        scabs.place().mostClosed()),
+                line("scab_push", "Right Shift"),
+                line("scab_push_back", "Right Shift"),
+                line("scab_drill", "Right Shift"),
+                line("scab_turn", "Right Shift"),
+                line("scab_pushing", 99),
+                line("scab_too_heavy"),
+                line("scab_no_fuel"));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
                 line("limpets_still", limpets),
@@ -1764,6 +1794,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         // ring are fitted alone.
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
         cases.add(rowsOf(head, List.of(line("lining_ring", PodLining.rackSize(0)))));
+        cases.add(rowsOf(head, List.of(line("lining_mouth", PodLining.rackSize(0)))));
         // The brick press never works while the pod lines (#2508).
         int batch = PodPressTuning.DEFAULT.batch();
         cases.add(rowsOf(head, List.of(line("pressing", batch - 1, batch))));
