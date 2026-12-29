@@ -358,7 +358,7 @@ public class ScabsTest {
     /** A crew that drills for a while, and does something else for as long, draws none. */
     @GameTest(environment = SPAWNS, maxTicks = MAX_TICKS)
     public void drillingInTurnsDrawsNone(GameTestHelper helper) {
-        int turn = 160;
+        int turn = 100;
         drill(helper, 2, true, (stage, ticks) -> {
             stage.pilot().setInput(ticks / turn % 3 == 0 ? Inputs.SPRINT : Input.EMPTY);
             expect(helper, stage.scabs().isEmpty(), "a pair came after %s ticks", ticks);

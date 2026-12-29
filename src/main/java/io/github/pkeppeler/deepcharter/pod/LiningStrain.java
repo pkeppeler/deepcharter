@@ -165,7 +165,10 @@ public final class LiningStrain {
     static final AttachmentType<Crack> CRACK =
             AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_crack"));
 
-    /** The game time from which a full strain has waited for the Scabs (#931). Not saved: loaded again it waits anew. */
+    /**
+     * The game time from which a full strain has waited for the Scabs (#931). Not saved: loaded again it waits
+     * anew.
+     */
     static final AttachmentType<Long> WAITS =
             AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_waits"));
 

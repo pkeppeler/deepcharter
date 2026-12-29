@@ -58,7 +58,8 @@ import org.slf4j.LoggerFactory;
  * each lane, {@value #ROWS_ENV}{@code =<n>} for dives of n rows and {@value #RADIATOR_ENV}{@code =<tier>} for a
  * radiator. {@value #RESTS_ENV}{@code =1} flies a crew that lets go of the drill a second after a pair is announced and
  * waits until it has gone. A dive with a lid ends with the way home, with nearly all the pod can lift, through the
- * lid and then through the same rows with it taken away: what it cost. Three lanes, for a level has room for three pairs.
+ * lid and then through the same rows with it taken away: what it cost. Three lanes, for a level has room for three
+ * pairs.
  */
 public class ScabDrawTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ScabDrawTest.class);

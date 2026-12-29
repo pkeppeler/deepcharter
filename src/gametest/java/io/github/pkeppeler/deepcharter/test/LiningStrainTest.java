@@ -192,7 +192,10 @@ public class LiningStrainTest {
         helper.succeed();
     }
 
-    /** One trouble at a time (#2732): under a lid of the Scabs a wall about to crack waits, and cracks once it is gone. */
+    /**
+     * One trouble at a time (#2732): under a lid of the Scabs a wall about to crack waits, and cracks once it is
+     * gone.
+     */
     @GameTest(maxTicks = MAX_TICKS)
     public void aWallWaitsForALid(GameTestHelper helper) {
         underALid(helper, 33, 100, bore -> lid(bore, Blocks.AIR.defaultBlockState()));
