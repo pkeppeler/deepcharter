@@ -439,9 +439,9 @@ prepare_landing() {
   if [[ -n $(git -C "$land_wt" status --porcelain -- "${weights_files[@]}") ]]; then
     git -C "$land_wt" add -- "${weights_files[@]}"
     if [[ -n $subject ]]; then
-      subject+=$'\n\n'"Test weights added for the classes that had none (tools/landing_weights.py)."
+      subject+=$'\n\n'"Test weights measured from batch #$bpr_n (tools/landing_weights.py)."
     else
-      subject="Add test weights after batch #$bpr_n"
+      subject="Test weights measured from batch #$bpr_n"
     fi
   fi
   [[ -z $subject ]] || git -C "$land_wt" commit -q --no-verify -m "$subject"

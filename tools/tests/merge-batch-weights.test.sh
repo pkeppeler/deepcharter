@@ -110,7 +110,7 @@ all_passed
 : >"$ST/roadmap_fail"
 run_b --solo "a test batch of one" 1
 exited "batch of one, no roadmap: it lands" 0
-if [[ $(git --git-dir="$ORIGIN" log -1 --format=%s refs/heads/main) == "Add test weights after batch #100" && $(head_files) == "$client_file " ]]; then
+if [[ $(git --git-dir="$ORIGIN" log -1 --format=%s refs/heads/main) == "Test weights measured from batch #100" && $(head_files) == "$client_file " ]]; then
   pass "batch of one, no roadmap: the weights are the landing commit"
 else
   fail "batch of one, no roadmap: $(git --git-dir="$ORIGIN" log -1 --format=%s refs/heads/main): $(head_files)"

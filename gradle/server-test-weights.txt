@@ -6,8 +6,8 @@
 #   tests that still ran then, as the runner's progress bar in the log shows them, so the tests a batch waits for carry the wait.
 # Rounded, at least 1 (the least the file accepts).
 # A name is simple, or fully qualified when two classes share a simple name (the full name wins). A class not listed counts as
-# DEFAULT_SERVER_WEIGHT (gradle/gametest.gradle.kts), so a new class needs no entry; an entry for a class that no longer exists is
-# ignored. Stale numbers only unbalance the shards, never drop a test. Classes that share a campaign environment share a shard,
+# DEFAULT_SERVER_WEIGHT (gradle/gametest.gradle.kts) until a landing measures it, so only a slow new class needs a line here, a first
+# guess from `tools/landing_weights.py guess`; an entry for a class that no longer exists is ignored. Stale numbers only unbalance the shards, never drop a test. Classes that share a campaign environment share a shard,
 # whatever their weights. Refresh from build-shard job logs when the shard wall times drift apart, averaging several runs:
 # runner speed alone moved the suite from 16 to 31 minutes.
 # A line that ends in `# measured in batches #<n>...` is the mean of the landings of those batches (tools/landing_weights.py),
