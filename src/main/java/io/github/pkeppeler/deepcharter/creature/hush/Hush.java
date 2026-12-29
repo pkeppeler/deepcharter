@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.boss.BossFights;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
@@ -116,6 +117,7 @@ public final class Hush {
     public static void init() {
         HushSync.init();
         HushEar.init();
+        BossFights.register(player -> FIGHTS.values().stream().anyMatch(fight -> fight.isWith(player)));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             FIGHTS.clear();
             LET_DOWN.clear();

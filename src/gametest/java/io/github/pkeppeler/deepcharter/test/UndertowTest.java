@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.BossFightFlag;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.creature.Limpets;
@@ -429,6 +430,18 @@ public class UndertowTest {
                 },
                 pool -> {
                     expect(helper, pool.ticks() < LONGEST, "it should be over by now");
+                    if (pool.ticks() == 5) {
+                        expect(
+                                helper,
+                                BossFightFlag.on(crew[0].player()) && BossFightFlag.on(crew[1].player()),
+                                "everyone in its waters is in the fight (#2804)");
+                    }
+                    if (step[1] > 0 && pool.ticks() == step[1] + 5) {
+                        expect(
+                                helper,
+                                !BossFightFlag.on(crew[0].player()) && !BossFightFlag.on(crew[1].player()),
+                                "nobody is in a fight that is over, while it sinks");
+                    }
                     if (step[0] == 0 && pool.mouth().isPresent()) {
                         blast(pool, pool.mouth().orElseThrow());
                         float share = 1f / TUNING.will().whole(2);
