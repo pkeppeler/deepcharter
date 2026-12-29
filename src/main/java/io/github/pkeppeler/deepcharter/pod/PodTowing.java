@@ -20,6 +20,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -1229,8 +1230,7 @@ public final class PodTowing {
         }
         Optional<Vec3> goal = Optional.empty();
         for (Vec3 point : path) {
-            Optional<Vec3> open =
-                    openAt(towed.level(), towed, point) ? Optional.of(point) : beside(tower, towed, point);
+            Optional<Vec3> open = besideOrOn(tower, towed, point);
             if (open.isEmpty()) {
                 continue;
             }
@@ -1280,7 +1280,7 @@ public final class PodTowing {
     }
 
     /**
-     * The open point of the {@code path} that a pod held by nothing but {@link #isFormedStone} goes to at once, through
+     * The open place on or beside the {@code path} that a pod held by nothing but {@link #isFormedStone} goes to at once, through
      * that stone: the one exception to a tow that passes no block. In layer 4 lava and water close a fresh shaft behind
      * every pod and keep closing it, so no crew could clear it. Goes with #2799, when a climbing pod pushes through.
      */
@@ -1291,11 +1291,10 @@ public final class PodTowing {
             return Optional.empty();
         }
         Optional<Vec3> open = path.stream()
-                .filter(point -> openAt(towed.level(), towed, point))
+                .flatMap(point -> besideOrOn(tower, towed, point).stream())
                 .findFirst();
-        // The pod must still lie on the path, or what stands between the two would not all be looked at.
         List<Vec3> flown = new ArrayList<>(line.path);
-        if (flown.get(nearest(flown, held)).distanceTo(held) > towed.getBbWidth()) {
+        if (flown.get(nearest(flown, held)).distanceTo(held) > LOOK_REACH) {
             return Optional.empty();
         }
         return open.filter(point -> {
@@ -1371,7 +1370,7 @@ public final class PodTowing {
     private static Component stuckLine(PodEntity tower, PodEntity towed, Line line) {
         Map<BlockPos, Block> inTheWay =
                 inTheWay(tower, towed, line, Math.max(towed.getBbWidth(), towed.getBbHeight()) + CAUSE_STRETCH);
-        int top = Mth.floor(towed.getBoundingBox().maxY - EPSILON);
+        int top = Mth.floor(hullAt(towed, startOfTick(towed)).maxY - EPSILON);
         if (inTheWay.size() > CAUSE_BLOCKS && inTheWay.keySet().stream().allMatch(at -> at.getY() == top)) {
             return Component.translatable("message.deepcharter.towing.stuck_low");
         }
@@ -1393,19 +1392,25 @@ public final class PodTowing {
     /** As below, from the pod on to {@code to}, a place on or beside the path. */
     private static Map<BlockPos, Block> inTheWay(PodEntity tower, PodEntity towed, Line line, Vec3 to) {
         List<Vec3> path = new ArrayList<>(line.path);
-        int at = nearest(path, towed.position());
+        int at = nearest(path, startOfTick(towed));
         double stretch = 0;
         for (int i = at; i > nearest(path, to); i--) {
             stretch += path.get(i).distanceTo(path.get(i - 1));
         }
         Map<BlockPos, Block> met = inTheWay(tower, towed, line, stretch + PATH_STEP);
-        // And between the pod and the path, where it lies off it.
-        Vec3 off = path.get(at).subtract(towed.position());
+        // And between the pod and the path, where it lies off it: the hull goes over to it wherever it meets the least.
+        Vec3 from = startOfTick(towed);
+        Vec3 off = path.get(at).subtract(from);
         for (double share = 0; share <= 1; share += PATH_STEP / Math.max(PATH_STEP, off.length())) {
-            Vec3 spot = towed.position().add(off.scale(share));
-            solid(towed, hullAt(towed, spot)).entrySet().stream()
-                    .filter(entry -> isFormedStone(entry.getValue()))
-                    .forEach(entry -> met.put(entry.getKey(), entry.getValue()));
+            Vec3 spot = from.add(off.scale(share));
+            Map<BlockPos, Block> fewest = null;
+            for (double x : new double[] {spot.x, from.x}) {
+                for (double z : new double[] {spot.z, from.z}) {
+                    Map<BlockPos, Block> there = solid(towed, hullAt(towed, new Vec3(x, spot.y, z)));
+                    fewest = fewest == null || weight(there) < weight(fewest) ? there : fewest;
+                }
+            }
+            met.putAll(Objects.requireNonNull(fewest));
         }
         return met;
     }
@@ -1428,15 +1433,17 @@ public final class PodTowing {
      */
     private static Map<BlockPos, Block> inTheWay(PodEntity tower, PodEntity towed, Line line, double stretch) {
         List<Vec3> path = new ArrayList<>(line.path);
-        int at = nearest(path, towed.position());
+        // Not where it is now: it has just fallen into its floor, with no collision of its own.
+        Vec3 from = startOfTick(towed);
+        int at = nearest(path, from);
         Map<BlockPos, Block> found = new HashMap<>();
         double left = stretch;
         double aside = Math.max(0, towed.getBbWidth() - tower.getBbWidth()) / 2;
         for (int i = at; i >= 0 && left > 0; i--) {
             Vec3 point = path.get(i);
             Map<BlockPos, Block> fewest = null;
-            for (double x : new double[] {0, -aside, aside, towed.getX() - point.x}) {
-                for (double z : new double[] {0, -aside, aside, towed.getZ() - point.z}) {
+            for (double x : new double[] {0, -aside, aside, from.x - point.x}) {
+                for (double z : new double[] {0, -aside, aside, from.z - point.z}) {
                     if (Math.abs(x) > aside + EPSILON || Math.abs(z) > aside + EPSILON) {
                         continue;
                     }
@@ -1634,6 +1641,11 @@ public final class PodTowing {
             spare -= Math.abs(more);
         }
         return held.add(went);
+    }
+
+    /** The {@code point} of the path if the towed pod fits there, else the open place {@link #beside} it, if any. */
+    private static Optional<Vec3> besideOrOn(PodEntity tower, PodEntity towed, Vec3 point) {
+        return openAt(towed.level(), towed, point) ? Optional.of(point) : beside(tower, towed, point);
     }
 
     /**

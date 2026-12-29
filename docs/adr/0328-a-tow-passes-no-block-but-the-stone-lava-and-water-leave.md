@@ -9,11 +9,11 @@ A towed pod that did not fit where its line swung it was set on the first open p
 ## Decision
 
 - **A tow moves only as a pod could:** into open space, less than a block or swept there, a block a tick at most, or as far as its tower falls. A tow that no such step helps stops, and its tower's crew reads what holds it.
-- **One exception, until #2799:** where nothing but vanilla stone, cobblestone or obsidian stands between the tow and an open point of the path, it goes to that point at once, as before (`PodTowing.beyondFormedStone`). In the campaign's bands these blocks are never natural: lava and water leave them. Such a block that a player placed counts too.
+- **One exception, until #2799:** where nothing but vanilla stone, cobblestone or obsidian stands between the tow and an open place on or beside the path, it goes there at once (`PodTowing.beyondFormedStone`). In the campaign's bands these blocks are never natural: lava and water leave them. Such a block that a player placed counts too.
 
 ## Why the exception
 
-In layer 4 lava and water meet in a fresh shaft and close it, on every pod: the pods that dug four shafts there were stopped in their own way up after 6 to 110 blocks. Breaking the stone feeds it, for the lava and water run in again: 61 blocks broken in 37 seconds left three standing, and a charge the same. Without the exception none of 12 tows measured there came home, against 6 with the old rule. With it the same 6 do.
+In layer 4 lava and water meet in a fresh shaft and close it, on every pod: the pods that dug four shafts there were stopped in their own way up after 6 to 110 blocks. Breaking the stone feeds it, for the lava and water run in again: 61 blocks broken in 37 seconds left three standing, and a charge the same. Without the exception none of 12 tows measured there came home, against 6 with the old rule. With it all 12 do: the old rule waited for a point in the middle of the path, and this one takes the open place beside it.
 
 #2799 lets a climbing pod push through that stone with what hangs on its cable. It deletes the exception and its test.
 
@@ -30,4 +30,5 @@ In layer 4 lava and water meet in a fresh shaft and close it, on every pod: the 
 
   A tier 5 drill, which a Hauler takes and a Badger does not, drives 20 blocks of hornfels in 31. A Hauler's own drift needs no second pass.
 - **Considered and not built:** a Badger with a Hauler on its cable takes the row under its drift too. Layer 4's figure did not ask for it.
-- A tow in the exception still leaps, by up to 12 blocks in the flights measured.
+- A tow in the exception still leaps, by up to 7 blocks in the flights measured. The old rule leapt 12.
+- **No look along the line goes over 32 blocks** (`PodTowing.LOOK_REACH`): it loads every chunk it crosses, and a tow left behind may be far from its tower.
