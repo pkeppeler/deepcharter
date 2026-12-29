@@ -28,11 +28,13 @@ import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -123,7 +125,7 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             theLongestLinesKeepTheirCell(context);
             theLongestSourceLinesFit(context);
             aRecipeOnlyItsResultTeachesSaysToCarryOne(context);
-            namesOnlyAnUnlockerItCanPlace(context);
+            anUnlockerWithoutAPlaceIsStillNamed(context);
             singleplayer.getServer().runCommand("give @p deepcharter:fungal_stalk 1");
             ClientWait.until(
                     context,
@@ -336,21 +338,32 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
     }
 
     /**
-     * #2770: spruce planks and blackstone have no recipe and no place the server names, so neither is named to carry.
-     * A recipe with another way names that one, and one with none says what a found thing says.
+     * #2770: a block that only drops itself has no place the server names, and is still carried: the server names only
+     * unlockers a player can get. So a crew that knows no recipe reads no dead end for anything with an unlocker, and
+     * the furnace names a rock.
      */
-    private static void namesOnlyAnUnlockerItCanPlace(ClientGameTestContext context) {
-        Item sticks = Items.STICK;
-        RecipeConsoleScreen fence = consoleOn(context, Items.SPRUCE_FENCE);
-        requireSays(context, fence, carryLine(context, sticks), "a fence names the sticks, which can be placed");
-        String none = context.computeOnClient(client ->
-                Component.translatable("deepcharter.catalogue.none.recipes").getString());
-        // Neither has a place, and polished blackstone's own recipes lead only back to blackstone.
-        for (Item item : List.of(Items.SPRUCE_DOOR, Items.BLACKSTONE_STAIRS, Items.POLISHED_BLACKSTONE_SLAB)) {
-            RecipeConsoleScreen console = consoleOn(context, item);
-            requireSays(context, console, none, item + " has no unlocker the player can place");
-        }
-        context.setScreen(() -> null);
+    private static void anUnlockerWithoutAPlaceIsStillNamed(ClientGameTestContext context) {
+        List<Item> deadEnds = context.computeOnClient(client -> {
+            PartsCatalogue nothing = emptyCatalogue(client);
+            return RecipeUnlocks.sent().unlockers().entrySet().stream()
+                    .filter(each -> !each.getValue().isEmpty())
+                    .map(Map.Entry::getKey)
+                    .filter(item -> !RecipeUnlocks.sent().sources().containsKey(item))
+                    .filter(item -> RecipeUnlocks.of(item, nothing) instanceof RecipeUnlocks.Unlock.Found)
+                    .toList();
+        });
+        require(deadEnds.isEmpty(), deadEnds.size() + " items with an unlocker read NO KNOWN RECIPE: " + deadEnds);
+        RecipeUnlocks.Unlock furnace =
+                context.computeOnClient(client -> RecipeUnlocks.of(Items.FURNACE, emptyCatalogue(client)));
+        require(
+                furnace instanceof RecipeUnlocks.Unlock.Carry(Item rock)
+                        && new ItemStack(rock).is(ItemTags.STONE_CRAFTING_MATERIALS),
+                "the furnace names a rock to carry, not " + furnace);
+    }
+
+    private static PartsCatalogue emptyCatalogue(Minecraft client) {
+        return PartsCatalogue.of(
+                new ClientRecipeBook(), SlotDisplayContext.fromLevel(Objects.requireNonNull(client.level)));
     }
 
     /** Finds where the console draws {@code item} and clicks it with the real left button. */

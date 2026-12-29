@@ -43,6 +43,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
@@ -120,6 +121,8 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                     }
                     require(problems.isEmpty(), "chat covers parts of the HUD:\n  " + String.join("\n  ", problems));
                     hintLeavesTheCrosshair(context);
+                    theActionBarLineStaysPutWhileItsChatGoes(context);
+                    theActionBarStepsAsideForNoRowNobodyDraws(context);
                     alone(context, two, navigator[0]);
                 } finally {
                     context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
@@ -237,8 +240,9 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Three rows of chat beside the sonar scope are moved to where the action bar's line stands: the line steps aside
-     * from them (#2770). The line is the one an operator reads when a lining brick cracks.
+     * Three rows of chat stand where the action bar's line does: the line steps aside from them (#2770), moved beside
+     * the sonar scope at the default window, and in vanilla's place on the smallest GUI, which has no room to move
+     * them. The line is the one an operator reads when a lining brick cracks.
      */
     private static void theActionBarStepsAsideForMovedChat(ClientGameTestContext context) {
         List<String> over = new ArrayList<>();
@@ -246,50 +250,122 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
             context.getInput().resizeWindow(window[0], window[1]);
             onlyTheHint(context);
             context.runOnClient(client -> {
-                ChatComponent chat = client.gui.hud.getChat();
-                chat.clearMessages(false);
-                for (int row = 0; row < 3; row++) {
-                    chat.addClientSystemMessage(Component.literal("row " + row + " of what the crew said"));
-                }
+                sayThreeRows(client);
                 client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false);
             });
             context.waitTicks(2); // tick-wait: chat takes its place on the client tick
             ScreenInk.shot(context, "chat-action-bar-" + window[0] / 2);
             context.runOnClient(client -> {
-                int guiHeight = client.getWindow().getGuiScaledHeight();
-                // A GUI too narrow for readable chat beside the scope leaves it in vanilla's place.
-                if (ChatKeepsClear.shift() == 0) {
-                    require(window != WINDOWS[0], "chat is not moved beside the scope at the default window");
-                    return;
-                }
-                Rect chat = ChatKeepsClear.showing(client, guiHeight).orElseThrow();
-                String line = Component.translatable(CRACK_ABOARD).getString();
-                List<Drawn> drawn =
-                        DrawnText.of(graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
-                                .stream()
-                                .filter(text -> line.contains(text.text())
-                                        && text.text().contains(" "))
-                                .toList();
+                require(
+                        window != WINDOWS[0] || ChatKeepsClear.shift() > 0,
+                        "chat is not moved beside the scope at the default window");
+                Rect chat = ChatKeepsClear.showing(client, client.getWindow().getGuiScaledHeight())
+                        .orElseThrow();
+                List<Rect> drawn = lineRows(client);
                 require(!drawn.isEmpty(), "the line is drawn");
-                for (Drawn row : drawn) {
-                    Rect box = new Rect(
-                            "line",
-                            row.box().x(),
-                            row.box().y(),
-                            row.box().width(),
-                            row.box().height());
+                for (Rect box : drawn) {
                     if (box.overlaps(chat)) {
-                        over.add("the line " + box + " is over moved chat " + chat + " on a " + window[0] / 2
-                                + " wide GUI");
+                        over.add("the line " + box + " is over chat " + chat + " on a " + window[0] / 2 + " wide GUI");
                     }
                 }
             });
         }
+        clearLineAndChat(context);
+        require(over.isEmpty(), String.join("\n", over));
+    }
+
+    /**
+     * An operator beside a pilot has no readout, so chat is the only thing the line steps aside from. Its rows run out
+     * while the line is up: the line stays where it was put (#2770).
+     */
+    private static void theActionBarLineStaysPutWhileItsChatGoes(ClientGameTestContext context) {
+        context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
+        onlyTheHint(context);
+        context.runOnClient(OperatorSeatClientTest::sayThreeRows);
+        context.waitTicks(180); // tick-wait: closed chat shows a line for 200 ticks
+        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false));
+        List<Integer> tops = new ArrayList<>();
+        boolean outlivedChat = false;
+        for (int tick = 0; tick < 70; tick++) {
+            context.waitTicks(1); // tick-wait: one look at the line for each tick it is up
+            Optional<Integer> top = context.computeOnClient(
+                    client -> lineRows(client).stream().map(Rect::y).findFirst());
+            top.ifPresent(tops::add);
+            outlivedChat |= top.isPresent()
+                    && context.computeOnClient(client -> ChatKeepsClear.showing(
+                                    client, client.getWindow().getGuiScaledHeight())
+                            .isEmpty());
+        }
+        int vanilla = context.computeOnClient(client -> client.getWindow().getGuiScaledHeight()) - 72;
+        clearLineAndChat(context);
+        require(outlivedChat, "the line did not outlive the chat rows, tops " + tops);
+        require(
+                tops.getFirst() < vanilla,
+                "the line never stepped aside: " + tops.getFirst() + ", not above " + vanilla);
+        require(tops.stream().distinct().count() == 1, "the line moved while it was up: " + tops);
+    }
+
+    /** With chat set to hidden, the line steps aside only for rows that are still drawn (#2770). */
+    private static void theActionBarStepsAsideForNoRowNobodyDraws(ClientGameTestContext context) {
+        context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
+        onlyTheHint(context);
+        context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
+        try {
+            context.runOnClient(client -> {
+                ChatComponent chat = client.gui.hud.getChat();
+                chat.clearMessages(false);
+                for (int row = 0; row < 3; row++) {
+                    chat.addServerSystemMessage(Component.literal("row " + row + " of what the crew said"));
+                }
+                client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false);
+            });
+            context.waitTicks(2); // tick-wait: chat takes its place on the client tick
+            context.runOnClient(client -> {
+                boolean drawn =
+                        DrawnText.of(graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
+                                .stream()
+                                .anyMatch(text -> text.text().contains("of what the crew said"));
+                boolean stepsAsideForThem = ChatKeepsClear.showing(
+                                client, client.getWindow().getGuiScaledHeight())
+                        .isPresent();
+                LOGGER.info("[hidden-chat] server rows drawn: {}, counted: {}", drawn, stepsAsideForThem);
+                require(
+                        drawn == stepsAsideForThem,
+                        "hidden chat's rows: drawn " + drawn + ", counted as in the line's way " + stepsAsideForThem);
+            });
+        } finally {
+            context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.FULL));
+            clearLineAndChat(context);
+        }
+    }
+
+    private static void sayThreeRows(Minecraft client) {
+        ChatComponent chat = client.gui.hud.getChat();
+        chat.clearMessages(false);
+        for (int row = 0; row < 3; row++) {
+            chat.addClientSystemMessage(Component.literal("row " + row + " of what the crew said"));
+        }
+    }
+
+    private static void clearLineAndChat(ClientGameTestContext context) {
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
             client.gui.hud.getChat().clearMessages(false);
         });
-        require(over.isEmpty(), String.join("\n", over));
+    }
+
+    /** The rows of the action bar's line as the HUD draws them now. */
+    private static List<Rect> lineRows(Minecraft client) {
+        String line = Component.translatable(CRACK_ABOARD).getString();
+        return DrawnText.of(graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker())).stream()
+                .filter(text -> line.contains(text.text()) && text.text().contains(" "))
+                .map(text -> new Rect(
+                        "line",
+                        text.box().x(),
+                        text.box().y(),
+                        text.box().width(),
+                        text.box().height()))
+                .toList();
     }
 
     private static ServerPlayer real(MinecraftServer server, TwoPlayerServer two) {
