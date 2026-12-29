@@ -86,8 +86,8 @@ public record SpansRule(List<Span> spans) implements MaterialRule {
 
     /**
      * The rows a surface pass by {@code rule} need not walk (#2775), null when it is no spans rule: those of the spans
-     * without a rule, unless a span under them may ask how deep a block lies under air or water. The pass counts that on
-     * its way down, and a walk that leaves rows out counts it wrong.
+     * without a rule, unless a span under them may ask how deep a block lies under air or water. The pass counts that
+     * on its way down, and a walk that leaves rows out counts it wrong.
      */
     public static @Nullable IdleRows idleRows(MaterialRule rule) {
         if (!(unwrap(rule) instanceof SpansRule spans)) {

@@ -24,9 +24,9 @@ import org.jspecify.annotations.Nullable;
  * dither is guessed as it will be laid (#1551).
  *
  * <p>Where the strata move (layer 1), the material rule writes a block over every solid block of the band, so the
- * fill's choice never reaches the world; a good guess only makes most of those writes a block over the same block, which
- * {@code SurfaceWrites} skips, and a row the guess gets wrong (near a moved contact) is written as before. Where they
- * stay put (layers 3 to 6), the guess is the rock itself, and {@link #left} takes the band's strata out of the surface
+ * fill's choice never reaches the world; a good guess only makes most of those writes a block over the same block,
+ * which {@code SurfaceWrites} skips, and a row the guess gets wrong (near a moved contact) is written as before. Where
+ * they stay put (layers 3 to 6), the guess is the rock itself, and {@link #left} takes the band's strata out of the surface
  * pass (#2775). Why and the target: ADR 0108.
  */
 public final class StrataPrefill {
