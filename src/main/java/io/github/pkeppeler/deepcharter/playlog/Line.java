@@ -30,6 +30,7 @@ public sealed interface Line {
             int depth,
             double litres,
             Map<String, Double> hull,
+            Map<String, Integer> beats,
             Map<String, Integer> ores,
             long dollars,
             long carried,
@@ -136,6 +137,7 @@ public sealed interface Line {
                 json.addProperty("depth", dive.depth());
                 json.addProperty("litres", dive.litres());
                 json.add("hull", object(dive.hull()));
+                json.add("beats", object(dive.beats()));
                 json.add("ores", object(dive.ores()));
                 json.addProperty("dollars", dive.dollars());
                 json.addProperty("carried", dive.carried());

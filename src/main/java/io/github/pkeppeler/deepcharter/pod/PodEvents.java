@@ -31,6 +31,7 @@ import net.minecraft.world.entity.Entity;
  *   <li>{@link #BORED}: the ramp-up's first dig (#2199), Hal's line at it (#2203)</li>
  *   <li>{@link #ORE_KEPT}, {@link #HARD_LANDED}: Hal's lines at them (#2203)</li>
  *   <li>{@link #HULL_LOST}: the play log's hull by cause (#2317)</li>
+ *   <li>{@link #BEAT_MET}: the play log's count of beats (#2813)</li>
  * </ul>
  *
  * <p>Pod stats (#60) and components (#65) are not events of this class: {@code PodStats.of(pod)} is the seam for
@@ -54,6 +55,14 @@ public final class PodEvents {
             EventFactory.createArrayBacked(HullLost.class, listeners -> (pod, cause, amount) -> {
                 for (HullLost listener : listeners) {
                     listener.onHullLost(pod, cause, amount);
+                }
+            });
+
+    /** A beat of layer 7 has met the pod's drill in bone (#2813): it jarred the hull, or the pilot let go. Server only. */
+    public static final Event<BeatMet> BEAT_MET =
+            EventFactory.createArrayBacked(BeatMet.class, listeners -> (pod, jarred) -> {
+                for (BeatMet listener : listeners) {
+                    listener.onBeatMet(pod, jarred);
                 }
             });
 
@@ -237,6 +246,11 @@ public final class PodEvents {
     @FunctionalInterface
     public interface HullDepleted {
         void onHullDepleted(PodEntity pod);
+    }
+
+    @FunctionalInterface
+    public interface BeatMet {
+        void onBeatMet(PodEntity pod, boolean jarred);
     }
 
     @FunctionalInterface

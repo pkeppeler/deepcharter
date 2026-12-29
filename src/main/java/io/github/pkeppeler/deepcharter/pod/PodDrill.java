@@ -217,6 +217,7 @@ public final class PodDrill {
                 && pod.tickCount - progress.at() <= BeatTuning.DEFAULT.grace()
                 && PodEvents.isPowered(pod)) {
             pod.setDrillProgress(progress);
+            BeatJar.resting(pod);
         }
     }
 

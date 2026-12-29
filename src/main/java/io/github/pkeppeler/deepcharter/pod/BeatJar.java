@@ -48,7 +48,25 @@ public final class BeatJar {
         STRUCK.put(pod, new Struck(number, ticks));
         // Once a beat, on the first tick past what it forgives.
         if (ticks == BeatTuning.DEFAULT.forgiven() + 1) {
+            PodEvents.BEAT_MET.invoker().onBeatMet(pod, true);
             strike(pod);
+        } else {
+            passed(pod, beat.get(), ticks);
+        }
+    }
+
+    /** {@code pod}'s pilot has let go in a slab of bone that keeps its cut, and it rests this tick. Server only. */
+    static void resting(PodEntity pod) {
+        Beat.at(pod.level(), pod.getBlockY()).filter(Beat::strikes).ifPresent(beat -> {
+            Struck last = STRUCK.get(pod);
+            passed(pod, beat, last != null && last.beat() == beat.number() ? last.ticks() : 0);
+        });
+    }
+
+    /** A beat that ends on a drill in bone, and has not jarred it, was kept. */
+    private static void passed(PodEntity pod, Beat beat, int ticks) {
+        if (beat.since() == BeatTuning.DEFAULT.stroke() - 1 && ticks <= BeatTuning.DEFAULT.forgiven()) {
+            PodEvents.BEAT_MET.invoker().onBeatMet(pod, false);
         }
     }
 

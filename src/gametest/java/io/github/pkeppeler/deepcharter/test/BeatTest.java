@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.BeatJar;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
@@ -23,6 +24,8 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -49,6 +52,13 @@ public class BeatTest {
     private static final int SLABS = 36;
     private static final int DRILL = 4;
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 6_000;
+
+    /** What the pods here have told of the beats they met, jarred and kept, as the play log hears it. */
+    private static final Map<PodEntity, int[]> TOLD = new WeakHashMap<>();
+
+    static {
+        PodEvents.BEAT_MET.register((pod, jarred) -> TOLD.computeIfAbsent(pod, any -> new int[2])[jarred ? 0 : 1]++);
+    }
 
     /** How a pilot takes the beat. */
     private enum Pilot {
@@ -183,9 +193,10 @@ public class BeatTest {
         int through = 0;
         for (Going each : going) {
             Flight flight = each.flight;
+            int[] told = TOLD.getOrDefault(each.pod, new int[2]);
             LOGGER.info(String.format(
                     Locale.ROOT,
-                    "[beat] zone %d, brace %d, %s: %d slabs in %.1f s, %d beats, %d jars, %.0f of %.0f hull",
+                    "[beat] zone %d, brace %d, %s: %d slabs in %.1f s, %d beats, %d jars, %d kept, %.0f of %.0f hull",
                     flight.zone(),
                     flight.brace(),
                     flight.pilot(),
@@ -193,8 +204,12 @@ public class BeatTest {
                     each.ticks / 20.0,
                     each.beats,
                     each.jars,
+                    told[1],
                     each.lost,
                     each.pod.maxHull()));
+            expect(helper, told[0] == each.jars, "%s jars, and the log heard of %s", each.jars, told[0]);
+            // One that falls as the pod drops to its next slab is neither.
+            expect(helper, told[0] + told[1] <= each.beats + 1, "%s beats, %s kept", each.beats, told[1]);
             expect(
                     helper,
                     Math.abs(each.lost - each.jars * BeatJar.cost(each.pod)) < 1,
@@ -219,6 +234,7 @@ public class BeatTest {
             }
             if (flight.pilot() == Pilot.KEEPS_TIME) {
                 expect(helper, each.jars == 0, "a pilot who lets go is jarred %s times", each.jars);
+                expect(helper, told[1] * 2 > each.beats, "%s beats, and only %s kept", each.beats, told[1]);
                 // What a rest costs is the rest, and not the slab.
                 int rests = each.beats * (BeatTuning.DEFAULT.stroke() + 10);
                 expect(

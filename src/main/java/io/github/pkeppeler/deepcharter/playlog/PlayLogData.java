@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
@@ -109,6 +110,7 @@ public final class PlayLogData extends SavedData {
      * @param before     the hold as it left, which an earlier dive counted
      * @param hold       the hold at the last look before it came home
      * @param hull       hull lost, by cause
+     * @param beats      beats of layer 7 met with the drill in bone, {@code jarred} and {@code kept}
      */
     record Dive(
             UUID pilot,
@@ -125,7 +127,8 @@ public final class PlayLogData extends SavedData {
             Hold before,
             Hold hold,
             Burn burn,
-            Map<HullCause, Float> hull) {
+            Map<HullCause, Float> hull,
+            Map<String, Integer> beats) {
         static final Codec<Dive> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         UUIDUtil.STRING_CODEC.fieldOf("pilot").forGetter(Dive::pilot),
                         UUIDUtil.STRING_CODEC.fieldOf("pod").forGetter(Dive::pod),
@@ -143,12 +146,17 @@ public final class PlayLogData extends SavedData {
                         Burn.CODEC.fieldOf("burn").forGetter(Dive::burn),
                         Codec.unboundedMap(HULL_CAUSE, Codec.FLOAT)
                                 .fieldOf("hull")
-                                .forGetter(Dive::hull))
+                                .forGetter(Dive::hull),
+                        // Of version 2 as it stands: a dive saved before the beat was built has met none.
+                        Codec.unboundedMap(Codec.STRING, Codec.INT)
+                                .optionalFieldOf("beats", Map.of())
+                                .forGetter(Dive::beats))
                 .apply(instance, Dive::new));
 
         Dive {
             crew = List.copyOf(crew);
             hull = Map.copyOf(hull);
+            beats = Map.copyOf(beats);
         }
 
         /** With the pilot's clock moved on to {@code now}, counting it as time in the pod when {@code inPod}. */
@@ -169,7 +177,8 @@ public final class PlayLogData extends SavedData {
                     before,
                     hold,
                     burn,
-                    hull);
+                    hull,
+                    beats);
         }
 
         Dive looked(List<UUID> newCrew, Build newBuild, Reach newReach, Hold newHold, Burn newBurn) {
@@ -188,7 +197,8 @@ public final class PlayLogData extends SavedData {
                     before,
                     newHold,
                     newBurn,
-                    hull);
+                    hull,
+                    beats);
         }
 
         Dive cameHome(Ended why) {
@@ -207,13 +217,14 @@ public final class PlayLogData extends SavedData {
                     before,
                     hold,
                     burn,
-                    hull);
+                    hull,
+                    beats);
         }
 
         Dive tookTheTeleporter() {
             return new Dive(
-                    pilot, pod, crew, start, seen, aboard, arrived, ended, true, build, reach, before, hold, burn,
-                    hull);
+                    pilot, pod, crew, start, seen, aboard, arrived, ended, true, build, reach, before, hold, burn, hull,
+                    beats);
         }
 
         Dive losing(Map<HullCause, Float> newHull) {
@@ -232,7 +243,31 @@ public final class PlayLogData extends SavedData {
                     before,
                     hold,
                     burn,
-                    newHull);
+                    newHull,
+                    beats);
+        }
+
+        /** Having met one more beat of layer 7 with the drill in bone. */
+        Dive met(boolean jarred) {
+            Map<String, Integer> more = new TreeMap<>(beats);
+            more.merge(jarred ? "jarred" : "kept", 1, Integer::sum);
+            return new Dive(
+                    pilot,
+                    pod,
+                    crew,
+                    start,
+                    seen,
+                    aboard,
+                    arrived,
+                    ended,
+                    teleported,
+                    build,
+                    reach,
+                    before,
+                    hold,
+                    burn,
+                    hull,
+                    more);
         }
     }
 

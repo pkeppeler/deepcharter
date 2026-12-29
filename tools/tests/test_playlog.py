@@ -137,6 +137,13 @@ class PlayLog(unittest.TestCase):
         self.assertIn("crew: gas_blast 40, lava 25\n", text)
         self.assertIn("stone_benches: gas_blast 40, lava 25\n", text)
 
+    def test_the_share_of_beats_missed_is_given_for_each_brace(self) -> None:
+        self.write([dive(1, 8.0, 180, beats={"jarred": 1, "kept": 6}), dive(1, 9.0, 60, beats={"kept": 3}),
+                    dive(2, 9.0, 60, parts={"brace": 3}, beats={"jarred": 4}), dive(2, 12.0, 60)])
+        text = self.report()
+        self.assertIn("brace 0: 1 of 10 beats missed, 10%\n", text)
+        self.assertIn("brace 3: 4 of 4 beats missed, 100%\n", text)
+
     def test_minutes_lost_to_losses_are_summed_for_each_player_and_the_crew(self) -> None:
         back = next(line for line in SAMPLE if line["type"] == "back")
         self.write([*SAMPLE, {**back, "player": 2, "after_minutes": 3.0, "dollars": 0}])
