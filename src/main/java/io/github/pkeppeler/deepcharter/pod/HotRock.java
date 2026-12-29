@@ -53,6 +53,14 @@ public final class HotRock {
     }
 
     /**
+     * Whether {@code pod}'s hull has so few slabs of {@code state} left that each warns its pilot to leave. False for a
+     * rock that is not hot.
+     */
+    static boolean isLow(PodEntity pod, BlockState state) {
+        return is(state) && pod.hull() <= HotRockTuning.DEFAULT.lowSlabs() * hullPerSlab(pod, state);
+    }
+
+    /**
      * Tick {@code ticks} of a slab under {@code pod}'s drill with {@code state}, a hot rock, in it: a pilot whose hull
      * does not outlast the slab is told while they can still let go.
      */
@@ -87,7 +95,7 @@ public final class HotRock {
         if (pod.hull() <= 0f) {
             return;
         }
-        if (pod.hull() <= HotRockTuning.DEFAULT.lowSlabs() * cost) {
+        if (isLow(pod, state)) {
             warn(pod, cost);
             return;
         }

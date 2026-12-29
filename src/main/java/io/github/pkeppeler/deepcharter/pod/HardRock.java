@@ -100,7 +100,8 @@ public final class HardRock {
      * Tick {@code ticks} of a slab under a drill that is too weak for the {@code rock} in it: sparks, and the cause
      * and the ways on in words.
      */
-    static void grind(PodEntity pod, ServerLevel level, Direction direction, int ticks, BlockState rock) {
+    static void grind(
+            PodEntity pod, ServerLevel level, Direction direction, int ticks, BlockState rock, boolean isLowInHotRock) {
         if (pod.tickCount % SPARK_TICKS == 0) {
             level.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,
@@ -116,8 +117,9 @@ public final class HardRock {
         if (ticks != TOLD_AT) {
             return;
         }
-        // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab.
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot)) {
+        // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab. Nor
+        // does the short one lie over the line that says to leave hot rock while the hull lasts (#2804).
+        if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot) && !isLowInHotRock) {
             // action-bar: deepcharter.pod.drill.hard_rock
             pilot.sendOverlayMessage(line("deepcharter.pod.drill.hard_rock", rock, pod));
         }

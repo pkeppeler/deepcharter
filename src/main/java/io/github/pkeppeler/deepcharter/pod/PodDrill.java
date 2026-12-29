@@ -171,8 +171,11 @@ public final class PodDrill {
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
-        slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock));
-        slab.hot().ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
+        Optional<BlockState> hot = slab.hot();
+        boolean isLowInHotRock = hot.filter(rock -> HotRock.isLow(pod, rock)).isPresent();
+        slab.hardFor(drillTier)
+                .ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock, isLowInHotRock));
+        hot.ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
         float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
         if (ticks
                 < damped * slab.drillTicks(stats, drillTier)

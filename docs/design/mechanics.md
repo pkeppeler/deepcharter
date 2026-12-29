@@ -3744,7 +3744,7 @@ Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0
 
 **The burn.** Lava takes 140 hull a second here, 14 times what it takes higher up. A tier 5 Hauler has 24 s in it with no radiator, 61 with radiator 4 and 122 with radiator 5. A thin hull is spared: none goes from full to nothing in under 5 s. A heat shield's brick buys the seconds it always bought. **Knobs:** `LayerTuning.lavaTimes`, `lavaLeastSeconds`.
 
-**The rock (A).** Scoria is hard: a drill under tier 4 cuts it seven times as slowly. Hornfels asks for tier 5; the Crawler (#713), found down here, takes no more than tier 4. It is hot too: each slab a pod bores costs hull, by its radiator's tier.
+**The rock (A).** Scoria is hard: a drill under tier 4 cuts it seven times as slowly. Hornfels asks for tier 5; the Crawler (#713), found down here, takes no more than tier 4. It is hot too: each slab a pod bores costs hull, by its radiator's tier. With the hull down to the slabs that warn, the bar's line on a weak drill keeps quiet, so the line that says to fly out stays up (#2804).
 
 | Radiator | none | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|

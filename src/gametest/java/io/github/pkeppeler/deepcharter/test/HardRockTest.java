@@ -213,6 +213,61 @@ public class HardRockTest {
         boreToTheLast(helper, 10, 0.9f, 1);
     }
 
+    /**
+     * A drill too weak for scoria, on a hull with a few slabs left: the hard-rock line would lie over the one that says
+     * to fly out, so it keeps quiet (#2804).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theHardRockLineKeepsQuietWhileTheHullIsLowInHotRock(GameTestHelper helper) {
+        intoTheNextSlab(helper, 11, 3.5f, "deepcharter.pod.drill.hot_rock_low");
+    }
+
+    /** With hull to spare the hard-rock line comes as each slab begins. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theHardRockLineStillComesWithHullToSpare(GameTestHelper helper) {
+        intoTheNextSlab(helper, 12, 10f, "deepcharter.pod.drill.hard_rock");
+    }
+
+    /**
+     * A pilot bores one slab of scoria with a drill a tier short and a hull of {@code slabs} slabs, and goes on into
+     * the next. The last line on the bar then is {@code key}.
+     */
+    private static void intoTheNextSlab(GameTestHelper helper, int room, float slabs, String key) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos feet = new BlockPos(X + room * STEP, FLOOR, Z);
+        MockPlayer pilot = MockPlayers.join(helper, "hot-rock-next-" + room);
+        pilot.teleportTo(level, Vec3.atBottomCenterOf(feet), 0f, 0f);
+        pilot.player().setPermanentlyInvulnerable(true);
+        PodEntity[] pod = {null};
+        float[] full = {0};
+        FarChunks.awaitEntityTicking(helper, level, feet, () -> {
+            room(level, feet, LayerBlocks.SCORIA);
+            pod[0] = TestEntities.create(PodRegistry.HAULER, level);
+            pod[0].setPos(Vec3.atLowerCornerOf(feet));
+            fitDrill(level, pod[0], HardRockTuning.DEFAULT.scoriaTier() - 1);
+            full[0] = slabs * HotRock.hullPerSlab(pod[0], LayerBlocks.SCORIA.defaultBlockState());
+            pod[0].setHull(full[0]);
+            level.addFreshEntity(pod[0]);
+            expect(helper, pilot.player().startRiding(pod[0]), "the pilot could not board");
+        });
+        // Past the tick of a slab at which the line on hard rock is said.
+        int[] into = {0};
+        TestTicks.each(helper, () -> {
+            if (pod[0] == null) {
+                return;
+            }
+            pod[0].setFuel(100f);
+            pilot.setInput(Inputs.SPRINT);
+            if (pod[0].hull() >= full[0] || ++into[0] < 20) {
+                return;
+            }
+            List<Component> lines = pilot.actionBarMessages();
+            expect(helper, !lines.isEmpty() && is(lines.getLast(), key), "the bar should end on %s: %s", key, lines);
+            pod[0].discard();
+            helper.succeed();
+        });
+    }
+
     /** A pilot bores scoria from a hull of {@code slabs} slabs until the pod is a wreck, at slab {@code last}. */
     private static void boreToTheLast(GameTestHelper helper, int room, float slabs, int last) {
         ServerLevel level = TestLayers.level(helper, 1);
