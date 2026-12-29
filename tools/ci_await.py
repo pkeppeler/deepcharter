@@ -19,10 +19,11 @@ after `--timeout` seconds otherwise. A failed API call (a 403 or 429 rate limit,
 that saw nothing, up to MAX_API_FAILURES in a row; then the wait fails, naming the job and the last error. A 401 or 404 fails at once.
 
 Reads GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID and GITHUB_TOKEN (the job needs `actions: read`). The token allows 1,000
-REST calls an hour per repository, shared by every run. A poll every POLL_SECONDS makes one call: the gate's jobs listing (about 12
+REST calls an hour per repository, shared by every run. A poll every POLL_SECONDS makes one call (a jobs listing makes one more
+for each further page of PER_PAGE it has to read to reach the job): the gate's jobs listing (about 12
 over its 60 s wait), and a shard's artifacts listing, plus the jobs listing once to learn the job's start and every JOB_CHECK_EVERY
 polls to see whether it failed (about 10 calls over a first-wave shard's wait of up to 40 s, 2 for a shard that starts after the
-upload). That is about 45 calls for a 3-shard PR run and several times that for a full run."""
+upload). That is about 45 calls for a 3-shard PR run and about 185 for a full client run."""
 import argparse
 import json
 import os
@@ -32,13 +33,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 
 POLL_SECONDS = 5
 JOB_CHECK_EVERY = 3
 MAX_API_FAILURES = 5
-JOBS_PATH = "jobs?filter=latest&per_page=100"
+PER_PAGE = 100
+JOBS_PATH = f"jobs?filter=latest&per_page={PER_PAGE}"
 
 Fetch = Callable[[str], dict]
 
@@ -70,17 +72,25 @@ def github_fetch(path: str, urlopen: Callable = urllib.request.urlopen) -> dict:
         raise Transient(f"{type(error).__name__} for {path}: {error}") from error
 
 
+def job_pages(fetch: Fetch) -> Iterator[list[dict]]:
+    """The run's jobs, a page a call, further pages only while `total_count` says there are more (#2746). A job added between two
+    calls is counted by the later one; one that the change moved off both pages is listed again on the next poll."""
+    number = 1
+    while True:
+        page = fetch(JOBS_PATH if number == 1 else f"{JOBS_PATH}&page={number}")
+        yield page["jobs"]
+        if not page["jobs"] or number * PER_PAGE >= page.get("total_count", 0):
+            return
+        number += 1
+
+
 def list_jobs(fetch: Fetch) -> list[dict]:
-    page = fetch(JOBS_PATH)
-    jobs = page["jobs"]
-    if page.get("total_count", len(jobs)) > len(jobs):
-        raise Gone(f"the run has {page['total_count']} jobs, more than one page of {len(jobs)}: ci_await.py reads only the first")
-    return jobs
+    return [job for jobs in job_pages(fetch) for job in jobs]
 
 
 def find_job(fetch: Fetch, name: str) -> dict | None:
-    """The latest attempt of the run's job called `name`, or None while it is not listed yet."""
-    return next((job for job in list_jobs(fetch) if job["name"] == name), None)
+    """The latest attempt of the run's job called `name`, or None while it is not listed yet. Reads no page past the job's."""
+    return next((job for jobs in job_pages(fetch) for job in jobs if job["name"] == name), None)
 
 
 def stamp(text: str) -> datetime:
