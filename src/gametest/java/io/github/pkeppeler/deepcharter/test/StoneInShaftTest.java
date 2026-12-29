@@ -39,8 +39,8 @@ import org.slf4j.LoggerFactory;
  * each zone, and prints {@code [stone-shaft]} lines. Dive i has the same column in every run, for the seed is fixed.
  * {@value #RIG_ENV} is one or more, with commas, of {@code coolant}, {@code liner}, {@code shield}, {@code lava} (the
  * lining key at lava, as the handbook says) and {@code every} (at every slab). {@value #POD_ENV} names the pod,
- * {@value #LAYER_ENV} another layer, {@value #LOAD_ENV} the share of a full load to turn at and {@value #FIRST_ENV}
- * the first dive.
+ * {@value #LAYER_ENV} another layer, {@value #TIER_ENV} the tier of its main parts, {@value #LOAD_ENV} the share of a
+ * full load to turn at and {@value #FIRST_ENV} the first dive.
  */
 public class StoneInShaftTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(StoneInShaftTest.class);
@@ -49,6 +49,7 @@ public class StoneInShaftTest {
     private static final String RIG_ENV = "DEEPCHARTER_STONE_RIG";
     private static final String POD_ENV = "DEEPCHARTER_STONE_POD";
     private static final String LAYER_ENV = "DEEPCHARTER_STONE_LAYER";
+    private static final String TIER_ENV = "DEEPCHARTER_STONE_TIER";
     private static final String LOAD_ENV = "DEEPCHARTER_STONE_LOAD";
     private static final String FIRST_ENV = "DEEPCHARTER_STONE_FIRST";
 
@@ -56,12 +57,16 @@ public class StoneInShaftTest {
     private static final String ROOF_ENV = "DEEPCHARTER_STONE_ROOF";
     private static final int DIGS = Math.min(12, Integer.parseInt(asked(DIGS_ENV, "0")));
 
+    /** The row in which the two digs of #2781 that leaked began. */
+    private static final int LEAKED_Y = TestLayers.worldY(4, 153); // fixed-pos: a row of layer 4, where those digs were
+
     /** What the claims have room for. */
     private static final int MOST_DIVES = 48;
 
     private static final int DIVES = Math.min(MOST_DIVES, Integer.parseInt(asked(DIVES_ENV, "1")));
     private static final int FIRST = Integer.parseInt(asked(FIRST_ENV, "0"));
     private static final int LAYER = Integer.parseInt(asked(LAYER_ENV, "4"));
+    private static final int TIER = Integer.parseInt(asked(TIER_ENV, "3"));
     private static final List<String> RIG = List.of(asked(RIG_ENV, "").split(","));
     private static final boolean SMOKE = System.getenv(DIVES_ENV) == null;
     private static final int SMOKE_ROWS = 12;
@@ -91,7 +96,7 @@ public class StoneInShaftTest {
                 ComponentTrack.CARGO_BAY,
                 ComponentTrack.LIGHTS,
                 ComponentTrack.SCANNER)) {
-            parts.put(track, 3);
+            parts.put(track, Math.min(TIER, track.maxTier()));
         }
         parts.put(ComponentTrack.SPOIL_HOPPER, 1);
         parts.put(ComponentTrack.BRICK_RACK, 1);
@@ -212,11 +217,11 @@ public class StoneInShaftTest {
         ServerLevel level = TestLayers.level(helper, 4);
         List<BlockPos> starts = new ArrayList<>();
         if (System.getenv("DEEPCHARTER_STONE_LEAKED") != null) {
-            starts.add(new BlockPos(17600, -871, 20256));
-            starts.add(new BlockPos(17728, -871, 20256));
+            starts.add(new BlockPos(17600, LEAKED_Y, 20256));
+            starts.add(new BlockPos(17728, LEAKED_Y, 20256));
         }
         for (int dig = 0; dig < 2 * DIGS; dig++) {
-            starts.add(new BlockPos(X + (dig + 20) * APART - 5, -871 + 48 * (dig / 2 % 2) - 24, Z - 5));
+            starts.add(new BlockPos(X + (dig + 20) * APART - 5, LEAKED_Y + 48 * (dig / 2 % 2) - 24, Z - 5));
         }
         List<BlockPos> ground = new ArrayList<>();
         for (BlockPos start : starts) {
