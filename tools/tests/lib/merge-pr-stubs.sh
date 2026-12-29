@@ -183,6 +183,8 @@ case "$1" in
     # The pass carry reads the fetched head and a commit's tree (#1568).
     [[ $* != *FETCH_HEAD* ]] || { echo "${STUB_FETCH_HEAD-}"; exit 0; }
     [[ $* != *'^{tree}'* ]] || { echo "${STUB_TREE-}"; exit 0; }
+    # The cost check resolves a line's sha (#2797): it names itself.
+    [[ $* != *'^{commit}' ]] || { sha=${*: -1}; echo "${sha%^*}"; exit 0; }
     echo "${STUB_MAIN_SHA-$MAIN_SHA}" ;;
   rev-list) printf '%s\n' "${STUB_REVLIST-}" ;; # the head's "<sha> <parent>..." line
   merge-tree) printf '%s\n' "${STUB_MTREE-}"; exit "${STUB_MTREE_RC:-0}" ;; # the tree git makes of the merge, or a conflict
