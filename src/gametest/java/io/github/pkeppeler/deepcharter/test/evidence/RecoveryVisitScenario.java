@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit.Act;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
+import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -110,6 +111,13 @@ public class RecoveryVisitScenario extends EvidenceScenario {
                         Zones.count(LAYER),
                         true,
                         List.of());
+                // The first visit takes the whole fee, the second what is left, and the third finds nothing.
+                TestMoney.deposit(
+                        server,
+                        Charters.readableCharterOf(server, player.getUUID())
+                                .orElseThrow()
+                                .id(),
+                        1750);
                 // What a crew wears that comes this deep: a unit leaves a failing suit alone.
                 SuitTracks suit =
                         new SuitTracks(SuitTrack.HEAT.maxTier(), SuitTrack.PRESSURE.maxTier(), SuitTrack.AIR.maxTier());

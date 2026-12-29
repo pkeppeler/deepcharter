@@ -6,7 +6,7 @@ package io.github.pkeppeler.deepcharter.creature.warden;
  * @param watchBlocks blocks within which one turns to whoever is nearest
  * @param haltBlocks  blocks within which it refuses somebody, once for each time they come near
  * @param refuseTicks ticks its palm is up
- * @param recordingTicks ticks it stays up the first time for a charter, whose crew the recording then plays to: about as
+ * @param recordingTicks ticks it stays up the first time for a charter, as the recording plays to its crew: about as
  *                    long as the message is on the screen, so that they see the wave after it
  * @param waveTicks   ticks it then waves them through
  * @param turnDegrees the most it turns in a tick

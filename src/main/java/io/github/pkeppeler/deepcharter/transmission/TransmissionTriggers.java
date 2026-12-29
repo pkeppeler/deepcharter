@@ -214,7 +214,7 @@ public final class TransmissionTriggers {
                         .isPresent();
     }
 
-    /** A warden of Checkpoint has raised its palm at {@code person}: their charter hears it say so, once. True that once. */
+    /** A warden of Checkpoint has raised its palm at {@code person}: their charter is told so, once. True that once. */
     public static boolean onHalted(MinecraftServer server, ServerPlayer person) {
         TransmissionData data = TransmissionData.get(server);
         if (!data.isReadable()) {
