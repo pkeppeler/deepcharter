@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderState;
 import io.github.pkeppeler.deepcharter.client.theme.BeamLook;
 import io.github.pkeppeler.deepcharter.client.theme.BeamStyle;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -57,7 +56,7 @@ public final class PodBeams {
     }
 
     private static double reach(PodEntity pod, BeamStyle style) {
-        return BeamCast.reach(PodEvents.isPowered(pod), PodLights.partLevel(pod), style.length());
+        return BeamCast.reach(PodLights.isLit(pod), PodLights.partLevel(pod), style.length());
     }
 
     /**

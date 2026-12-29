@@ -143,6 +143,9 @@ public final class PodMenu extends SlottedMenu {
     /** Button id: somebody aboard works the brick press for one batch ({@link PodPress}, #2508). */
     public static final int PRESS_BRICK = 3;
 
+    /** Button id: the pod's LIGHTS switch is turned over ({@link PodLights#turn}, #2820). */
+    public static final int SWITCH_LIGHTS = 4;
+
     /** The data slot of the hold's size, as the server sends it. */
     public static final int CAPACITY = 0;
 
@@ -1116,6 +1119,12 @@ public final class PodMenu extends SlottedMenu {
             forgetRefusal();
             server.flatMap(own -> PodPress.start(own.pod(), own.player()))
                     .ifPresent(halt -> tell(clicker, halt.line()));
+            return true;
+        }
+        if (id == SWITCH_LIGHTS) {
+            forgetRefusal();
+            server.ifPresent(own -> PodLights.turn(own.pod(), own.player())
+                    .ifPresent(line -> sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line)));
             return true;
         }
         int next = switch (id) {

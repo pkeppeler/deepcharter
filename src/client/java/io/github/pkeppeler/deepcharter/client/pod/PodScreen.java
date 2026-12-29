@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.LooseOreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -120,7 +121,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private static final int SEAT_WIDTH = NARROW_WIDTH - NARROW_SIDE_X;
 
     /** Narrow: the seat button's row, between the pack's name and the tabs. */
-    private static final int SEAT_Y = TABS_Y - PAGE_BUTTON - 4;
+    private static final int SEAT_Y = TABS_Y - PAGE_BUTTON;
+    /** Narrow: the lights switch's row, over the seat button and under the pack's name. */
+    private static final int LIGHTS_Y = SEAT_Y - PAGE_BUTTON;
+    /** The lights switch: as wide as the seat button, which it stands beside in the wide layout. */
+    private static final int LIGHTS_WIDTH = SEAT_WIDTH;
 
     /** Between the rack's last slot and the brick press's button. */
     private static final int PRESS_GAP = 1;
@@ -179,6 +184,10 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private boolean pressTipped;
     /** The offer the seat button's tooltip was made for. */
     private PodSeats.@Nullable Swap tipped;
+    /** The lamps' switch (#2820). */
+    private @Nullable CrtButton lights;
+    /** The lamps' state the switch's label and tooltip were made for. */
+    private PodLights.@Nullable Lamps lit;
     /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
     private boolean swapNote;
 
@@ -397,6 +406,17 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 PAGE_BUTTON - 2,
                 Component.empty(),
                 button -> turn(PodMenu.SWAP_SEAT)));
+        lit = null;
+        lights = addRenderableWidget(new CrtButton(
+                narrow ? leftPos + NARROW_SIDE_X : right - SEAT_WIDTH - 2 - LIGHTS_WIDTH,
+                narrow ? topPos + LIGHTS_Y : topPos,
+                LIGHTS_WIDTH,
+                PAGE_BUTTON - 2,
+                Component.empty(),
+                button -> {
+                    note = null;
+                    turn(PodMenu.SWITCH_LIGHTS);
+                }));
         // Right of the rack's slots in either layout, where the bricks go.
         int pressX = (narrow ? PodMenu.FUEL_X : PodMenu.RACK_X) + PodMenu.RACK_ROOM * SLOT + PRESS_GAP;
         press = addRenderableWidget(new CrtButton(
@@ -477,6 +497,21 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         }
     }
 
+    /** The switch says ON or OFF, or which of the part and the power is missing, and then takes no press. */
+    private void showLights() {
+        CrtButton button = Objects.requireNonNull(lights, "<built by init()>");
+        Optional<PodLights.Lamps> now = menu.pod().map(PodLights::lamps);
+        button.visible = now.isPresent();
+        if (now.isEmpty() || now.get() == lit) {
+            return;
+        }
+        lit = now.get();
+        button.active = lit == PodLights.Lamps.ON || lit == PodLights.Lamps.OFF;
+        String state = lit.name().toLowerCase(Locale.ROOT);
+        button.setMessage(Component.translatable("screen.deepcharter.pod.lights." + state));
+        button.setTooltip(Tooltip.create(Component.translatable("screen.deepcharter.pod.lights_tip." + state)));
+    }
+
     private CrtButton addTab(View shown, int x, String label) {
         return addRenderableWidget(new CrtButton(
                 x, topPos + TABS_Y, TAB_WIDTH, PAGE_BUTTON, Component.translatable(label), button -> show(shown)));
@@ -503,6 +538,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         back.active = menu.page() > 0;
         forward.active = menu.page() + 1 < menu.pages();
         showSeat();
+        showLights();
         showPress();
     }
 

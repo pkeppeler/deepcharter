@@ -660,6 +660,7 @@ final class TestSiteTable {
 
         row("PodLavaWatchTest", 1, 6996, 7021, 64, 16, 5696, 5704);
 
+        claim("PodLightSwitchTest", 1, 6288, 6303, 6288, 6303);
         claim("PodLightsTest", 0, 3040, 3055, 3040, 3055);
         claim("PodLightsTest", 0, 5600, 5615, 5600, 5615);
         claim("PodLightsTest", 1, 3498, 3502, 3498, 3502);
