@@ -471,12 +471,7 @@ public class ConvoyNineTest {
         CharterId charter = TestCharters.found(helper, level.getServer(), crew.player());
         NotePlacer placer = new NotePlacer(level);
         boolean[] there = {false};
-        FarChunks.whenBlocksLoaded(helper, List.copyOf(chunks), () -> {
-            crew.player().setGameMode(GameType.SURVIVAL);
-            crew.player().setPermanentlyInvulnerable(true);
-            crew.player().snapTo(helper.absoluteVec(Vec3.ZERO));
-            there[0] = true;
-        });
+        waitAway(helper, crew, List.copyOf(chunks), there);
         TestTicks.each(helper, () -> {
             if (!there[0] || !placer.isReady()) {
                 return;
@@ -512,6 +507,16 @@ public class ConvoyNineTest {
         });
     }
 
+    /** Sets {@code there} once {@code chunks} are loaded, with {@code crew} in survival at the test's own place. */
+    private static void waitAway(GameTestHelper helper, MockPlayer crew, List<FarChunks.At> chunks, boolean[] there) {
+        FarChunks.whenBlocksLoaded(helper, chunks, () -> {
+            crew.player().setGameMode(GameType.SURVIVAL);
+            crew.player().setPermanentlyInvulnerable(true);
+            crew.player().snapTo(helper.absoluteVec(Vec3.ZERO));
+            there[0] = true;
+        });
+    }
+
     /** There for the look alone: a Hauler comes to the head for whoever is near it at a tick's end. */
     private static void lookFrom(GameTestHelper helper, MockPlayer crew, Vec3 place, Runnable look) {
         crew.player().snapTo(place);
@@ -532,15 +537,11 @@ public class ConvoyNineTest {
         NotePlacer placer = new NotePlacer(level);
         boolean[] there = {false};
         int[] looks = {0};
-        FarChunks.whenBlocksLoaded(
+        waitAway(
                 helper,
+                crew,
                 FarChunks.overBlocks(level, over.getX() - 80, over.getZ() - 80, over.getX() + 80, over.getZ() + 80),
-                () -> {
-                    crew.player().setGameMode(GameType.SURVIVAL);
-                    crew.player().setPermanentlyInvulnerable(true);
-                    crew.player().snapTo(helper.absoluteVec(Vec3.ZERO));
-                    there[0] = true;
-                });
+                there);
         TestTicks.each(helper, () -> {
             if (!there[0] || !placer.isReady()) {
                 return;

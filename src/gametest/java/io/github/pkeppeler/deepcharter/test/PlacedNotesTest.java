@@ -162,25 +162,33 @@ public class PlacedNotesTest {
     private static void inHall(
             GameTestHelper helper, BlockPos column, PlacedNote note, BlockState room, Consumer<Scene> body) {
         ServerLevel level = helper.getLevel();
-        FarChunks.whenBlocksLoaded(
-                helper,
-                FarChunks.overBlocks(
-                        level,
-                        column.getX() - ROCK - 6,
-                        column.getZ() - ROCK - 6,
-                        column.getX() + ROCK + 6,
-                        column.getZ() + ROCK + 6),
-                () -> {
-                    BlockPos middle = cut(level, column, note, room);
-                    MockPlayer mock = MockPlayers.join(helper, "Reader");
-                    // arrived-ok: a server GameTest's mock, sent into chunks the test holds
-                    mock.teleportTo(level, Vec3.atBottomCenterOf(middle.above(OVER)), 0f, 0f);
-                    mock.player().setGameMode(GameType.SURVIVAL);
-                    // They wait in the rock, which would choke them.
-                    mock.player().setPermanentlyInvulnerable(true);
-                    CharterId charter = TestCharters.found(helper, level.getServer(), mock.player());
-                    body.accept(new Scene(level, middle, mock, charter, new NotePlacer(level), new AtomicInteger()));
-                });
+        FarChunks.whenBlocksLoaded(helper, hallChunks(level, column), () -> {
+            BlockPos middle = cut(level, column, note, room);
+            MockPlayer mock = waiting(helper, level, "Reader", Vec3.atBottomCenterOf(middle.above(OVER)));
+            CharterId charter = TestCharters.found(helper, level.getServer(), mock.player());
+            body.accept(new Scene(level, middle, mock, charter, new NotePlacer(level), new AtomicInteger()));
+        });
+    }
+
+    /** The chunks of the hall at {@code column} and of the rock round it. */
+    private static List<FarChunks.At> hallChunks(ServerLevel level, BlockPos column) {
+        return FarChunks.overBlocks(
+                level,
+                column.getX() - ROCK - 6,
+                column.getZ() - ROCK - 6,
+                column.getX() + ROCK + 6,
+                column.getZ() + ROCK + 6);
+    }
+
+    /** A player in survival at {@code at}, in chunks the test holds. */
+    private static MockPlayer waiting(GameTestHelper helper, ServerLevel level, String name, Vec3 at) {
+        MockPlayer mock = MockPlayers.join(helper, name);
+        // arrived-ok: a server GameTest's mock, sent into chunks the test holds
+        mock.teleportTo(level, at, 0f, 0f);
+        mock.player().setGameMode(GameType.SURVIVAL);
+        // They wait in the rock, which would choke them.
+        mock.player().setPermanentlyInvulnerable(true);
+        return mock;
     }
 
     /** A hall of {@code room} in whole rock, its floor's middle returned. */
@@ -437,9 +445,7 @@ public class PlacedNotesTest {
                 .mapToObj(slot -> new BlockPos(AT_X + slot * APART, 0, AT_Z))
                 // As far from a clearing's middle as a place beside the way down has to be.
                 .filter(at -> ChunkPos.rangeClosed(ChunkPos.containing(at), 5)
-                        .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk)
-                                && CrystalSpireFeature.clearing(
-                                        level.getSeed(), new ChunkPos(chunk.x() + 1, chunk.z() + 1)))
+                        .filter(chunk -> isClearingCorner(level, chunk))
                         .map(chunk -> new BlockPos(chunk.getMinBlockX() + 16, 0, chunk.getMinBlockZ() + 16))
                         .noneMatch(clearing -> clearing.closerThan(at, 42)))
                 .findFirst()
@@ -556,15 +562,7 @@ public class PlacedNotesTest {
         PlacedNote note = PlacedNote.MEMO;
         ServerLevel level = helper.getLevel();
         BlockPos other = new BlockPos(AT_X + 8 * APART, 0, AT_Z);
-        FarChunks.whenBlocksLoaded(
-                helper,
-                FarChunks.overBlocks(
-                        level,
-                        other.getX() - ROCK - 6,
-                        other.getZ() - ROCK - 6,
-                        other.getX() + ROCK + 6,
-                        other.getZ() + ROCK + 6),
-                () -> middles.add(cut(level, other, note, air())));
+        FarChunks.whenBlocksLoaded(helper, hallChunks(level, other), () -> middles.add(cut(level, other, note, air())));
         inHall(helper, 7, note, air(), made -> {
             middles.addFirst(made.middle());
             scene[0] = made;
@@ -696,11 +694,9 @@ public class PlacedNotesTest {
             Scene made = room[0];
             for (int dx = 5; dx <= 11; dx += 3) {
                 for (int dz = -3; dz <= 3; dz += 3) {
-                    PodEntity pod = TestEntities.create(PodRegistry.POD, made.level());
-                    pod.setPos(Vec3.atBottomCenterOf(made.middle().offset(dx, 0, dz)));
-                    pod.setNoGravity(true);
+                    PodEntity pod =
+                            hoveringPod(helper, made.level(), made.middle().offset(dx, 0, dz));
                     made.level().addFreshEntity(pod);
-                    TestCleanups.onFinish(helper, pod::discard);
                     pods.add(pod);
                 }
             }
@@ -804,12 +800,11 @@ public class PlacedNotesTest {
             }
             crew.add(made.mock().player());
             for (int mate = 0; mate < 3; mate++) {
-                MockPlayer other = MockPlayers.join(helper, "Mate" + mate);
-                // arrived-ok: as in inHall
-                other.teleportTo(
-                        made.level(), Vec3.atBottomCenterOf(made.middle().above(OVER)), 0f, 0f);
-                other.player().setGameMode(GameType.SURVIVAL);
-                other.player().setPermanentlyInvulnerable(true);
+                MockPlayer other = waiting(
+                        helper,
+                        made.level(),
+                        "Mate" + mate,
+                        Vec3.atBottomCenterOf(made.middle().above(OVER)));
                 TestCharters.join(
                         helper,
                         made.level().getServer(),
@@ -868,11 +863,16 @@ public class PlacedNotesTest {
         neverInAClearing(helper, PlacedNote.PRINTOUT);
     }
 
+    /** Whether {@code chunk} is the north-western one of a clearing of the Singing Halls. */
+    private static boolean isClearingCorner(ServerLevel level, ChunkPos chunk) {
+        return CrystalSpireFeature.clearing(level.getSeed(), chunk)
+                && CrystalSpireFeature.clearing(level.getSeed(), new ChunkPos(chunk.x() + 1, chunk.z() + 1));
+    }
+
     private static void neverInAClearing(GameTestHelper helper, PlacedNote note) {
         ServerLevel level = helper.getLevel();
         ChunkPos clearing = ChunkPos.rangeClosed(ChunkPos.containing(new BlockPos(AT_X + 9 * APART + 48, 0, AT_Z)), 5)
-                .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk)
-                        && CrystalSpireFeature.clearing(level.getSeed(), new ChunkPos(chunk.x() + 1, chunk.z() + 1)))
+                .filter(chunk -> isClearingCorner(level, chunk))
                 .findFirst()
                 .orElseThrow();
         Scene[] scene = {null};
@@ -1049,11 +1049,7 @@ public class PlacedNotesTest {
             MinecraftServer server = level.getServer();
             BlockPos mole = there.at(PlacedNote.MOLE);
             Vec3 by = Vec3.atBottomCenterOf(mole.offset(-3, 1, 0));
-            MockPlayer second = MockPlayers.join(helper, "Second");
-            // arrived-ok: as in inHall
-            second.teleportTo(level, by, 0f, 0f);
-            second.player().setGameMode(GameType.SURVIVAL);
-            second.player().setPermanentlyInvulnerable(true);
+            MockPlayer second = waiting(helper, level, "Second", by);
             CharterId other = TestCharters.found(helper, server, second.player());
             for (int look = 0; look < 4; look++) {
                 there.placer().look(List.of(second.player()), level.getGameTime());
@@ -1099,25 +1095,28 @@ public class PlacedNotesTest {
         });
     }
 
-    private static PodEntity locating(GameTestHelper helper, Scene scene, MockPlayer owner, BlockPos at, int tier) {
-        PodEntity pod = TestEntities.create(PodRegistry.POD, scene.level());
+    /** A pod that does not fall, at {@code at}, not yet in the level; gone after the test. */
+    private static PodEntity hoveringPod(GameTestHelper helper, ServerLevel level, BlockPos at) {
+        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
         pod.setPos(Vec3.atBottomCenterOf(at));
         pod.setNoGravity(true);
-        scene.level().addFreshEntity(pod);
         TestCleanups.onFinish(helper, pod::discard);
+        return pod;
+    }
+
+    private static PodEntity locating(GameTestHelper helper, Scene scene, MockPlayer owner, BlockPos at, int tier) {
+        PodEntity pod = hoveringPod(helper, scene.level(), at);
+        scene.level().addFreshEntity(pod);
         ScannerPods.fit(scene.level().getServer(), owner.player(), pod, ComponentTrack.LOCATOR, tier);
         return pod;
     }
 
     /** A wreck of the first crew's. */
     private static void wreck(GameTestHelper helper, Scene scene, BlockPos at) {
-        PodEntity pod = TestEntities.create(PodRegistry.POD, scene.level());
-        pod.setPos(Vec3.atBottomCenterOf(at));
-        pod.setNoGravity(true);
+        PodEntity pod = hoveringPod(helper, scene.level(), at);
         PodComponents.register(pod, scene.charter());
         pod.setHull(0f);
         scene.level().addFreshEntity(pod);
-        TestCleanups.onFinish(helper, pod::discard);
     }
 
     private static void expectMole(GameTestHelper helper, PodEntity pod, BlockPos mole) {
