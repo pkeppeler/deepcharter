@@ -48,6 +48,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -434,6 +435,47 @@ public class PlacedNotesTest {
         neverSet(helper, scene, PlacedNote.MEMO, "somebody offline walked there");
     }
 
+    /** Somebody who was here before and comes back, walks all of it and leaves: they are read again. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void noneComesWhereSomebodyWalkedBeforeTheyLeft(GameTestHelper helper) {
+        Scene[] made = {null};
+        Scene[] scene = {null};
+        List<MockPlayer> walker = new ArrayList<>();
+        int[] visits = {0};
+        int[] since = {0};
+        inHall(helper, 26, PlacedNote.MEMO, air(), there -> made[0] = there);
+        TestTicks.each(helper, () -> {
+            if (scene[0] != null || !Scene.isReady(made) || ++since[0] < 20) {
+                return;
+            }
+            since[0] = 0;
+            Scene there = made[0];
+            if (walker.isEmpty()) {
+                UUID id = UUID.nameUUIDFromBytes(there.charter().toString().getBytes(StandardCharsets.UTF_8));
+                walker.add(MockPlayers.join(helper, "Comes back", id));
+                // arrived-ok: as in inHall
+                walker.getFirst()
+                        .teleportTo(
+                                there.level(),
+                                Vec3.atBottomCenterOf(there.middle().above(OVER)),
+                                0f,
+                                0f);
+                return;
+            }
+            visits[0]++;
+            if (visits[0] == 2) {
+                ExploredProbe.dug(walker.getFirst().player(), hallCells(there.middle()));
+            }
+            UUID id = walker.getFirst().player().getUUID();
+            walker.removeFirst().leave();
+            there.placer().left(id);
+            if (visits[0] == 2) {
+                scene[0] = there;
+            }
+        });
+        neverSet(helper, scene, PlacedNote.MEMO, "they walked there before they left");
+    }
+
     /**
      * A world from before the Notes: the crew has been to the bottom of layer 5 and knows half of each hall. Every Note
      * that lies by no structure comes in the half that they do not know.
@@ -665,11 +707,22 @@ public class PlacedNotesTest {
     /** Pods stand all over the one place there is; then they are gone. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void noneComesWhereAPodStands(GameTestHelper helper) {
+        noneComesWhereAPodStands(helper, 22, PlacedNote.MEMO, air(), 10, 3, 3);
+    }
+
+    /** Nor does the Mole, whose cells nothing can break. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void halsMoleIsNeverSetOverAPod(GameTestHelper helper) {
+        noneComesWhereAPodStands(helper, 27, PlacedNote.MOLE, water(), 13, 5, 4);
+    }
+
+    /** In a hall {@code far} blocks long and {@code wide} to each side, with a pod every {@code apart} blocks. */
+    private static void noneComesWhereAPodStands(
+            GameTestHelper helper, int slot, PlacedNote note, BlockState in, int far, int wide, int apart) {
         Scene[] room = {null};
         Scene[] scene = {null};
         List<PodEntity> pods = new ArrayList<>();
-        PlacedNote note = PlacedNote.MEMO;
-        inHall(helper, 22, note, air(), made -> {
+        inHall(helper, slot, note, in, made -> {
             BlockState rock = made.level().getBlockState(made.middle().below());
             // No cave under it either.
             RoomCarver.carve(
@@ -680,7 +733,7 @@ public class PlacedNotesTest {
             for (BlockPos at : hallCells(made.middle(), HIGH)) {
                 int dx = at.getX() - made.middle().getX();
                 int dz = at.getZ() - made.middle().getZ();
-                if (dx < -2 || dx > 10 || Math.abs(dz) > 3) {
+                if (dx < -2 || dx > far || Math.abs(dz) > wide) {
                     made.level().setBlock(at, rock, Block.UPDATE_CLIENTS);
                 }
             }
@@ -692,8 +745,8 @@ public class PlacedNotesTest {
                 return;
             }
             Scene made = room[0];
-            for (int dx = 5; dx <= 11; dx += 3) {
-                for (int dz = -3; dz <= 3; dz += 3) {
+            for (int dx = 5; dx <= far + 1; dx += apart) {
+                for (int dz = -apart; dz <= apart; dz += apart) {
                     PodEntity pod =
                             hoveringPod(helper, made.level(), made.middle().offset(dx, 0, dz));
                     made.level().addFreshEntity(pod);
@@ -1043,55 +1096,71 @@ public class PlacedNotesTest {
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aWreckLocatorNamesHalsMoleWhileItsCrewLooksForIt(GameTestHelper helper) {
         Scene[] scene = {null};
+        MockPlayer[] second = {null};
+        CharterId[] other = {null};
         inHall(helper, 19, PlacedNote.MOLE, water(), made -> scene[0] = made);
         lookUntil(helper, scene, PlacedNote.MOLE, there -> {
             ServerLevel level = there.level();
             MinecraftServer server = level.getServer();
             BlockPos mole = there.at(PlacedNote.MOLE);
             Vec3 by = Vec3.atBottomCenterOf(mole.offset(-3, 1, 0));
-            MockPlayer second = waiting(helper, level, "Second", by);
-            CharterId other = TestCharters.found(helper, server, second.player());
-            for (int look = 0; look < 4; look++) {
-                there.placer().look(List.of(second.player()), level.getGameTime());
+            second[0] = waiting(helper, level, "Second", by);
+            other[0] = TestCharters.found(helper, server, second[0].player());
+        });
+        TestTicks.each(helper, () -> {
+            // The second crew's maps have to be read too: until then the placer looks for nothing.
+            if (second[0] == null || !Scene.isReady(scene)) {
+                return;
             }
+            theSecondCrewIsServedAndBothAreLed(helper, scene[0], second[0], other[0]);
+            helper.succeed();
+        });
+    }
+
+    private static void theSecondCrewIsServedAndBothAreLed(
+            GameTestHelper helper, Scene there, MockPlayer second, CharterId other) {
+        ServerLevel level = there.level();
+        MinecraftServer server = level.getServer();
+        BlockPos mole = there.at(PlacedNote.MOLE);
+        for (int look = 0; look < 4; look++) {
+            there.placer().look(List.of(second.player()), level.getGameTime());
+        }
+        expect(
+                helper,
+                PlacedNotesData.placeOf(server, other, PlacedNote.MOLE)
+                        .map(place -> place.sheet().at().pos())
+                        .equals(Optional.of(mole)),
+                "one Mole serves both crews");
+
+        // A crew in Black Water has had the message: here nobody has yet.
+        WorldData.with(server, TransmissionData.TYPE, new TransmissionData(), () -> {
+            PodEntity ours = locating(helper, there, there.mock(), mole.offset(-6, 2, 0), 1);
+            PodEntity theirs = locating(helper, there, second, mole.offset(0, 2, -6), 2);
+            expectNoMole(helper, ours, "before Hal's last message");
+            Transmissions.fire(server, there.charter(), T27);
+            expectMole(helper, ours, mole);
+            expectNoMole(helper, theirs, "the other crew has not had the message");
+            Transmissions.fire(server, other, T27);
+            expectMole(helper, theirs, mole);
+
+            wreck(helper, there, mole.offset(-14, 2, 0));
+            expectMole(helper, ours, mole);
+            wreck(helper, there, mole.offset(-9, 2, 0));
+            WreckLocator.Reading nearer = WreckLocator.locate(level, ours);
             expect(
                     helper,
-                    PlacedNotesData.placeOf(server, other, PlacedNote.MOLE)
-                            .map(place -> place.sheet().at().pos())
-                            .equals(Optional.of(mole)),
-                    "one Mole serves both crews");
+                    nearer.whose() == WreckLocator.Whose.OWN && nearer.dx() == -3,
+                    "their own wreck, nearer, comes first: %s",
+                    nearer);
 
-            // A crew in Black Water has had the message: here nobody has yet.
-            WorldData.with(server, TransmissionData.TYPE, new TransmissionData(), () -> {
-                PodEntity ours = locating(helper, there, there.mock(), mole.offset(-6, 2, 0), 1);
-                PodEntity theirs = locating(helper, there, second, mole.offset(0, 2, -6), 2);
-                expectNoMole(helper, ours, "before Hal's last message");
-                Transmissions.fire(server, there.charter(), T27);
-                expectMole(helper, ours, mole);
-                expectNoMole(helper, theirs, "the other crew has not had the message");
-                Transmissions.fire(server, other, T27);
-                expectMole(helper, theirs, mole);
-
-                wreck(helper, there, mole.offset(-14, 2, 0));
-                expectMole(helper, ours, mole);
-                wreck(helper, there, mole.offset(-9, 2, 0));
-                WreckLocator.Reading nearer = WreckLocator.locate(level, ours);
-                expect(
-                        helper,
-                        nearer.whose() == WreckLocator.Whose.OWN && nearer.dx() == -3,
-                        "their own wreck, nearer, comes first: %s",
-                        nearer);
-
-                Notes.fileFor(server, there.charter(), Notes.id(18));
-                WreckLocator.Reading after = WreckLocator.locate(level, ours);
-                expect(
-                        helper,
-                        after.whose() == WreckLocator.Whose.OWN,
-                        "with his log filed only the wreck is left: %s",
-                        after);
-                expectMole(helper, theirs, mole);
-            });
-            helper.succeed();
+            Notes.fileFor(server, there.charter(), Notes.id(18));
+            WreckLocator.Reading after = WreckLocator.locate(level, ours);
+            expect(
+                    helper,
+                    after.whose() == WreckLocator.Whose.OWN,
+                    "with his log filed only the wreck is left: %s",
+                    after);
+            expectMole(helper, theirs, mole);
         });
     }
 

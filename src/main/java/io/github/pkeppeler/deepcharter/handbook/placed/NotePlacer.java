@@ -174,8 +174,7 @@ public final class NotePlacer {
     public static void init() {
         MoleRadioPayload.register();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> PLACERS.clear());
-        ServerPlayerEvents.LEAVE.register(
-                player -> PLACERS.values().forEach(placer -> placer.explorers.left(player.getUUID())));
+        ServerPlayerEvents.LEAVE.register(player -> PLACERS.values().forEach(placer -> placer.left(player.getUUID())));
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
             // The world itself: a campaign is its overworld, and any other level of that type is a test's.
             if (level.dimension() == Level.OVERWORLD
@@ -185,6 +184,12 @@ public final class NotePlacer {
                 PLACERS.computeIfAbsent(level, NotePlacer::new).look(level.players(), level.getGameTime());
             }
         });
+    }
+
+    /** {@code player} leaves, and their map has been saved: what they explored until now is read from that. */
+    // test-seam: a test has a placer of its own, which the event does not reach
+    public void left(UUID player) {
+        explorers.left(player);
     }
 
     /** The places within {@code blocks} across of a MOLE-0117 of {@code level}, at any height of Black Water. */

@@ -55,8 +55,8 @@ import net.minecraft.world.phys.Vec3;
  * What brings limpets (#921): heat in layer 4's water, a pod's drill or a block dug by hand. Each pod and each person
  * counts their own ticks of drilling under water, and every {@link LimpetTuning#checkTicks()} of them rolls once, so
  * the work grows with what is drilled and not with who is about, and a pod that waits or passes draws nothing. What
- * comes appears on a rock face near the drill, in the {@link #WATERS} biomes only. Nothing hunts near the dead: none
- * comes or takes hold near the wrecks of Convoy Nine or Hal's Mole ({@link #keptOff}).
+ * comes appears on a rock face near the drill, in the {@link #WATERS} biomes only. Nothing hunts near the convoy's
+ * wrecks or Hal's Mole: none comes or takes hold there ({@link #keptOff}).
  *
  * <p>The grips themselves are the pod's ({@link PodLimpets}) and the suit's ({@link SuitLimpet}); this gives each its
  * body in the world, a new one where the last did not cross, load or stay.

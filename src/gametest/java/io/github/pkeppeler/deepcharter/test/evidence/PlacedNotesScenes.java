@@ -39,6 +39,8 @@ final class PlacedNotesScenes {
     private static final double SEAT_EYE = 2.2;
     private static final int SETTLE_TICKS = 30;
     private static final int POPUP_TICKS = 60;
+    /** A second and a half at the recording's 15 frames a second. */
+    private static final int HOLD_FRAMES = 22;
 
     private final EvidenceScenario scenario;
 
@@ -99,7 +101,7 @@ final class PlacedNotesScenes {
         ClientWait.screen(context, HandbookScreen.class);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the page is laid out and the toast is gone
         scenario.screenshot(context, name + "-open");
-        scenario.frame(context);
+        hold(context);
         context.setScreen(() -> null);
     }
 
@@ -170,6 +172,13 @@ final class PlacedNotesScenes {
         standBy(singleplayer, note, middle.add(side.getUnitVec3().scale(1.6)), least - 1.6, most - 1.6);
     }
 
+    /** The picture stands in the recording for as long as it takes to read. */
+    private void hold(ClientGameTestContext context) {
+        for (int frame = 0; frame < HOLD_FRAMES; frame++) {
+            scenario.frame(context);
+        }
+    }
+
     private static void look(ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 at) {
         ClientWait.arrived(context, singleplayer.getServer());
         context.runOnClient(client -> {
@@ -196,6 +205,6 @@ final class PlacedNotesScenes {
             context.waitTick();
         }
         scenario.screenshot(context, name);
-        scenario.frame(context);
+        hold(context);
     }
 }
