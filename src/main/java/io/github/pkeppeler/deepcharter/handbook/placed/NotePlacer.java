@@ -420,7 +420,8 @@ public final class NotePlacer {
                 ? Math.atan2(gone.z, gone.x) + Math.toRadians(TURNS[tried % TURNS.length])
                 : random.nextDouble() * 2 * Math.PI;
         // Nearer first; past what can be seen where nothing hides a place that is near.
-        int out = tried / TURNS.length % 2 == 0 ? tuning.ahead() : due.note().sight() + tuning.farthest();
+        int near = tuning.aheadLeast() + random.nextInt(tuning.aheadMost() - tuning.aheadLeast() + 1);
+        int out = tried / TURNS.length % 2 == 0 ? near : due.note().sight() + tuning.farthest();
         BlockPos column = BlockPos.containing(from.add(out * Math.cos(angle), 0, out * Math.sin(angle)));
         Optional<Integer> floor = hallFloor(column.above(tuning.wayRows()), top + tuning.wayRows(), rows.low())
                 .filter(y -> Math.abs(y - member.getBlockY()) <= tuning.wayRows());

@@ -44,6 +44,10 @@ public final class NoteCrewBot {
     private static final int LAMP_SEEN = 20;
 
     private static final double HEARD = PlacedNotesTuning.DEFAULT.hearBlocks();
+    /** Ticks for which the radio crackles each time: five times, three seconds apart. */
+    private static final int CRACKLES_FOR = 300;
+    /** Looks after which the game has loaded all that a look uses. */
+    private static final int WARM = 100;
 
     private final ServerLevel level;
     private final ServerPlayer player;
@@ -59,6 +63,9 @@ public final class NoteCrewBot {
     private int slowestLook;
     private long all;
     private int looks;
+    private int slow;
+    private int heardAt;
+    private boolean turnedToTheMole;
     private int open;
     private int waits;
     private int walks;
@@ -86,6 +93,7 @@ public final class NoteCrewBot {
                 slowestLook = looks;
             }
             all += took;
+            slow += looks >= WARM && took > 3_000_000 ? 1 : 0;
             looks++;
         }
         for (PlacedNote note : PlacedNote.values()) {
@@ -161,6 +169,22 @@ public final class NoteCrewBot {
                 .findFirst();
     }
 
+    /** Whether the Mole's radio crackles for them now: for some seconds as they come near, then not for minutes. */
+    private boolean isHeard(BlockPos mole) {
+        boolean near = player.position().closerThan(Vec3.atCenterOf(mole), HEARD);
+        if (near && (heardAt == 0 || ticks - heardAt >= PlacedNotesTuning.DEFAULT.hearAgain())) {
+            heardAt = ticks;
+        }
+        boolean crackles = near && heardAt > 0 && ticks - heardAt < CRACKLES_FOR;
+        turnedToTheMole |= crackles;
+        return crackles;
+    }
+
+    /** Whether they heard the Mole's radio and turned toward it, whether they came to it or not. */
+    public boolean turnedToTheMole() {
+        return turnedToTheMole;
+    }
+
     /**
      * Turns to a lamp that they see and have not been to, as a light in these halls is what a crew goes to, and to the
      * Mole's radio.
@@ -170,9 +194,7 @@ public final class NoteCrewBot {
             Optional<BlockPos> at = place(note);
             if (at.isPresent()
                     && !met.contains(note)
-                    && (note == PlacedNote.MOLE
-                            ? player.position().closerThan(Vec3.atCenterOf(at.get()), HEARD)
-                            : isBy(note, at.get(), LAMP_SEEN))) {
+                    && (note == PlacedNote.MOLE ? isHeard(at.get()) : isBy(note, at.get(), LAMP_SEEN))) {
                 heading = Math.atan2(
                         at.get().getZ() + 0.5 - player.getZ(), at.get().getX() + 0.5 - player.getX());
             }
@@ -213,7 +235,7 @@ public final class NoteCrewBot {
     /** What its looks cost, for the log. */
     public String cost() {
         return String.format(
-                "%s looks, %.2f ms on average, %.2f at most, at look %s",
-                looks, all / 1e6 / looks, slowest / 1e6, slowestLook);
+                "%s looks, %.2f ms on average, %.2f at most, at look %s; %s of those after the first %s over 3 ms",
+                looks, all / 1e6 / looks, slowest / 1e6, slowestLook, slow, WARM);
     }
 }

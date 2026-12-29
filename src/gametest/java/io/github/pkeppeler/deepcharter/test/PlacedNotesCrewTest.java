@@ -34,6 +34,9 @@ public class PlacedNotesCrewTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(PlacedNotesCrewTest.class);
     private static final String SAMPLE = "deepcharter:campaign_sample";
     private static final int CREWS = Integer.parseInt(System.getenv().getOrDefault("DEEPCHARTER_NOTE_CREWS", "1"));
+    /** Which place the first crew takes, so that many crews can go in several runs. */
+    private static final int FIRST = Integer.parseInt(System.getenv().getOrDefault("DEEPCHARTER_NOTE_FIRST", "0"));
+
     private static final int TRIP_TICKS = 12_000;
     /** Where the first crew goes down, and how far off the next: x is by the run, z by the kind of crew. */
     private static final int AT = 60_008;
@@ -65,7 +68,7 @@ public class PlacedNotesCrewTest {
         List<BlockPos> columns = new ArrayList<>();
         List<FarChunks.At> chunks = new ArrayList<>();
         for (int crew = 0; crew < CREWS; crew++) {
-            BlockPos column = new BlockPos(AT + crew * APART, top, explores ? AT + APART : AT);
+            BlockPos column = new BlockPos(AT + (FIRST + crew) * APART, top, explores ? AT + APART : AT);
             columns.add(column);
             chunks.addAll(FarChunks.overBlocks(
                     level, column.getX() - reach, column.getZ() - reach, column.getX() + reach, column.getZ() + reach));
@@ -114,6 +117,11 @@ public class PlacedNotesCrewTest {
         }
         double mean =
                 crews.stream().mapToInt(crew -> crew.met().size()).average().orElseThrow();
+        LOGGER.info(
+                "[note-crews] {}: {} of {} crews turned to the Mole's radio",
+                explores,
+                crews.stream().filter(NoteCrewBot::turnedToTheMole).count(),
+                crews.size());
         LOGGER.info("[note-crews] {}: {} crews met {} of 6 on average, {}", explores, crews.size(), mean, met);
         expect(helper, mean >= least, "crews met %s of 6 Notes on average, %s", mean, met);
         helper.succeed();

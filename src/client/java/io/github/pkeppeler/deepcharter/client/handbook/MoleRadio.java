@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.handbook;
 import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.handbook.placed.MoleRadioPayload;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -15,41 +16,58 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The radio in MOLE-0117 (#2760): a crackle where it lies. It keeps still while a transmission or Hal's radio plays or
+ * The radio in MOLE-0117 (#2760): a few crackles where it lies, some seconds apart and louder the nearer the player is,
+ * so that they can turn toward it. It keeps still while a transmission or Hal's radio plays or
  * waits, and crackles after it, if the player is still near.
  */
 public final class MoleRadio {
     /** Over 1 a sound carries farther: so it is heard, faint, from as far off as it starts for. */
-    private static final float VOLUME = 2f;
+    private static final float VOLUME = 3f;
 
-    private static @Nullable Vec3 waiting;
+    /** How often it crackles each time, and the ticks between two. */
+    private static final int CRACKLES = 5;
+
+    private static final int APART = 60;
+
+    private static @Nullable Vec3 place;
+    private static int left;
+    private static int rest;
 
     private MoleRadio() {}
 
     static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(
-                MoleRadioPayload.TYPE, (payload, context) -> waiting = payload.at());
+        ClientPlayNetworking.registerGlobalReceiver(MoleRadioPayload.TYPE, (payload, context) -> start(payload.at()));
         ClientTickEvents.END_CLIENT_TICK.register(MoleRadio::tick);
-        ClientDisconnect.onLeave("mole radio", () -> waiting = null);
+        ClientDisconnect.onLeave("mole radio", () -> place = null);
+    }
+
+    private static void start(Vec3 at) {
+        place = at;
+        left = CRACKLES;
+        rest = 0;
     }
 
     private static void tick(Minecraft client) {
-        Vec3 at = waiting;
-        if (at == null || client.player == null || TransmissionOverlay.isBusy()) {
+        Vec3 at = place;
+        if (at == null || client.player == null || client.isPaused() || --rest > 0 || TransmissionOverlay.isBusy()) {
             return;
         }
-        waiting = null;
-        if (client.player.position().closerThan(at, PlacedNotesTuning.DEFAULT.hearBlocks())) {
-            client.getSoundManager()
-                    .play(new SimpleSoundInstance(
-                            DeepSound.POD_SIGNAL_CRACKLE.event(),
-                            SoundSource.NEUTRAL,
-                            VOLUME,
-                            1f,
-                            RandomSource.create(),
-                            at.x,
-                            at.y,
-                            at.z));
+        if (left-- == 0
+                || !client.player.position().closerThan(at, PlacedNotesTuning.DEFAULT.hearBlocks())
+                || ClientNotes.entries().stream().anyMatch(note -> note.id().equals(PlacedNote.MOLE.id()))) {
+            place = null;
+            return;
         }
+        rest = APART;
+        client.getSoundManager()
+                .play(new SimpleSoundInstance(
+                        DeepSound.POD_SIGNAL_CRACKLE.event(),
+                        SoundSource.NEUTRAL,
+                        VOLUME,
+                        1f,
+                        RandomSource.create(),
+                        at.x,
+                        at.y,
+                        at.z));
     }
 }

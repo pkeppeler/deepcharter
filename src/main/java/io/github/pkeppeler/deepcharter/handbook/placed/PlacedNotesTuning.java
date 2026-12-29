@@ -8,7 +8,8 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param columns      columns of ground one look reads
  * @param nearest      blocks from a crew's way to a Note, at least: clear of the bore
  * @param farthest     and at most: inside a lamp's reach
- * @param ahead        blocks ahead of a crew that goes sideways
+ * @param aheadLeast   blocks ahead of a crew that goes sideways, at least
+ * @param aheadMost    and at most, while a place there is hidden from them
  * @param hallRows     rows of open space that make a hall: a crate cave or a drift has fewer
  * @param wayRows      rows over or under a crew that goes sideways in which its way ahead is
  * @param untouched    blocks round a Note in which all is the world's own
@@ -30,7 +31,8 @@ public record PlacedNotesTuning(
         int columns,
         int nearest,
         int farthest,
-        int ahead,
+        int aheadLeast,
+        int aheadMost,
         int hallRows,
         int wayRows,
         int untouched,
@@ -44,7 +46,7 @@ public record PlacedNotesTuning(
         double hearBlocks,
         int hearAgain) {
     public static final PlacedNotesTuning DEFAULT =
-            new PlacedNotesTuning(5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 48, 3, 192, 6, 24, 6000);
+            new PlacedNotesTuning(5, 40, 48, 5, 13, 16, 24, 6, 6, 5, 16, 40, 16, 96, 3, 192, 6, 40, 6000);
 
     public PlacedNotesTuning {
         if (!(farthest < metBlocks) || !(metBlocks < awayBlocks)) {
