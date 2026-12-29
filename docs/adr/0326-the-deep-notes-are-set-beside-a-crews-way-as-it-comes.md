@@ -35,7 +35,7 @@ One look every 5 ticks tries one place for one Note, reads at most 48 columns, f
 - **One MOLE-0117 in the world.** Truer, but T27 would lie to the second crew, and nothing would lead it there. The Hauler lies there again for each crew too ([ADR 0279](0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
 - **A rescue of every Note by the comms log or a count.** It would promise one that a walked-out world cannot have.
 
-- **Nearer places for a crew that explores,** 16 to 24 blocks ahead of them instead of 28. Built and measured on 15 crews: they met 4.0 of 6 Notes with it and 4.1 without. Taken out again.
+- **Nearer places for a crew that explores,** 16 to 24 blocks ahead of them instead of 28. Built and measured on 15 crews of each kind, at the same places: 4.0 of 6 Notes with it and 4.1 without for those who walk, 5.2 both ways for those who do not. With it the Mole was met by 11 and 9 of 15, and for 4 of 30 crews no place for it was found at all. Taken out again.
 - **More chance for the Mole:** nearer, farther, a longer search beside the way. A crew that looks for a wreck looks at its locator, so chance is the wrong tool.
 
 ## Consequences

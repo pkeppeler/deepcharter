@@ -3678,8 +3678,6 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 These are 30 places of one world, 2,000 blocks apart, and not 30 worlds. The crew is a bot of one player: it bores at 8 ticks a block, falls through open space, and the second kind walks 35 seconds in each hall, no more than 40 blocks from its bore. It goes to a lamp in plain view, a Note's within 20 blocks and the Mole's within 30, and toward the Mole's radio, of which it hears one round of five crackles, not three. It has no wreck locator.
 
-**Tried and taken out:** Notes nearer to a crew that explores, 16 to 24 blocks ahead of it instead of 28. 15 crews of each kind, at the same places: 4.0 of 6 with it and 4.1 without for those who walk, 5.2 both ways for those who do not. That rule brought nothing. With it the Mole was met by 11 and 9 of 15, and for 4 of 30 crews no place for it was found at all.
-
 **Knobs.** `PlacedNotesTuning`; the note of each zone and how far off it is made out, in `PlacedNote`.
 
 **Open questions.** Should a pencil path lead from Okoro's log to the Mole, for a crew that went by it?
