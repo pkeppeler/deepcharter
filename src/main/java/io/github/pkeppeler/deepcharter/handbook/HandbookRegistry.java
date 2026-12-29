@@ -59,6 +59,7 @@ public final class HandbookRegistry {
         HandbookProgress.register();
         ObjectiveLines.register();
         HandbookReadPayload.register();
+        HandbookParts.register();
         Notes.register();
         OpenNotePayload.register();
         HandbookItems.register();

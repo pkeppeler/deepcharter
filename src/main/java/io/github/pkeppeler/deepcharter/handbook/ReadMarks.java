@@ -53,9 +53,14 @@ public record ReadMarks(Set<Identifier> read) {
 
     /** Marks {@code entry} read for {@code player}. Marking it again changes nothing. Throws on unreadable marks: check {@link #isReadable} first on a callback path. */
     public static void mark(Player player, Identifier entry) {
+        markAll(player, List.of(entry));
+    }
+
+    /** As {@link #mark}, for every one of {@code entries} at once. */
+    static void markAll(Player player, List<Identifier> entries) {
         Versioned.modifyOrThrow(player, HandbookRegistry.READ_MARKS, marks -> {
             Set<Identifier> read = new HashSet<>(marks.read());
-            read.add(entry);
+            read.addAll(entries);
             return new ReadMarks(read);
         });
     }

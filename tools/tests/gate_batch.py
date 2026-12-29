@@ -5,6 +5,7 @@ RESULTS, which the modules' tests assert on. The stub files and helpers more tha
 """
 import json
 import subprocess
+import sys
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
@@ -12,6 +13,9 @@ from pathlib import Path
 from typing import Literal
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools"))
+import ci_shards  # noqa: E402
+
 PACKAGE = "io/github/pkeppeler/deepcharter/test"
 EXCHANGE = REPO / "build/gate-checks"
 SERVER_TEST = """
@@ -63,10 +67,9 @@ class Case:
 
 
 def checked_in_weights(file_name: str) -> dict[str, int]:
-    """gradle/<file_name>, a shard weight file, so a real-tree shard case is the one CI runs."""
-    lines = (REPO / "gradle" / file_name).read_text().splitlines()
-    pairs = [line.split("#")[0].split() for line in lines if line.split("#")[0].strip()]
-    return {name: int(seconds) for name, seconds in pairs}
+    """gradle/<file_name>, a shard weight file, without the lines a landing has only marked: those change with no CI run, and one
+    heavy class alone in its campaign environment would fail a real-tree case (#2780). Else the case is the one CI runs."""
+    return ci_shards.settled_weights(REPO / "gradle" / file_name)
 
 
 @dataclass(frozen=True)
