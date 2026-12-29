@@ -101,6 +101,8 @@ public class BeatTest {
         private int jars;
         private float lost;
         private float hull;
+        private int[] told = new int[2];
+        private boolean finished;
 
         private Going(Flight flight, BlockPos feet, MockPlayer pilot, PodEntity pod) {
             this.flight = flight;
@@ -126,6 +128,13 @@ public class BeatTest {
             beats += beat.since() == 0 ? 1 : 0;
             pilot.setInput(flight.pilot().drills(beat) ? Inputs.SPRINT : Input.EMPTY);
             ticks++;
+        }
+
+        /** Lets go for good: the pod waits for the slower ones, and what it met till now counts. */
+        private void finish() {
+            finished = true;
+            pilot.setInput(Input.EMPTY);
+            told = TOLD.getOrDefault(pod, new int[2]).clone();
         }
     }
 
@@ -180,8 +189,15 @@ public class BeatTest {
             if (going.size() < flights.size()) {
                 return;
             }
-            going.stream().filter(each -> !each.done()).forEach(each -> each.tick(level));
-            if (going.stream().allMatch(Going::done)) {
+            for (Going each : going) {
+                if (!each.finished) {
+                    each.tick(level);
+                    if (each.done()) {
+                        each.finish();
+                    }
+                }
+            }
+            if (going.stream().allMatch(each -> each.finished)) {
                 judge(helper, going);
                 going.forEach(each -> each.pod.discard());
                 helper.succeed();
@@ -193,7 +209,7 @@ public class BeatTest {
         int through = 0;
         for (Going each : going) {
             Flight flight = each.flight;
-            int[] told = TOLD.getOrDefault(each.pod, new int[2]);
+            int[] told = each.told;
             LOGGER.info(String.format(
                     Locale.ROOT,
                     "[beat] zone %d, brace %d, %s: %d slabs in %.1f s, %d beats, %d jars, %d kept, %.0f of %.0f hull",
