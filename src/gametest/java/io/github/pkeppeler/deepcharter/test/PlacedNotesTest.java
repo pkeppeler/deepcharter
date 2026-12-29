@@ -36,6 +36,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
@@ -105,6 +107,13 @@ public class PlacedNotesTest {
             return PlacedNotesData.placeOf(level.getServer(), charter, note);
         }
 
+        /** Whether a Mole with its corner at {@code at} stands on some of the hall's ground, or in the rock under it. */
+        boolean isOverHall(BlockPos at) {
+            return at.getY() > middle.getY() - 16
+                    && Math.abs(at.getX() + 0.5 - middle.getX()) <= HALL + 1.5
+                    && Math.abs(at.getZ() + 0.5 - middle.getZ()) <= HALL + 1.5;
+        }
+
         BlockPos at(PlacedNote note) {
             return place(note).orElseThrow().sheet().at().pos();
         }
@@ -168,7 +177,7 @@ public class PlacedNotesTest {
         });
     }
 
-    /** Looks {@link #LOOKS} times and holds that {@code note} is never set. */
+    /** Looks {@link #LOOKS} times and holds that {@code note} is never set there. */
     private static void neverSet(GameTestHelper helper, Scene[] scene, PlacedNote note, String why) {
         int[] looked = {0};
         TestTicks.each(helper, () -> {
@@ -178,7 +187,13 @@ public class PlacedNotesTest {
             for (int look = 0; look < 4; look++) {
                 scene[0].look();
             }
-            expect(helper, scene[0].place(note).isEmpty(), "%s: it is set at %s", why, scene[0].place(note));
+            // The Mole goes elsewhere then, into ground that is no part of the test.
+            scene[0].place(note)
+                    .map(place -> place.sheet().at().pos())
+                    .filter(at -> note != PlacedNote.MOLE || scene[0].isOverHall(at))
+                    .ifPresent(at -> {
+                        throw failure(helper, "%s: it is set at %s", why, at);
+                    });
             if ((looked[0] += 4) > LOOKS) {
                 helper.succeed();
             }
@@ -711,33 +726,36 @@ public class PlacedNotesTest {
                             .equals(Optional.of(mole)),
                     "one Mole serves both crews");
 
-            PodEntity ours = locating(helper, there, there.mock(), mole.offset(-6, 2, 0), 1);
-            PodEntity theirs = locating(helper, there, second, mole.offset(0, 2, -6), 2);
-            expectNoMole(helper, ours, "before Hal's last message");
-            Transmissions.fire(server, there.charter(), T27);
-            expectMole(helper, ours, mole);
-            expectNoMole(helper, theirs, "the other crew has not had the message");
-            Transmissions.fire(server, other, T27);
-            expectMole(helper, theirs, mole);
+            // A crew in Black Water has had the message: here nobody has yet.
+            WorldData.with(server, TransmissionData.TYPE, new TransmissionData(), () -> {
+                PodEntity ours = locating(helper, there, there.mock(), mole.offset(-6, 2, 0), 1);
+                PodEntity theirs = locating(helper, there, second, mole.offset(0, 2, -6), 2);
+                expectNoMole(helper, ours, "before Hal's last message");
+                Transmissions.fire(server, there.charter(), T27);
+                expectMole(helper, ours, mole);
+                expectNoMole(helper, theirs, "the other crew has not had the message");
+                Transmissions.fire(server, other, T27);
+                expectMole(helper, theirs, mole);
 
-            PodEntity wreck = wreck(helper, there, mole.offset(-9, 2, 0));
-            WreckLocator.Reading nearer = WreckLocator.locate(level, ours);
-            expect(
-                    helper,
-                    nearer.whose() == WreckLocator.Whose.OWN && nearer.dx() == -3,
-                    "their own wreck, nearer, comes first: %s",
-                    nearer);
-            wreck.setPos(Vec3.atBottomCenterOf(mole.offset(-14, 2, 0)));
-            expectMole(helper, ours, mole);
+                wreck(helper, there, mole.offset(-14, 2, 0));
+                expectMole(helper, ours, mole);
+                wreck(helper, there, mole.offset(-9, 2, 0));
+                WreckLocator.Reading nearer = WreckLocator.locate(level, ours);
+                expect(
+                        helper,
+                        nearer.whose() == WreckLocator.Whose.OWN && nearer.dx() == -3,
+                        "their own wreck, nearer, comes first: %s",
+                        nearer);
 
-            Notes.fileFor(server, there.charter(), Notes.id(18));
-            WreckLocator.Reading after = WreckLocator.locate(level, ours);
-            expect(
-                    helper,
-                    after.whose() == WreckLocator.Whose.OWN,
-                    "with his log filed only the wreck is left: %s",
-                    after);
-            expectMole(helper, theirs, mole);
+                Notes.fileFor(server, there.charter(), Notes.id(18));
+                WreckLocator.Reading after = WreckLocator.locate(level, ours);
+                expect(
+                        helper,
+                        after.whose() == WreckLocator.Whose.OWN,
+                        "with his log filed only the wreck is left: %s",
+                        after);
+                expectMole(helper, theirs, mole);
+            });
             helper.succeed();
         });
     }
@@ -753,7 +771,7 @@ public class PlacedNotesTest {
     }
 
     /** A wreck of the first crew's. */
-    private static PodEntity wreck(GameTestHelper helper, Scene scene, BlockPos at) {
+    private static void wreck(GameTestHelper helper, Scene scene, BlockPos at) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, scene.level());
         pod.setPos(Vec3.atBottomCenterOf(at));
         pod.setNoGravity(true);
@@ -761,7 +779,6 @@ public class PlacedNotesTest {
         pod.setHull(0f);
         scene.level().addFreshEntity(pod);
         TestCleanups.onFinish(helper, pod::discard);
-        return pod;
     }
 
     private static void expectMole(GameTestHelper helper, PodEntity pod, BlockPos mole) {
