@@ -687,8 +687,8 @@ public final class NotePlacer {
         List<ConvoyNine.Stop> followers = line.stops().subList(1, line.stops().size());
         for (ConvoyNine.Stop stop : followers) {
             BlockPos column = new BlockPos(stop.x(), rows.low(), stop.z());
-            if (!ground.canRead(column, tuning.untouched())) {
-                // It may be the one, once it is there.
+            if (!ground.canRead(column, tuning.untouched()) || !ground.hasEntities(column, column, BESIDE_POD + 1)) {
+                // It may be the one, once it is there with whoever is by it: a sheet beside a later pod never moves.
                 return Optional.empty();
             }
             Optional<BlockPos> pod = BlockPos.betweenClosedStream(column, column.atY(rows.high()))

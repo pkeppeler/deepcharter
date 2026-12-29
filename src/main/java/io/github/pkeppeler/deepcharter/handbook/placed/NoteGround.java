@@ -79,17 +79,21 @@ final class NoteGround {
         return true;
     }
 
+    /** Whether who is within {@code round} blocks across the ground of {@code low} to {@code high} has been loaded. */
+    boolean hasEntities(BlockPos low, BlockPos high, int round) {
+        return ChunkPos.rangeClosed(
+                        ChunkPos.containing(low.offset(-round, 0, -round)),
+                        ChunkPos.containing(high.offset(round, 0, round)))
+                .allMatch(chunk -> level.areEntitiesLoaded(chunk.pack()));
+    }
+
     /**
      * Whether no pod and no creature is within {@code round} of the blocks from {@code low} to {@code high}. False too
      * while what is there has not been loaded.
      */
     boolean isVacant(BlockPos low, BlockPos high, int round) {
-        boolean loaded = ChunkPos.rangeClosed(
-                        ChunkPos.containing(low.offset(-round, 0, -round)),
-                        ChunkPos.containing(high.offset(round, 0, round)))
-                .allMatch(chunk -> level.areEntitiesLoaded(chunk.pack()));
         // entity-query: only once the entities of all the chunks it asks are loaded
-        return loaded
+        return hasEntities(low, high, round)
                 && level.getEntities(
                                 (Entity) null,
                                 AABB.encapsulatingFullBlocks(low, high).inflate(round),

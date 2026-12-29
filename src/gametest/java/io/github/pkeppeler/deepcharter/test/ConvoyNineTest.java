@@ -48,6 +48,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadEntities;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyData;
@@ -457,7 +458,10 @@ public class ConvoyNineTest {
         }
     }
 
-    /** The hymn sheet (#2760) comes in the water beside a drowned pod, in its lamps, once a crew is by the line. */
+    /**
+     * The hymn sheet (#2760) comes in the water beside a drowned pod, in its lamps, once a crew is by the line; not
+     * while the entities by the first pod it may lie beside are not loaded, for it would stay with a later one.
+     */
     @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
     public void theHymnSheetLiesBesideAPodOfTheLine(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
@@ -472,16 +476,31 @@ public class ConvoyNineTest {
         NotePlacer placer = new NotePlacer(level);
         boolean[] there = {false};
         waitAway(helper, crew, List.copyOf(chunks), there);
+        ConvoyNine.Stop first = stops.get(1);
+        ConvoyNine.Stop over = stops.get(6);
+        Vec3 overThem = new Vec3(over.x() + 0.5, road.high() - 1, over.z() + 0.5);
         TestTicks.each(helper, () -> {
-            if (!there[0] || !placer.isReady()) {
+            if (!there[0]
+                    || !placer.isReady()
+                    || !chunks.stream()
+                            .allMatch(at -> level.areEntitiesLoaded(ChunkPos.pack(at.chunkX(), at.chunkZ())))) {
                 return;
             }
-            ConvoyNine.Stop over = stops.get(6);
-            lookFrom(
-                    helper,
-                    crew,
-                    new Vec3(over.x() + 0.5, road.high() - 1, over.z() + 0.5),
-                    () -> placer.look(List.of(crew.player()), level.getGameTime()));
+            if (placer.searches() == 0) {
+                UnreadEntities.during(
+                        level,
+                        ChunkPos.containing(new BlockPos(first.x(), 0, first.z())),
+                        () -> lookFrom(helper, crew, overThem, () -> {
+                            for (int look = 0; look < 20; look++) {
+                                placer.look(List.of(crew.player()), level.getGameTime());
+                            }
+                        }));
+                expect(helper, placer.searches() > 0, "it is looked for");
+                Optional<PlacedNotesData.Place> early =
+                        PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.HYMN);
+                expect(helper, early.isEmpty(), "nobody knows yet who is by the first pod, and it is set: %s", early);
+            }
+            lookFrom(helper, crew, overThem, () -> placer.look(List.of(crew.player()), level.getGameTime()));
             PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.HYMN).ifPresent(place -> {
                 BlockPos at = place.sheet().at().pos();
                 TestCleanups.onFinish(
