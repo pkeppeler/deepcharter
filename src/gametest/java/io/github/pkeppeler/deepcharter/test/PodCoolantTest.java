@@ -208,9 +208,9 @@ public class PodCoolantTest {
         helper.runAfterDelay(LAVA_TICKS / 2, () -> {
             List<String> said = rider.chatMessages().stream()
                     .map(Component::getContents)
-                    .filter(line -> line instanceof TranslatableContents contents
-                            && contents.getKey().startsWith("deepcharter.layer.first_lava_burn"))
+                    .filter(TranslatableContents.class::isInstance)
                     .map(line -> ((TranslatableContents) line).getKey())
+                    .filter(key -> key.startsWith("deepcharter.layer.first_lava_burn"))
                     .toList();
             if (!said.equals(List.of(wanted))) {
                 throw failure(helper, "with %s quenches the first burn says %s, not %s", quenches, said, wanted);

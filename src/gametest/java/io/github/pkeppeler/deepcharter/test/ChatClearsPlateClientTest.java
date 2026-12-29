@@ -106,7 +106,7 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
                     context,
                     "COOLANT DRY on the plate and the first burn's line in chat",
                     client -> showsDry(client) && chatHasFirstBurn(client));
-            problems.addAll(context.computeOnClient(client -> rackSaidTwice(client, "in lava")));
+            problems.addAll(context.computeOnClient(client -> rackSaidTwice(client, DRY, "in lava")));
             for (int width : new int[] {640, 854}) {
                 context.getInput().resizeWindow(width, 480);
                 context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
@@ -138,7 +138,7 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
                 }
             });
             ClientWait.until(context, "the hull out of the lava", client -> !showsDry(client));
-            problems.addAll(context.computeOnClient(client -> rackSaidTwice(client, "out of the lava")));
+            problems.addAll(context.computeOnClient(client -> rackSaidTwice(client, LOW, "out of the lava")));
             context.getInput().resizeWindow(854, 480);
             context.runOnClient(client -> client.options.guiScale().set(2));
         }
@@ -152,15 +152,14 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
     }
 
     /** The empty rack is said once (#2770): what to do while lava burns the hull, and the count otherwise. */
-    private static List<String> rackSaidTwice(Minecraft client, String when) {
+    private static List<String> rackSaidTwice(Minecraft client, String key, String when) {
         LocalPlayer player = ClientSession.player(client);
         List<String> said = PodStatusHud.readout(player, TestEntities.vehicle(player, PodEntity.class)).stream()
                 .map(line ->
                         line.text().getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
-                .filter(key -> key.equals(DRY) || key.equals(LOW))
+                .filter(line -> line.equals(DRY) || line.equals(LOW))
                 .toList();
-        List<String> wanted = List.of(when.equals("in lava") ? DRY : LOW);
-        return said.equals(wanted) ? List.of() : List.of(when + " the empty rack reads " + said + ", not " + wanted);
+        return said.equals(List.of(key)) ? List.of() : List.of(when + " the empty rack reads " + said + ", not " + key);
     }
 
     private static boolean showsDry(Minecraft client) {

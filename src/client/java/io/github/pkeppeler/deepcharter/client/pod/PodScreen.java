@@ -594,17 +594,19 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
      * nearest row first.
      */
     private List<ComponentTrack> hiddenFaults(boolean above) {
-        List<ComponentTrack> hidden = tracks.stream()
+        return tracks.stream()
                 .filter(track -> menu.condition(track)
                         .filter(condition -> condition != PodMenu.Condition.WORKING)
                         .isPresent())
                 .filter(track -> !shows(menu.partSlot(track)))
-                .filter(track -> above == (tracks.indexOf(track) / PodMenu.PART_COLUMNS < partRows.first()))
-                .collect(Collectors.toCollection(ArrayList::new));
-        if (above) {
-            hidden.sort(Comparator.comparingInt(track -> -(tracks.indexOf(track) / PodMenu.PART_COLUMNS)));
-        }
-        return hidden;
+                .filter(track -> above == (row(track) < partRows.first()))
+                .sorted(Comparator.comparingInt(track -> above ? -row(track) : 0))
+                .toList();
+    }
+
+    /** The row of parts {@code track} is in, from the top. */
+    private int row(ComponentTrack track) {
+        return tracks.indexOf(track) / PodMenu.PART_COLUMNS;
     }
 
     /** Each part's name and its fault, as its own slot's tooltip says them. */

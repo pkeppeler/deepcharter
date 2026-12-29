@@ -234,11 +234,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         String at = " at " + size[0] + " by " + size[1];
         stillOfTheLineUnderATooltip(context, size);
         for (int held : new int[] {0, 1}) {
-            List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
-                    .map(track -> new UpgradeView.Slot(track, held, held))
-                    .toList();
-            UpgradeScreen screen =
-                    openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+            UpgradeScreen screen = openNeedingBrickworks(context, size, held);
             for (ComponentTrack track : List.of(
                     ComponentTrack.SPOIL_HOPPER,
                     ComponentTrack.BRICK_RACK,
@@ -254,15 +250,19 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         }
     }
 
+    /** The page of a pod with tier {@code held} of every track, the brickworks' fuse not yet bought. */
+    private static UpgradeScreen openNeedingBrickworks(ClientGameTestContext context, int[] size, int held) {
+        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                .map(track -> new UpgradeView.Slot(track, held, held))
+                .toList();
+        return openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+    }
+
     /** A still with the pointer on the first tier row, in a window whose GUI is {@code size}. */
     private static void stillOfTheLineUnderATooltip(ClientGameTestContext context, int[] size) {
         context.getInput().resizeWindow(size[0] * 2, size[1] * 2);
         context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
-        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
-                .map(track -> new UpgradeView.Slot(track, 0, 0))
-                .toList();
-        UpgradeScreen screen =
-                openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+        UpgradeScreen screen = openNeedingBrickworks(context, size, 0);
         chooseTrack(context, screen, ComponentTrack.LINER, 0);
         int[] row = context.computeOnClient(client -> {
             CrtButton first = tierRows(screen).getFirst();
@@ -277,10 +277,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
 
     private static Optional<String> lineUnderTooltip(UpgradeScreen screen) {
         Minecraft client = Minecraft.getInstance();
-        DrawnText.Drawn line = DrawnText.of(screen).stream()
-                .filter(text -> text.text().startsWith("NEEDS THE"))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("no line says the part needs the brickworks"));
+        DrawnText.Drawn line = needsPowerLine(screen);
         AboutTip.Rect readout = new AboutTip.Rect(
                 line.box().x(), line.box().y(), line.box().width(), line.box().height());
         List<String> plain =
@@ -320,11 +317,15 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         return tooltips == 0 ? Optional.of("no tier row showed a tooltip") : Optional.empty();
     }
 
-    private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
-        DrawnText.Drawn line = DrawnText.of(screen).stream()
+    private static DrawnText.Drawn needsPowerLine(UpgradeScreen screen) {
+        return DrawnText.of(screen).stream()
                 .filter(text -> text.text().startsWith("NEEDS THE"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no line says the part needs the brickworks"));
+    }
+
+    private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
+        DrawnText.Drawn line = needsPowerLine(screen);
         List<CrtButton> tiers = tierRows(screen);
         if (tiers.isEmpty()) {
             return Optional.of("no tier row");

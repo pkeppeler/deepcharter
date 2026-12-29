@@ -35,7 +35,6 @@ import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -331,9 +330,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
     private static void theFramedArrowSaysWhy(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
         ComponentTrack last = ComponentTrack.MAP_XRAY;
-        List<ComponentTrack> firstRow = List.of(ComponentTrack.DRILL, ComponentTrack.HULL);
-        List<ComponentTrack> faulty =
-                Stream.concat(firstRow.stream(), Stream.of(last)).toList();
+        List<ComponentTrack> faulty = List.of(ComponentTrack.DRILL, ComponentTrack.HULL, last);
         singleplayer.getServer().runOnServer(server -> {
             PodEntity pod = PodScreenLayoutClientTest.pod(
                     server.getPlayerList().getPlayers().getFirst(), id);

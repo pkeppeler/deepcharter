@@ -32,6 +32,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
@@ -250,7 +251,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
             context.getInput().resizeWindow(window[0], window[1]);
             onlyTheHint(context);
             context.runOnClient(client -> {
-                sayThreeRows(client);
+                sayThreeRows(client, client.gui.hud.getChat()::addClientSystemMessage);
                 sayCrack(client);
             });
             context.waitTicks(2); // tick-wait: chat takes its place on the client tick
@@ -282,7 +283,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
     private static void theActionBarLineStaysPutWhileItsChatGoes(ClientGameTestContext context) {
         context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
         onlyTheHint(context);
-        context.runOnClient(OperatorSeatClientTest::sayThreeRows);
+        context.runOnClient(client -> sayThreeRows(client, client.gui.hud.getChat()::addClientSystemMessage));
         context.waitTicks(180); // tick-wait: closed chat shows a line for 200 ticks
         context.runOnClient(OperatorSeatClientTest::sayCrack);
         context.waitTicks(5); // tick-wait: the line is up and moved before the same words come again
@@ -322,11 +323,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         context.runOnClient(client -> client.options.chatVisibility().set(ChatVisiblity.HIDDEN));
         try {
             context.runOnClient(client -> {
-                ChatComponent chat = client.gui.hud.getChat();
-                chat.clearMessages(false);
-                for (int row = 0; row < 3; row++) {
-                    chat.addServerSystemMessage(Component.literal("row " + row + " of what the crew said"));
-                }
+                sayThreeRows(client, client.gui.hud.getChat()::addServerSystemMessage);
                 sayCrack(client);
             });
             context.waitTicks(2); // tick-wait: chat takes its place on the client tick
@@ -349,11 +346,11 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         }
     }
 
-    private static void sayThreeRows(Minecraft client) {
-        ChatComponent chat = client.gui.hud.getChat();
-        chat.clearMessages(false);
+    /** Chat holds three rows alone, each put there by {@code say}. */
+    private static void sayThreeRows(Minecraft client, Consumer<Component> say) {
+        client.gui.hud.getChat().clearMessages(false);
         for (int row = 0; row < 3; row++) {
-            chat.addClientSystemMessage(Component.literal("row " + row + " of what the crew said"));
+            say.accept(Component.literal("row " + row + " of what the crew said"));
         }
     }
 
