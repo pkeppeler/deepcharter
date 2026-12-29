@@ -51,7 +51,10 @@ final class ScannerSprites {
         return of(cell, state, ZoneLook.of(state, BlockPos.of(slice.posLong(ahead, up))));
     }
 
-    /** The layers for a cell that holds {@code cell} and is drawn as {@code state}, where its layer has {@code look}. */
+    /**
+     * The layers for a cell that holds {@code cell} and is drawn as {@code state}, where its layer has {@code
+     * look}.
+     */
     static List<TextureAtlasSprite> of(Cell cell, BlockState state, ZoneLook look) {
         return switch (cell) {
             case Cell.Air air -> List.of();

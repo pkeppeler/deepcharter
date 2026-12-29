@@ -513,7 +513,10 @@ public class RockTintTest {
         helper.succeed();
     }
 
-    /** #2717: the same for layer 6's rock, and an ore or a find in it. Its textures as they are named are the Arteries'. */
+    /**
+     * #2717: the same for layer 6's rock, and an ore or a find in it. Its textures as they are named are the
+     * Arteries'.
+     */
     @GameTest
     public void eachZoneOfTheMagmaBeltHasItsLook(GameTestHelper helper) {
         ZoneLook.Layer layer = ZoneLook.LAYERS.getLast();

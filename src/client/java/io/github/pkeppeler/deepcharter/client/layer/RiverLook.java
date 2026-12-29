@@ -28,7 +28,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The lava of layer 6 (#2717), which beats: it is vanilla's lava, drawn with a texture of its own in the layer's rows.
  * A place draws the same animated texture as the next one a step later, so the beat runs along a river, and nothing
- * ticks. One picture covers {@value #ACROSS} blocks each way. The place alone tells the texture, never a block beside it.
+ * ticks. One picture covers {@value #ACROSS} blocks each way. The place alone tells the texture, never a block beside
+ * it.
  *
  * <p>It draws through Fabric's fluid hook with vanilla's own renderer over other sprites, which Sodium calls too.
  */

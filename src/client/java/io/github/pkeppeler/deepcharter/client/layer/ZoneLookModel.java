@@ -28,8 +28,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A block of layer 5 or 6 that looks as its zone does (#2563, #2717): the model of the {@link ZoneLook} at the block's place.
- * A blockstate names a model for each look that is not the home one:
+ * A block of layer 5 or 6 that looks as its zone does (#2563, #2717): the model of the {@link ZoneLook} at the block's
+ * place. A blockstate names a model for each look that is not the home one:
  *
  * <pre>{@code
  * "": {"fabric:type": "deepcharter:zone_look", "home": [...], "geode_fields": [...], "switchboard": [...]}

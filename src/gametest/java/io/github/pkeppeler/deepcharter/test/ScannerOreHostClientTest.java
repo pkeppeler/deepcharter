@@ -176,7 +176,10 @@ public class ScannerOreHostClientTest implements FabricClientGameTest {
         }
     }
 
-    /** What a texture of {@code layer}'s rock is named in {@code look}, up to its number: the home look adds nothing. */
+    /**
+     * What a texture of {@code layer}'s rock is named in {@code look}, up to its number: the home look adds
+     * nothing.
+     */
     private static String rockOf(ZoneLook.Layer layer, ZoneLook look) {
         String rock = BuiltInRegistries.BLOCK.getKey(layer.rock()).getPath() + "_";
         return look == layer.home() ? rock : rock + look.name().toLowerCase(Locale.ROOT) + "_";

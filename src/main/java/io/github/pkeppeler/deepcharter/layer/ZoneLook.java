@@ -9,9 +9,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * How the rock and the crystal of layer 5 (#2563, the user's pick) and the rock of layer 6 (#2717) look at a place: each
- * zone has a look of its own, told by the block's place alone, as {@link RockTint} tells the colour. So the zones need
- * no block and no state of their own, and the client, the scanner and the map all ask here.
+ * How the rock and the crystal of layer 5 (#2563, the user's pick) and the rock of layer 6 (#2717) look at a place:
+ * each zone has a look of its own, told by the block's place alone, as {@link RockTint} tells the colour. So the zones
+ * need no block and no state of their own, and the client, the scanner and the map all ask here.
  *
  * <p>The rock changes look over the same rows as the tint. There the line between two looks winds up and down through
  * the contact, a few blocks at a time, so it is no straight row and no scatter of single blocks that would read as ore.
