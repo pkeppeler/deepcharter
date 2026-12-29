@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpetTuning;
+import io.github.pkeppeler.deepcharter.test.support.BoltRoom;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -69,9 +70,6 @@ public class LightTowerCrewTest {
 
     /** Ticks a figure has to walk 4 blocks to a dark pod and grab it. */
     private static final int GRAB_TICKS = 10 * 20;
-
-    /** How far east of tower A the overlapping tower B stands. */
-    private static final int SECOND_TOWER_DX = 16;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + 2_000;
 
@@ -196,7 +194,7 @@ public class LightTowerCrewTest {
                     if (distance > TUNING.radius()) {
                         expect(
                                 helper,
-                                heard(pilot[0], "creature.deepcharter.tower_release"),
+                                BoltRoom.told(pilot[0], "creature.deepcharter.tower_release"),
                                 "the pilot was not told the figure let go");
                         pilot[0].leave();
                         pod[0].discard();
@@ -536,14 +534,14 @@ public class LightTowerCrewTest {
     }
 
     /**
-     * Places tower A, stands tower B {@link #SECOND_TOWER_DX} along, sets both to {@code tuning} and gives A a coal.
-     * Returns B.
+     * Places tower A, stands tower B {@link TowerRoom#SECOND_TOWER_DX} along, sets both to {@code tuning} and gives A a
+     * coal. Returns B.
      */
     private static LightTowerBlockEntity twoShortTowers(
             GameTestHelper helper, TowerRoom room, LightTowerTuning tuning) {
         expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
         LightTowerBlockEntity first = room.tower();
-        LightTowerBlockEntity second = TowerRoom.stand(room.level(), room.cell(SECOND_TOWER_DX, 0, 0));
+        LightTowerBlockEntity second = TowerRoom.stand(room.level(), room.cell(TowerRoom.SECOND_TOWER_DX, 0, 0));
         if (first == null || second == null) {
             throw failure(helper, "two towers should stand");
         }
@@ -575,16 +573,5 @@ public class LightTowerCrewTest {
         double dx = a.x - b.x;
         double dz = a.z - b.z;
         return Math.sqrt(dx * dx + dz * dz);
-    }
-
-    /** Whether {@code player} was sent the action-bar line {@code key}. */
-    private static boolean heard(MockPlayer player, String key) {
-        for (Component line : player.actionBarMessages()) {
-            if (line.getContents() instanceof TranslatableContents contents
-                    && contents.getKey().equals(key)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

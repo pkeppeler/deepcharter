@@ -39,19 +39,19 @@ import org.jspecify.annotations.Nullable;
  * own {@code x}.
  */
 public final class TowerRoom {
-    public static final int Z = 150064;
+    private static final int Z = 150064;
     public static final int FLOOR = TestLayers.worldY(1, 60);
     /** Half the room's width and length. */
     public static final int HALF = 41;
     /** Rows of air over the floor. */
-    public static final int HEIGHT = 12; // fixed-pos: a height in rows, not a Y
+    private static final int HEIGHT = 12; // fixed-pos: a height in rows, not a Y
     /**
      * How far block light reaches: the chunks this far round the room are held, so the light the blocks give can be
      * worked out.
      */
     private static final int LIGHT_REACH = 15;
     /** How far from a room's middle the chunks are held, in blocks. */
-    public static final int HELD = HALF + LIGHT_REACH;
+    private static final int HELD = HALF + LIGHT_REACH;
 
     private final ServerLevel level;
     private final int x;
@@ -203,13 +203,16 @@ public final class TowerRoom {
         return count;
     }
 
+    /** How far east of tower A the overlapping tower B stands. */
+    public static final int SECOND_TOWER_DX = 16;
+
     /** The chunk of the tower that sits by unloaded chunks: clear of the rooms, and of every other test's claim. */
     public static final int EDGE_CHUNK_X = 9500;
 
     public static final int EDGE_CHUNK_Z = 9375;
 
     /** The rings of chunks that a forced ticket loads round its chunk. */
-    public static final int TICKET_RINGS = 2;
+    private static final int TICKET_RINGS = 2;
 
     /** The first ring of chunks round a forced chunk that its ticket does not load. */
     public static final int OUTER_RING = TICKET_RINGS + 1;
