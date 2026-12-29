@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -12,6 +13,7 @@ import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
+import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -23,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -99,6 +102,9 @@ public final class ShaftDive {
         private int shut = -1;
         private boolean solid;
     }
+
+    /** Blocks aside that the liner last rang at. */
+    private static final int APPROACH = 32;
 
     private static final int OPENS_AFTER = 40;
     /** Ticks on one slab after which the pilot tries beside it, once a row: plain rock takes about two seconds. */
@@ -193,6 +199,11 @@ public final class ShaftDive {
         pilot.teleportTo(level, pod.position(), 0f, 0f);
         pilot.player().setGameMode(GameType.SURVIVAL);
         expect(helper, pilot.player().startRiding(pod), "the pilot of %s could not board", name);
+        // As one that drove here: a liner new to its pod counts its slabs first.
+        pod.setAttached(
+                PodLiner.STATE,
+                Versioned.of(new PodLiner.State(
+                        Optional.of(new PodLiner.Anchor(room.getY(), room.getX() - APPROACH, room.getZ())))));
         leastHull = pod.hull();
         lastStock = PodLining.of(pod).bricks();
     }
