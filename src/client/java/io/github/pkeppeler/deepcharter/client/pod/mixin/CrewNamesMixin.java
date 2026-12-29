@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Draws no name over who rides in the player's own pod (#713): a second row sees the first from so near that a name
- * fills the view over the crosshair. The renderer works out the name in its state, so it is taken out there.
+ * Draws no name over who rides in the player's own pod (#713, ADR 0100): from a second row, and on the hull in the
+ * chase view, a name lies over the crosshair. The renderer works out the name in its state, so it is taken out there.
  */
 @Mixin(AvatarRenderer.class)
 public abstract class CrewNamesMixin {

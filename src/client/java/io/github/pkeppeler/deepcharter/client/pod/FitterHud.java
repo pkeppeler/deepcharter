@@ -96,7 +96,7 @@ public final class FitterHud {
                         .isPresent();
     }
 
-    /** The panel's five lines: the brick, the spoil, what the fitter is at and the keys for the lava and the pod's screen. */
+    /** The panel's five lines: the brick, the spoil, the fitter's work and the keys for lava and the pod's screen. */
     private static List<Component> lines(PodEntity pod, LocalPlayer player, Work work, int packed) {
         PodLining.State stores = PodLining.of(pod);
         PodPress.State batch = PodPress.of(pod);

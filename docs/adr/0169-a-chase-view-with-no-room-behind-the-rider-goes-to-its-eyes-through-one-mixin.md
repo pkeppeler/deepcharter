@@ -8,7 +8,7 @@ Issue #1972, found while fixing #1956 (PR #1965, its "Not covered" list). Every 
 
 Amended 2026-12-25 ([#923](https://github.com/pkeppeler/deepcharter/issues/923)): the operator's chase view moves back from a place over the pod and not from their eyes. The last bullet of the decision says so.
 
-Amended 2026-12-29 ([#713](https://github.com/pkeppeler/deepcharter/issues/713)): the two thresholds are 1.7 and 2.2 blocks, not 1.5 and 2. The Crawler's front row sits only 0.31 blocks behind the pod's middle, so in a shaft of its own bore, four wide, the camera found 1.59 blocks of room and stayed out, right behind the hull, whose back plate filled the view for the whole dig. The Badger's pilot has 1.02 there and the Hauler's 1.40. The figures below are the first ones.
+Amended 2026-12-29 ([#713](https://github.com/pkeppeler/deepcharter/issues/713)): the two thresholds are 1.7 and 2.2 blocks, not 1.5 and 2. The Crawler's front row sits only 0.31 blocks behind the pod's middle, so in a shaft of its own bore, four wide, the camera found 1.59 blocks of room and stayed out, right behind the hull, whose back plate filled the view for the whole dig. In a bore of its own width the pilot has 0.34 in a Mole, 0.78 in a Prospector, 1.03 in a Badger, 1.40 in a Hauler and 0.53 in the tug. A tug in a shaft four wide, its usual job under a bigger pod, has 1.525 and so goes to the eyes too: seen in the game at both settings, the eyes show the whole shaft ahead and the chase view the back of the pilot's head on it. The figures below are the first ones.
 
 ## Decision
 

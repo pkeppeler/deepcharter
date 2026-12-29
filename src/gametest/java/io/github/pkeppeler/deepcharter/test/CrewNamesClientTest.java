@@ -32,7 +32,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Client GameTest for the names over a pod's riders (#713), read from the state that the game's renderer draws by: aboard,
+ * Client GameTest for the names over a pod's riders (#713), read from the state the game's renderer draws by. Aboard,
  * from the seat and from the chase camera, the player sees no name over who shares their pod and still the one over
  * another pod's rider; on foot, both. In a shaft of the pod's own width the chase view of a Crawler's front row stands
  * at the eyes, not against the hull's back.

@@ -21,10 +21,6 @@ public sealed interface Rule {
 
         /** Throws for a thing that a pod of a built layer takes. */
         static OutOfReach of(Buy buy) {
-            // A wreck may lie in a layer that is still to come, as the Crawler's does. A part may not.
-            if (!(buy instanceof Buy.Restore)) {
-                requireBuilt(buy.fromLayer());
-            }
             if (buy.reachable()) {
                 throw new IllegalArgumentException(buy.id() + " is in reach of a pod that works a built layer");
             }
