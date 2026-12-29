@@ -238,15 +238,21 @@ class BuildShardWorkflowTest(unittest.TestCase):
                  "CHECK_MAIN": "success", "STALLED": "", "STALLED_AGAIN": "",
                  **{kind + end: result for kind in kinds for end, result in (("", "success"), ("_AGAIN", "skipped"), ("_THIRD", "skipped"))}}
         for env, want in (({}, None),
-                          ({"STALLED": "build-style", "STYLE": "cancelled", "STYLE_AGAIN": "success"}, "build-style; each passed at a later try"),
+                          ({"STALLED": "build-style", "STYLE": "cancelled", "STYLE_AGAIN": "success"}, "build-style"),
                           ({"STALLED": "build-shard 1, build-style", "STALLED_AGAIN": "build-shard 1", "SHARDS": "failure",
                             "SHARDS_AGAIN": "failure", "SHARDS_THIRD": "success", "STYLE": "cancelled", "STYLE_AGAIN": "success"},
-                           "build-shard 1, build-style; each passed at a later try; of those build-shard 1 twice")):
+                           "build-shard 1, build-style; of those build-shard 1 twice")):
             with self.subTest(want=want):
                 done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **green, **env}, capture_output=True, text=True, check=False)
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
                 said = "" if want is None else f"::notice title=stalled jobs::GitHub held up the set-up of {want}\n"
                 self.assertEqual(said, done.stdout)
+        # A gate check of the tool tests stalled too and is still red: this aggregate does not judge it, so it says nothing passed.
+        other = {"STALLED": "build-shard 1, tool-tests-gates 17", "STALLED_AGAIN": "tool-tests-gates 17", "SHARDS": "failure",
+                 "SHARDS_AGAIN": "success"}
+        done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **green, **other}, capture_output=True, text=True, check=False)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertNotIn("passed", done.stdout)
 
     def test_the_aggregate_records_the_agreed_main_sha_without_merging(self):
         aggregate = job("build-result")

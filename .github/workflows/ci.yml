@@ -502,7 +502,7 @@ jobs:
             exit 1
           fi
           if [ -n "$STALLED" ]; then
-            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED; each passed at a later try${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
+            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
           fi
       - &checkout-main
         id: checkout-main
@@ -880,7 +880,7 @@ jobs:
             exit 1
           fi
           if [ -n "$STALLED" ]; then
-            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED; each passed at a later try${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
+            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
           fi
       - *checkout-main
       - *checkout-main-kill

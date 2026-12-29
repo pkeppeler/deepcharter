@@ -20,6 +20,8 @@ FETCH = "tools/ci-gradle-actions.sh"
 REMOTE = re.compile(r"uses:\s*['\"]?gradle/actions/")
 LOCAL = re.compile(r"uses:\s*\./\.ci-actions/gradle/(setup-gradle|wrapper-validation)\b")
 ALWAYS = set(range(1, 100))
+# A word after the script's name that is not the shell ending the command.
+ARGUMENT = re.compile(r"ci-gradle-actions\.sh[\"']?[ \t]+(?!\]\]|#|&&|\|\||;)\S")
 # What would clean or swap the workspace under the copy: setup-gradle's post step reads it again when the job ends.
 CLEANS = re.compile(r"uses:\s*actions/checkout@|MERGE_MAIN_PIN:|\bgit (?:clean|checkout|switch|reset|stash)\b")
 # A step that fetches it: the script's own, or the action that runs it.
@@ -85,6 +87,16 @@ class NoDownloadTest(unittest.TestCase):
         ignored = subprocess.run(["git", "check-ignore", "-q", ".ci-actions/gradle/setup-gradle/action.yml"], cwd=REPO,
                                  env=git_env.clean_env(REPO), check=False)
         self.assertEqual(0, ignored.returncode, ".ci-actions/ is not ignored")
+
+    def test_no_workflow_or_action_passes_it_a_repository_or_a_commit(self):
+        # The arguments are for the test below: from a workflow they would go round the pin.
+        for path in files_of(REPO):
+            for line in path.read_text().splitlines():
+                if not line.lstrip().startswith("#"):
+                    self.assertIsNone(ARGUMENT.search(line), f"{path.relative_to(REPO)}: {line.strip()}")
+        for line in ("run: tools/ci-gradle-actions.sh https://x " + "a" * 40, "tools/ci-gradle-actions.sh \\", 'tools/ci-gradle-actions.sh "$PIN"'):
+            self.assertIsNotNone(ARGUMENT.search(line), line)
+        self.assertIsNone(ARGUMENT.search("[[ -f tools/ci-gradle-actions.sh ]] || exit 1"))
 
     def test_renovate_can_read_the_pin(self):
         managers = json.loads((REPO / "renovate.json").read_text())["customManagers"]

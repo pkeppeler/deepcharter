@@ -163,6 +163,32 @@ for lock in "" yes; do
   check "and merges main's file ($what)" "$(cat "$work/pr/b.txt")" main-moved
 done
 
+# A merge that git refuses for a reason of its own is neither a conflict nor the network: it fails at once.
+mkdir -p "$work/refusing-bin"
+cat >"$work/refusing-bin/git" <<STUB
+#!/usr/bin/env bash
+if [[ \${1-} == merge && \${2-} != --abort ]]; then
+  echo x >>"$work/merges"
+  echo "error: refusing to merge unrelated histories" >&2
+  exit 128
+fi
+exec "$real_git" "\$@"
+STUB
+cp "$work/bin/sleep" "$work/refusing-bin/sleep"
+chmod +x "$work/refusing-bin/git"
+fresh
+commit_in "$work/pr" a.txt feature
+commit_in "$work/origin" b.txt main-moved
+head=$(git -C "$work/pr" rev-parse HEAD)
+rm -f "$work/merges" "$work/sleeps"
+rc=0
+out=$(cd "$work/pr" && PATH="$work/refusing-bin:$PATH" GITHUB_OUTPUT="$work/output" bash "$script" "$head" 2>&1) || rc=$?
+check "a merge git refuses exits 1" "$rc" 1
+has "it says it was no conflict" "::error::git merge failed, and not on a conflict"
+check "it is not called a network failure" "$([[ $out == *"Network failure"* ]] && echo network || echo none)" none
+check "it is tried once" "$(wc -l <"$work/merges" | tr -d ' ')" 1
+check "and nothing sleeps" "$([[ -e $work/sleeps ]] && echo slept || echo none)" none
+
 # A conflict is not retried: one fetch, no sleep.
 fresh
 commit_in "$work/pr" a.txt feature

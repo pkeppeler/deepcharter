@@ -97,8 +97,13 @@ class ToolTestPartsTest(unittest.TestCase):
         env = {"PARTS": "success", "GATES": "failure", "NEEDED": "true", "STALLED": "tool-tests-gates 17", "GATES_AGAIN": "failure",
                "STALLED_AGAIN": "tool-tests-gates 17", "GATES_THIRD": "success"}
         done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
-        self.assertEqual((0, "::notice title=stalled jobs::GitHub held up the set-up of tool-tests-gates 17; each passed at a later try; "
+        self.assertEqual((0, "::notice title=stalled jobs::GitHub held up the set-up of tool-tests-gates 17; "
                              "of those tool-tests-gates 17 twice\n"), (done.returncode, done.stdout), done.stderr)
+        # A shard of the build stalled too and is still red: this aggregate does not judge it, so it says nothing passed.
+        other = {**env, "STALLED": "build-shard 3, tool-tests-gates 17"}
+        done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **other}, capture_output=True, text=True, check=False)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertNotIn("passed", done.stdout)
 
     def test_every_test_file_is_in_exactly_one_part_and_no_part_is_empty(self):
         for kind, pattern in parts.KINDS.items():

@@ -28,6 +28,9 @@ MOST_SECONDS = 30
 LEAST_BYTES = 100_000
 # The runner signals only a step's first process, so a timed-out checkout can leave its git running beside the second try.
 KILL = "pkill -KILL '^git' || true"
+# A request to a remote where a script runs it (not where a message names it), and what limits its time.
+REQUEST = re.compile(r"(?:^|\$\(|&&|\|\||\bif\b|!)\s*(?:[A-Z_]+=\S*\s+)*(?P<limit>(?:limited|timeout)\b[^|&;]*?\s)?"
+                     r"git(?: -[cC] \S+)* (?:ls-remote|fetch|clone|push)\b")
 # The stall drill (merging.md, #2755): under its label, the first two tries of shard 1 cannot reach GitHub in either checkout, by a
 # proxy on a closed port. An empty count is git's "none".
 DRILL = ("${{{{ contains(github.event.pull_request.labels.*.name, 'stall-drill') && matrix.shard == 1 "
@@ -224,6 +227,21 @@ class CheckoutRuleTest(unittest.TestCase):
                     found += 1
                     self.assertRegex(line, r"\btimeout\b", f"{path.name}: {line.strip()}")
         self.assertGreater(found, 2, "the scan is wrong")
+
+    def test_every_git_request_of_a_script_the_workflows_run_has_a_time_limit(self):
+        files = [*REPO.glob(".github/workflows/*.y*ml"), *REPO.glob(".github/actions/**/action.y*ml")]
+        called = {name for path in files for line in path.read_text().splitlines() if not line.lstrip().startswith("#")
+                  for name in re.findall(r"\btools/[\w-]+\.sh\b", line)}
+        self.assertLessEqual({"tools/pr-media.sh", "tools/record-merge-ref.sh", "tools/ci-gradle-actions.sh"}, called, "the scan is wrong")
+        found = {}
+        for name in sorted(called):
+            for line in (REPO / name).read_text().splitlines():
+                if not line.lstrip().startswith("#") and (request := REQUEST.search(line)):
+                    found[name] = found.get(name, 0) + 1
+                    self.assertTrue(request["limit"], f"{name}: {line.strip()}")
+        self.assertEqual(3, found.get("tools/pr-media.sh"), found)
+        self.assertIsNone(REQUEST.search('echo "git fetch failed"'))
+        self.assertFalse(REQUEST.search("  if push_err=$(git push -q x); then")["limit"])
 
     def test_the_scan_reads_every_checkout_of_the_real_workflows(self):
         for name in ("ci.yml", "client-tests.yml"):
