@@ -11,13 +11,12 @@ val runVmArgs = project.extra["runVmArgs"] as () -> Map<String, List<String>>
 
 addVmArgToRuns(exitOnOom)
 
-// Server GameTest heap (#541, #805, #807, #816, #957, #1026, #2808). It carries the whole suite in one process,
-// which is what a full local run is; a CI shard holds a fortieth of it. Keep a fifth of the heap free at the highest
-// live set of a whole run, and measure again when the suite grows by a tenth, a test adds a tall world to a campaign
-// environment, or a batch cap (TestBatches) rises. Method: run with -Xlog:gc* and read the size after each "Pause
-// Full", with one forced now and then (jcmd GC.class_histogram); the peak between collections says nothing, since G1
-// fills the heap to Xmx first. Mechanisms: ChunkMapUnloadMixin, ChunkMapSaveMixin, FarChunks.force,
-// CampaignEnvironments, TestBatches, MockPlayer.sequence.
+// Server GameTest heap (#541, #805, #807, #816, #957, #1026, #2808). It carries the whole suite in one process, which
+// is what a full local run is. Keep a fifth of the heap free at the highest live set of a whole run, and measure again
+// when the suite grows by a tenth, a test adds a tall world to a campaign environment, or a batch cap (TestBatches)
+// rises. Method: run with -Xlog:gc* and read the size after each "Pause Full", with one forced now and then (jcmd
+// GC.class_histogram); the peak between collections says nothing, since G1 fills the heap to Xmx first. Mechanisms:
+// ChunkMapUnloadMixin, ChunkMapSaveMixin, FarChunks.force, CampaignEnvironments, TestBatches, MockPlayer.sequence.
 // Measured 2026-11-24 (1650 tests, 4 vCPU): 1781 MB at 20 tests a batch, 1759 at 30 and 1907 at 40 (#823).
 // Measured 2026-12-29 (4210 tests, 4 vCPU, 73 min, green): 2948 MB, so 28% of 4G is free. Before #2808 the same
 // suite died at 4082 MB.

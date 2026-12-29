@@ -86,9 +86,7 @@ public final class MockPlayer {
     private final Map<ParticleType<?>, Long> particles = new HashMap<>();
     private final List<Identifier> soundsInTheWorld = new ArrayList<>();
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
-    /** What {@link #sequence} answers. */
     private final List<Object> sequence = new ArrayList<>();
-
     private final Map<ChunkPos, Integer> chunksSent = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<ChunkPos, Integer>> chunksSentByLevel = new HashMap<>();
     private final List<ChunkPos> forgetsAfterRespawn = new ArrayList<>();
