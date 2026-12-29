@@ -220,6 +220,10 @@ public class CrawlerChassisTest {
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a Crawler a dollar short");
                     expectTold(helper, owner, "insufficient_funds");
+                    expect(
+                            helper,
+                            FoundingMoleHangarTest.count(owner.player(), LayerItems.NERVIUM) == 1,
+                            "a restore refused for a dollar takes the Nervium");
                     owner.player().getInventory().clearContent();
                     expect(
                             helper,

@@ -262,7 +262,7 @@
   "deepcharter.spec.item.einsteinium_ore": "Einsteinium, as found. Carry it in a pod, never in a pocket.",
   "deepcharter.spec.item.enamel_sign": "An enamel sign. Company wording, Company lettering.",
   "deepcharter.spec.item.engine_unit": "From a deep crate. Use it on your pod to fit the engine.",
-  "deepcharter.spec.item.nervium": "Restores a Crawler. Lose it, and the node gives another.",
+  "deepcharter.spec.item.nervium": "Restores a Crawler you tow home. Lose it, and the node gives another.",
   "deepcharter.spec.item.lymphium": "On no price list. The hangar takes one to restore a Hauler.",
   "deepcharter.spec.item.fermium": "Refined fermium. Worth the walk through the spores.",
   "deepcharter.spec.item.fermium_ore": "Fermium, as found. Mind the gas.",
