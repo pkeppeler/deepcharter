@@ -171,6 +171,23 @@ exited "no client run: the batch lands" 0
 holds "no client run: no line is written" "$client_file" "$old_client"
 printed "no client run: the summary says so" "2 of the 2 client-gametest-shard jobs did not pass or did not run"
 
+# --- two batches land in one run: the second is built on the main the first left, so its new weights cost no rebuild ---
+reset
+weighed 1 BetaClientTest; mkpr 2
+client_log 11 AlphaClientTest 30 BetaClientTest 90
+client_log 12 GammaClientTest 40
+server_log 13 10
+all_passed
+printf '1\nREFUSED: PR #100 has a check that is not passing: build (newest non-skipped run: failure)\n' >"$ST/ci.1"
+run_b 1 2
+exited "two batches: both land" 0
+printed "two batches: the red one is split" "merged:  #1 #2"
+count "two batches: the red batch and one for each half, no rebuild" "gh api -X POST repos/pkeppeler/deepcharter/pulls " 3
+count "two batches: one CI verdict each" "merge-pr --ci" 3
+silent "two batches: nothing is stale" "rebuilding on the new main"
+holds "two batches: the second measures the first's line again" "$client_file" \
+  $'# a header\nAlphaClientTest 30\nBetaClientTest 90 # measured in batches #101 #102\nGammaClientTest 40\n'
+
 # --- a tool that breaks takes nothing with it ---
 reset
 weighed 1 BetaClientTest

@@ -151,10 +151,14 @@ class TreeTest(unittest.TestCase):
         with self.run_of({"NewClientTest": 120}):
             self.assertIn("NewClientTest (120 s) is over the 100 s a client shard holds: split it", self.add(tree)[1])
 
-    def test_a_line_that_leaves_too_many_shards_is_named(self):
-        tree = self.tree({"AClientTest": 60, "NewClientTest": None}, 3, spare=1)
-        with self.run_of({"NewClientTest": 5}):
-            self.assertIn("CLIENT_SHARDS=3 is more than 1 over", self.add(tree)[1])
+    def test_a_line_that_leaves_too_many_shards_keeps_its_mark_and_is_not_named(self):
+        for spare, mark in ((1, " # measured in batches #5 #6 #7"), (2, "")):
+            with self.subTest(spare):
+                tree = self.tree({"AClientTest": 60, "NewClientTest": "5 # measured in batches #5 #6"}, 3, spare)
+                with self.run_of({"NewClientTest": 5}):
+                    said = self.add(tree)
+                self.assertEqual(said, [f"test weights: measured again in {CLIENT.weights_file}: NewClientTest 5"])
+                self.assertEqual(self.text(tree), f"AClientTest 60\nNewClientTest 5{mark}\n")
 
     def test_a_class_the_batch_did_not_run_gets_no_line_and_is_named(self):
         tree = self.tree({"AClientTest": 60, "NewClientTest": None}, 2)

@@ -178,24 +178,27 @@ class Tree:
         factor = scale(seconds, self.settled[suite.name])
         return {name: value * factor for name, value in seconds.items()}
 
+    def fits(self, suite: ci_shards.Suite, weights: dict[str, int], shards: int) -> bool:
+        limit = self.budgets[suite.budget_name]
+        return max(ci_shards.suite_loads(suite, shards, self.classes[suite.name], self.environments, weights, limit)) <= limit
+
     def fit(self, suite: ci_shards.Suite, weights: dict[str, int]) -> list[str]:
-        """What tools/tests/test_ci_budget.py would fail on if these were the suite's weights."""
+        """The shards or classes over the budget if these were the suite's weights, as lines for the summary."""
         classes = self.classes[suite.name]
-        limit, spare = self.budgets[suite.budget_name], int(self.budgets["spare-shards"])
+        limit = self.budgets[suite.budget_name]
         count = ci_shards.shard_count(suite, self.root)
-
-        def fits(shards: int) -> bool:
-            return max(ci_shards.suite_loads(suite, shards, classes, self.environments, weights, limit)) <= limit
-
         heavy = [f"{simple(c)} ({w} s)" for c in classes if (w := ci_shards.weight_of(c, weights, suite.default)) > limit]
         if heavy:
             return [f"{', '.join(heavy)} is over the {limit:.0f} s a {suite.name} shard holds: split it, no number of shards fits it"]
-        if not fits(count):
-            enough = next(n for n in range(count + 1, count + len(classes) + 1) if fits(n))
+        if not self.fits(suite, weights, count):
+            enough = next(n for n in range(count + 1, count + len(classes) + 1) if self.fits(suite, weights, n))
             return [f"{suite.count_name}={count} no longer fits the {suite.name} weights, {enough} would: raise it in {suite.workflow}"]
-        if count - 1 - spare > 0 and fits(count - 1 - spare):
-            return [f"{suite.count_name}={count} is more than {spare} over what the {suite.name} weights need: lower it in {suite.workflow}"]
         return []
+
+    def too_many_shards(self, suite: ci_shards.Suite, weights: dict[str, int]) -> bool:
+        """Whether tools/tests/test_ci_budget.py would find more than the spare shards with these weights."""
+        fewer = ci_shards.shard_count(suite, self.root) - 1 - int(self.budgets["spare-shards"])
+        return fewer > 0 and self.fits(suite, weights, fewer)
 
 
 def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> list[str]:
@@ -219,10 +222,11 @@ def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> list[str]
     blocked: list[str] = []
     for name, (seconds, batches) in lines.items():
         if len(batches) >= RUNS:
-            if problems := tree.fit(suite, settled | {name: seconds}):
+            in_full = settled | {name: seconds}
+            if problems := tree.fit(suite, in_full):
                 blocked = problems
-            else:
-                settled = settled | {name: seconds}
+            elif not tree.too_many_shards(suite, in_full):  # else the mark stays without a word: one more class can settle it
+                settled = in_full
                 lines[name] = (seconds, [])
     said = []
     if lines:
