@@ -35,10 +35,15 @@ weighed() {
   for name in test_ci_budget test_ci_affected; do
     printf 'import unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        pass\n' >"$d/tools/tests/$name.py"
   done
-  git -C "$d" add -A
-  git -C "$d" commit -q -m "weights $n"
-  git -C "$d" push -q -f origin "$n-slug:refs/heads/$n-slug" "$n-slug:refs/pull/$n/head" 2>/dev/null
-  git -C "$d" rev-parse HEAD >"$ST/sha.$n"
+  publish "$n" "weights $n"
+}
+
+# publish N <message>: commits what changed on PR N's branch and pushes it as the PR's head.
+publish() {
+  git -C "$work/dev" add -A
+  git -C "$work/dev" commit -q -m "$2"
+  git -C "$work/dev" push -q -f origin "$1-slug:refs/heads/$1-slug" "$1-slug:refs/pull/$1/head" 2>/dev/null
+  git -C "$work/dev" rev-parse HEAD >"$ST/sha.$1"
 }
 
 at() { printf '2026-12-29T08:%02d:%02d.0000000Z %s\n' $(($1 / 60)) $(($1 % 60)) "$2"; }
@@ -141,9 +146,7 @@ silent "far below: the class beside it is not named" "GammaClientTest"
 reset
 weighed 1 BetaClientTest
 sed -i.bak 's/^GammaClientTest 40$/BetaClientTest 60 # measured in batches #90 #95\n&/' "$work/dev/$client_file" && rm "$work/dev/$client_file.bak"
-git -C "$work/dev" commit -q -am "a marked line"
-git -C "$work/dev" push -q -f origin "1-slug:refs/heads/1-slug" "1-slug:refs/pull/1/head" 2>/dev/null
-git -C "$work/dev" rev-parse HEAD >"$ST/sha.1"
+publish 1 "a marked line"
 client_log 11 AlphaClientTest 30 BetaClientTest 90
 client_log 12 GammaClientTest 40
 server_log 13 10
@@ -197,9 +200,7 @@ holds "two batches: the second measures the first's line again" "$client_file" \
 reset
 weighed 1 BetaClientTest
 echo 'open("gradle/client-test-weights.txt", "w").close(); raise SystemExit("broken")' >"$work/dev/tools/landing_weights.py"
-git -C "$work/dev" commit -q -am "a broken tool"
-git -C "$work/dev" push -q -f origin "1-slug:refs/heads/1-slug" "1-slug:refs/pull/1/head" 2>/dev/null
-git -C "$work/dev" rev-parse HEAD >"$ST/sha.1"
+publish 1 "a broken tool"
 run_b --solo "a test batch of one" 1
 exited "broken tool: the batch lands" 0
 holds "broken tool: what it wrote is undone" "$client_file" "$old_client"

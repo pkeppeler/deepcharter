@@ -301,17 +301,15 @@ class TreeTest(unittest.TestCase):
                 landing_weights.guess(tree, name, seconds)
         self.assertEqual(self.text(tree), before)
 
-    def test_two_classes_of_one_name_are_said_to_count_what_they_count(self):
-        tree = self.tree({"a.NewClientTest": None, "b.NewClientTest": None}, 3)
-        (tree.root / CLIENT.weights_file).write_text("NewClientTest 30\n")
-        self.assertIn("a.NewClientTest (30 s), b.NewClientTest (30 s) apart", self.add(landing_weights.Tree(tree.root))[0])
-
-    def test_two_client_classes_of_one_name_are_named_and_read_nothing(self):
-        tree = self.tree({"AClientTest": 60, "a.NewClientTest": None, "b.NewClientTest": None}, 3)
-        with mock.patch.object(landing_weights.Tree, "measured", side_effect=AssertionError("read")):
-            said = self.add(tree)
-        self.assertEqual(said, ["test weights (warning): a log cannot tell a.NewClientTest (60 s), b.NewClientTest (60 s) apart: rename one."
-                                " Until then each counts the seconds beside it"])
+    def test_two_client_classes_of_one_name_are_named_with_what_they_count_and_read_nothing(self):
+        for line, counted in (("", 60), ("NewClientTest 30\n", 30)):
+            with self.subTest(counted):
+                tree = self.tree({"AClientTest": 60, "a.NewClientTest": None, "b.NewClientTest": None}, 3)
+                (tree.root / CLIENT.weights_file).write_text("AClientTest 60\n" + line)
+                with mock.patch.object(landing_weights.Tree, "measured", side_effect=AssertionError("read")):
+                    said = self.add(landing_weights.Tree(tree.root))
+                self.assertEqual(said, [f"test weights (warning): a log cannot tell a.NewClientTest ({counted} s), b.NewClientTest ({counted} s)"
+                                        " apart: rename one. Until then each counts the seconds beside it"])
 
     def test_a_class_the_batch_did_not_run_gets_no_line_and_is_named(self):
         tree = self.tree({"AClientTest": 60, "NewClientTest": None}, 2)

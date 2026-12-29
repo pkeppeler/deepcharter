@@ -96,10 +96,10 @@ def with_lines(text: str, lines: dict[str, Line]) -> str:
         kept[-1] += "\n"
     for name, (seconds, batches) in lines.items():
         mark = "" if batches is None else f" # measured in batches {' '.join(f'#{n}' for n in batches)}" if batches else f" {ci_shards.FIRST_GUESS}"
-        entries = {entry[0]: i for i, line in reversed(list(enumerate(kept))) if (entry := line.split("#")[0].split())}
-        own = entries.get(name)
-        at = next((i for i in sorted(entries.values()) if kept[i].split()[0] > name), len(kept)) if own is None else own
-        kept[at : at + (own is not None)] = [f"{name} {seconds}{mark}\n"]
+        names = [next(iter(line.split("#")[0].split()), "") for line in kept]
+        own = name in names
+        at = names.index(name) if own else next((i for i, other in enumerate(names) if other > name), len(kept))
+        kept[at : at + own] = [f"{name} {seconds}{mark}\n"]
     return "".join(kept)
 
 
@@ -251,11 +251,12 @@ def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> Said:
         new = {c: name for c, name in new.items() if c not in twins}
     # A mark whose class is gone stays as it is.
     again = {c: key for c, name in names.items() for key in (name, c) if key in marked}
-    if not new and not again:
+    wanted = new | again
+    if not wanted:
         return Said(said)
     measured = tree.measured(suite, logs)
     lines: dict[str, tuple[int, list[int]]] = {}
-    for c, name in (new | again).items():
+    for c, name in wanted.items():
         if c in measured:
             before = marked.get(name, [])
             mean = (weights.get(name, 0) * len(before) + measured[c]) / (len(before) + 1)
@@ -278,7 +279,7 @@ def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> Said:
         for what, which in (("added to", first), ("measured again in", lines.keys() - first)):
             if entries := ", ".join(f"{name} {seconds}" for name, (seconds, _) in lines.items() if name in which):
                 said.append(f"test weights: {what} {suite.weights_file}: {entries}")
-    unseen = [name for c, name in (new | again).items() if c not in measured]
+    unseen = [name for c, name in wanted.items() if c not in measured]
     if unseen:
         said.append(f"test weights (warning): no seconds in batch #{batch} for {', '.join(unseen)}")
     said += [f"test weights (warning): {problem}" for problem in tree.fit(suite, weights) or blocked]

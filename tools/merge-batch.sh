@@ -107,7 +107,6 @@ not_attempted=()
 near_deadline=()
 stale_parts=()
 weight_notes=() # what tools/landing_weights.py said of the batches that landed
-land_notes=()   # the same of the landing being prepared
 landed_heads=() # "<batch pr> <head sha>" of every batch that landed
 batch_heads=() # "<batch pr> <head sha>" of every batch opened, for the deadline warnings read before the summary
 build_seq=0
@@ -404,7 +403,6 @@ prepare_landing() {
   main_now=$(git rev-parse origin/main) || { land_why="could not read origin/main"; return 1; }
   land_sha=$b_sha
   land_why=
-  land_notes=()
   if [[ $main_now != "$b_base" ]]; then
     moved=$(moved_code_paths "$b_base" "$main_now") || { land_why="could not read what origin/main changed"; return 1; }
     [[ -z $moved ]] || { land_why="origin/main moved"; return 1; }
@@ -438,7 +436,6 @@ prepare_landing() {
     fi
   fi
   test_weights add "$bpr_n" "$b_sha"
-  [[ -z $weights_said ]] || land_notes+=("$weights_said")
   if [[ -n $(git -C "$land_wt" status --porcelain -- "${weights_files[@]}") ]]; then
     git -C "$land_wt" add -- "${weights_files[@]}"
     if [[ -n $subject ]]; then
@@ -580,7 +577,7 @@ process_group() {
         elif push_out=$(git push --no-verify origin "$land_sha:refs/heads/main" 2>&1); then
           say "landed batch PR #$bpr: ${land_sha:0:9} is origin/main"
           landed_heads+=("$bpr $sha")
-          weight_notes+=(${land_notes[@]+"${land_notes[@]}"})
+          [[ -z $weights_said ]] || weight_notes+=("$weights_said") # of prepare_landing's add
           open_bpr=
           comment "$bpr" "Landed on main as $land_sha by a fast-forward push."$'\n\n'"$footer" || say "could not comment on batch PR #$bpr"
           close_pr "$bpr" || true
