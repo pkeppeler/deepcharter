@@ -267,6 +267,7 @@ public record Dive(
             Hazards.Shedding quiet = hazards.listeners(zone, part * plainHead);
             work += quiet.seconds();
             litres += quiet.litres();
+            work += hazards.recovery(zone, part * (fly + drill));
             HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
             double lost = hazards.hull().takeWrecked();
             if (hurt.share() + lost > 0) {

@@ -42,16 +42,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Evidence scenario "recovery-visit" (#930): a Recovery unit comes down a bore into a chamber of layer 5's rock, to a
+ * Evidence scenario "recovery-visit" (#930): a Recovery unit comes down a bore into a chamber of layer 6's rock, to a
  * person on foot, to a pod seen from its seat, and to the same pod seen from behind. The log names the frame at which
  * each act begins, to cut the clips by.
  */
 public class RecoveryVisitScenario extends EvidenceScenario {
     private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryVisitScenario.class);
-    private static final int LAYER = 5;
-    private static final int X = 3600;
+    private static final int LAYER = 6;
+    private static final int X = 3800;
     private static final int Z = 3600;
-    private static final int FLOOR_Y = TestLayers.worldY(LAYER, 205);
+    private static final int FLOOR_Y = TestLayers.worldY(LAYER, 60);
     private static final int HALF = 7;
     private static final int RISE = 7;
     private static final int BORE = 46;
@@ -83,7 +83,7 @@ public class RecoveryVisitScenario extends EvidenceScenario {
                         FLOOR_Y + BORE + 3,
                         Z - HALF - 3,
                         Z + HALF + 3,
-                        LayerBlocks.HORNFELS);
+                        LayerBlocks.SCORIA);
                 RoomCarver.carve(level, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + RISE, Z - HALF, Z + HALF, Blocks.AIR);
                 RoomCarver.carve(level, X - 1, X, FLOOR_Y + RISE, FLOOR_Y + BORE, Z - 1, Z, Blocks.AIR);
                 ServerPlayer player = player(server.getPlayerList());

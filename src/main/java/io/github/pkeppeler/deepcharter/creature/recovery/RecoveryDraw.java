@@ -132,7 +132,7 @@ public final class RecoveryDraw {
      * @param roll   a number from 0 to 1, asked anew for each chance
      * @param casing the Conduit's, by which a Tally may come to watch a pod
      */
-    // test-seam: no zone that has a chance is built yet, so the tests say where each body is, and what is rolled
+    // test-seam: the tests say where each body is, and what is rolled
     public static void lookAtAll(
             ServerLevel level,
             List<ServerPlayer> people,
@@ -165,7 +165,7 @@ public final class RecoveryDraw {
     /**
      * One look at {@code body} in {@code zone}: sends a unit where {@code roll}, 0 to 1, is under the zone's chance.
      */
-    // test-seam: the tests name the zone, as none that has a chance is built yet, and read which unit came
+    // test-seam: the tests name the zone, and read which unit came
     public static Optional<RecoveryUnit> look(ServerLevel level, Entity body, Identifier zone, double roll) {
         double chance = RecoveryTuning.DEFAULT.draw().chance(zone);
         if (chance <= 0 || (roll >= chance && !isCalledFor(level, body))) {

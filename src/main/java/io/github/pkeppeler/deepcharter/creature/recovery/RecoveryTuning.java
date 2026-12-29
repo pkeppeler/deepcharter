@@ -120,7 +120,9 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
      *
      * @param minutes     by the zone's name, the mean minutes until a visit for who draws one all the time, once the
      *                    pause after the last is over: from visit to visit it is some 2.4 minutes more, the pause and
-     *                    the visit itself. First figures; what counts is the visits of a measured dive
+     *                    the visit itself. Set by the share of a dive in which one could come, which
+     *                    {@code RecoveryDiveTest} measures: half in the Cinder Crust, where a pod's own shaft is too
+     *                    short for one to have come by, 81% in the Arteries and 95% in Checkpoint
      * @param checkTicks  ticks between two looks at who draws one
      * @param gapTicks    ticks after a visit in which its charter, and everybody it was with, has no other
      * @param footGapTicks ticks after a visit on foot in which that person has no other on foot
@@ -206,7 +208,7 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
             new Clamp(200, 80, 6, 600, 120, 3, 16),
             new Foot(new Siphon(80, 60, 2, 160), 0.5f),
             new Draw(
-                    Map.of("cinder_crust", 5.0, "arteries", 3.5, "checkpoint", 2.5),
+                    Map.of("cinder_crust", 3.5, "arteries", 3.5, "checkpoint", 2.5),
                     100,
                     2400,
                     12_000,

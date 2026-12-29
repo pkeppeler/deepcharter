@@ -488,6 +488,7 @@ final class TestSiteTable {
         row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
         row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
+        row("RecoveryDiveTest", 6, 61008, 61023, 64, 60, 61008, 61023);
         claim("HardRockTest", 5, 33600, 33600, 33600, 33600);
         claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33395, 33405, 33395, 33405);

@@ -28,10 +28,10 @@ import net.minecraft.world.phys.Vec3;
  * side of it. Somebody on foot comes from 26 blocks off to 15, is refused, and is waved through.
  */
 public class WardenHallScenario extends EvidenceScenario {
-    private static final int LAYER = 5;
-    private static final int X = 3700;
+    private static final int LAYER = 6;
+    private static final int X = 3900;
     private static final int Z = 3600;
-    private static final int FLOOR_Y = TestLayers.worldY(LAYER, 205);
+    private static final int FLOOR_Y = TestLayers.worldY(LAYER, 60);
     private static final int HALF = 14;
     private static final int LONG = 34;
     private static final int RISE = 12;
@@ -125,7 +125,7 @@ public class WardenHallScenario extends EvidenceScenario {
                 FLOOR_Y + RISE + 2,
                 Z - 12,
                 Z + LONG + 2,
-                LayerBlocks.HORNFELS);
+                LayerBlocks.SCORIA);
         RoomCarver.carve(level, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + RISE, Z, Z + LONG, Blocks.AIR);
         RoomCarver.carve(level, X - GATE_HALF, X + GATE_HALF, FLOOR_Y, FLOOR_Y + GATE_RISE, Z - 10, Z - 1, Blocks.AIR);
         for (BlockPos cell : BlockPos.betweenClosed(

@@ -4682,7 +4682,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Problem.** Layer 6 is where the Company turns on the crew that feeds it, and nothing in the game takes what a pod carries but a Tally's pinch. CREATURES gives act 3 the Recovery unit: a machine that takes cargo outright and bills you for it.
 
-**Built so far: the visit itself.** What brings one is built too, but only the zones below the authorised area have a rate, and none of them is on the map yet: so none comes in play. The measured rate comes in a later step.
+**Not in play yet.** Act 3 begins with the Chairman's first notice, and that message comes with the later ones: until then no charter is in act 3, so none comes.
 
 **Its body.** A riveted tank on six legs with a hose on its back, lit by its own amber lamps, so that it is seen in the dark. Each thing it does has a look of its own. Coming, it walks. On a hull it lies flat and its lamps turn red. From a roof it lets its mouth down over the windscreen, red in the throat, as a pilot sees nothing of a roof. It never sits on a pod's back, which no seat sees. Its hose swallows while it drinks, and stands still while nobody is aboard. Before a person it rears up. With ore it leaves low, its hose full. A blow makes it reel. When it lets go it draws its mouth up and gets off the hull in half a second. It leaves a person on the side, with a block between it and their eyes where there is room. Its sounds are its own: a polite recorded chime, six iron feet and a seal, a gulp for each ore, a hollow tank under a blow, a receipt as it lets go. The chime is over the drill and well under the pod's alarms.
 
@@ -4727,11 +4727,21 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 | Zone | Mean wait for a visit, once the pause is over | From visit to visit | By the Conduit |
 |---|---|---|---|
-| Cinder Crust | 5 min | 7.4 min | 4.1 min |
+| Cinder Crust | 3.5 min | 5.9 min | 3.9 min |
 | The Arteries | 3.5 min | 5.9 min | 3.9 min |
 | Checkpoint | 2.5 min | 4.9 min | 3.7 min |
 
-The first column is what is set. The other two are worked out from it, for a pilot who answers with the drill, by rolling 20,000 visits; the Conduit's has the Tallies that call one. These are first figures. What counts is the visits of a measured dive: about 0.4 in the Cinder Crust, 0.7 in the Arteries and 1 at Checkpoint, 2 to 4% of its time. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None comes, for a pod or a person:
+The first column is what is set. The other two are worked out from it, for a pilot who answers with the drill, by rolling 20,000 visits; the Conduit's has the Tallies that call one. 
+
+**Measured** (`RecoveryDiveTest`, 20 bores by a Hauler in each zone's own rock): the share of a dive in which one could come, and what that makes of the balance model's dive.
+
+| Zone | One could come | Why not, else | Model's dive | Dives with a visit | Time it takes of a dive, cut off in 8 s |
+|---|---|---|---|---|---|
+| Cinder Crust | 50% | 44% no way: the pod's own shaft is under 36 rows long there | 1.5 min | 19% | 1.7% |
+| Arteries | 81% | 14% no way | 2.6 min | 45% | 2.3% |
+| Checkpoint | 95% | | 2.0 min | 53% | 3.5% |
+
+Lava at the pod took 5 to 6% of the looks, with a bot that never sees it coming, so one trouble at a time spares nobody for long. A model dive is shorter than the pause after a visit, so it has one at most. The fee is a twelfth of what the poorest dive here brings. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None comes, for a pod or a person:
 
 - within 2 minutes of the end of a visit to their charter or to anybody aboard; 10 minutes on foot for a person who was visited on foot, which spares no pod they get into;
 - while three of them are in the level;

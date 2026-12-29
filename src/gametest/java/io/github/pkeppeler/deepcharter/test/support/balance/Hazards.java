@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -28,6 +29,8 @@ import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodSteeringTuning;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
+import java.util.Map;
+import java.util.Objects;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -40,6 +43,15 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 final class Hazards {
     private static final double TICKS_PER_SECOND = 20;
+
+    /**
+     * The share of a dive in which a Recovery unit could come, by zone: 20 bores in each, as {@code RecoveryDiveTest}
+     * measured them. High in the layer a pod's own shaft is too short for one to have come by.
+     */
+    private static final Map<String, Double> RECOVERY_OPEN =
+            Map.of("cinder_crust", 0.50, "arteries", 0.81, "checkpoint", 0.95);
+    /** Seconds from the clamp until a pilot has the drill key down. */
+    private static final double RECOVERY_ANSWER = 2;
 
     private final Pilot pilot;
     private final RealPods.Fit fit;
@@ -247,6 +259,20 @@ final class Hazards {
         ListenerTuning tuning = ListenerTuning.DEFAULT;
         double quiet = woken * (tuning.ringing().quietTicks() + tuning.body().giveUpTicks()) / TICKS_PER_SECOND;
         return new Shedding(quiet, quiet * fit.stats().idleLitresPerSecond());
+    }
+
+    /**
+     * What Recovery units cost a pilot alone in {@code seconds} of a dive (#930): each is cut off with the drill before
+     * it has an ore, so it costs time. A held pod burns nothing.
+     */
+    double recovery(ZoneOre zone, double seconds) {
+        RecoveryTuning tuning = RecoveryTuning.DEFAULT;
+        Double minutes = tuning.draw().minutes().get(zone.name());
+        if (minutes == null) {
+            return 0;
+        }
+        double visits = seconds / 60 / minutes * Objects.requireNonNull(RECOVERY_OPEN.get(zone.name()));
+        return visits * (tuning.clamp().cutTicks() / TICKS_PER_SECOND + RECOVERY_ANSWER);
     }
 
     /** {@code part} of a row further down, {@code depth} metres under the surface. */
