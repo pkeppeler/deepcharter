@@ -20,6 +20,8 @@ public class MachineRenderState extends EntityRenderState {
 
     public float hangDown;
     public float hangAhead;
+    /** Pixels by which its legs are drawn out, to a hull that is under its feet. */
+    public float legs;
     /** Degrees it reels to the side under a blow. */
     public float reel;
     /** Its one arm is on its left, not where the model has it. */

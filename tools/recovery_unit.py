@@ -64,8 +64,11 @@ def crawler(name=NAME):
         for n, z in enumerate((-6, -1, 4)):
             leg = m.bone(f"leg_{side}{n}", "body", (sx * 7, 7, z + 1))
             leg.box(min(sx * 7, sx * 11), 6, z, max(sx * 7, sx * 11), 8, z + 2, "steel")
-            leg.box(min(sx * 10, sx * 12), 0, z, max(sx * 10, sx * 12), 6, z + 2, "iron")
-            leg.box(min(sx * 9, sx * 13), 0, z - 0.5, max(sx * 9, sx * 13), 1, z + 2.5, "brass")
+            # Apart from the leg: on a hull whose skin is under its box, the renderer draws the shins out to reach it.
+            shin = m.bone(f"shin_{side}{n}", leg.name, (sx * 11, 6, z + 1))
+            shin.box(min(sx * 10, sx * 12), 0, z, max(sx * 10, sx * 12), 6, z + 2, "iron")
+            foot = m.bone(f"foot_{side}{n}", leg.name, (sx * 11, 0, z + 1))
+            foot.box(min(sx * 9, sx * 13), 0, z - 0.5, max(sx * 9, sx * 13), 1, z + 2.5, "brass")
     return m
 
 
@@ -104,6 +107,16 @@ def _grip(hose):
     }
 
 
+def _stow(hose):
+    """It stands low with what it took, before it goes, and its hose is still winding in."""
+    keys = machine.keys
+    return {
+        "body": {"position": keys(1.0, (0, -1, 0))},
+        "hose": hose,
+        **{leg: {"position": keys(1.0, (0, 1, 0))} for leg, _, _ in _legs()},
+    }
+
+
 def animations():
     """What it does, each to be told from the others without a word."""
     keys = machine.keys
@@ -124,6 +137,7 @@ def animations():
         "animation.recovery_unit.grip": (1.0, _grip({"scale": keys(1.0, (1, 1, 1))})),
         "animation.recovery_unit.drink": (1.0, _grip(swallow)),
         "animation.recovery_unit.shackle": (1.0, shackle),
+        "animation.recovery_unit.stow": (1.0, _stow(swallow)),
         "animation.recovery_unit.carry": (0.4, _walk(1)),
     }
 

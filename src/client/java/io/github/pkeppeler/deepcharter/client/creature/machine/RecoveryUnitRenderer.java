@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit.Act;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.util.Mth;
@@ -48,12 +49,19 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
     private static final double MOUTH_AHEAD = 8;
     private static final float NECK_AHEAD = 4;
     private static final float NECK_LONG = 4;
+    /** The middle of its body over its feet as it lies on a hull. */
+    private static final double MIDDLE = 4.5;
+    /** Its legs, and how long a shin is, in pixels. */
+    private static final List<String> LEGS = List.of("l0", "l1", "l2", "r0", "r1", "r2");
+
+    private static final float SHIN = 6;
 
     private static final RawAnimation STAND = MachineAssets.RECOVERY_UNIT.loop("stand");
     private static final RawAnimation WALK = MachineAssets.RECOVERY_UNIT.loop("walk");
     private static final RawAnimation GRIP = MachineAssets.RECOVERY_UNIT.loop("grip");
     private static final RawAnimation DRINK = MachineAssets.RECOVERY_UNIT.loop("drink");
     private static final RawAnimation SHACKLE = MachineAssets.RECOVERY_UNIT.loop("shackle");
+    private static final RawAnimation STOW = MachineAssets.RECOVERY_UNIT.loop("stow");
     private static final RawAnimation CARRY = MachineAssets.RECOVERY_UNIT.loop("carry");
 
     private static final Vec3 UP = new Vec3(0, 1, 0);
@@ -63,10 +71,11 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
      *
      * @param up    the way its back points
      * @param front the way its front does
+     * @param legs  pixels from under its feet to the hull
      * @param down  pixels that its mouth hangs down there; 0 where it hangs before no windscreen
      * @param ahead pixels that it hangs ahead
      */
-    private record Laid(Vec3 at, Vec3 up, Vec3 front, float down, float ahead) {}
+    private record Laid(Vec3 at, Vec3 up, Vec3 front, float legs, float down, float ahead) {}
 
     /** How each lies, or lay last: it is seen to get up after the clamp has ended. */
     private final Map<RecoveryUnit, Laid> laid = new MapMaker().weakKeys().makeMap();
@@ -83,7 +92,7 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
             case GRIPS -> GRIP;
             case DRINKS -> DRINK;
             case SHACKLES -> SHACKLE;
-            case CARRIES -> CARRY;
+            case CARRIES -> moves(unit) ? CARRY : STOW;
         };
     }
 
@@ -111,22 +120,38 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
     }
 
     /**
-     * How it lies on a hull: flat on the plate at {@code spot}, which can stand inside the box that the server holds it
-     * at.
+     * How it lies on a hull: over the plate at {@code spot}, as far out as the server holds it, on the face of the
+     * pod's box. What is seen is then what a hand on foot hits; its legs reach down to a plate that stands inside
+     * the box.
      */
     private static Laid on(PodEntity pod, HullSpot spot, float partialTick) {
         float yaw = pod.getYRot(partialTick);
         Vec3 out = spot.outward(yaw);
-        Vec3 at =
-                pod.getPosition(partialTick).add(spot.plate(pod.chassis(), yaw)).add(out.scale(OVER / 16));
+        Vec3 plate = spot.plate(pod.chassis(), yaw);
+        double off = Math.max(
+                OVER / 16,
+                spot.hold(pod).subtract(pod.position()).subtract(plate).dot(out));
+        Vec3 at = pod.getPosition(partialTick).add(plate).add(out.scale(off));
+        float legs = (float) (off * 16 - OVER);
         Double glass = WINDSCREEN.get(pod.chassis());
         if (spot != HullSpot.TOP || glass == null) {
-            return new Laid(at, out, spot == HullSpot.TOP ? Vec3.directionFromRotation(0, yaw) : UP, 0, 0);
+            return new Laid(at, out, spot == HullSpot.TOP ? Vec3.directionFromRotation(0, yaw) : UP, legs, 0, 0);
         }
-        Vec3 plate = spot.plate(pod.chassis(), 0);
+        double ahead = spot.plate(pod.chassis(), 0).z;
         return new Laid(
-                at, out, Vec3.directionFromRotation(0, yaw), (float) (plate.y * 16 + OVER + MOUTH_UP - EYES), (float)
-                        (glass + GAP - plate.z * 16 - MOUTH_AHEAD));
+                at,
+                out,
+                Vec3.directionFromRotation(0, yaw),
+                legs,
+                (float) ((plate.y + off) * 16 + MOUTH_UP - EYES),
+                (float) (glass + GAP - ahead * 16 - MOUTH_AHEAD));
+    }
+
+    /** Where the middle of its body is drawn as it holds {@code pod} at {@code spot}. */
+    // test-seam: a client test holds it against the box that is hit, on every chassis
+    public static Vec3 middleOn(PodEntity pod, HullSpot spot) {
+        Laid on = on(pod, spot, 1);
+        return on.at().add(on.up().scale(MIDDLE / 16));
     }
 
     /** {@code share} of the way from where it walks to where it lies: it comes down onto a hull and gets up again. */
@@ -139,6 +164,7 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
         Vec3 front = Vec3.directionFromRotation(0, yaw).lerp(on.front(), share);
         state.up = up;
         state.front = front.subtract(up.scale(front.dot(up))).normalize();
+        state.legs = on.legs() * share;
         state.hang = on.down() == 0 ? 0 : share;
         state.hangDown = on.down();
         state.hangAhead = on.ahead();
@@ -150,6 +176,12 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
     @Override
     public void adjustModelBonesForRender(RenderPassInfo<MachineRenderState> pass, BoneSnapshots bones) {
         MachineRenderState state = pass.renderState();
+        if (state.legs > 0) {
+            for (String leg : LEGS) {
+                bones.ifPresent("shin_" + leg, shin -> shin.setScaleY(1 + state.legs / SHIN));
+                bones.ifPresent("foot_" + leg, foot -> foot.setTranslation(0, -state.legs, 0));
+            }
+        }
         float hang = state.hang;
         if (hang == 0) {
             return;
