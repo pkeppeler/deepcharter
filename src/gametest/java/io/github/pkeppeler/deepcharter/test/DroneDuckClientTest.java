@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -15,7 +16,6 @@ import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TerminalPanelScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -172,7 +172,7 @@ public class DroneDuckClientTest implements FabricClientGameTest {
     private static void send(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
-            TransmissionOverlay.enqueue(new TransmissionPayload(SENT, "Duck Test Charter", "the Director", 0));
+            TransmissionOverlay.enqueue(Payloads.transmission(SENT, "Duck Test Charter", "the Director", 0));
         });
     }
 

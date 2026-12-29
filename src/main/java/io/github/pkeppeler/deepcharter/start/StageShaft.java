@@ -35,7 +35,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * <p>The shaft goes through the middle of each hall on its way. A Badger is wider than the pit there and takes the
  * hazard band round it too, as its own drill does ({@link OutpostFloor}).
  */
-final class StageShaft {
+public final class StageShaft {
     /** Rows of a level passage: every pod's bore is three high. */
     private static final int PASSAGE_ROWS = 3;
 
@@ -141,7 +141,7 @@ final class StageShaft {
     }
 
     /** The lowest row of air of the way down: over the crust into the stage's layer, or in its bottom zone. */
-    static int foot(ServerLevel level, Stage stage) {
+    public static int foot(ServerLevel level, Stage stage) {
         if (stage == Stage.WRECK_FOUND) {
             return LayerStructures.prospector(level)
                     .map(site -> site.origin().getY())

@@ -39,11 +39,9 @@ public record TransmissionLogPayload(
     public TransmissionLogPayload {
         received = List.copyOf(received);
         crew = List.copyOf(crew);
-    }
-
-    // test-seam: a client test shows a log for a charter with no members named and no deaths
-    public TransmissionLogPayload(List<Identifier> received, String charter, String director) {
-        this(received, charter, director, 0, List.of());
+        if (deaths < 0) {
+            throw new IllegalArgumentException("deaths is a count: " + deaths);
+        }
     }
 
     /** One transmission of the log as the overlay takes it, to replay it. */

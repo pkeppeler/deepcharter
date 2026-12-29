@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -36,7 +37,6 @@ import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -296,7 +296,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         resize(context, 640, 480);
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
-            TransmissionOverlay.enqueue(new TransmissionPayload(
+            TransmissionOverlay.enqueue(Payloads.transmission(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director"));
             client.gui.toastManager().addToast(StepToast.of(Component.literal("Buy a spoil hopper.")));
         });

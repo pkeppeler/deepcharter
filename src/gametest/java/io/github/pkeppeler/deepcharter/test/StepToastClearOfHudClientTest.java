@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -42,7 +43,6 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -317,7 +317,7 @@ public class StepToastClearOfHudClientTest implements FabricClientGameTest {
 
     private static void expectTheSlipIsClearOfATransmission(ClientGameTestContext context) {
         try (var _ = QuietTransmissions.shown()) {
-            context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
+            context.runOnClient(client -> TransmissionOverlay.enqueue(Payloads.transmission(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), CHARTER, "Director")));
             ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
             context.runOnClient(client -> {

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.client.transmission;
 
 import io.github.pkeppeler.deepcharter.client.creature.hush.ClientHush;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
@@ -9,6 +10,8 @@ import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
+import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -26,6 +29,20 @@ final class TransmissionWait {
 
     private TransmissionWait() {}
 
+    /**
+     * Whether the suit's air on foot reads amber or red. A suit whose data cannot be read shows red for ever and warns
+     * of nothing, so it holds nothing back.
+     */
+    private static boolean suitRunsOut(Minecraft client, LocalPlayer player) {
+        if (player.getAttached(SuitRegistry.SUIT) instanceof Versioned.Unreadable<SuitState>
+                || Versioned.readable(player, SuitRegistry.TRACKS).isEmpty()) {
+            return false;
+        }
+        return SuitGaugeHud.gauge(client)
+                .filter(gauge -> gauge.tone() == SuitGaugeHud.Tone.AMBER || gauge.tone() == SuitGaugeHud.Tone.RED)
+                .isPresent();
+    }
+
     static boolean holds(Minecraft client) {
         LocalPlayer player = client.player;
         ClientLevel level = client.level;
@@ -42,9 +59,7 @@ final class TransmissionWait {
                     || PodStatusHud.readout(player, pod).stream().anyMatch(PodStatusHud.Line::threatens)) {
                 return true;
             }
-        } else if (SuitGaugeHud.gauge(client)
-                .filter(gauge -> gauge.tone() == SuitGaugeHud.Tone.AMBER || gauge.tone() == SuitGaugeHud.Tone.RED)
-                .isPresent()) {
+        } else if (suitRunsOut(client, player)) {
             return true;
         }
         Entity body = player.getRootVehicle();
@@ -55,6 +70,6 @@ final class TransmissionWait {
         return clamped
                 || SuitLimpet.on(player)
                 || LamplessFigure.holds(level, player)
-                || ClientHush.reachesNear(body.getX(), body.getZ());
+                || ClientHush.reachesNear(level, body.getBoundingBox());
     }
 }

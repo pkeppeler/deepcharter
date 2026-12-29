@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.leave.ClientDisconnect;
 import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
 import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
 import io.github.pkeppeler.deepcharter.creature.hush.HushStatePayload;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,6 +14,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 /**
  * What this client knows of the Hush (#920): the lobes the server draws down, eased between two of its states, and the
@@ -73,13 +76,25 @@ public final class ClientHush {
 
     private ClientHush() {}
 
-    /** Blocks across the floor within which a lobe that has come down is on whoever stands there. */
+    /** Blocks within which a lobe that has come down is on a body, across the floor and up or down. */
     private static final double REACH = 6;
 
-    /** Whether a lobe has come down over (x, z) or close by it. */
-    public static boolean reachesNear(double x, double z) {
+    /** Whether a lobe has come down to {@code body}, which is in the Quiet of {@code level}, or close by it. */
+    public static boolean reachesNear(Level level, AABB body) {
+        int feet = Mth.floor(body.minY);
+        if (!HushShape.inQuiet(level, feet)) {
+            return false;
+        }
+        double rest = HushShape.restHeight(
+                LayerChain.layerAt(level, feet).orElseThrow(() -> new IllegalStateException("the Quiet is in a layer")));
+        double x = body.getCenter().x;
+        double z = body.getCenter().z;
+        double skin = rest + HushShape.sag(x, z);
         return LOBES.values().stream()
-                .anyMatch(lobe -> lobe.now.depth() > 0.5 && Math.hypot(lobe.now.x() - x, lobe.now.z() - z) <= REACH);
+                .anyMatch(lobe -> lobe.now.depth() > 0.5
+                        && Math.hypot(lobe.now.x() - x, lobe.now.z() - z) <= REACH
+                        && body.maxY >= skin - lobe.now.depth() - REACH
+                        && body.minY <= skin + REACH);
     }
 
     static void init() {

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -28,7 +29,6 @@ import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.StoppedSounds;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.ArrayList;
 import java.util.List;
@@ -207,7 +207,7 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
                 bind(TransmissionLogKeys.OPEN, InputConstants.KEY_SCROLLLOCK);
                 client.getWindow().setGuiScale(NARROW_GUI_SCALE);
                 TransmissionOverlay.reset();
-                TransmissionOverlay.enqueue(new TransmissionPayload(id("t08"), CREW_NAME, "the Director", 4));
+                TransmissionOverlay.enqueue(Payloads.transmission(id("t08"), CREW_NAME, "the Director", 4));
             });
             ClientWait.until(context, "the joiner's transmission typed", client -> TransmissionOverlay.typed());
             context.takeScreenshot("joiner-panel-long-bindings-narrow-gui");
@@ -314,7 +314,7 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
         drawsWithEmpty(
                 context,
                 "deepcharter.transmission.framing.live",
-                client -> TransmissionOverlay.enqueue(new TransmissionPayload(id("t01"), CREW_NAME, "Director", 0)));
+                client -> TransmissionOverlay.enqueue(Payloads.transmission(id("t01"), CREW_NAME, "Director", 0)));
         drawsWithEmpty(context, RadioLine.BOARD.bodyKey(), client -> TransmissionOverlay.radio(RadioLine.BOARD));
     }
 

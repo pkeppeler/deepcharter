@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
 import io.github.pkeppeler.deepcharter.client.repair.RepairStationScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
@@ -136,7 +137,7 @@ public class TerminalListsScenario extends EvidenceScenario {
                         ProcessorView.Sales.NONE)),
                 List.of(),
                 PodChoice.NONE);
-        TransmissionLogPayload log = new TransmissionLogPayload(
+        TransmissionLogPayload log = Payloads.log(
                 TransmissionCatalog.all().stream().map(Transmission::id).toList(), "", "the Director");
         for (int[] size : SIZES) {
             String gui = size[0] + "x" + size[1];

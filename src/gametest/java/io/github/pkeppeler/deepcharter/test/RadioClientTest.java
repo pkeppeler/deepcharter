@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -184,7 +185,7 @@ public class RadioClientTest implements FabricClientGameTest {
     }
 
     private static TransmissionPayload transmission(String name) {
-        return new TransmissionPayload(
+        return Payloads.transmission(
                 Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name), "Radio Crew", "Radio Director");
     }
 

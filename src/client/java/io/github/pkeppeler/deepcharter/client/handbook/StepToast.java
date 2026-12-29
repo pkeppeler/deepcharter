@@ -212,7 +212,7 @@ public final class StepToast implements Toast {
      * screen, whose first row it would lie on, covers the screen (#1507, #2264, #2289), so it shows once that closes.
      */
     private static boolean held() {
-        return TransmissionOverlay.transmission().isPresent()
+        return (TransmissionOverlay.drawn() && TransmissionOverlay.transmission().isPresent())
                 || Minecraft.getInstance().gui.screen() instanceof ScannerViewScreen
                 || Minecraft.getInstance().gui.screen() instanceof ExploredViewScreen
                 || Minecraft.getInstance().gui.screen() instanceof WaypointsScreen

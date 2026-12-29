@@ -1,22 +1,40 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.sound.VoiceDuck;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
+import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitState;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
+import io.github.pkeppeler.deepcharter.wreck.WreckState;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -38,7 +56,10 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             context.runOnClient(client -> theFieldsAndHeadersAreAsTheScriptSays());
+            context.runOnClient(TransmissionStoryClientTest::theSuitAndACreatureHoldOnFoot);
             aMessageWaitsForAWarningToPass(context, singleplayer);
+            aWreckHoldsAndAnEmptyTankDoesNot(context, singleplayer);
+            aWaitingMessageCountsAsNotThere(context, singleplayer);
         }
     }
 
@@ -139,13 +160,139 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         // One that arrives while the warning is up does not start.
         setHull(singleplayer, pod, 0.05f);
         context.waitTicks(WATCHED_TICKS);
-        context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
+        context.runOnClient(client -> TransmissionOverlay.enqueue(Payloads.transmission(
                 Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t24"), "Story Crew", "Ann")));
         context.waitTicks(WATCHED_TICKS);
         require(!context.computeOnClient(client -> TransmissionOverlay.active()), "it waits in the queue");
         setHull(singleplayer, pod, 1f);
         ClientWait.until(context, "the queued message", client -> TransmissionOverlay.drawn());
         context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    /** Queues a message and ticks once: whether it stays off the screen. */
+    private static boolean waits() {
+        TransmissionOverlay.reset();
+        TransmissionOverlay.enqueue(Payloads.transmission(id("t24"), "Story Crew", "Ann"));
+        TransmissionOverlay.tick();
+        boolean held = !TransmissionOverlay.active();
+        TransmissionOverlay.reset();
+        return held;
+    }
+
+    /**
+     * On foot: a suit whose air runs out holds, one that cannot be read does not, and a limpet on the suit does. The
+     * client's copy of each is set in the task that reads it, so the server cannot put its own back first.
+     */
+    private static void theSuitAndACreatureHoldOnFoot(Minecraft client) {
+        LocalPlayer player = ClientSession.player(client);
+        player.setAttached(
+                SuitRegistry.SUIT,
+                Versioned.of(new SuitState(2f, true, SuitState.Mode.EXPOSED, 1f, 1)));
+        require(waits(), "a suit nearly out of air holds a message");
+        player.setAttached(SuitRegistry.SUIT, new Versioned.Unreadable<>(new CompoundTag()));
+        require(!waits(), "a suit that cannot be read warns of nothing");
+        player.removeAttached(SuitRegistry.SUIT);
+        require(!waits(), "nothing holds a message with no warning up");
+        player.setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0)));
+        require(waits(), "a limpet on the suit holds a message");
+        player.removeAttached(SuitLimpet.STATE);
+    }
+
+    private static void aWreckHoldsAndAnEmptyTankDoesNot(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int pod = riddenPod(context);
+        singleplayer.getServer().runOnServer(server -> TestEntities.require(
+                        server.overworld(), pod, PodEntity.class)
+                .setFuel(0f));
+        ClientWait.until(
+                context,
+                "the stranded warning",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity ridden
+                        && PodStatusHud.readout(client.player, ridden).stream()
+                                .anyMatch(line -> line.kind() == PodStatusHud.Kind.ALERT));
+        require(!context.computeOnClient(client -> waits()), "a dry tank may stand for long: it holds nothing back");
+        singleplayer.getServer().runOnServer(server -> TestEntities.require(
+                        server.overworld(), pod, PodEntity.class)
+                .setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED)));
+        ClientWait.until(
+                context,
+                "the wreck",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity ridden
+                        && Wrecks.isWreck(ridden));
+        require(context.computeOnClient(client -> waits()), "a wreck holds a message");
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity found = TestEntities.require(server.overworld(), pod, PodEntity.class);
+            found.removeAttached(WreckRegistry.STATE);
+            found.setFuel(100f);
+        });
+        ClientWait.until(context, "the pod whole again", client -> !waits());
+    }
+
+    /**
+     * A message that waits is not there for the rest of the game either: the dismiss key goes to the objective line, a
+     * step popup is not held back, the drone is not turned down for it, and a replay the player asks for shows.
+     */
+    private static void aWaitingMessageCountsAsNotThere(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int pod = riddenPod(context);
+        setHull(singleplayer, pod, 1f);
+        context.runOnClient(client -> show("t33", CREW, 0));
+        ClientWait.until(context, "the drone turned down", client -> VoiceDuck.level() > 0.5f);
+        setHull(singleplayer, pod, 0.05f);
+        ClientWait.until(
+                context,
+                "the message held",
+                client -> TransmissionOverlay.active() && !TransmissionOverlay.drawn());
+        ClientWait.until(context, "the drone back up", client -> VoiceDuck.level() == 0f);
+
+        StepToast popup = context.computeOnClient(client -> {
+            StepToast added = StepToast.of(Component.literal("A step."));
+            client.gui.toastManager().addToast(added);
+            return added;
+        });
+        ClientWait.until(context, "the popup over the waiting message", client -> popup.placement().isPresent());
+        context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
+        ClientWait.until(
+                context,
+                "the key clears the popup",
+                client -> popup.getWantedVisibility() == Toast.Visibility.HIDE);
+        require(context.computeOnClient(client -> TransmissionOverlay.active()), "and leaves the waiting message");
+
+        context.runOnClient(client -> TransmissionOverlay.replay(
+                Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        ClientWait.until(
+                context,
+                "the replay, over the warning",
+                client -> TransmissionOverlay.drawn()
+                        && TransmissionOverlay.transmission()
+                                .filter(shown -> shown.id().equals(id("t24")))
+                                .isPresent());
+        context.runOnClient(client -> TransmissionOverlay.dismiss());
+        context.waitTicks(2);
+        require(
+                context.computeOnClient(client -> TransmissionOverlay.active() && !TransmissionOverlay.drawn()),
+                "the one that waited waits still");
+        setHull(singleplayer, pod, 1f);
+        ClientWait.until(
+                context,
+                "it back",
+                client -> TransmissionOverlay.drawn()
+                        && TransmissionOverlay.transmission()
+                                .filter(shown -> shown.id().equals(id("t33")))
+                                .isPresent());
+        context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    private static int riddenPod(ClientGameTestContext context) {
+        return context.computeOnClient(client -> ClientSession.player(client).getVehicle() == null
+                ? -1
+                : ClientSession.player(client).getVehicle().getId());
+    }
+
+    private static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name);
     }
 
     private static void setHull(TestSingleplayerContext singleplayer, int pod, float share) {

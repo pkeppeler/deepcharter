@@ -70,9 +70,16 @@ public final class TransmissionOverlay {
             Transmission.Framing framing,
             Typewriter header,
             Typewriter body,
-            int filed) {}
+            int filed,
+            @Nullable Queued queued) {}
 
-    private static final Deque<TransmissionPayload> PENDING = new ArrayDeque<>();
+    /**
+     * A transmission waiting for the screen. {@code asked} is set for one the player asked for from the comms log, which
+     * no hazard holds.
+     */
+    private record Queued(TransmissionPayload payload, boolean asked) {}
+
+    private static final Deque<Queued> PENDING = new ArrayDeque<>();
     /** The transmissions already reported as dropped, so that one broken id logs once. */
     private static final Set<Identifier> DROPPED = new HashSet<>();
 
@@ -143,19 +150,43 @@ public final class TransmissionOverlay {
      */
     public static void enqueue(TransmissionPayload payload) {
         if (showable(payload)) {
-            PENDING.add(payload);
+            PENDING.add(new Queued(payload, false));
         }
     }
 
     /**
      * Replays a transmission from the comms log (#1615): it types out with its sounds as it did when it came, next
      * after the one on screen, ahead of any still waiting. One that cannot be shown is dropped as {@link #enqueue}
-     * drops it.
+     * drops it. The player asked for it, so nothing holds it: one on screen that waits goes back behind it.
      */
     public static void replay(TransmissionPayload payload) {
-        if (showable(payload)) {
-            PENDING.addFirst(payload);
+        if (!showable(payload)) {
+            return;
         }
+        Current shown = current;
+        if (shown != null && held(shown)) {
+            if (shown.queued() != null) {
+                PENDING.addFirst(shown.queued());
+            } else {
+                RADIO.addFirst(new Waiting(Objects.requireNonNull(shown.radio(), "a radio line has no payload")));
+            }
+            drop();
+        }
+        PENDING.addFirst(new Queued(payload, true));
+    }
+
+    private static boolean held(Current shown) {
+        Queued queued = shown.queued();
+        return (queued == null || !queued.asked()) && TransmissionWait.holds(Minecraft.getInstance());
+    }
+
+    /** Whether what is on screen, or next to be, waits. */
+    private static boolean nextWaits(Minecraft client) {
+        if (current == null && PENDING.isEmpty() && RADIO.isEmpty()) {
+            return false;
+        }
+        Queued next = current != null ? current.queued() : PENDING.peek();
+        return (next == null || !next.asked()) && TransmissionWait.holds(client);
     }
 
     /**
@@ -174,7 +205,7 @@ public final class TransmissionOverlay {
     private static boolean showable(TransmissionPayload payload) {
         try {
             // Found now, not when the player is looking at the screen.
-            build(payload);
+            build(new Queued(payload, false));
             return true;
         } catch (RuntimeException e) {
             if (DROPPED.add(payload.transmission())) {
@@ -189,7 +220,7 @@ public final class TransmissionOverlay {
      * The comms log still holds them.
      */
     public static void withdraw(Set<Identifier> transmissions) {
-        PENDING.removeIf(payload -> transmissions.contains(payload.transmission()));
+        PENDING.removeIf(queued -> transmissions.contains(queued.payload().transmission()));
         Transmission shown = current == null ? null : current.transmission();
         if (shown != null && transmissions.contains(shown.id())) {
             drop();
@@ -239,7 +270,7 @@ public final class TransmissionOverlay {
         boolean stale = shownRadio != null
                 && !shownRadio.waitsOut()
                 && ++radioAge > TransmissionLook.current().radioWaitTicks();
-        waits = (current != null || !PENDING.isEmpty() || !RADIO.isEmpty()) && TransmissionWait.holds(client);
+        waits = nextWaits(client);
         if (client.gui.screen() != null || waits) {
             if (stale) {
                 drop();
@@ -265,7 +296,7 @@ public final class TransmissionOverlay {
 
     /** Puts the next transmission on screen, or with none queued the waiting radio line; false with neither. */
     private static boolean start() {
-        TransmissionPayload next = PENDING.poll();
+        Queued next = PENDING.poll();
         if (next != null) {
             current = build(next);
         } else if (!RADIO.isEmpty()) {
@@ -416,10 +447,12 @@ public final class TransmissionOverlay {
                 framing,
                 new Typewriter(header, silent),
                 new Typewriter(translate(line.bodyKey()), silent),
-                0);
+                0,
+                null);
     }
 
-    private static Current build(TransmissionPayload payload) {
+    private static Current build(Queued queued) {
+        TransmissionPayload payload = queued.payload();
         Transmission transmission = TransmissionCatalog.require(payload.transmission());
         String header = header(transmission);
         String body = body(payload);
@@ -430,7 +463,8 @@ public final class TransmissionOverlay {
                 transmission.framing(),
                 new Typewriter(header, hook),
                 new Typewriter(body, hook),
-                payload.filed());
+                payload.filed(),
+                queued);
     }
 
     private static String translate(String key) {

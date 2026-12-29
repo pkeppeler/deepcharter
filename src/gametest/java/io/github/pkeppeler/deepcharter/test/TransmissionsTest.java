@@ -10,10 +10,12 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.start.Stage;
+import io.github.pkeppeler.deepcharter.start.StageShaft;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -474,7 +476,9 @@ public class TransmissionsTest {
                 CharterId charter = directCharter(helper, UUID.randomUUID());
                 TransmissionTriggers.passTo(
                         server, charter, stage.layer(), stage.zone(), stage.bottom(), List.of(id("t17")));
-                Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(stage.layer(), stage.zone()));
+                // The depth the game records for the stage (LaterStart): the foot of its shaft.
+                Charters.recordDeepestPoint(
+                        server, charter, Depth.of(server.overworld(), StageShaft.foot(server.overworld(), stage)));
                 List<Identifier> passed = data.progress(charter).fired();
                 TransmissionTriggers.catchUp(server, data, charter);
                 if (!data.progress(charter).fired().equals(passed) || account(helper, charter) != 0) {
@@ -1053,6 +1057,8 @@ public class TransmissionsTest {
                 data.markSent(charter, member, 2);
                 requireFired(helper, data, charter, "t08", true);
                 data.addPending(charter, Transmission.Bonus.B2);
+                data.file(charter, id("t08"));
+                data.countContinuityEvent(charter);
                 first.saveAndJoin();
             }
             try (SavedDataStorage second = storage(server, dir)) {
@@ -1060,7 +1066,9 @@ public class TransmissionsTest {
                 TransmissionData.Progress progress = data.progress(charter);
                 if (!progress.fired().equals(ids("t01", "t02", "t08"))
                         || !progress.unsent(member).equals(ids("t08"))
-                        || !progress.pending().equals(List.of(Transmission.Bonus.B2))) {
+                        || !progress.pending().equals(List.of(Transmission.Bonus.B2))
+                        || !progress.filed().equals(ids("t08"))
+                        || progress.continuityEvents() != 1) {
                     throw helper.assertionException("the state should load as saved: %s", progress);
                 }
                 List<Identifier> replayed = data.replayTo(CharterId.random());

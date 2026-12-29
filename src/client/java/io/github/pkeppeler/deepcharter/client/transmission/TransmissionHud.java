@@ -429,7 +429,7 @@ public final class TransmissionHud {
     /** The box of every line the panel draws on a GUI {@code guiWidth} x {@code guiHeight}, fully typed. */
     // test-seam: the client test checks each line lies inside the panel, on GUI sizes the window does not have
     public static List<HudKeepClear.Rect> lineBoxes(Minecraft client, int guiWidth, int guiHeight) {
-        if (!TransmissionOverlay.active()) {
+        if (!TransmissionOverlay.drawn()) {
             return List.of();
         }
         Font font = client.font;

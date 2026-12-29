@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields.intField;
 
@@ -94,7 +95,6 @@ import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
@@ -1469,13 +1469,13 @@ public class ScreenLayoutClientTest implements FabricClientGameTest {
         // The longest sheet there is: a part with a stock tier and six bought ones.
         cases.add(new Case(
                 "comms log",
-                () -> new TransmissionLogScreen(new TransmissionLogPayload(
+                () -> new TransmissionLogScreen(Payloads.log(
                         TransmissionCatalog.all().stream().map(Transmission::id).toList(),
                         "W".repeat(NAME_LENGTH),
                         "W".repeat(NAME_LENGTH)))));
         cases.add(new Case(
                 "comms log, no charter",
-                () -> new TransmissionLogScreen(new TransmissionLogPayload(List.of(), "", "the Director"))));
+                () -> new TransmissionLogScreen(Payloads.log(List.of(), "", "the Director"))));
         cases.add(new Case("spec sheet", () -> new SpecSheetScreen(ComponentItems.item(ComponentTrack.DRILL))));
         // The recipe console a chest's R opens, at the longest recipe of the fixtures: the nanobots' 3 x 3 grid and
         // long name.

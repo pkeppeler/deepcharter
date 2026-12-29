@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -25,7 +26,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContractShown;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -159,7 +159,7 @@ public class ContractTerminalClientTest implements FabricClientGameTest {
                     false,
                     false,
                     ContractState.Crew.NONE));
-            TransmissionOverlay.enqueue(new TransmissionPayload(welcome, "ACME", "the Director"));
+            TransmissionOverlay.enqueue(Payloads.transmission(welcome, "ACME", "the Director"));
         });
         context.clickScreenButton("GO TO TOWN");
         context.runOnClient(client -> client.gui.setScreen(null));

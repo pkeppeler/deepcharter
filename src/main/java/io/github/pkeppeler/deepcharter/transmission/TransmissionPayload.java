@@ -47,16 +47,6 @@ public record TransmissionPayload(
         }
     }
 
-    // test-seam: a client test shows a transmission for a charter with no members named and no deaths
-    public TransmissionPayload(Identifier transmission, String charter, String director, int filed) {
-        this(transmission, charter, director, filed, 0, List.of());
-    }
-
-    // test-seam: the same, with nothing filed ahead of it
-    public TransmissionPayload(Identifier transmission, String charter, String director) {
-        this(transmission, charter, director, 0, 0, List.of());
-    }
-
     /** Registers the payload type. */
     public static void register() {
         PayloadTypeRegistry.clientboundPlay().register(TYPE, CODEC);

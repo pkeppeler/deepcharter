@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -35,7 +36,6 @@ import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
 import io.github.pkeppeler.deepcharter.test.support.WaypointScene;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.waypoint.Waypoint;
 import io.github.pkeppeler.deepcharter.waypoint.WaypointMark;
 import java.util.ArrayList;
@@ -223,7 +223,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     .filter(allowance -> !used.contains(allowance))
                     .forEach(allowance -> bodyProblems.add("nothing needs any more: " + allowance));
             require(bodyProblems.isEmpty(), "The transmission panel covers the HUD: " + bodyProblems);
-            context.runOnClient(client -> TransmissionOverlay.enqueue(new TransmissionPayload(
+            context.runOnClient(client -> TransmissionOverlay.enqueue(Payloads.transmission(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director")));
             ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
             awaitFrame(context);
@@ -471,7 +471,7 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                                 .map(transmission -> new Body(
                                         transmission.id().getPath(),
                                         () -> TransmissionOverlay.enqueue(
-                                                new TransmissionPayload(transmission.id(), charter, director, FILED)))),
+                                                Payloads.transmission(transmission.id(), charter, director, FILED)))),
                         Arrays.stream(RadioLine.values())
                                 .map(line -> new Body(
                                         "radio " + line.getSerializedName(), () -> TransmissionOverlay.radio(line))))
