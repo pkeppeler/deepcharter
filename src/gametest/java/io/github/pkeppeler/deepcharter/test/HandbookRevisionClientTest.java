@@ -11,6 +11,8 @@ import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -36,7 +38,7 @@ import net.minecraft.resources.Identifier;
  * changed page is unread until it is opened, and the arrival opens nothing by itself.
  */
 public class HandbookRevisionClientTest implements FabricClientGameTest {
-    private static final String NOTICE = "Rev. 2. Changes are marked ▸.";
+    private static final String NOTICE = "Rev. 2: see Chapter 1 and Appendix A (▸)";
     private static final Identifier CHAPTER_ONE_MARK =
             Revisions.passage("deepcharter.handbook.chapter.deepcharter.welcome.text.1.rev2");
     private static final List<Identifier> CLAUSE_MARKS = List.of(
@@ -90,7 +92,7 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
 
     private static void theBookAsIssued(Minecraft client) {
         HandbookScreen screen = screen(client);
-        require(!text(screen, 0).contains("Rev."), "the book as issued has no revision line: " + text(screen, 0));
+        require(!text(screen, 0).contains("Rev. 2"), "the book as issued has no revision line: " + text(screen, 0));
         String chapter = text(screen, chapterOne(client));
         require(chapter.contains("relocated") && !chapter.contains("▸"), "chapter 1 as issued: " + chapter);
         String clauses = contract(client, screen);
@@ -106,12 +108,14 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
         String cover = text(screen, 0);
         require(cover.contains(NOTICE), "the cover says it is Rev. 2: " + cover);
         require(client.font.width("▸") > 0, "the font has ▸");
+        marksAreRed(screen, "the cover");
         String before = text(screen, contents(client));
         require(before.contains("NEW"), "chapter 1's row is NEW while its changed page is unread: " + before);
         String end = text(screen, pageOf(client, page -> page instanceof HandbookPage.Appendix));
         require(end.contains("NEW") && end.contains("Appendix A"), "the page before Appendix A says it is NEW: " + end);
         String chapter = text(screen, chapterOne(client));
         require(chapter.contains("▸ Its workforce has been retained"), "chapter 1 at Rev. 2: " + chapter);
+        marksAreRed(screen, "chapter 1");
         String clauses = contract(client, screen);
         for (String passage : List.of(
                 "▸ Sec. 9",
@@ -124,6 +128,11 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
             require(clauses.contains(passage), "Appendix A at Rev. 2 should read '" + passage + "': " + clauses);
         }
         require(!clauses.contains("xxxx"), "nothing is left redacted: " + clauses);
+        for (int part = 0; part < 2; part++) {
+            int page = pageOf(client, content -> content instanceof HandbookPage.Contract) + 1 + part;
+            text(screen, page);
+            marksAreRed(screen, "page " + (part + 2) + " of Appendix A");
+        }
     }
 
     private static void theRevisedBookOnceRead(Minecraft client) {
@@ -134,6 +143,15 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
         String end = text(screen, pageOf(client, page -> page instanceof HandbookPage.Appendix));
         require(!end.contains("NEW"), "Appendix A is not NEW once opened: " + end);
         require(text(screen, chapterOne(client)).contains("▸"), "the mark of a changed passage stays");
+    }
+
+    /** Each ▸ of the sheet in view is drawn in the red of NEW. */
+    private static void marksAreRed(HandbookScreen screen, String where) {
+        int red = Colors.rgb(HandbookScreenTuning.current().stampColor());
+        List<Integer> colors = DrawnText.styleColors(screen, '▸');
+        require(
+                !colors.isEmpty() && colors.stream().allMatch(color -> color == red),
+                "each ▸ on " + where + " is in the red of NEW " + red + ": " + colors);
     }
 
     /** A book as the game builds it, every chapter done, that marks what it shows through the server. */

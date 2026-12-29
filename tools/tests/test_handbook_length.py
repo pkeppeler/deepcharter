@@ -93,16 +93,60 @@ def revision_problems(text: dict[str, str]) -> list[str]:
     return problems
 
 
-def pages() -> dict[tuple[str, int], str]:
-    """Each chapter page's text, as each revision prints it, with its margin note."""
+# What the screen reads through its revision: every key it names to `tr`, the pages that flow and the margin notes
+# beside them. A title, a map's note, a directive, a controls sheet, a Note and an argument of another line are read
+# as printed, so a `.rev<N>` of one would never show.
+SCREEN = ROOT / "src/client/java/io/github/pkeppeler/deepcharter/client/handbook/HandbookScreen.java"
+TR_KEY = re.compile(r'\btr\(\s*"([a-z0-9_.]*[a-z0-9_])"')
+ONLY_AN_ARGUMENT = {"deepcharter.handbook.appendix.title"}
+FLOWING = re.compile(r"deepcharter\.handbook\.(chapter\.deepcharter\.[a-z0-9_]+\.text\.\d+|appendix\.page\.\d+)(\.margin)?"
+                     r"|deepcharter\.handbook\.(slip|letter|appendix)\.margin")
+CHAPTER_PASSAGE = re.compile(r"deepcharter\.handbook\.chapter\.deepcharter\.([a-z0-9_]+)\.text\.\d+(\.margin)?")
+
+
+def unread_revisions(text: dict[str, str], screen: str) -> list[str]:
+    """The revised texts of keys the screen does not read at its revision."""
+    named = {"deepcharter.handbook." + key for key in TR_KEY.findall(screen)} - ONLY_AN_ARGUMENT
+    return [key for key in text
+            if (found := REVISED.fullmatch(key)) and found[1] not in named and not FLOWING.fullmatch(found[1])]
+
+
+def notice_problems(text: dict[str, str], numbers: dict[str, int]) -> list[str]:
+    """What the cover line of each revision leaves out: it names every page its revision changed."""
+    problems = []
+    for key in text:
+        if not (found := REVISED.fullmatch(key)):
+            continue
+        base, revision = found[1], found[2]
+        line = text.get(f"deepcharter.handbook.revision.{revision}.notice", "")
+        if chapter := CHAPTER_PASSAGE.fullmatch(base):
+            name = f"Chapter {numbers[chapter[1]]}"
+        elif base.startswith("deepcharter.handbook.appendix.page."):
+            name = "Appendix A"
+        else:
+            problems.append(f"{key}: teach notice_problems what the cover line calls this page")
+            continue
+        if not re.search(rf"\b{name}\b", line):
+            problems.append(f"{key}: the cover line of Rev. {revision} does not name {name}: {line!r}")
+    return problems
+
+
+def chapter_numbers() -> dict[str, int]:
+    ordered = sorted(chapters().items(), key=lambda entry: entry[1]["order"])
+    return {name: number for number, (name, _) in enumerate(ordered, 1)}
+
+
+def newest(text: dict[str, str], key: str, revision: int) -> str:
+    """The text `key` has at `revision`."""
+    return next((text[f"{key}.rev{n}"] for n in range(revision, 1, -1) if f"{key}.rev{n}" in text), text.get(key, ""))
+
+
+def pages() -> dict[tuple[str, int, int], str]:
+    """Each chapter page's text with its margin note, as each revision that changed either prints it."""
     text = lang()
-    printed = {}
-    for key, value in text.items():
-        revised = REVISED.fullmatch(key)
-        if m := PAGE.fullmatch(revised[1] if revised else key):
-            number = int(revised[2]) if revised else 1
-            printed[(m[1], int(m[2]), number)] = value + " " + text.get(m[0] + ".margin", "")
-    return printed
+    revisions = sorted({1} | {int(found[2]) for key in text if (found := REVISED.fullmatch(key))})
+    return {(m[1], int(m[2]), revision): newest(text, key, revision) + " " + newest(text, key + ".margin", revision)
+            for key in text if (m := PAGE.fullmatch(key)) for revision in revisions}
 
 
 def chapters() -> dict[str, dict]:
@@ -118,7 +162,7 @@ class HandbookLengthTest(unittest.TestCase):
 
     def test_the_key_says_which_budget_a_text_is_in(self) -> None:
         layers = set_layers()
-        later = ["deepcharter.handbook.appendix.page.2.rev2", "deepcharter.handbook.revision.notice",
+        later = ["deepcharter.handbook.appendix.page.2.rev2", "deepcharter.handbook.revision.2.notice",
                  "deepcharter.handbook.note.n12.text", "deepcharter.handbook.note.n29.title",
                  "deepcharter.handbook.note.set_fossils.text"]
         early = ["deepcharter.handbook.appendix.page.2", "deepcharter.handbook.note.n11.text",
@@ -132,6 +176,31 @@ class HandbookLengthTest(unittest.TestCase):
 
     def test_every_revised_text_marks_what_it_changed(self) -> None:
         self.assertEqual(revision_problems(lang()), [])
+
+    def test_every_revised_text_is_one_the_screen_reads_at_its_revision(self) -> None:
+        self.assertEqual(unread_revisions(lang(), SCREEN.read_text(encoding="utf-8")), [])
+
+    def test_a_revision_of_a_key_the_screen_reads_as_printed_fails(self) -> None:
+        screen = 'tr("cover.stamp") tr("appendix.title") tr("revision." + n + ".notice")'
+        read = ["cover.stamp", "appendix.page.2", "appendix.page.2.margin", "chapter.deepcharter.welcome.text.1",
+                "chapter.deepcharter.welcome.text.1.margin", "slip.margin"]
+        dead = ["appendix.title", "chapter.deepcharter.welcome.title", "chapter.deepcharter.welcome.margin",
+                "directive.welcome.join_charter", "controls.flying.title", "note.n01.text"]
+        keys = {f"deepcharter.handbook.{key}.rev2": "▸" for key in read + dead}
+        self.assertEqual(unread_revisions(keys, screen), [f"deepcharter.handbook.{key}.rev2" for key in dead])
+
+    def test_each_cover_line_names_every_page_its_revision_changed(self) -> None:
+        self.assertEqual(notice_problems(lang(), chapter_numbers()), [])
+
+    def test_a_cover_line_that_leaves_a_page_out_fails(self) -> None:
+        numbers = {"welcome": 1}
+        text = {"deepcharter.handbook.chapter.deepcharter.welcome.text.1.rev2": "▸",
+                "deepcharter.handbook.appendix.page.2.rev2": "▸",
+                "deepcharter.handbook.revision.2.notice": "See Chapter 1 and Appendix A"}
+        self.assertEqual(notice_problems(text, numbers), [])
+        for line in ["See Chapter 1", "See Appendix A", "See Chapter 10 and Appendix A"]:
+            self.assertEqual(len(notice_problems(text | {"deepcharter.handbook.revision.2.notice": line}, numbers)), 1)
+        self.assertEqual(len(notice_problems(text | {"deepcharter.handbook.cover.stamp.rev2": "▸"}, numbers)), 1)
 
     def test_a_revised_text_that_marks_wrongly_fails(self) -> None:
         base = {"a": "one\ntwo"}

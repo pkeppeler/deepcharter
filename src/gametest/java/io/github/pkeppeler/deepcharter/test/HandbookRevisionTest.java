@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
@@ -12,6 +13,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.List;
@@ -72,6 +74,38 @@ public class HandbookRevisionTest {
             Transmissions.fire(server, charter, T18);
             helper.runAfterDelay(2, () -> {
                 expectLastSent(helper, director, 2);
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * A catch-up files the earlier messages and delivers only the latest, so T18 may arrive with no delivery of its
+     * own. The member here is on the crew without the charter's events, so nothing but the delivery sends their sync.
+     */
+    @GameTest
+    public void aCrewMemberWhoIsFiledT18WithALaterMessageHasTheRevisionAtOnce(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        MockPlayer crew = MockPlayers.join(helper, "Crew");
+        crew.announceChannel(HandbookSyncPayload.TYPE);
+        CharterId charter = found(helper, server, director);
+        CharterData charters = CharterData.get(server);
+        Failures.expect(helper, charters.apply(crew.player().getUUID(), charter).isEmpty(), "applying");
+        Failures.expect(
+                helper,
+                charters.approve(director.player().getUUID(), crew.player().getUUID())
+                        .isEmpty(),
+                "approving");
+        TransmissionData data = TransmissionData.get(server);
+        data.fire(charter, TransmissionCatalog.require(T18));
+        data.fire(charter, TransmissionCatalog.require(id("surface_arrival")));
+        helper.runAfterDelay(2, () -> {
+            Failures.expect(
+                    helper, crew.payloadsOf(HandbookSyncPayload.class).isEmpty(), "no sync before the catch-up");
+            Transmissions.onJoined(server, data, charter, crew.player().getUUID());
+            helper.runAfterDelay(2, () -> {
+                expectLastSent(helper, crew, 2);
                 helper.succeed();
             });
         });

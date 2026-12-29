@@ -15,7 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Clientbound: the directives the receiving player's charter has completed, as they are now (empty when they are on no charter).
- * The server sends the whole set whenever it changes and when the player joins, so the client never has to merge.
+ * The server sends the whole set and the revision whenever the set changes, when the player joins and on each
+ * transmission delivered to them, so the client never has to merge.
  *
  * @param revision the handbook's revision for the receiving player ({@link Revisions#of})
  */

@@ -105,7 +105,7 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
     if panel == "margin_note":
         return margin_pages(root, keys)
     if panel == "revision_notice":
-        return {"deepcharter.handbook.revision.notice"}
+        return {key for key in keys if re.fullmatch(r"deepcharter\.handbook\.revision\.\d+\.notice", key)}
     if panel == "catalogue_name":
         names = set()
         for path in sorted((root / ITEMS).glob("*.json")):

@@ -81,6 +81,11 @@ public final class HandbookScreen extends Screen {
 
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
+    /** How far below the sheet's top a revised book's line is, and how much further down its letterhead then starts. */
+    private static final int NOTICE_TOP = 8;
+
+    private static final int NOTICE_SHIFT = 4;
+
     /** The gap before a row's stamp (DONE, NEW). */
     private static final int STAMP_GAP = 4;
     /** The label of the intro's tab: the chapters' tabs carry their numbers. */
@@ -144,6 +149,9 @@ public final class HandbookScreen extends Screen {
     /** The revision the book opened at, which it keeps: one that changed under it would move its sheets. */
     private final int revision = ClientHandbook.revision();
 
+    /** The changed passages of each page, by page index: their read marks. */
+    private final List<List<Identifier>> passages;
+
     private int flipTicks;
     private boolean notesTab;
     private @Nullable Identifier openNote;
@@ -205,6 +213,9 @@ public final class HandbookScreen extends Screen {
             throw new IllegalArgumentException("the handbook needs at least one page");
         }
         this.pages = List.copyOf(pages);
+        this.passages = this.pages.stream()
+                .map(content -> RevisedText.passages(content, revision))
+                .toList();
         this.sheetStarts = Collections.nCopies(this.pages.size(), List.of(0));
         Map<Integer, Integer> firstPages = new HashMap<>();
         Map<Integer, HandbookPage.Chapter> byNumber = new HashMap<>();
@@ -315,7 +326,8 @@ public final class HandbookScreen extends Screen {
      * as bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page
      * its burn and radius (#1614).
      */
-    // test-seam: a test reads a page as the client prints it now, and an open screen at the revision it opened at
+    // test-seam: the tests read a page as the client prints it now; an open screen reads it at the revision it opened
+    // at
     public static Component chapterText(Identifier chapter, int part) {
         return chapterText(chapter, part, ClientHandbook.revision());
     }
@@ -448,7 +460,7 @@ public final class HandbookScreen extends Screen {
 
     /** Reports each changed passage of the page in view, once, if it is not read yet. */
     private void reportPassages() {
-        for (Identifier passage : RevisedText.passages(pages.get(page), revision)) {
+        for (Identifier passage : passages.get(page)) {
             if (!isRead.test(passage) && reported.add(passage)) {
                 onViewed.accept(passage);
             }
@@ -457,10 +469,12 @@ public final class HandbookScreen extends Screen {
 
     /** Whether a page that {@code wanted} holds for has a changed passage the player has not opened. */
     private boolean revisionUnread(Predicate<HandbookPage> wanted) {
-        return pages.stream()
-                .filter(wanted)
-                .flatMap(content -> RevisedText.passages(content, revision).stream())
-                .anyMatch(passage -> !isRead.test(passage));
+        for (int index = 0; index < pages.size(); index++) {
+            if (wanted.test(pages.get(index)) && !passages.get(index).stream().allMatch(isRead)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void showNotes() {
@@ -917,12 +931,14 @@ public final class HandbookScreen extends Screen {
     private void drawRevisionNotice(GuiGraphicsExtractor graphics) {
         if (revision > Revisions.FIRST) {
             // lang-fit: revision_notice
-            PaperDraw.centered(graphics, font, revisionNotice(), centerX(), paperTop + 4, 1, tuning().faintInkColor());
+            PaperDraw.centered(
+                    graphics, font, revisionNotice(), centerX(), paperTop + NOTICE_TOP, 1, tuning().faintInkColor());
         }
     }
 
     private Component revisionNotice() {
-        return tr("revision.notice", revision);
+        // Each revision has a line of its own, which names the pages it changed.
+        return tr("revision." + revision + ".notice");
     }
 
     /** How the revision's line fits the sheet. */
@@ -939,7 +955,7 @@ public final class HandbookScreen extends Screen {
                 font,
                 tr("cover.company"),
                 centerX(),
-                paperTop + tuning().topMargin() + 6,
+                paperTop + tuning().topMargin() + 6 + (revision > Revisions.FIRST ? NOTICE_SHIFT : 0),
                 1,
                 tuning().faintInkColor());
         y = PaperDraw.centered(graphics, font, tr("cover.divisions"), centerX(), y, 1, tuning().faintInkColor());
@@ -1587,15 +1603,24 @@ public final class HandbookScreen extends Screen {
                 graphics, font, tr("appendix.restricted"), textLeft, y, textWidth, tuning().inkColor());
         // Appendix A has no contents row to carry its NEW, so the page before it does.
         if (revisionUnread(content -> content instanceof HandbookPage.Contract)) {
+            // Set off from the restricted line, and NEW where a contents row has it: at the right of the title's last
+            // line.
+            Component stamp = tr("contents.new");
             int titleEnd = PaperDraw.wrapped(
                     graphics,
                     font,
                     tr("appendix.title"),
                     textLeft,
-                    end + tuning().paragraphGap(),
-                    textWidth,
+                    end + tuning().paragraphGap() * 3,
+                    textWidth - stampWidth(stamp),
                     tuning().inkColor());
-            PaperDraw.wrapped(graphics, font, tr("contents.new"), textLeft, titleEnd, textWidth, tuning().stampColor());
+            graphics.text(
+                    font,
+                    PaperDraw.ink(stamp, tuning().stampColor()),
+                    textLeft + textWidth - stampWidth(stamp) + STAMP_GAP,
+                    titleEnd - (font.lineHeight + 1),
+                    Colors.opaque(tuning().stampColor()),
+                    false);
         }
         margin(graphics, "deepcharter.handbook.appendix.margin");
         PaperDraw.stamp(graphics, font, tr("appendix.stamp"), centerX(), bottom() - 28, -9, tuning().stampColor());
@@ -1638,7 +1663,8 @@ public final class HandbookScreen extends Screen {
                 int gap = row == rows.size() - 1 ? tuning().paragraphGap() : 0;
                 lines.add(new SheetFlow.Line(
                         pitch + gap,
-                        (graphics, y) -> PaperDraw.redactedLine(graphics, font, pieces, textLeft, y, color)));
+                        (graphics, y) -> PaperDraw.redactedLine(graphics, font, pieces, textLeft, y, color),
+                        row == 0));
             }
         }
         return lines;

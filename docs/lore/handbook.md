@@ -117,7 +117,7 @@ The redacted clauses, as Rev. 2 reveals them:
 
 ## Revisions
 
-Each revision arrives with a notice at the top of the handbook (*"Your Employee Handbook has been updated (Rev. N). Changes are marked ▸."*) and a mark beside each changed passage.
+Each revision arrives with a transmission ("Your Employee Handbook has been updated (Rev. N)"), a line at the top of the cover that says where to look (Rev. 2: *"see Chapter 1 and Appendix A (▸)"*) and a red ▸ beside each changed passage.
 
 | Rev. | Trigger | Changes |
 |------|---------|---------|

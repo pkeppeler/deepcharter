@@ -54,12 +54,10 @@ public final class HandbookProgress {
         CharterEvents.REVIVED.register((server, charter, director) -> refreshAll(server, List.of(director)));
         CharterEvents.JOINED.register((server, charter, player) -> refreshAll(server, List.of(player)));
         CharterEvents.LEFT.register((server, charter, player) -> refreshAll(server, List.of(player)));
-        // A revision is worked out from what has fired, so its arrival is all the sync needs to hear of.
-        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) -> {
-            if (Revisions.comesWith(transmission.id())) {
-                HandbookSyncPayload.send(server, player);
-            }
-        });
+        // A revision is worked out from what has fired. Any delivery may follow one that brought a revision: a catch-up
+        // files the earlier messages and delivers only the latest.
+        TransmissionEvents.DELIVERED.register(
+                (server, charter, player, transmission) -> HandbookSyncPayload.send(server, player));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.tickCount % HandbookTuning.DEFAULT.progressPollTicks() == 0) {

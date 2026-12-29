@@ -10,6 +10,8 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
+import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.Identifier;
 
@@ -61,21 +64,57 @@ public class HandbookRevisionScenario extends EvidenceScenario {
             context.waitTicks(20);
             screenshot(context, "world-when-the-revision-arrives");
             book(context, "after");
+            contentsOnceChapterOneIsOpened(context);
         }
+    }
+
+    /** Opens chapter 1's changed page as a player does, then takes the contents at each size: its NEW is gone. */
+    private void contentsOnceChapterOneIsOpened(ClientGameTestContext context) {
+        List<HandbookPage> pages = context.computeOnClient(ShippedHandbook::everyChapterFull);
+        context.setScreen(() -> new HandbookScreen(
+                pages,
+                ClientReadMarks::isRead,
+                entry -> ClientPlayNetworking.send(new HandbookReadPayload(entry)),
+                List.of(),
+                new HandbookMemory()));
+        ClientWait.screen(context, HandbookScreen.class);
+        context.runOnClient(client -> ClientSession.screen(client, HandbookScreen.class)
+                .goTo(index(pages, HandbookPage.ChapterText.class::isInstance)));
+        ClientWait.until(
+                context,
+                "the server marks chapter 1's changed page read",
+                client -> ClientReadMarks.isRead(
+                        Revisions.passage("deepcharter.handbook.chapter.deepcharter.welcome.text.1.rev2")));
+        context.setScreen(() -> null);
+        for (Size size : SIZES) {
+            HandbookScreen screen = open(context, size, pages);
+            shoot(
+                    context,
+                    screen,
+                    index(pages, HandbookPage.Contents.class::isInstance),
+                    "after-" + size.name() + "-6-contents-chapter-1-opened");
+            context.setScreen(() -> null);
+        }
+        context.getInput()
+                .resizeWindow(SIZES.getFirst().width(), SIZES.getFirst().height());
+        context.waitTicks(5);
+    }
+
+    /** A book at {@code size} that reports nothing, so a shot leaves what is unread unread. */
+    private HandbookScreen open(ClientGameTestContext context, Size size, List<HandbookPage> pages) {
+        context.getInput().resizeWindow(size.width(), size.height());
+        context.runOnClient(client -> client.options.guiScale().set(size.scale()));
+        context.waitTicks(5);
+        context.setScreen(
+                () -> new HandbookScreen(pages, ClientReadMarks::isRead, id -> {}, List.of(), new HandbookMemory()));
+        ClientWait.screen(context, HandbookScreen.class);
+        return context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
     }
 
     private void book(ClientGameTestContext context, String when) {
         for (Size size : SIZES) {
-            context.getInput().resizeWindow(size.width(), size.height());
-            context.runOnClient(client -> client.options.guiScale().set(size.scale()));
-            context.waitTicks(5);
             List<HandbookPage> pages = context.computeOnClient(ShippedHandbook::everyChapterFull);
-            // Nothing is reported, so each shot shows the book as it is before a changed page is opened.
-            context.setScreen(() ->
-                    new HandbookScreen(pages, ClientReadMarks::isRead, id -> {}, List.of(), new HandbookMemory()));
-            ClientWait.screen(context, HandbookScreen.class);
-            HandbookScreen screen =
-                    context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
+            HandbookScreen screen = open(context, size, pages);
             String shot = when + "-" + size.name() + "-";
             shoot(context, screen, 0, shot + "1-cover");
             shoot(context, screen, index(pages, HandbookPage.Contents.class::isInstance), shot + "2-contents");

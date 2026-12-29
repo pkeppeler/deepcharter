@@ -63,11 +63,6 @@ public final class Revisions {
                 .orElse(FIRST);
     }
 
-    /** Whether {@code transmission} brings a revision. */
-    static boolean comesWith(Identifier transmission) {
-        return ROWS.stream().anyMatch(row -> row.transmission().equals(transmission));
-    }
-
     /** The key of the text that {@code base} has at {@code revision}, among the keys {@code has} knows. */
     public static String key(String base, int revision, Predicate<String> has) {
         for (int number = revision; number > FIRST; number--) {
