@@ -107,6 +107,11 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
                     "COOLANT DRY on the plate and the first burn's line in chat",
                     client -> showsDry(client) && chatHasFirstBurn(client));
             problems.addAll(context.computeOnClient(client -> rackSaidTwice(client, "in lava")));
+            for (int width : new int[] {640, 854}) {
+                context.getInput().resizeWindow(width, 480);
+                context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+                ScreenInk.shot(context, "coolant-empty-rack-" + width / 2);
+            }
             for (int[] window : WINDOWS) {
                 context.getInput().resizeWindow(window[0], window[1]);
                 context.runOnClient(client -> client.options.guiScale().set(window[2]));

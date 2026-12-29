@@ -241,6 +241,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
      * from them (#2770). The line is the one an operator reads when a lining brick cracks.
      */
     private static void theActionBarStepsAsideForMovedChat(ClientGameTestContext context) {
+        List<String> over = new ArrayList<>();
         for (int[] window : WINDOWS) {
             context.getInput().resizeWindow(window[0], window[1]);
             onlyTheHint(context);
@@ -273,9 +274,10 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                             row.box().y(),
                             row.box().width(),
                             row.box().height());
-                    require(
-                            !box.overlaps(chat),
-                            "the line " + box + " is over moved chat " + chat + " on a " + window[0] / 2 + " wide GUI");
+                    if (box.overlaps(chat)) {
+                        over.add("the line " + box + " is over moved chat " + chat + " on a " + window[0] / 2
+                                + " wide GUI");
+                    }
                 }
             });
         }
@@ -283,6 +285,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
             client.gui.hud.getChat().clearMessages(false);
         });
+        require(over.isEmpty(), String.join("\n", over));
     }
 
     private static ServerPlayer real(MinecraftServer server, TwoPlayerServer two) {

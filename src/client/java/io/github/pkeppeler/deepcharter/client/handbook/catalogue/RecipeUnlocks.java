@@ -3,8 +3,10 @@ package io.github.pkeppeler.deepcharter.client.handbook.catalogue;
 import io.github.pkeppeler.deepcharter.handbook.ObtainableItems;
 import io.github.pkeppeler.deepcharter.handbook.RecipeUnlocksPayload;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -27,7 +29,10 @@ public final class RecipeUnlocks {
         /** No recipe makes it; it is found at {@code places}, which is empty when the server named none. */
         record NotCrafted(List<Component> places) implements Unlock {}
 
-        /** A recipe makes it, but it is found first ({@link #places}): what the recipe takes has no named way. */
+        /**
+         * A recipe makes it, but nothing is named to carry: it is found first ({@link #places}), or nothing its recipes
+         * take is {@link #placeable}.
+         */
         record Found() implements Unlock {}
 
         /** The server has not said: it knows no more yet, or the item is of an older world. */
@@ -63,7 +68,7 @@ public final class RecipeUnlocks {
 
     /**
      * Why {@code catalogue} shows no recipe of {@code item}. The unlocker named is the one the player can follow
-     * furthest: the lowest {@link #rank}, then the server's first.
+     * furthest: of those that are {@link #placeable}, the lowest {@link #rank}, then the server's first.
      */
     public static Unlock of(Item item, PartsCatalogue catalogue) {
         Map<Item, List<Item>> unlockers = sent.unlockers();
@@ -80,10 +85,28 @@ public final class RecipeUnlocks {
         if (!places(item).isEmpty()) {
             return new Unlock.Found();
         }
+        if (candidates.isEmpty()) {
+            return new Unlock.CarryItself();
+        }
         return candidates.stream()
+                .filter(each -> placeable(each, catalogue, new HashSet<>()))
                 .min(Comparator.comparingInt(each -> rank(each, catalogue)))
                 .<Unlock>map(Unlock.Carry::new)
-                .orElseGet(Unlock.CarryItself::new);
+                .orElseGet(Unlock.Found::new);
+    }
+
+    /**
+     * Whether the console can lead the player to {@code item} (#2770): its recipe is known, or the server names where
+     * it is found, or one of its unlockers is placeable the same way. A block that only drops itself, such as spruce
+     * planks, is none of these. {@code seen} ends a chain that turns back on itself.
+     */
+    private static boolean placeable(Item item, PartsCatalogue catalogue, Set<Item> seen) {
+        if (!catalogue.recipesFor(item).isEmpty() || !places(item).isEmpty()) {
+            return true;
+        }
+        return seen.add(item)
+                && sent.unlockers().getOrDefault(item, List.of()).stream()
+                        .anyMatch(each -> placeable(each, catalogue, seen));
     }
 
     /** Where {@code item} is found, as the server said; empty for one it named no place for. */

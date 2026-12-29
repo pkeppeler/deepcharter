@@ -35,6 +35,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
@@ -574,28 +576,68 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
      * frame.
      */
     private void hiddenFaults(GuiGraphicsExtractor graphics, CrtTuning tuning, ScrollList.Bar bar) {
-        for (ComponentTrack track : ComponentTrack.values()) {
-            boolean faulty = menu.condition(track)
-                    .filter(condition -> condition != PodMenu.Condition.WORKING)
-                    .isPresent();
-            if (!faulty || shows(menu.partSlot(track))) {
-                continue;
+        for (boolean above : new boolean[] {true, false}) {
+            if (!hiddenFaults(above).isEmpty()) {
+                CrtDraw.border(
+                        graphics,
+                        bar.left(),
+                        above ? bar.top() : bar.trackBottom(),
+                        bar.right(),
+                        above ? bar.trackTop() : bar.bottom(),
+                        tuning.refusalColor());
             }
-            boolean above = tracks.indexOf(track) / PodMenu.PART_COLUMNS < partRows.first();
-            CrtDraw.border(
-                    graphics,
-                    bar.left(),
-                    above ? bar.top() : bar.trackBottom(),
-                    bar.right(),
-                    above ? bar.trackTop() : bar.bottom(),
-                    tuning.refusalColor());
         }
     }
 
-    /** The narrator says which rows of parts show, too. */
+    /**
+     * The tracks whose part does not work as fitted, in a row scrolled off {@code above} or below the rows shown, the
+     * nearest row first.
+     */
+    private List<ComponentTrack> hiddenFaults(boolean above) {
+        List<ComponentTrack> hidden = tracks.stream()
+                .filter(track -> menu.condition(track)
+                        .filter(condition -> condition != PodMenu.Condition.WORKING)
+                        .isPresent())
+                .filter(track -> !shows(menu.partSlot(track)))
+                .filter(track -> above == (tracks.indexOf(track) / PodMenu.PART_COLUMNS < partRows.first()))
+                .collect(Collectors.toCollection(ArrayList::new));
+        if (above) {
+            hidden.sort(Comparator.comparingInt(track -> -(tracks.indexOf(track) / PodMenu.PART_COLUMNS)));
+        }
+        return hidden;
+    }
+
+    /** Each part's name and its fault, as its own slot's tooltip says them. */
+    private List<Component> faultLines(List<ComponentTrack> faulty) {
+        return faulty.stream()
+                .flatMap(track -> Stream.concat(
+                        Stream.of(menu.partSlot(track).getItem().getHoverName()), menu.conditionLines(track).stream()))
+                .toList();
+    }
+
+    /** What the pointer on a framed arrow of the bar reads (#2770): empty off the bar and on an arrow with no frame. */
+    private List<Component> arrowLines(int x, int y) {
+        Optional<ScrollList.Bar> shown = partRows.bar();
+        if (shown.isEmpty() || x < shown.get().left() || x >= shown.get().right()) {
+            return List.of();
+        }
+        ScrollList.Bar bar = shown.get();
+        if (y >= bar.top() && y < bar.trackTop()) {
+            return faultLines(hiddenFaults(true));
+        }
+        return y >= bar.trackBottom() && y < bar.bottom() ? faultLines(hiddenFaults(false)) : List.of();
+    }
+
+    /** The narrator says which rows of parts show, and which part out of view does not work and why. */
     @Override
     public Component getNarrationMessage() {
-        return partRows.narrate(super.getNarrationMessage());
+        Component rows = partRows.narrate(super.getNarrationMessage());
+        List<Component> faults = faultLines(Stream.concat(hiddenFaults(true).stream(), hiddenFaults(false).stream())
+                .toList());
+        return faults.isEmpty()
+                ? rows
+                : Component.literal(rows.getString() + ". "
+                        + faults.stream().map(Component::getString).collect(Collectors.joining(". ")));
     }
 
     /** Where the tank's gauge is on the screen, right of the fuel slot; empty while its view does not show. */
@@ -826,6 +868,12 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 .filter(part -> menu.partSlot(part.track()) == hovered)
                 .flatMap(part -> replaces(carried))
                 .ifPresent(line -> graphics.setTooltipForNextFrame(font, ghostTooltip(font, line), mouseX, mouseY));
+        List<FormattedCharSequence> arrow = arrowLines(mouseX, mouseY).stream()
+                .flatMap(line -> ghostTooltip(font, line).stream())
+                .toList();
+        if (!arrow.isEmpty()) {
+            graphics.setTooltipForNextFrame(font, arrow, mouseX, mouseY);
+        }
         if (hovered != null) {
             List<FormattedCharSequence> tip = emptySlotTooltip(hovered);
             if (!tip.isEmpty()) {

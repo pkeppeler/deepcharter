@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -229,6 +230,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
      */
     private static void checkNeedsPowerUnderTooltips(ClientGameTestContext context, int[] size) {
         String at = " at " + size[0] + " by " + size[1];
+        stillOfTheLineUnderATooltip(context, size);
         for (int held : new int[] {0, 1}) {
             List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
                     .map(track -> new UpgradeView.Slot(track, held, held))
@@ -248,6 +250,27 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 }
             }
         }
+    }
+
+    /** A still with the pointer on the first tier row, in a window whose GUI is {@code size}. */
+    private static void stillOfTheLineUnderATooltip(ClientGameTestContext context, int[] size) {
+        context.getInput().resizeWindow(size[0] * 2, size[1] * 2);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                .map(track -> new UpgradeView.Slot(track, 0, 0))
+                .toList();
+        UpgradeScreen screen =
+                openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+        chooseTrack(context, screen, ComponentTrack.LINER, 0);
+        int[] row = context.computeOnClient(client -> {
+            CrtButton first = tierRows(screen).getFirst();
+            return new int[] {first.getX() + first.getWidth() / 2, first.getY() + first.getHeight() / 2};
+        });
+        ClientCursor.moveTo(context, row[0], row[1]);
+        context.waitTicks(3); // tick-wait: vanilla shows a tooltip from the frame after the pointer rests
+        context.takeScreenshot("upgrade-power-line-" + size[0]);
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
     }
 
     private static Optional<String> lineUnderTooltip(UpgradeScreen screen) {

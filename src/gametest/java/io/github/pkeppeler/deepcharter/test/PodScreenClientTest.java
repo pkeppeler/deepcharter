@@ -357,6 +357,11 @@ public class PodScreenClientTest implements FabricClientGameTest {
                         .getHoverName()
                         .getString())
                 .toList());
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        hoverArrow(context, screen, false);
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
         String below = hoverArrow(context, screen, false).replace(" ", "");
         int memory = below.indexOf(names.get(0).replace(" ", ""));
         int xray = below.indexOf(names.get(1).replace(" ", ""));
@@ -382,7 +387,8 @@ public class PodScreenClientTest implements FabricClientGameTest {
                 .orElseThrow(() -> new AssertionError("the rows of parts should have a bar")));
         ClientCursor.moveTo(context, arrow[0], arrow[1]);
         context.waitTicks(2);
-        context.takeScreenshot("pod-screen-arrow-" + (above ? "up" : "down"));
+        context.takeScreenshot("pod-screen-arrow-" + (above ? "up-" : "down-")
+                + context.computeOnClient(client -> client.getWindow().getGuiScaledWidth()));
         return context.computeOnClient(client ->
                 DrawnText.atCursor(screen).stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" ")));
     }
