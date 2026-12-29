@@ -12,7 +12,6 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKe
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
-import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.creature.HeldFlag;
@@ -42,6 +41,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
@@ -336,7 +336,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                 "the log's entry says the pay: " + log.chosenLines());
         log.init(854, 480);
         long rows = log.children().stream()
-                .filter(child -> child instanceof CrtButton button
+                .filter(child -> child instanceof Button button
                         && button.getMessage().getString().contains(" · "))
                 .count();
         require(rows == 5, "with room the list shows five rows, shows " + rows);
