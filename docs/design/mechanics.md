@@ -3655,7 +3655,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 |---|---|---|
 | N12, Personnel memo | the Garden | a lamp |
 | N13, Roz's page | the Spore Fields | a lamp |
-| N17, the hymn sheet | the Drowned Road, in the water | the first pod behind the Hauler, in its lamps |
+| N17, the hymn sheet | the Drowned Road, in the water | the first pod behind the Hauler, with no lamp of its own |
 | N18, Hal's Mole log | Black Water | in MOLE-0117 |
 | N19, Roz's page | the Basin, in the water | a lamp |
 | N20, Roz's page | the Singing Halls | a lamp |
@@ -3663,9 +3663,18 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **MOLE-0117.** A Mole on the floor of the hall, worn by still water, nobody in it, one oil lamp still burning on its brow: the lamp he misses in T27. Its light is made out from some 30 blocks, past the fog. From T27 on a wreck locator points to it and calls it MOLE-0117, until the crew has his log. Its radio crackles as a crew comes within 40 blocks: five times, three seconds apart, faint at first and louder the nearer they are. While they stay the five come again each minute, up to three rounds, so that somebody who turns, drills and listens again still has something to go by; then it is silent for five minutes. Once N18 is filed it is silent for good. Using it opens the log. It is a grave: nothing takes or breaks it, and no other gauge, marker or line speaks of it.
 
-**How many a crew meets** (measured by `PlacedNotesCrewTest`, `DEEPCHARTER_NOTE_CREWS=5`, the sample world, places 2,000 blocks apart; met is within 16 blocks and in view; the hymn sheet is out of the count, as no crew there comes by the convoy):
+**How many a crew meets** (measured by `PlacedNotesCrewTest`, `DEEPCHARTER_NOTE_CREWS=5` three times, at beb8d0e94, 15 crews of each kind; met is within 16 blocks and in view; the hymn sheet is out of the count, as no crew there comes by the convoy):
 
-@@TABLE@@
+| | Bores straight down | Walks in each hall |
+|---|---|---|
+| Notes met, of 6 | 5.3 | 4.3 |
+| MOLE-0117 is set | 15 of 15 | 15 of 15 |
+| It lies in a tier 1 locator's reach while they are in Black Water | 15 of 15 | 15 of 15 |
+| They meet it with no locator | 14 of 15 | 12 of 15 |
+
+These are 30 places of one world, 2,000 blocks apart, and not 30 worlds. The crew is a bot of one player: it bores at 8 ticks a block, falls through open space, and the second kind walks 35 seconds in each hall, no more than 40 blocks from its bore. It goes to a lamp in plain view, a Note's within 20 blocks and the Mole's within 30, and toward the Mole's radio, of which it hears one round of five crackles, not three. It has no wreck locator.
+
+**Tried and taken out:** Notes nearer to a crew that explores, 16 to 24 blocks ahead of it instead of 28. 15 crews of each kind, at the same places: 4.0 of 6 with it and 4.1 without for those who walk, 5.2 both ways for those who do not. That rule brought nothing. With it the Mole was met by 11 and 9 of 15, and for 4 of 30 crews no place for it was found at all.
 
 **Knobs.** `PlacedNotesTuning`; the note of each zone and how far off it is made out, in `PlacedNote`.
 

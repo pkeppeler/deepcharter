@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
 import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -25,8 +28,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The placed Notes (#2760) where the game sets them, as a crew comes upon them: each from a Prospector's seat by its
- * lamps, on foot from some steps off, and open to read. The zones are split over two scenarios, each short enough to
+ * The placed Notes (#2760) where the game sets them, as a crew comes upon them: each by its lamp from
+ * afar, from some steps off, and open to read; MOLE-0117 from a Prospector's seat too. The zones are split over two scenarios, each short enough to
  * be recorded in CI.
  */
 final class PlacedNotesScenes {
@@ -46,6 +49,8 @@ final class PlacedNotesScenes {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             EvidenceScenario.awaitWorld(context);
             PlacedNoteScene.prepare(singleplayer);
+            // The line of the test mod's sample chapter.
+            context.runOnClient(client -> ObjectiveHud.toggle());
             for (PlacedNote note : notes) {
                 BlockPos column =
                         note == PlacedNote.HYMN ? PlacedNoteScene.overTheConvoy(singleplayer) : new BlockPos(X, 0, Z);
@@ -61,13 +66,59 @@ final class PlacedNotesScenes {
     private void show(
             ClientGameTestContext context, TestSingleplayerContext singleplayer, PlacedNote note, BlockPos at) {
         String name = "n" + note.number() + "-" + note.name().toLowerCase(Locale.ROOT);
-        Vec3 seen = note == PlacedNote.MOLE
-                ? Vec3.atLowerCornerWithOffset(at, 1, Mole0117Block.HEIGHT + 0.1, 1)
-                : Vec3.atBottomCenterOf(at).add(0, 0.2, 0);
+        Vec3 seen = Vec3.atBottomCenterOf(at).add(0, 0.2, 0);
+        if (note == PlacedNote.MOLE) {
+            // The light of its lamp is drawn before the hull: it is seen from behind too.
+            seen = Vec3.atLowerCornerWithOffset(at, 1, Mole0117Block.HEIGHT + 0.1, 1);
+            // Its lamp, with no light but its own: past the fog, which ends at 24 blocks.
+            standBy(singleplayer, note, seen, 25, 30);
+            still(context, singleplayer, seen, name + "-lamp-from-afar");
+            fromTheSeat(context, singleplayer, note, seen, name);
+            seen = beforeTheLamp(singleplayer, at);
+        } else {
+            standBy(singleplayer, note, seen, 9, 14);
+            still(context, singleplayer, seen, name + "-from-afar");
+        }
+        standBy(singleplayer, note, seen, 3, 6);
+        still(context, singleplayer, seen, name + "-close");
+        BlockHitResult hit = new BlockHitResult(seen, Direction.UP, at, false);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerLevel level = TestLayers.level(server, note.layer());
+            level.getBlockState(at).useWithoutItem(level, player, hit);
+        });
+        ClientWait.screen(context, HandbookScreen.class);
+        context.waitTicks(SETTLE_TICKS); // tick-wait: the page is laid out and the toast is gone
+        scenario.screenshot(context, name + "-open");
+        scenario.frame(context);
+        context.setScreen(() -> null);
+    }
+
+    /** A step before the lamp of MOLE-0117, whose corner is at {@code corner}: whoever sees this sees its glass. */
+    private static Vec3 beforeTheLamp(TestSingleplayerContext singleplayer, BlockPos corner) {
+        return singleplayer.getServer().computeOnServer(server -> {
+            ServerLevel level = TestLayers.level(server, PlacedNote.MOLE.layer());
+            Vec3 front = Vec3.atLowerCornerOf(
+                    level.getBlockState(corner).getValue(Mole0117Block.FACING).getUnitVec3i());
+            return BlockPos.betweenClosedStream(corner, corner.offset(1, Mole0117Block.HEIGHT - 1, 1))
+                    .flatMap(at -> Mole0117Block.lamp(at, level.getBlockState(at)).stream())
+                    .findFirst()
+                    .orElseThrow()
+                    .add(front.scale(1.4));
+        });
+    }
+
+    /** From a Prospector with a wreck locator, which names the Mole. */
+    private void fromTheSeat(
+            ClientGameTestContext context,
+            TestSingleplayerContext singleplayer,
+            PlacedNote note,
+            Vec3 seen,
+            String name) {
         int pod = singleplayer.getServer().computeOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             ServerLevel level = TestLayers.level(server, note.layer());
-            Vec3 feet = PlacedNoteScene.standBy(level, seen, 2.9, 2.9, SEAT_EYE, 8, 13);
+            Vec3 feet = PlacedNoteScene.standBy(level, seen, 2.9, 2.9, SEAT_EYE, 14, 20);
             PodEntity made = TestEntities.create(PodRegistry.PROSPECTOR, level);
             made.setPos(feet);
             made.setYRot(Aim.from(feet, seen).yaw());
@@ -75,6 +126,7 @@ final class PlacedNotesScenes {
             player.teleportTo(feet.x, feet.y, feet.z);
             level.addFreshEntity(made);
             ScannerPods.fit(server, player, made, ComponentTrack.LIGHTS, 2);
+            ScannerPods.fit(server, player, made, ComponentTrack.LOCATOR, 1);
             made.setFuel(10f);
             if (!player.startRiding(made)) {
                 throw new AssertionError("the player should board");
@@ -88,25 +140,19 @@ final class PlacedNotesScenes {
                 client -> ClientSession.player(client).getVehicle() != null);
         still(context, singleplayer, seen, name + "-from-the-seat");
         singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            player.stopRiding();
+            server.getPlayerList().getPlayers().getFirst().stopRiding();
             EvidenceScenario.podOnServer(server, pod).discard();
-            Vec3 feet = PlacedNoteScene.standBy(
-                    TestLayers.level(server, note.layer()), seen, 0.6, 1.8, EYE, note == PlacedNote.MOLE ? 4 : 3, 6);
-            // arrived-ok: as above
-            player.teleportTo(feet.x, feet.y, feet.z);
         });
-        still(context, singleplayer, seen, name + "-on-foot");
+    }
+
+    private static void standBy(
+            TestSingleplayerContext singleplayer, PlacedNote note, Vec3 seen, double least, double most) {
         singleplayer.getServer().runOnServer(server -> {
-            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            ServerLevel level = TestLayers.level(server, note.layer());
-            level.getBlockState(at).useWithoutItem(level, player, new BlockHitResult(seen, Direction.UP, at, false));
+            Vec3 feet =
+                    PlacedNoteScene.standBy(TestLayers.level(server, note.layer()), seen, 0.6, 1.8, EYE, least, most);
+            // arrived-ok: across the hall the player is in, whose chunks they hold
+            server.getPlayerList().getPlayers().getFirst().teleportTo(feet.x, feet.y, feet.z);
         });
-        ClientWait.screen(context, HandbookScreen.class);
-        context.waitTicks(SETTLE_TICKS); // tick-wait: the page is laid out and the toast is gone
-        scenario.screenshot(context, name + "-open");
-        scenario.frame(context);
-        context.setScreen(() -> null);
     }
 
     private static void look(ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 at) {
@@ -124,7 +170,12 @@ final class PlacedNotesScenes {
         ClientWait.worldDrawn(context);
         context.waitTicks(SETTLE_TICKS); // tick-wait: the eyes, the lamps and the light settle
         look(context, singleplayer, at);
-        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+        // The messages and steps of a whole descent come at once here.
+        context.runOnClient(client -> {
+            client.gui.hud.getChat().clearMessages(false);
+            TransmissionOverlay.reset();
+            while (StepToast.dismissShown()) {}
+        });
         context.waitTicks(2); // tick-wait: the look is drawn
         scenario.screenshot(context, name);
         scenario.frame(context);

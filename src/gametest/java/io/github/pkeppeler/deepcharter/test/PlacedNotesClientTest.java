@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.MoleLamp;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
@@ -77,6 +78,11 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
         require(
                 new Vec3(crackle.getX(), crackle.getY(), crackle.getZ()).closerThan(Vec3.atCenterOf(mole), 4),
                 "it crackles from the Mole, not from " + crackle.getX() + " " + crackle.getY() + " " + crackle.getZ());
+        ClientWait.until(
+                context,
+                "the one lamp that burns on it",
+                client -> MoleLamp.lamps().size() == 1
+                        && MoleLamp.lamps().getFirst().closerThan(Vec3.atLowerCornerWithOffset(mole, 1, 1.5, 1), 1.5));
         context.getInput().lookAt(mole.offset(0, 2, 0));
         context.waitTicks(3); // tick-wait: the crosshair picks the block
         context.getInput().pressKey(options -> options.keyUse);

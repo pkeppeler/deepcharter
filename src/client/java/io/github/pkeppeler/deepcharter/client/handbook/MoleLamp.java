@@ -34,8 +34,10 @@ public final class MoleLamp {
     private static final double BEFORE = 1.6;
     /** The last blocks of its reach, over which it fades in. */
     private static final double FADE = 4;
-    /** Blocks from which on it is drawn whole. Nearer, the lamp itself is seen. */
-    private static final double WHOLE = 12;
+    /** Nearer than this the lamp's own glass is seen, and nothing is drawn; and from here on it is drawn whole. */
+    private static final double NEAREST = 7;
+
+    private static final double WHOLE = 16;
 
     private static List<Vec3> lamps = List.of();
     private static int ticks;
@@ -79,10 +81,11 @@ public final class MoleLamp {
         for (Vec3 lamp : lamps) {
             Vec3 to = lamp.subtract(context.levelState().cameraRenderState.pos);
             double away = to.length();
-            if (away <= BEFORE || away >= look.farthest()) {
+            if (away <= NEAREST || away >= look.farthest()) {
                 continue;
             }
-            double share = Math.min(1, (look.farthest() - away) / FADE) * Math.min(1, away / WHOLE);
+            double share =
+                    Math.min(1, (look.farthest() - away) / FADE) * Math.min(1, (away - NEAREST) / (WHOLE - NEAREST));
             context.submitNodeCollector()
                     .submitCustomGeometry(
                             context.poseStack(),
