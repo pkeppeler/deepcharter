@@ -118,6 +118,9 @@ public class LangFitClientTest implements FabricClientGameTest {
                 "margin_note",
                 new Panel((room, key) -> room.handbook().marginFit(Component.translatable(key)), SHORTEN));
         panels.put(
+                "revision_notice",
+                new Panel((room, key) -> room.handbook().revisionNoticeFit(Component.translatable(key, 5)), SHORTEN));
+        panels.put(
                 "quest_step",
                 new Panel(
                         (room, key) -> room.handbook().stepFit(Component.translatable(key)),

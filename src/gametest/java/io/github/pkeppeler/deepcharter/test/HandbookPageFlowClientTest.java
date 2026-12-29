@@ -3,10 +3,12 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -82,16 +84,26 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                     client -> client.player != null && client.getConnection() != null);
             context.runOnClient(client -> {
                 List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
-                noTextRunsOffASheet(pages);
-                theSheetsOfATextPageDrawItsTextOnce(pages);
-                theCounterNumbersEverySheet(pages);
-                backRetracesNext(pages);
-                theArrowKeysTurnSheets(pages);
-                theContentsOpenAChaptersFirstSheet(pages);
-                thePageLinkOpensAChaptersFirstSheet(pages);
-                aResizeKeepsTheSheetInTheBook(pages);
+                int synced = ClientHandbook.revision();
+                // The book as issued, and as Rev. 2 prints it (#2753), whose text is longer.
+                for (int revision : new int[] {Revisions.FIRST, 2}) {
+                    ClientHandbook.setRevision(revision);
+                    theBookFlows(pages);
+                }
+                ClientHandbook.setRevision(synced);
             });
         }
+    }
+
+    private static void theBookFlows(List<HandbookPage> pages) {
+        noTextRunsOffASheet(pages);
+        theSheetsOfATextPageDrawItsTextOnce(pages);
+        theCounterNumbersEverySheet(pages);
+        backRetracesNext(pages);
+        theArrowKeysTurnSheets(pages);
+        theContentsOpenAChaptersFirstSheet(pages);
+        thePageLinkOpensAChaptersFirstSheet(pages);
+        aResizeKeepsTheSheetInTheBook(pages);
     }
 
     /** Every sheet of every page, at each other size: no text the screen draws ends below the top of Back and Next. */

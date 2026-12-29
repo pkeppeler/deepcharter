@@ -38,8 +38,16 @@ public class HandbookRevisionTest {
         MockPlayer alone = MockPlayers.join(helper, "Alone");
         CharterId charter = found(helper, server, director);
         found(helper, server, other);
-        Failures.expect(helper, Charters.apply(server, crew.player().getUUID(), charter).isEmpty(), "applying");
-        Failures.expect(helper, Charters.approve(server, director.player().getUUID(), crew.player().getUUID()).isEmpty(), "approving");
+        Failures.expect(
+                helper, Charters.apply(server, crew.player().getUUID(), charter).isEmpty(), "applying");
+        Failures.expect(
+                helper,
+                Charters.approve(
+                                server,
+                                director.player().getUUID(),
+                                crew.player().getUUID())
+                        .isEmpty(),
+                "approving");
 
         expectRevision(helper, server, director, 1);
         Transmissions.fire(server, charter, id("t17"));
@@ -102,7 +110,8 @@ public class HandbookRevisionTest {
             Failures.expect(helper, !ReadMarks.isRead(director.player(), refused), "no mark for %s", refused);
         }
         HandbookReadPayload.handle(server, director.player(), CLAUSES_MARK);
-        Failures.expect(helper, ReadMarks.isRead(director.player(), CLAUSES_MARK), "the changed passage is marked read");
+        Failures.expect(
+                helper, ReadMarks.isRead(director.player(), CLAUSES_MARK), "the changed passage is marked read");
         helper.succeed();
     }
 
@@ -124,13 +133,22 @@ public class HandbookRevisionTest {
 
     private static CharterId found(GameTestHelper helper, MinecraftServer server, MockPlayer director) {
         String name = "Rev " + UUID.randomUUID().toString().substring(0, 8);
-        Failures.expect(helper, Charters.found(server, director.player().getUUID(), name).isEmpty(), "founding");
+        Failures.expect(
+                helper,
+                Charters.found(server, director.player().getUUID(), name).isEmpty(),
+                "founding");
         return Charters.findByName(server, name).orElseThrow().id();
     }
 
     private static void expectRevision(GameTestHelper helper, MinecraftServer server, MockPlayer player, int revision) {
         int found = Revisions.of(server, player.player().getUUID());
-        Failures.expect(helper, found == revision, "%s is at revision %s, not %s", player.player().getGameProfile().name(), found, revision);
+        Failures.expect(
+                helper,
+                found == revision,
+                "%s is at revision %s, not %s",
+                player.player().getGameProfile().name(),
+                found,
+                revision);
     }
 
     private static void expectLastSent(GameTestHelper helper, MockPlayer player, int revision) {
@@ -138,7 +156,9 @@ public class HandbookRevisionTest {
         Failures.expect(
                 helper,
                 !sent.isEmpty() && sent.getLast().revision() == revision,
-                "the last sync should carry revision %s: %s", revision, sent);
+                "the last sync should carry revision %s: %s",
+                revision,
+                sent);
     }
 
     private static Identifier id(String path) {
