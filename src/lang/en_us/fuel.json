@@ -52,6 +52,7 @@
   "screen.deepcharter.fuel_pump.can": "CAN $%s",
   "screen.deepcharter.fuel_pump.can_full": "CAN FULL",
   "screen.deepcharter.fuel_pump.coolant": "COOLANT %s / %s CANISTERS  $%s EACH",
+  "screen.deepcharter.fuel_pump.coolant_one": "COOLANT %s / %s CANISTER  $%s EACH",
   "screen.deepcharter.fuel_pump.coolant_greyed.full": "The coolant rack is full.",
   "screen.deepcharter.fuel_pump.coolant_greyed.no_part": "This pod has no coolant system: fit one at the upgrade terminal.",
   "screen.deepcharter.fuel_pump.coolant_greyed.poor": "The account cannot pay for any coolant.",

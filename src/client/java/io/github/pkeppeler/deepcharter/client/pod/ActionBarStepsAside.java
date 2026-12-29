@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
-import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -35,8 +34,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Vanilla's line above the item bar, moved while the pod's readout is where it would be drawn (#2557, ADR 0284): the
  * cockpit's plate, or the plain readout without a cockpit; or the navigator's sonar scope with its lines (#928), which
- * reaches the row on a small GUI; or chat (#2770), where {@link ChatKeepsClear} has moved it out of vanilla's place, or
- * in that place too aboard a pod, where it can reach the row. The line is up for three seconds, so the line steps
+ * reaches the row on a small GUI; or chat, three rows of which reach the row, in vanilla's place or where {@link
+ * ChatKeepsClear} has moved it, aboard a pod (#2770) or on foot (#2785). The line is up for three seconds, so it steps
  * aside: up, to the nearest place clear of the HUD, wrapped where it is too wide for it. Where no place is clear of
  * chat it lies over chat, on a backing. Everywhere else vanilla draws it.
  */
@@ -151,17 +150,12 @@ public final class ActionBarStepsAside {
 
     /**
      * Where {@code line} goes on a GUI {@code guiWidth} x {@code guiHeight}; empty where vanilla's place is clear of
-     * the readout and the scope. A moved line stays where it was put while it is up, so it never jumps under the eye: a
-     * place is chosen again only when something comes to cover it.
+     * the readout, the scope and chat. A moved line stays where it was put while it is up, so it never jumps under the
+     * eye: a place is chosen again only when something comes to cover it.
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
-        // These first: with none of them, which is nearly every line on foot, there is nothing more to work out.
-        // On foot, chat in vanilla's own place is not one: vanilla keeps it and the line apart. Aboard a pod it can
-        // reach the line there too, on the smallest GUI.
-        boolean chatInTheWay = ChatKeepsClear.shift() > 0
-                || (client.player != null && client.player.getVehicle() instanceof PodEntity);
-        Optional<HudKeepClear.Rect> besideChat =
-                chatInTheWay ? ChatKeepsClear.showing(client, guiHeight) : Optional.empty();
+        // These first: with none of them there is nothing more to work out.
+        Optional<HudKeepClear.Rect> besideChat = ChatKeepsClear.showing(client, guiHeight);
         Optional<HudKeepClear.Rect> plate = CockpitHud.plate(client, guiWidth, guiHeight);
         Optional<HudKeepClear.Rect> readout = plate.or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
         Optional<HudKeepClear.Rect> scope = SonarHud.box(client, guiHeight);
@@ -200,24 +194,23 @@ public final class ActionBarStepsAside {
         avoid.addAll(VanillaToasts.stepPopups(client));
         // Listed here too: with the chat open the scope keeps nothing clear of itself.
         avoid.addAll(covers);
-        Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
         if (kept != null && same && kept.over().containsAll(over(kept.placed().box(), avoid))) {
             // The object vanilla holds now, so the place is still this line's when its cover goes.
             held = new Held(line, guiWidth, guiHeight, kept.placed(), kept.over());
-            return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
+            return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), besideChat, avoid));
         }
         held = null;
         if (!covered) {
             return Optional.empty();
         }
-        Search search = new Search(line, guiWidth, guiHeight, List.copyOf(avoid), chat, covers);
+        Search search = new Search(line, guiWidth, guiHeight, List.copyOf(avoid), besideChat, covers);
         if (search.equals(nowhere)) {
             return Optional.empty();
         }
-        Optional<Placed> found = chosen(client, line, avoid, chat, covers, guiWidth, guiHeight, own.bottom());
+        Optional<Placed> found = chosen(client, line, avoid, besideChat, covers, guiWidth, guiHeight, own.bottom());
         nowhere = found.isEmpty() ? search : null;
         found.ifPresent(placed -> held = new Held(line, guiWidth, guiHeight, placed, over(placed.box(), avoid)));
-        return found.map(placed -> backed(client, guiWidth, guiHeight, placed, chat, avoid));
+        return found.map(placed -> backed(client, guiWidth, guiHeight, placed, besideChat, avoid));
     }
 
     /** The names of the parts of {@code avoid} that {@code box} lies over. */
@@ -239,10 +232,11 @@ public final class ActionBarStepsAside {
             int guiWidth,
             int guiHeight,
             int lowest) {
-        // Each panel with its gap, for placing alone: the backing fills up to the panel itself. A GUI with no clear
-        // place that leaves the gap still has the line flush against a panel rather than over another part.
+        // Each panel and popup with its gap, for placing alone: the backing fills up to the part itself. A GUI with no
+        // clear place that leaves the gap still has the line flush against one rather than over another part.
         List<HudKeepClear.Rect> apart = new ArrayList<>(avoid);
         covers.forEach(cover -> apart.add(cover.grow(GAP)));
+        VanillaToasts.stepPopups(client).forEach(popup -> apart.add(popup.grow(GAP)));
         List<List<HudKeepClear.Rect>> gapFirst = List.of(apart, avoid);
         if (chat.isPresent()) {
             for (List<HudKeepClear.Rect> parts : gapFirst) {

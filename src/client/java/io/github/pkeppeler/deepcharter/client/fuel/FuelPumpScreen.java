@@ -454,10 +454,13 @@ public final class FuelPumpScreen extends TerminalViewScreen implements HoveredI
                     .getString();
         }
         int perCanister = PodCoolantTuning.DEFAULT.quenchesPerCanister();
+        int holds = PodCoolant.capacity(pod.get()) / perCanister;
         return Component.translatable(
-                        "screen.deepcharter.fuel_pump.coolant",
+                        holds == 1
+                                ? "screen.deepcharter.fuel_pump.coolant_one"
+                                : "screen.deepcharter.fuel_pump.coolant",
                         String.format(Locale.ROOT, "%.1f", PodCoolant.canisters(pod.get())),
-                        PodCoolant.capacity(pod.get()) / perCanister,
+                        holds,
                         Money.format(FuelPrices.coolantCanister()))
                 .getString();
     }

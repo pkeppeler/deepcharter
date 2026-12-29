@@ -657,7 +657,7 @@ final class TestSiteTable {
         claim("PodLightsTest", 0, 5600, 5615, 5600, 5615);
         claim("PodLightsTest", 1, 3498, 3502, 3498, 3502);
 
-        row("CrewBelowTest", 1, 4955, 5040, 96, 35, 49011, 49020);
+        row("CrewBelowTest", 1, 4955, 5040, 96, 38, 49011, 49020);
 
         row("PodLinerTest", 1, 5199, 5210, 48, 26, 3411, 3421);
 
@@ -942,9 +942,13 @@ final class TestSiteTable {
         claim("ColonyRoadTest", 0, 130000, 130015, 130000, 130015);
         claim("ColonyRoadTest", 0, 130040, 130131, 130000, 130031);
         // Each room is 83 blocks across with its shell, and its chunks are held 15 blocks further (TowerRoom).
-        row("LightTowerTest", 1, 150000, 150127, 160, 12, 150000, 150127);
+        // The tower's two classes take turns along the one line of rooms, in threes: no room is both classes'.
+        row("LightTowerTest", 1, 150000, 150127, 160, 3, 150000, 150127);
+        row("LightTowerCrewTest", 1, 150480, 150607, 160, 3, 150000, 150127);
+        row("LightTowerTest", 1, 150960, 151087, 160, 3, 150000, 150127);
+        row("LightTowerCrewTest", 1, 151440, 151567, 160, 3, 150000, 150127);
         // The rooms past the tower by unloaded chunks: far enough that their tickets load nothing it needs unloaded.
-        claim("LightTowerTest", 1, 152240, 152687, 150000, 150127);
+        claim("LightTowerCrewTest", 1, 152240, 152687, 150000, 150127);
         // The tower by unloaded chunks: the forced chunk (9500, 9375), the three rings round it, and the two rings more
         // that a neighbour's ticket loads, so no other class holds a chunk that reaches the third.
         claim("LightTowerTest", 1, 151920, 152095, 149920, 150095);

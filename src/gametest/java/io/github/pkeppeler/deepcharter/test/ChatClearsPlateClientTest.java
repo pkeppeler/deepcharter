@@ -48,7 +48,7 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
 
     private static final int ROOM_RADIUS = 4;
     private static final String DRY = "hud.deepcharter.pod.coolant_dry";
-    private static final String LOW = "hud.deepcharter.pod.coolant_low";
+    private static final String LOW = "hud.deepcharter.pod.coolant_low_one";
     private static final String FIRST_BURN = "deepcharter.layer.first_lava_burn";
 
     /** The windows driven for real, each at a GUI scale of 2 or more, the smallest supported first. */
