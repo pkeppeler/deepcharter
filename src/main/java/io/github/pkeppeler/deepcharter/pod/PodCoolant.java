@@ -16,7 +16,9 @@ import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.WeakHashMap;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -42,8 +44,9 @@ import net.minecraft.world.phys.AABB;
  * <p>At the hull: lava must touch the pod for its tier's {@link PodCoolantTuning.Tier#primeTicks} first, which is the
  * burn a contact still costs. Then lava in the pod's own cells boils off to air, and lava in the cells around them sets
  * to the layer's own rock ({@link #rockAt}), which the drill bores like any. Ahead: while the pod drills, lava in the
- * slabs ahead and the ring around them sets to rock. A wreck quenches nothing. The coolant left is a synced attachment,
- * so the HUD and the pump screen read it.
+ * slabs ahead and the ring around them sets to rock. Where rock would shut in a crew below ({@link
+ * PodLining#overACrew}) the lava boils off to air instead, at the hull and ahead. A wreck quenches nothing. The coolant
+ * left is a synced attachment, so the HUD and the pump screen read it.
  */
 public final class PodCoolant {
     public static final int VERSION = 1;
@@ -193,7 +196,10 @@ public final class PodCoolant {
         return spent > 0;
     }
 
-    /** While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to rock. */
+    /**
+     * While a pod with a reach ahead drills, sets the lava of the slabs ahead and the ring around them to rock, or to
+     * air over a crew below.
+     */
     private static void quenchAhead(PodEntity pod) {
         if (pod.level().isClientSide() || pod.tickCount % PodCoolantTuning.DEFAULT.aheadEveryTicks() != 0) {
             return;
@@ -266,26 +272,42 @@ public final class PodCoolant {
 
     /**
      * Turns the lava among {@code cells} into {@code into}, {@code cost} quenches a cell, while {@code budget} lasts,
-     * and returns the quenches spent. A cell whose chunk or neighbours are not loaded is left alone (a change there
+     * and returns the quenches spent. A cell that must stay open for a crew below ({@link PodLining#overACrew}) boils
+     * off to air. A cell whose chunk or neighbours are not loaded is left alone (a change there
      * would load a chunk).
      */
     private static int quench(PodEntity pod, List<BlockPos> cells, Block into, int cost, int budget) {
         Level level = pod.level();
         LoadedBlocks loaded = new LoadedBlocks(level);
         int spent = 0;
+        Function<BlockPos, OptionalInt> overACrew = null;
+        OptionalInt opened = OptionalInt.empty();
         for (BlockPos pos : cells) {
             if (spent + cost > budget) {
                 break;
             }
             // The cheap read first: canChange looks up five chunks, and most cells hold no lava.
             if (loaded.getBlockState(pos).is(Blocks.LAVA) && loaded.canChange(pos)) {
-                level.setBlockAndUpdate(pos, into.defaultBlockState());
+                Block left = into;
+                // Rock over a crew would plug their way up (#2743).
+                if (into != Blocks.AIR) {
+                    if (overACrew == null) {
+                        overACrew = PodLining.overACrew(pod);
+                    }
+                    OptionalInt crew = overACrew.apply(pos);
+                    if (crew.isPresent()) {
+                        left = Blocks.AIR;
+                        opened = PodLining.higher(opened, crew);
+                    }
+                }
+                level.setBlockAndUpdate(pos, left.defaultBlockState());
                 spent += cost;
             }
         }
         if (spent > 0) {
             playQuench(pod);
         }
+        opened.ifPresent(feet -> PodLining.tellCrewBelow(pod, true, feet));
         return spent;
     }
 
