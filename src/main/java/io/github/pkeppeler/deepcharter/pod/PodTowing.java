@@ -32,6 +32,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.UUIDUtil;
@@ -52,6 +53,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
@@ -184,6 +186,12 @@ public final class PodTowing {
     private static final double DRAPE_CLEARANCE = 0.04;
     /** Blocks the tower moves between two points of the path it leaves. */
     private static final double PATH_STEP = 0.25;
+    /** Blocks of path kept behind the line's length: where a tow that is stuck lies when its crew is told of it. */
+    private static final double PATH_TAIL = 6.0;
+    /** Blocks of the way before a stuck tow, past its own length, that are looked at for what holds it. */
+    private static final double CAUSE_STRETCH = 4.0;
+    /** Blocks standing in that way, at most, for the way to count as one that was wide enough and closed. */
+    private static final int CAUSE_BLOCKS = 8;
     /** Blocks the tower moves in one tick, at the least, for it to have been teleported: more than the fastest fall. */
     private static final double PATH_JUMP = 4.0;
     /** Blocks a breach crossing shortens the towed pod's arrival distance by, for each try, when the place is not open. */
@@ -208,6 +216,8 @@ public final class PodTowing {
         final ArrayDeque<Double> outs = new ArrayDeque<>();
         /** Ticks in a row that it has followed. */
         int freeTicks;
+        /** What the crew reads of this case: decided once, when it is first said. */
+        private @Nullable Component stuckLine;
         /** Whether the tower's crew has heard the chime for this case. */
         boolean chimed;
         /** The game time from which the tower's crew may be told of it again. */
@@ -243,7 +253,9 @@ public final class PodTowing {
             length = Math.max(rope, Math.min(Math.min(length, reach()), apart) - DRAW_IN * flown);
         }
 
-        /** Adds the tower's place to the path and drops what lies further back than {@code rope}. */
+        /**
+         * Adds the tower's place to the path and drops what lies further back than {@code rope} and {@link #PATH_TAIL}.
+         */
         void remember(Vec3 anchor, double rope) {
             Vec3 last = path.peekFirst();
             if (last != null && last.distanceToSqr(anchor) > PATH_JUMP * PATH_JUMP) {
@@ -266,7 +278,7 @@ public final class PodTowing {
                 }
                 arc += previous.distanceTo(point);
                 previous = point;
-                past = arc > rope + PATH_STEP;
+                past = arc > rope + PATH_TAIL;
             }
         }
 
@@ -1249,6 +1261,7 @@ public final class PodTowing {
             if (++line.freeTicks >= FREE_TICKS) {
                 line.sayStuckAt = 0;
                 line.chimed = false;
+                line.stuckLine = null;
             }
             return;
         }
@@ -1270,10 +1283,11 @@ public final class PodTowing {
         boolean chime = !line.chimed;
         for (Entity rider : tower.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
-                crew.sendOverlayMessage(Component.translatable(
-                        "message.deepcharter.towing.stuck",
-                        towed.chassis().boreWidth(),
-                        towed.chassis().boreHeight()));
+                if (line.stuckLine == null) {
+                    line.stuckLine = stuckLine(tower, towed, line);
+                }
+                // action-bar: message.deepcharter.towing.stuck message.deepcharter.towing.stuck_on
+                crew.sendOverlayMessage(line.stuckLine);
                 if (chime) {
                     SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
                 }
@@ -1282,6 +1296,72 @@ public final class PodTowing {
                 line.chimed = true;
             }
         }
+    }
+
+    /**
+     * What to tell the crew of a stuck tow: the block that stands in its way and that clearing it is enough, or what
+     * way it needs where the tower's way itself is too narrow.
+     */
+    private static Component stuckLine(PodEntity tower, PodEntity towed, Line line) {
+        Map<BlockPos, Block> inTheWay = inTheWay(tower, towed, line);
+        if (inTheWay.isEmpty() || inTheWay.size() > CAUSE_BLOCKS) {
+            return Component.translatable(
+                    "message.deepcharter.towing.stuck",
+                    towed.chassis().boreWidth(),
+                    towed.chassis().boreHeight());
+        }
+        Set<Block> kinds = new HashSet<>(inTheWay.values());
+        return Component.translatable(
+                "message.deepcharter.towing.stuck_on",
+                kinds.size() == 1
+                        ? kinds.iterator().next().getName()
+                        : Component.translatable("message.deepcharter.towing.rubble"));
+    }
+
+    /**
+     * The blocks that the pod's hull would meet on the next stretch of its tower's path, its own length and {@link
+     * #CAUSE_STRETCH}. The tower may have flown beside the middle of the way, so at each point the hull stands where it
+     * meets the fewest, of the places that still cover the tower's.
+     */
+    private static Map<BlockPos, Block> inTheWay(PodEntity tower, PodEntity towed, Line line) {
+        List<Vec3> path = new ArrayList<>(line.path);
+        int at = 0;
+        for (int i = 1; i < path.size(); i++) {
+            if (path.get(i).distanceToSqr(towed.position()) < path.get(at).distanceToSqr(towed.position())) {
+                at = i;
+            }
+        }
+        Map<BlockPos, Block> found = new HashMap<>();
+        double left = Math.max(towed.getBbWidth(), towed.getBbHeight()) + CAUSE_STRETCH;
+        double aside = Math.max(0, towed.getBbWidth() - tower.getBbWidth()) / 2;
+        for (int i = at; i >= 0 && left > 0; i--) {
+            Vec3 point = path.get(i);
+            Map<BlockPos, Block> fewest = null;
+            for (double x : new double[] {0, -aside, aside, towed.getX() - point.x}) {
+                for (double z : new double[] {0, -aside, aside, towed.getZ() - point.z}) {
+                    if (Math.abs(x) > aside + EPSILON || Math.abs(z) > aside + EPSILON) {
+                        continue;
+                    }
+                    Map<BlockPos, Block> met = solid(towed, hullAt(towed, point.add(x, 0, z)));
+                    fewest = fewest == null || met.size() < fewest.size() ? met : fewest;
+                }
+            }
+            if (fewest != null) {
+                found.putAll(fewest);
+            }
+            left -= i > 0 ? point.distanceTo(path.get(i - 1)) : 0;
+        }
+        return found;
+    }
+
+    /** The blocks with a collision shape that {@code hull} meets, by place. */
+    private static Map<BlockPos, Block> solid(PodEntity towed, AABB hull) {
+        Map<BlockPos, Block> met = new HashMap<>();
+        for (VoxelShape shape : towed.level().getBlockCollisions(towed, hull)) {
+            BlockPos at = BlockPos.containing(shape.bounds().getCenter());
+            met.put(at, towed.level().getBlockState(at).getBlock());
+        }
+        return met;
     }
 
     /**

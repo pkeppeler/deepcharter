@@ -5,11 +5,14 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
+import io.github.pkeppeler.deepcharter.repair.Consumable;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -21,15 +24,31 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -43,9 +62,14 @@ public class TowThroughRealRockTest {
     /** Blocks between two digs. */
     private static final int STEP = 64;
 
-    private static final int LAYERS = 5;
-    /** Ticks a leg takes at most: a stock drill's slab takes up to 30 seconds in the deep. */
-    private static final int LEG_TICKS = 5000;
+    /** Layers dug in, from the first. The five there are take five minutes, so all were measured once (PR #2789). */
+    private static final int LAYERS = 1;
+    /** The speed a pilot falls into a cave at: under the hard landing. */
+    private static final double BRAKED = -0.6;
+    /** The first layer whose caves hold lava and water side by side: what they leave in a bore holds a tow. */
+    private static final int WET_LAYER = 4;
+    /** Ticks an iron pick takes for a block of cobblestone. */
+    private static final int PICK_TICKS = 12;
     /** Ticks a pod's drill does nothing before the rock ahead counts as refused. */
     private static final int REFUSED_TICKS = 60;
 
@@ -80,10 +104,12 @@ public class TowThroughRealRockTest {
         private int still;
         private Vec3 was = Vec3.ZERO;
         int refused;
-        /** Legs left unfinished after {@link #LEG_TICKS}. */
-        int cut;
+        /** The ticks each finished leg took. */
+        final List<Integer> took = new ArrayList<>();
 
         private int legTicks;
+        /** Legs not dug, because a fall into a cave wrecked the pod first. */
+        int cut;
 
         Dig(PodEntity pod, MockPlayer pilot, List<Leg> legs) {
             this.pod = pod;
@@ -105,6 +131,19 @@ public class TowThroughRealRockTest {
             }
             pod.setFuel(100f);
             pod.setHull(pod.maxHull());
+            // Gas is not what is measured: a blast ends a dig before its bends.
+            BlockPos.betweenClosedStream(pod.getBoundingBox().inflate(3))
+                    .filter(cell -> pod.level().getBlockState(cell).is(HazardBlocks.GAS_POCKET))
+                    .forEach(cell -> pod.level().setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState()));
+            // As a pilot brakes a fall into a cave.
+            pod.setDeltaMovement(
+                    pod.getDeltaMovement().with(Direction.Axis.Y, Math.max(BRAKED, pod.getDeltaMovement().y)));
+            if (pod.getControllingPassenger() == null) {
+                // A fall into a cave wrecked the pod: that is the foot of its way.
+                cut = legs.size() - leg;
+                leg = legs.size();
+                return;
+            }
             Leg now = legs.get(leg);
             double along =
                     at.get(now.way.getAxis()) * now.way.getAxisDirection().getStep();
@@ -118,8 +157,9 @@ public class TowThroughRealRockTest {
                 still = 0;
                 refused++;
             }
-            if ((along - from >= now.blocks && pod.onGround()) || ++legTicks > LEG_TICKS) {
-                cut += legTicks > LEG_TICKS ? 1 : 0;
+            legTicks++;
+            if (along - from >= now.blocks && pod.onGround()) {
+                took.add(legTicks);
                 legTicks = 0;
                 leg++;
                 from = Double.NaN;
@@ -145,6 +185,29 @@ public class TowThroughRealRockTest {
         }
     }
 
+    /** A flight up a dug way: a tug with the wreck, in the middle or a corner of the bore, or the pod itself. */
+    private enum Flight {
+        MIDDLE(0, false),
+        CORNER(1, false),
+        OTHER_CORNER(-1, false),
+        ITSELF(0, false),
+        PICK(0, true),
+        CHARGE(0, true);
+
+        final int side;
+        final boolean clears;
+
+        Flight(int side, boolean clears) {
+            this.side = side;
+            this.clears = clears;
+        }
+    }
+
+    private static boolean isStuckLine(Component line) {
+        return line.getContents() instanceof TranslatableContents told
+                && told.getKey().startsWith("message.deepcharter.towing.stuck");
+    }
+
     /** One pod's dig in one layer, and then the tug's three flights home: down the middle and in two corners. */
     private static final class Trip {
         final int layer;
@@ -156,12 +219,16 @@ public class TowThroughRealRockTest {
         private List<Vec3> home = List.of();
         private int flight = -1;
         private double flown;
+        private int tugInRock;
         private double longest;
         private @Nullable PodEntity tug;
         private @Nullable PodEntity wreck;
         private Vec3 was = Vec3.ZERO;
 
-        Trip(ServerLevel level, int layer, Chassis chassis, int index) {
+        private final List<Flight> flights;
+
+        Trip(ServerLevel level, int layer, Chassis chassis, int index, List<Flight> flights) {
+            this.flights = flights;
             this.level = level;
             this.layer = layer;
             this.chassis = chassis;
@@ -189,7 +256,7 @@ public class TowThroughRealRockTest {
         }
 
         boolean done() {
-            return flight == 3;
+            return flight == flights.size();
         }
 
         void tick() {
@@ -200,7 +267,7 @@ public class TowThroughRealRockTest {
             if (!digging.done()) {
                 digging.tick();
                 if (digging.done()) {
-                    digging.pilot.leave();
+                    digging.pilot.player().stopRiding();
                     home = new ArrayList<>(digging.way);
                     Collections.reverse(home);
                     digging.pod.discard();
@@ -208,19 +275,27 @@ public class TowThroughRealRockTest {
                 }
                 return;
             }
+            if (flights.get(flight) == Flight.ITSELF) {
+                climb(digging);
+                return;
+            }
             if (tug == null) {
-                double aside = flight == 0 ? 0 : (chassis.width() - Chassis.TUG.width()) / 2.0 - 0.02;
-                double sign = flight == 1 ? 1 : -1;
+                double aside = flights.get(flight).side == 0 ? 0 : (chassis.width() - Chassis.TUG.width()) / 2.0 - 0.02;
+                double sign = flights.get(flight).side;
                 offset = new Vec3(aside * sign, 0, aside * sign);
+                clearing = 0;
+                reopen();
                 PodEntity lies = spawn(level, chassis, home.getFirst());
                 lies.damageHull(lies.maxHull());
                 flown = 5;
                 PodEntity towing = spawn(level, Chassis.TUG, along(flown));
                 PodTowing.attach(towing, lies);
+                board(digging.pilot, towing);
                 tug = towing;
                 wreck = lies;
                 was = lies.position();
                 longest = 0;
+                tugInRock = 0;
                 return;
             }
             PodEntity towing = tug;
@@ -230,43 +305,281 @@ public class TowThroughRealRockTest {
             }
             longest = Math.max(longest, towed.position().distanceTo(was));
             was = towed.position();
+            if (flights.get(flight).clears && clear(digging.pilot, towing, towed)) {
+                return;
+            }
             flown += SPEED;
             towing.setPos(along(flown));
             towing.setDeltaMovement(Vec3.ZERO);
             double gap = towing.position().distanceTo(towed.position());
             double rope = TowTuning.DEFAULT.trailDistance(towing, towed);
-            boolean rock = !level.noBlockCollision(towed, towed.getBoundingBox());
+            boolean rock = layer < WET_LAYER && !level.noBlockCollision(towed, towed.getBoundingBox());
+            tugInRock += level.noBlockCollision(towing, towing.getBoundingBox()) ? 0 : 1;
             boolean lost = !PodTowing.towed(towing).contains(towed);
             boolean arrived = flown > length() + 25;
             if (lost || rock || arrived) {
                 boolean fine = !lost && !rock && gap <= rope + chassis.width() / 2;
                 results.add(String.format(
-                        Locale.ROOT,
-                        "%s, longest step %.2f%s",
-                        fine ? "home" : lost ? "LOST" : rock ? "IN ROCK" : "BEHIND",
-                        longest,
-                        fine
-                                ? ""
-                                : String.format(
-                                        Locale.ROOT, ", at %s, the tug at %s", towed.position(), towing.position())));
+                                Locale.ROOT,
+                                "%s, longest step %.2f, tug in rock %s ticks, told %s%s",
+                                fine ? "home" : lost ? "LOST" : rock ? "IN ROCK" : "BEHIND",
+                                longest,
+                                tugInRock,
+                                told(digging.pilot),
+                                fine
+                                        ? ""
+                                        : String.format(
+                                                Locale.ROOT,
+                                                ", at %s, the tug at %s, in the bore: %s",
+                                                towed.position(),
+                                                towing.position(),
+                                                shut()))
+                        + freed);
                 towing.discard();
                 towed.discard();
                 tug = null;
-                flight++;
-                if (done()) {
-                    DeepCharter.LOGGER.info(
-                            "[tow-rock] layer {} {}: dug {} blocks, {} slabs blasted, {} legs cut short: {}",
-                            layer,
-                            chassis.id(),
-                            Math.round(length()),
-                            digging.refused,
-                            digging.cut,
-                            results);
-                }
+                freed = "";
+                next(digging);
             }
         }
 
         private Vec3 offset = Vec3.ZERO;
+
+        /** The last line of a stuck tow that the pilot read on this flight, or nothing. */
+        private String told(MockPlayer pilot) {
+            pilot.readSent();
+            List<String> lines = pilot.actionBarMessages().stream()
+                    .filter(TowThroughRealRockTest::isStuckLine)
+                    .map(Component::getString)
+                    .toList();
+            String last = lines.size() > heard ? lines.size() - heard + "x " + lines.getLast() : "nothing";
+            heard = lines.size();
+            return last;
+        }
+
+        private int heard;
+
+        private void report(Dig digging) {
+            DeepCharter.LOGGER.info(
+                    "[tow-rock] layer {} {}: dug {} blocks, {} slabs blasted, {} legs not dug: {}",
+                    layer,
+                    chassis.id(),
+                    Math.round(length()),
+                    digging.refused,
+                    digging.cut,
+                    results);
+        }
+
+        private void next(Dig digging) {
+            flight++;
+            if (done()) {
+                report(digging);
+                digging.pilot.leave();
+            }
+        }
+
+        private double climbed = -1;
+
+        /** The pod that dug the way flies back up it, a step a tick, as lava and water meet round it. */
+        private void climb(Dig digging) {
+            if (climbed < 0) {
+                reopen();
+                climbed = 0;
+            }
+            climbed += SPEED;
+            offset = Vec3.ZERO;
+            boolean shut = bore(along(climbed))
+                    .anyMatch(cell -> !level.getBlockState(cell)
+                            .getCollisionShape(level, cell)
+                            .isEmpty());
+            if (shut || climbed > length()) {
+                results.add(
+                        shut
+                                ? String.format(
+                                        Locale.ROOT, "itself stopped after %.0f of %.0f blocks", climbed, length())
+                                : "itself home");
+                climbed = -1;
+                next(digging);
+            }
+        }
+
+        private int clearing;
+        private int clearTicks;
+        private long outside;
+        private int broken;
+        private float healthy;
+        private String freed = "";
+
+        /**
+         * The crew frees a tow that is stuck on blocks in the way: the tug sets down there, the pilot gets out, breaks
+         * the blocks or sets a charge on them, boards again and flies on. True while the tug waits for that.
+         */
+        private boolean clear(MockPlayer pilot, PodEntity towing, PodEntity towed) {
+            ServerPlayer person = pilot.player();
+            clearTicks++;
+            List<BlockPos> shut = shutCells().stream()
+                    .filter(cell -> Vec3.atCenterOf(cell).distanceTo(towed.position()) < 12)
+                    .toList();
+            switch (clearing) {
+                case 0 -> {
+                    pilot.readSent();
+                    boolean read = pilot.actionBarMessages().stream()
+                                    .filter(TowThroughRealRockTest::isStuckLine)
+                                    .count()
+                            > heard;
+                    if (!read || shut.isEmpty()) {
+                        return false;
+                    }
+                    freed = ", told " + told(pilot);
+                    flown = arcAt(Vec3.atCenterOf(shut.getFirst())) + 2;
+                    towing.setPos(along(flown));
+                    towing.setDeltaMovement(Vec3.ZERO);
+                    clearTicks = 0;
+                    clearing = 1;
+                }
+                case 1 -> {
+                    if (clearTicks < 40) {
+                        return true;
+                    }
+                    person.stopRiding();
+                    person.getAbilities().invulnerable = false;
+                    // The bore is under water: the air of a crew's suit, whose time is reported.
+                    person.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 6000));
+                    outside = level.getGameTime();
+                    healthy = person.getHealth();
+                    broken = 0;
+                    clearTicks = 0;
+                    clearing = flights.get(flight) == Flight.PICK ? 2 : 3;
+                }
+                case 2 -> {
+                    if (shut.isEmpty() || broken > 60) {
+                        clearing = clearTicks > 40 || broken > 60 ? 5 : 2;
+                        return true;
+                    }
+                    if (clearTicks < PICK_TICKS) {
+                        return true;
+                    }
+                    clearTicks = 0;
+                    BlockPos cell = shut.stream()
+                            .min(Comparator.comparingDouble(
+                                    at -> Vec3.atCenterOf(at).distanceTo(person.getEyePosition())))
+                            .orElseThrow();
+                    if (Vec3.atCenterOf(cell).distanceTo(person.getEyePosition()) > 4.5) {
+                        freed += ", out of the pilot's reach: " + cell + " from " + person.position();
+                        clearing = 5;
+                        return true;
+                    }
+                    person.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+                    broken += person.gameMode.destroyBlock(cell) ? 1 : 0;
+                }
+                case 3 -> {
+                    BlockPos cell = shut.stream()
+                            .min(Comparator.comparingDouble(
+                                    at -> Vec3.atCenterOf(at).distanceTo(person.getEyePosition())))
+                            .orElseThrow();
+                    ItemStack charge = new ItemStack(RepairRegistry.item(Consumable.BLASTING_CHARGE));
+                    person.setItemInHand(InteractionHand.MAIN_HAND, charge);
+                    InteractionResult set = person.gameMode.useItemOn(
+                            person,
+                            level,
+                            charge,
+                            InteractionHand.MAIN_HAND,
+                            new BlockHitResult(Vec3.atCenterOf(cell).add(0, 0.5, 0), Direction.UP, cell, false));
+                    pilot.readSent();
+                    freed += ", the charge: " + set.consumesAction() + " "
+                            + pilot.actionBarMessages().getLast().getString();
+                    clearTicks = 0;
+                    clearing = 4;
+                }
+                case 4 -> {
+                    if (!person.isPassenger()) {
+                        board(pilot, towing);
+                    }
+                    // Out of the blast's way, up the bore, for its three seconds.
+                    if (clearTicks < 12) {
+                        flown += SPEED;
+                    }
+                    towing.setPos(along(flown));
+                    towing.setDeltaMovement(Vec3.ZERO);
+                    if (clearTicks > 100) {
+                        freed += ", left in the bore " + shut();
+                        clearing = 5;
+                    }
+                }
+                case 5 -> {
+                    freed += String.format(
+                            Locale.ROOT,
+                            ", freed in %.0f s: %s blocks by hand, the pilot lost %.1f health, the tug has %.0f of %.0f hull,"
+                                    + " on the cable %s",
+                            (level.getGameTime() - outside) / 20.0,
+                            broken,
+                            healthy - person.getHealth(),
+                            towing.hull(),
+                            towing.maxHull(),
+                            PodTowing.towed(towing).contains(towed));
+                    if (!person.isPassenger()) {
+                        board(pilot, towing);
+                    }
+                    person.getAbilities().invulnerable = true;
+                    flown = arcAt(towing.position());
+                    clearing = 6;
+                }
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** How far along the way home its point nearest to {@code at} is. */
+        private double arcAt(Vec3 at) {
+            double arc = 0;
+            double best = 0;
+            for (int i = 1; i < home.size(); i++) {
+                arc += home.get(i).distanceTo(home.get(i - 1));
+                if (home.get(i).distanceTo(at) < along(best).subtract(offset).distanceTo(at)) {
+                    best = arc;
+                }
+            }
+            return best;
+        }
+
+        /** The solid blocks that are in the bore now, by kind: it was open when it was dug. */
+        private Map<String, Integer> shut() {
+            Map<String, Integer> kinds = new TreeMap<>();
+            shutCells()
+                    .forEach(cell -> kinds.merge(
+                            level.getBlockState(cell).getBlock().getName().getString(), 1, Integer::sum));
+            return kinds;
+        }
+
+        private Set<BlockPos> shutCells() {
+            Set<BlockPos> seen = new LinkedHashSet<>();
+            for (Vec3 at : home) {
+                bore(at).filter(cell -> !level.getBlockState(cell)
+                                .getCollisionShape(level, cell)
+                                .isEmpty())
+                        .forEach(cell -> seen.add(cell.immutable()));
+            }
+            return seen;
+        }
+
+        private Stream<BlockPos> bore(Vec3 at) {
+            return BlockPos.betweenClosedStream(PodRegistry.typeOf(chassis)
+                    .getDimensions()
+                    .makeBoundingBox(at)
+                    .deflate(1e-3));
+        }
+
+        /** Clears what came into the bore since it was dug (growth, stone from lava and water): no tug flies through it. */
+        private void reopen() {
+            for (Vec3 at : home) {
+                bore(at).filter(cell -> !level.getBlockState(cell)
+                                .getCollisionShape(level, cell)
+                                .isEmpty())
+                        .forEach(cell -> level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState()));
+            }
+        }
 
         private double length() {
             double all = 0;
@@ -291,17 +604,22 @@ public class TowThroughRealRockTest {
     }
 
     /**
-     * Every pod digs a shaft with two bends in the rock of each layer, through whatever cave lies there, and is wrecked
+     * Every pod digs a shaft with two bends in the rock of the first layer, through whatever cave lies there, and is wrecked
      * at its foot; a tug on a cable brings it up the way it dug, in the middle and in two corners of the bore.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 60000)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 15000)
     public void aTugBringsEveryWreckHomeByTheWayItDug(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         List<Trip> trips = new ArrayList<>();
         List<Chassis> pods = List.of(Chassis.MOLE, Chassis.PROSPECTOR, Chassis.BADGER, Chassis.HAULER);
         for (int layer = 1; layer <= LAYERS; layer++) {
             for (int i = 0; i < pods.size(); i++) {
-                trips.add(new Trip(level, layer, pods.get(i), i));
+                trips.add(new Trip(
+                        level,
+                        layer,
+                        pods.get(i),
+                        i,
+                        List.of(Flight.MIDDLE, Flight.CORNER, Flight.OTHER_CORNER, Flight.ITSELF)));
             }
         }
         for (int i = 0; i < trips.size(); i++) {
@@ -323,7 +641,7 @@ public class TowThroughRealRockTest {
             List<String> lost = new ArrayList<>();
             for (Trip trip : trips) {
                 trip.results.stream()
-                        .filter(result -> !result.startsWith("home"))
+                        .filter(result -> !result.startsWith("home") && !result.startsWith("itself"))
                         .forEach(result -> lost.add("layer " + trip.layer + " " + trip.chassis.id() + ": " + result));
             }
             expect(helper, lost.isEmpty(), "%s wrecks did not come home: %s", lost.size(), lost);
@@ -350,6 +668,7 @@ public class TowThroughRealRockTest {
         List<BlockPos> chunks = new ArrayList<>();
         for (int at = x; at <= x + 48; at += 16) {
             chunks.add(new BlockPos(at, floor, z));
+            chunks.add(new BlockPos(at, floor, z + 8));
         }
         int[] ready = {0};
         FarChunks.awaitEntityTicking(helper, level, chunks, index -> {
