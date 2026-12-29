@@ -4,13 +4,17 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.suit.HeatBelow;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.ChatLines;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -25,6 +29,7 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -152,6 +157,7 @@ public class MagmaCrewScenario extends EvidenceScenario {
             TransmissionOverlay.reset();
             ClientSession.player(client).setXRot(25f);
         });
+        theLinesOverTheBreach(context, world);
         context.getInput().holdKey(options -> options.keySprint);
         boolean seared = false;
         for (int filmed = 0; filmed < MOST_FILMED && !said(context, "Hot rock"); filmed += 2) {
@@ -179,10 +185,21 @@ public class MagmaCrewScenario extends EvidenceScenario {
         });
         context.getInput().resizeWindow(320, 240);
         context.waitTicks(100); // tick-wait: the line of before the still is gone
+        // The first slab once more, for this window.
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+        world.getServer().runOnServer(server -> ReadMarks.unmark(player(server), HotRock.FIRST_CUT_MARK));
+        ClientWait.until(context, "the first slab's line again", client -> isInChat(client, "each slab you bore"));
+        resizedStill(context, "first-hot-slab-at-320x240");
         ClientWait.until(context, "the line on hot rock again", client -> isSaid(client.gui.hud, "Hot rock"));
         context.waitTicks(6); // tick-wait: the line fades in
         resizedStill(context, "hot-rock-at-320x240");
         context.getInput().resizeWindow(854, 480);
+        world.getServer().runOnServer(server -> {
+            PodEntity hauler = TestEntities.vehicle(player(server), PodEntity.class);
+            hauler.setHull(3.5f * HotRock.hullPerSlab(hauler, LayerBlocks.SCORIA.defaultBlockState()));
+        });
+        ClientWait.until(context, "the line on a low hull", client -> isSaid(client.gui.hud, "Hot rock: 80 a slab"));
+        screenshot(context, "low-hull-in-hot-rock");
         context.getInput().releaseKey(options -> options.keySprint);
         context.waitTicks(20); // tick-wait: as above
         world.getServer().runOnServer(server -> {
@@ -191,6 +208,27 @@ public class MagmaCrewScenario extends EvidenceScenario {
             hauler.discard();
             player(server).setGameMode(GameType.SPECTATOR);
         });
+    }
+
+    /** What the pod and the suit lack for the ground below, as the pilot reads it over the last crust. */
+    private void theLinesOverTheBreach(ClientGameTestContext context, TestSingleplayerContext world) {
+        // The camera came here without a pod, and was told what somebody on foot is.
+        world.getServer().runOnServer(server -> ReadMarks.unmark(player(server), HeatBelow.TOLD_MARK));
+        ClientWait.until(
+                context,
+                "both lines over the breach",
+                client -> isInChat(client, "Your pod needs") && isInChat(client, "your suit has"));
+        screenshot(context, "over-the-breach");
+        context.getInput().resizeWindow(320, 240);
+        context.waitTicks(20); // tick-wait: the readouts are laid out for the new window
+        resizedStill(context, "over-the-breach-at-320x240");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(20); // tick-wait: as above
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+    }
+
+    private static boolean isInChat(Minecraft client, String words) {
+        return ChatLines.received(client).stream().anyMatch(line -> line.contains(words));
     }
 
     private static boolean said(ClientGameTestContext context, String start) {
