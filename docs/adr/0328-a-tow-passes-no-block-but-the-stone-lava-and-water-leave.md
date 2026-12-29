@@ -9,7 +9,7 @@ A towed pod that did not fit where its line swung it was set on the first open p
 ## Decision
 
 - **A tow moves only as a pod could:** into open space, less than a block or swept there, a block a tick at most, or as far as its tower falls. A tow that no such step helps stops, and its tower's crew reads what holds it.
-- **One exception, until #2799:** where nothing but vanilla stone, cobblestone or obsidian stands in the way of its hull to an open place on or beside the path, 10 blocks off at most, it goes there at once (`PodTowing.beyondFormedStone`). The whole way is swept, along the three axes in turn: a single block of natural rock in it, to the side too, holds the tow. So does a way through such stone that turns twice on one axis, as an S-bend does: the tow stays, and its crew reads what holds it. In the campaign's bands these blocks are never natural: lava and water leave them. Such a block that a player placed counts too.
+- **One exception, until #2799:** where nothing but vanilla stone, cobblestone or obsidian stands in the way of its hull to an open place on or beside the path, 10 blocks off at most, it goes there at once (`PodTowing.beyondFormedStone`). The whole way is swept, along the three axes in turn: a single block of natural rock in it, to the side too, holds the tow. So does a way through such stone that turns twice on one axis, as an S-bend does: the tow stays, and its crew reads what holds it. Lava and water leave these blocks, and the layers' own rock is never one. A collapsed gallery (`StructureKind.GALLERY`) has a floor and rubble of cobblestone, so a tow goes through those too. Such a block that a player placed counts too.
 
 ## Why the exception
 
