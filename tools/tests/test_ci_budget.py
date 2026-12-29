@@ -82,6 +82,14 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
     seconds = 0
     shortest = None
     for line in calls:
+        # One `timeout` over a `sh -c` bounds every call in its string together, so it counts once.
+        group = re.search(r'\btimeout -k (\d+) (\d+) sh -c "([^"]*)"', line)
+        if group:
+            seconds += int(group[1]) + int(group[2])
+            shortest = int(group[2]) if shortest is None else min(shortest, int(group[2]))
+            if re.search(rf"{APT_GET}(?! \$net\b)", group[3]):
+                found.append(f"apt-get without $net under a shared `timeout`: {line.strip()}")
+            line = line[: group.start()] + line[group.end() :]
         for call in re.split(r"&&|\|\|", line):
             if re.search(GL_FETCH, call):
                 fetch = re.search(rf"\btimeout -k (\d+) (\d+) {GL_FETCH}", call)
@@ -240,7 +248,7 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
             "the update does not take tools/ci-gl-sources.sh's options, has no retry from archive.ubuntu.com whose index the fetch and"
             " the install then read, or the install after it does not take the fetched files with --no-download",
         )
-        retry = re.search(r"finish_unpacked \\\n\s*&& sudo timeout -k (\d+) (\d+) apt-get \$net \$opts install ", action)
+        retry = re.search(r"finish_unpacked \\\n\s*&& sudo timeout -k (\d+) (\d+) sh -c \"[^\n]*apt-get \$net \$opts install ", action)
         self.assertTrue(retry, "the GL install has no fallback after the post-update install")
         # The wait for a cut-off install's lock (#2815) ends at a time from the job's start, so the sum above does not hold
         # it: the dpkg and apt-get calls after it still end under the deadline at their bounds, and at their measured cost
@@ -289,6 +297,11 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertIn("end 44 + 275 = 319 s", unbounded_setup(self.BOUNDED + fetch, 270, 44)[0])
         unbounded = unbounded_setup(self.BOUNDED + fetch.replace("timeout -k 5 60 ", ""), 270, 44)
         self.assertTrue(any("the GL fetch without" in f for f in unbounded), unbounded)
+        # Calls that share one `timeout` count its bound once, and each still takes $net.
+        shared = '        sudo timeout -k 5 30 sh -c "apt-get $net install -y a && apt-get $net install -y b"\n'
+        self.assertIn("end 44 + 245 = 289 s", unbounded_setup(self.BOUNDED + shared, 270, 44)[0])
+        found = unbounded_setup(self.BOUNDED + shared.replace("&& apt-get $net", "&& apt-get"), 320, 44)
+        self.assertTrue(any("under a shared" in f for f in found), found)
         # A dpkg-query or apt-get-like name is not a call the scan bounds.
         self.assertEqual([], unbounded_setup(self.BOUNDED + "        dpkg-query -W libegl1\n", 270, 44))
 

@@ -150,7 +150,7 @@ for deb in libegl1_1 libegl-mesa0_2 libgl1-mesa-dri_2; do head -c 2000 /dev/uran
 cat >"$c/bin/apt-get" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-list= parts=$STUB_PARTS mode= nodl= print= again= pkgs=()
+list= parts=$STUB_PARTS mode= nodl= print= again= fix= pkgs=()
 for a in "$@"; do
   case $a in
     Dir::Etc::SourceList=*) list=${a#*=} ;;
@@ -159,6 +159,7 @@ for a in "$@"; do
     --no-download) nodl=1 ;;
     --print-uris) print=1 ;;
     --reinstall) again=1 ;;
+    -f) fix=1 ;;
     lib*) pkgs+=("$a") ;;
   esac
 done
@@ -184,7 +185,7 @@ if [[ $mode == update ]]; then
   done < <(view)
   exit 0
 fi
-echo "apt-get install${print:+ --print-uris}${nodl:+ --no-download}${again:+ --reinstall ${pkgs[*]}}" >>"$CHAIN_LOG"
+echo "apt-get install${fix:+ -f}${print:+ --print-uris}${nodl:+ --no-download}${again:+ --reinstall ${pkgs[*]}}" >>"$CHAIN_LOG"
 for p in "${pkgs[@]}"; do
   best= from=
   while read -r uri suite; do
@@ -281,8 +282,9 @@ export STUB_HELD
 status=$(install "")
 check "an install cut off while its dpkg holds the lock waits for it, and installs" [ "$status" = 0 ]
 check "the log says how long it waited" grep -qE "apt phase: lock wait ended after [1-9][0-9]* s at" "$c/out"
-check "the install after the wait asks for what the killed dpkg left half installed" [ "$(tail -n 2 "$c/log" \
-  | paste -sd'|')" = "dpkg|apt-get install --reinstall libegl-mesa0 libegl1 libegl-mesa0 libgl1-mesa-dri" ]
+# shellcheck disable=SC2329 # check calls it
+repaired() { [[ $(tail -n 4 "$c/log" | paste -sd'|') == "dpkg|apt-get install -f|apt-get install|apt-get install --reinstall libegl-mesa0" ]]; }
+check "after the wait, apt fixes mesa, installs all three, then reinstalls what the killed dpkg left half installed" repaired
 
 # Three seconds before the bound, so the wait ends soon.
 lock_deadline=$(sed -n 's/^ *lock_deadline=//p' "$root/.github/actions/client-gametest/action.yml")
@@ -301,6 +303,13 @@ check "a dpkg that fails for another reason ends the fallback with its status" [
 check "after one call" [ "$(grep -c '^dpkg$' "$c/log")" = 1 ]
 check "and no wait for a lock" bash -c "! grep -q 'wait for the package database lock' '$c/out'"
 check "and no install over it" [ "$(tail -n 1 "$c/log")" = dpkg ]
-unset STUB_DPKG_BROKEN
+
+# An unpacked package waits on the half installed one, so dpkg fails until that one is reinstalled.
+STUB_HELD=3
+export STUB_HELD
+status=$(install "")
+check "a dpkg that fails over a half installed package does not end the fallback" [ "$status" = 0 ]
+check "which reinstalls it" repaired
+unset STUB_HELD STUB_DPKG_BROKEN
 
 exit "$fail"
