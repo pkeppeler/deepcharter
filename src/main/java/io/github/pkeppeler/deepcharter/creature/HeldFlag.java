@@ -1,5 +1,8 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -7,7 +10,9 @@ import net.minecraft.world.entity.player.Player;
  * meanwhile (#2752), so a new creature needs no code there.
  */
 public final class HeldFlag {
-    private static final SyncedFlag HELD = new SyncedFlag("held", PlayerHolds::any);
+    private static final SyncedFlag HELD = new SyncedFlag(
+            AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "held"), SyncedFlag::synced),
+            PlayerHolds::any);
 
     private HeldFlag() {}
 

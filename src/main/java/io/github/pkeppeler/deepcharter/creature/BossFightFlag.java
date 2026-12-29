@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.boss.BossFights;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -8,7 +11,10 @@ import net.minecraft.world.entity.player.Player;
  * does not lie over its warning (#2804). It says nothing of a hold, which is {@link HeldFlag}'s.
  */
 public final class BossFightFlag {
-    private static final SyncedFlag IN_FIGHT = new SyncedFlag("boss_fight", BossFights::any);
+    private static final SyncedFlag IN_FIGHT = new SyncedFlag(
+            AttachmentRegistry.create(
+                    Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "boss_fight"), SyncedFlag::synced),
+            BossFights::any);
 
     private BossFightFlag() {}
 

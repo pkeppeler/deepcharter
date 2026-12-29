@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.creature;
 
-import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -8,7 +7,6 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
@@ -21,11 +19,15 @@ final class SyncedFlag {
     private final AttachmentType<Boolean> type;
     private final Predicate<ServerPlayer> answer;
 
-    SyncedFlag(String path, Predicate<ServerPlayer> answer) {
-        this.type = AttachmentRegistry.create(
-                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path),
-                builder -> builder.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.targetOnly()));
+    /** {@code type} is of the caller's making, so that its class is what init loads; {@link #synced} makes one. */
+    SyncedFlag(AttachmentType<Boolean> type, Predicate<ServerPlayer> answer) {
+        this.type = type;
         this.answer = answer;
+    }
+
+    /** What a flag's attachment type is built with: synced to its own player alone, and never saved. */
+    static void synced(AttachmentRegistry.Builder<Boolean> builder) {
+        builder.syncWith(ByteBufCodecs.BOOL.cast(), AttachmentSyncPredicate.targetOnly());
     }
 
     boolean on(Player player) {
