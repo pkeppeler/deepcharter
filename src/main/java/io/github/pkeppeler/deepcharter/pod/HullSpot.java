@@ -112,10 +112,11 @@ public enum HullSpot {
 
     /**
      * The spot of {@code pod} nearest to {@code from} with room beside it for a hand, or the roof where none has any.
+     * Never the back: what sits there is seen from no seat.
      */
     public static HullSpot nearestOpen(PodEntity pod, Vec3 from) {
         return Arrays.stream(values())
-                .filter(spot -> spot.hasRoom(pod))
+                .filter(spot -> spot != BACK && spot.hasRoom(pod))
                 .min(Comparator.comparingDouble(spot -> spot.hold(pod).distanceToSqr(from)))
                 .orElse(TOP);
     }

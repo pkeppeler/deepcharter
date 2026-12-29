@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -349,6 +350,16 @@ public class RecoveryUnitTest {
                 faced = pod.getYRot();
             } else if (!holds && clampedAt >= 0 && freeAt < 0) {
                 freeAt = age();
+            }
+            RecoveryUnit.Act act = unit.get().act();
+            boolean onIt = act == RecoveryUnit.Act.GRIPS || act == RecoveryUnit.Act.DRINKS;
+            if (!unit.get().isRemoved()) {
+                expect(helper, onIt == holds, "it %s with a hold of %s", act, holds);
+                expect(
+                        helper,
+                        !holds || unit.get().held() == pod,
+                        "it holds %s",
+                        unit.get().held());
             }
             if (holds) {
                 expect(
@@ -2463,6 +2474,18 @@ public class RecoveryUnitTest {
                     expect(helper, shaft.held() >= at, "it let go before");
                     return shaft.ore(OreType.IRONIUM) == 3;
                 });
+    }
+
+    /** It never sits on a pod's back, where nobody aboard would see it. */
+    @GameTest
+    public void itSitsWhereTheCrewSeesIt(GameTestHelper helper) {
+        PodEntity pod = TestEntities.create(PodRegistry.POD, helper.getLevel());
+        pod.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 60, 1))));
+        Vec3 behind = pod.position().add(HullSpot.BACK.outward(pod.getYRot()).scale(6));
+        Vec3 left = pod.position().add(HullSpot.LEFT.outward(pod.getYRot()).scale(6));
+        expect(helper, HullSpot.nearestOpen(pod, behind) != HullSpot.BACK, "it sits on the back");
+        expect(helper, HullSpot.nearestOpen(pod, left) == HullSpot.LEFT, "from the left it sits on the left");
+        helper.succeed();
     }
 
     /** Ore that lies in the crafting grid is no better hidden than on the cursor. */

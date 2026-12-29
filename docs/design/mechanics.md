@@ -4645,7 +4645,9 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Problem.** Layer 6 is where the Company turns on the crew that feeds it, and nothing in the game takes what a pod carries but a Tally's pinch. CREATURES gives act 3 the Recovery unit: a machine that takes cargo outright and bills you for it.
 
-**Built so far: the visit itself.** What brings one is built too, but only the zones below the authorised area have a rate, and none of them is on the map yet: so none comes in play. The measured rate, the sounds and the body come in later steps; dust and an amber mote show where one is, and it borrows the Tally's sounds.
+**Built so far: the visit itself.** What brings one is built too, but only the zones below the authorised area have a rate, and none of them is on the map yet: so none comes in play. The measured rate and the sounds come in later steps. It borrows the Tally's sounds until then.
+
+**Its body.** A riveted tank on six legs with a hose on its back, lit by its own amber lamps, so that it is seen in the dark. Each thing it does has a look of its own. Coming, it walks. On a hull it lies flat and its lamps turn red. From a roof it lets its mouth down over the windscreen, red in the throat, as a pilot sees nothing of a roof. It never sits on a pod's back, which no seat sees. Its hose swallows while it drinks, and stands still while nobody is aboard. Before a person it rears up. With ore it leaves low, its hose full. A blow makes it reel.
 
 **A visit, in order.**
 

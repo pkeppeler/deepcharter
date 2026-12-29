@@ -49,11 +49,11 @@ public class AssetCompletenessTest {
      * Pods, the rescue tug among them, render GeckoLib models from their look files, with their textures under
      * textures/entity/pod/ (see SkinAssetsTest), so they have no {@code textures/entity/<id>.png}. The thrown kit
      * (#985) is drawn as the item it carries, each with its own item texture. A drifter has three forms, each with its
-     * own files, checked below. A Recovery unit and a warden (#930) are dust until their look
-     * is made. Every other registered entity needs one.
+     * own files, checked below. A warden (#930) is dust until its look is made. Every other registered entity needs
+     * one.
      */
-    private static final Set<String> ENTITIES_DRAWN_FROM_LOOK_FILES = Set.of(
-            "pod", "prospector", "badger", "hauler", "rescue_tug", "thrown_kit", "drifter", "recovery_unit", "warden");
+    private static final Set<String> ENTITIES_DRAWN_FROM_LOOK_FILES =
+            Set.of("pod", "prospector", "badger", "hauler", "rescue_tug", "thrown_kit", "drifter", "warden");
 
     private static final String CONNECTED = DeepCharter.MOD_ID + ":connected";
     private static final String COLUMN_FACES = DeepCharter.MOD_ID + ":column_faces";

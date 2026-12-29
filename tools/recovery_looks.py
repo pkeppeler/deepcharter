@@ -4,35 +4,21 @@
 Usage: tools/py tools/recovery_looks.py <assets dir>
   writes for each look geckolib/models/creature/<look>.geo.json, and its texture and glowmask under textures/entity/ there
 
-Nothing it writes is committed. Once a look is picked, it moves to a script of its own as tools/tally.py is, and this
-file goes. A unit fits the two-wide bore over a pod; a warden is three blocks tall. The front is toward -z.
+Nothing it writes is committed. The first of each is what the game shows for now, and has a script of its own
+(tools/recovery_unit.py, tools/warden.py). Once the user has picked, this file goes. A unit fits the two-wide bore over a
+pod; a warden is three blocks tall. The front is toward -z.
 """
-import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import company_machine  # noqa: E402
 import pod_concepts as pc  # noqa: E402
+import recovery_unit  # noqa: E402
+import warden  # noqa: E402
 
-# A unit's box, in pixels: its half width and its height. The bore is 32 wide.
-UNIT_HALF = 14
-UNIT_HEIGHT = 18
-WARDEN_HALF = 22
-WARDEN_HEIGHT = 56
-
-AMBER = ((255, 196, 92), (244, 158, 52), (196, 104, 26))
 PAPER = ((214, 206, 182), (196, 186, 160))
 CLOTH = ((14, 18, 26), (22, 28, 40), (30, 38, 54), (40, 50, 68), (54, 64, 84))
-
-
-def amber(canvas, glow, face, _rng):
-    """A work lamp's glass, lit from inside."""
-    for j in range(face.h):
-        for i in range(face.w):
-            edge = face.w > 2 and face.h > 2 and (i in (0, face.w - 1) or j in (0, face.h - 1))
-            colour = AMBER[2 if edge else 0 if (i + j) % 3 == 0 else 1]
-            canvas.set(face.x + i, face.y + j, colour)
-            glow.set(face.x + i, face.y + j, colour)
 
 
 def paper(canvas, _glow, face, _rng):
@@ -63,51 +49,12 @@ def dial(canvas, glow, face, _rng):
             glow.set(face.x + i, face.y + j, (30, 24, 16) if mark else (92, 78, 48))
 
 
-pc.MATERIALS.update(amber=amber, paper=paper, cloth=cloth, dial=dial)
-
-
-def new(look, half, height):
-    m = pc.Model(look, bore=half, height=height, texture=128)
-    m.bone("body")
-    return m
-
-
-def unit_crawler():
-    """1, the siphon crawler: a low riveted tank on six short legs, a hose coiled on its back, one work lamp."""
-    m = new("recovery_unit_crawler", UNIT_HALF, UNIT_HEIGHT)
-    body = m.bones[0]
-    body.box(-6, 4, -8, 6, 11, 8, "paint")
-    body.box(-7, 5, -7, 7, 10, 7, "paint")
-    for z in (-5, 3):
-        body.box(-7.5, 4.5, z, 7.5, 11.5, z + 2, "iron")
-    body.box(-4, 5, 8, 4, 10, 9, "trim")
-    # The mouth: a flange with a rubber lip, low at the front.
-    body.box(-4, 3, -10, 4, 9, -8, "steel")
-    body.box(-3, 4, -11, 3, 8, -10, "rubber")
-    hose = m.bone("hose", "body")
-    for y, r in ((11, 5), (13, 4)):
-        for x0, z0, x1, z1 in ((-r, -r, r, -r + 2), (-r, r - 2, r, r), (-r, -r + 2, -r + 2, r - 2), (r - 2, -r + 2, r, r - 2)):
-            hose.box(x0, y, z0 + 1, x1, y + 2, z1 + 1, "rubber")
-    hose.box(-1, 11, -10, 1, 13, -4, "rubber")
-    hose.box(-1, 8, -10, 1, 11, -8, "rubber")
-    lamp = m.bone("lamp", "body")
-    lamp.box(4, 11, -7, 6, 13, -5, "frame")
-    lamp.box(3, 13, -8, 7, 17, -4, "frame")
-    lamp.box(3.5, 13.5, -9, 6.5, 16.5, -8, "amber")
-    # Every look has a lamp under it too: a pilot sees it from below.
-    lamp.box(-2, 3, -2, 2, 4, 2, "amber")
-    for side, sx in (("l", 1), ("r", -1)):
-        for n, z in enumerate((-6, -1, 4)):
-            leg = m.bone(f"leg_{side}{n}", "body", (sx * 7, 7, z + 1))
-            leg.box(min(sx * 7, sx * 11), 6, z, max(sx * 7, sx * 11), 8, z + 2, "steel")
-            leg.box(min(sx * 10, sx * 12), 0, z, max(sx * 10, sx * 12), 6, z + 2, "iron")
-            leg.box(min(sx * 9, sx * 13), 0, z - 0.5, max(sx * 9, sx * 13), 1, z + 2.5, "brass")
-    return m
+pc.MATERIALS.update(paper=paper, cloth=cloth, dial=dial)
 
 
 def unit_clerk():
     """2, the bailiff's clerk: a brass box with a receipt slot for a mouth, hung from two long clamp arms."""
-    m = new("recovery_unit_clerk", UNIT_HALF, UNIT_HEIGHT)
+    m = company_machine.new("recovery_unit_clerk", recovery_unit.HALF, recovery_unit.HEIGHT)
     body = m.bones[0]
     body.box(-5, 3, -4, 5, 12, 4, "brass")
     body.box(-5.5, 11, -4.5, 5.5, 13, 4.5, "iron")
@@ -132,7 +79,7 @@ def unit_clerk():
 
 def unit_leech():
     """3, the pipe leech: a length of siphon pipe that walks end over end, its flange the clamp."""
-    m = new("recovery_unit_leech", UNIT_HALF, UNIT_HEIGHT)
+    m = company_machine.new("recovery_unit_leech", recovery_unit.HALF, recovery_unit.HEIGHT)
     parent = "body"
     # An arch of five lengths, from the foot that stands to the one that grips.
     joints = ((-12, 1, -78), (-8, 8, -36), (-2, 11, 0), (4, 8, 36), (8, 1, 78))
@@ -154,37 +101,9 @@ def unit_leech():
     return m
 
 
-def warden_turnstile():
-    """1, the turnstile: a tall narrow bronze coat, a speaker's grille for a face, one long arm."""
-    m = new("warden_turnstile", WARDEN_HALF, WARDEN_HEIGHT)
-    body = m.bones[0]
-    body.box(-8, 0, -7, 8, 3, 7, "iron")
-    body.box(-7, 3, -6, 7, 18, 6, "brass")
-    body.box(-6, 18, -5, 6, 34, 5, "brass")
-    body.box(-8, 34, -5, 8, 42, 5, "brass")
-    body.box(-1, 5, -6.5, 1, 40, -5.5, "iron")
-    for y in (22, 27, 32, 37):
-        body.box(-3, y, -6, -2, y + 1, -5, "steel")
-        body.box(2, y, -6, 3, y + 1, -5, "steel")
-    head = m.bone("head", "body", (0, 42, 0))
-    head.box(-2, 42, -2, 2, 44, 2, "iron")
-    head.box(-5, 44, -4, 5, 54, 4, "brass")
-    head.box(-4, 45, -5, 4, 53, -4, "grille")
-    head.box(-5.5, 53, -4.5, 5.5, 55, 4.5, "iron")
-    head.box(-1, 55, -1, 1, 56, 1, "amber")
-    arm = m.bone("arm", "body", (9, 39, 0))
-    arm.box(8, 36, -3, 13, 42, 3, "iron")
-    arm.box(9, 37, -20, 12, 40, -3, "steel")
-    arm.box(8.5, 36.5, -13, 12.5, 40.5, -11, "brass")
-    arm.box(8, 36, -22, 13, 45, -20, "brass")
-    for x in (8, 10, 12):
-        arm.box(x, 45, -22, x + 1, 49, -20, "brass")
-    return m
-
-
 def warden_clock():
     """2, the booth clock: a punch clock's face on a column in uniform, its two hands refuse and wave."""
-    m = new("warden_clock", WARDEN_HALF, WARDEN_HEIGHT)
+    m = company_machine.new("warden_clock", warden.HALF, warden.HEIGHT)
     body = m.bones[0]
     body.box(-6, 0, -5, 6, 2, 5, "iron")
     body.box(-5, 2, -4, 5, 36, 4, "cloth")
@@ -212,7 +131,7 @@ def warden_clock():
 
 def warden_hands():
     """3, open hands: the Founder's outline, thinned and drawn out, palms up and empty."""
-    m = new("warden_hands", WARDEN_HALF, WARDEN_HEIGHT)
+    m = company_machine.new("warden_hands", warden.HALF, warden.HEIGHT)
     body = m.bones[0]
     body.box(-7, 0, -5, 7, 4, 5, "iron")
     body.box(-5, 4, -4, 5, 24, 4, "brass")
@@ -233,37 +152,14 @@ def warden_hands():
     return m
 
 
-UNITS = {"1": unit_crawler, "2": unit_clerk, "3": unit_leech}
-WARDENS = {"1": warden_turnstile, "2": warden_clock, "3": warden_hands}
+UNITS = {"1": lambda: recovery_unit.crawler("recovery_unit_crawler"), "2": unit_clerk, "3": unit_leech}
+WARDENS = {"1": lambda: warden.turnstile("warden_turnstile"), "2": warden_clock, "3": warden_hands}
 
 
 def build(make):
     """The model of a look, its cubes laid out on its texture, with that texture and its glowmask."""
     m = make()
-    pc.pack(m)
-    base, glow = pc.paint_model(m)
-    return m, base, glow
-
-
-def geometry(m):
-    """The Bedrock geometry of {@code m}, as GeckoLib reads it."""
-    bones = []
-    for bone in m.bones:
-        cubes = [
-            {"origin": list(cube.origin), "size": list(cube.size), "uv": list(cube.uv)}
-            | ({"pivot": list(cube.pivot), "rotation": list(cube.rotation)} if cube.rotation else {})
-            for cube in bone.cubes
-        ]
-        bones.append({"name": bone.name, "pivot": list(bone.pivot), "cubes": cubes} | ({"parent": bone.parent} if bone.parent else {}))
-    return {
-        "format_version": "1.12.0",
-        "minecraft:geometry": [
-            {
-                "description": {"identifier": f"geometry.{m.name}", "texture_width": m.texture, "texture_height": m.texture},
-                "bones": bones,
-            }
-        ],
-    }
+    return m, *company_machine.paint(m)
 
 
 def main(argv):
@@ -274,7 +170,7 @@ def main(argv):
     for make in (*UNITS.values(), *WARDENS.values()):
         m, base, glow = build(make)
         files = {
-            f"geckolib/models/creature/{m.name}.geo.json": (json.dumps(geometry(m), indent=1) + "\n").encode(),
+            f"geckolib/models/creature/{m.name}.geo.json": pc.geo_json(m).encode(),
             f"textures/entity/{m.name}.png": base.png(),
             f"textures/entity/{m.name}_glowmask.png": glow.png(),
         }

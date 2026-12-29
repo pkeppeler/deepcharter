@@ -14,8 +14,12 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
@@ -52,6 +56,21 @@ public final class RecoveryUnit extends PathfinderMob {
         LEAVES
     }
 
+    /** What it does, as it is seen. The order is on the wire: add at the end only. */
+    public enum Act {
+        COMES,
+        /** On a hull, its siphon still: it has just come down, or nobody is aboard. */
+        GRIPS,
+        /** On a hull, its siphon running. */
+        DRINKS,
+        /** Before a person on foot, who cannot move. */
+        SHACKLES,
+        /** On its way back with what it took. */
+        CARRIES,
+        /** On its way back with nothing. */
+        LEAVES
+    }
+
     /** Ticks between two searches for the way to a pod that has moved; each that finds none doubles them. */
     private static final int LOOK_TICKS = 20;
 
@@ -62,10 +81,20 @@ public final class RecoveryUnit extends PathfinderMob {
     private static final int BY_IT = 3;
     /** Blocks from the hull at which it takes hold. */
     private static final double REACH = 1.2;
-    /** Ticks between two puffs of the dust that shows it until it has a body. */
-    private static final int DUST_TICKS = 3;
+    /** Degrees it turns in a tick, toward where it walks or whom it holds. */
+    private static final float TURN = 20;
+    /** Blocks to the side, squared, under which a step says nothing of where it faces: it climbs. */
+    private static final double SIDEWAYS = 1.0e-4;
 
-    private static final DustParticleOptions LAMP = new DustParticleOptions(0xFFA030, 1.2f);
+    /** Ticks for which it settles on a hull before its hose is seen to run. */
+    private static final int SETTLES = 20;
+
+    private static final EntityDataAccessor<Integer> ACT =
+            SynchedEntityData.defineId(RecoveryUnit.class, EntityDataSerializers.INT);
+    /** The id of the pod or the person it holds; any for one that holds none. */
+    private static final EntityDataAccessor<Integer> HELD =
+            SynchedEntityData.defineId(RecoveryUnit.class, EntityDataSerializers.INT);
+
     private static final DustParticleOptions BODY = new DustParticleOptions(0x6A6058, 1.6f);
 
     private Phase phase = Phase.COMES;
@@ -118,6 +147,58 @@ public final class RecoveryUnit extends PathfinderMob {
 
     public static AttributeSupplier.Builder attributes() {
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 1).add(Attributes.KNOCKBACK_RESISTANCE, 1.0);
+    }
+
+    /** Ticks for which a client has seen it hold. */
+    private int seenHolding;
+
+    /** How far it has let its mouth down onto what it holds, 0 to 1. A client's. */
+    public float hang(float partialTick) {
+        return seenHolding == 0 ? 0 : Math.min(1, (seenHolding - 1 + partialTick) / SETTLES);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide()) {
+            seenHolding = held() == null ? 0 : Math.min(seenHolding + 1, SETTLES + 1);
+        }
+    }
+
+    /** Loads the class so that the data id is assigned at startup, the same way on both sides. */
+    public static void init() {}
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ACT, Act.COMES.ordinal());
+        builder.define(HELD, 0);
+    }
+
+    /** What it does. Both sides. */
+    public Act act() {
+        return Act.values()[Mth.clamp(entityData.get(ACT), 0, Act.values().length - 1)];
+    }
+
+    /** The pod or the person it holds, as a client knows it; null for none, or one that is not there. */
+    public @Nullable Entity held() {
+        return switch (act()) {
+            case GRIPS, DRINKS, SHACKLES -> level().getEntity(entityData.get(HELD));
+            case COMES, CARRIES, LEAVES -> null;
+        };
+    }
+
+    private void show() {
+        Act now = switch (phase) {
+            case COMES -> Act.COMES;
+            case HOLDS ->
+                !(mark instanceof PodMark)
+                        ? Act.SHACKLES
+                        : since < SETTLES || !mark.isMinded() ? Act.GRIPS : Act.DRINKS;
+            case LEAVES -> carried.isEmpty() ? Act.LEAVES : Act.CARRIES;
+        };
+        entityData.set(HELD, phase == Phase.HOLDS && mark != null ? mark.body().getId() : 0);
+        entityData.set(ACT, now.ordinal());
     }
 
     /** Sends it along {@code way} to {@code target}, its first cell where it stands. */
@@ -175,14 +256,12 @@ public final class RecoveryUnit extends PathfinderMob {
             case HOLDS -> hold(level);
             case LEAVES -> leave();
         }
-        if (tickCount % DUST_TICKS == 0 && !isRemoved()) {
-            level.sendParticles(BODY, getX(), getY() + 0.3, getZ(), 6, 0.25, 0.15, 0.25, 0);
-            level.sendParticles(LAMP, getX(), getY() + 0.6, getZ(), 2, 0.05, 0.05, 0.05, 0);
-        }
+        show();
     }
 
     private void turn(Phase next) {
         phase = next;
+        show();
         since = 0;
         blows = 0;
     }
@@ -260,6 +339,16 @@ public final class RecoveryUnit extends PathfinderMob {
         return ends.isPresent();
     }
 
+    /** Turns it toward {@code way}, unless that is straight up or down. */
+    private void face(Vec3 way) {
+        if (way.horizontalDistanceSqr() > SIDEWAYS) {
+            float yaw = (float) (Mth.atan2(-way.x, way.z) * Mth.RAD_TO_DEG);
+            setYRot(Mth.approachDegrees(getYRot(), yaw, TURN));
+            setYBodyRot(getYRot());
+            setYHeadRot(getYRot());
+        }
+    }
+
     /** Goes on along {@code cells} from {@link #step}. */
     private void walk(List<BlockPos> cells) {
         double left = RecoveryTuning.DEFAULT.way().speed();
@@ -270,6 +359,7 @@ public final class RecoveryUnit extends PathfinderMob {
                 && RecoveryWay.isOpen(level, cells.get(step))) {
             Vec3 to = Vec3.atBottomCenterOf(cells.get(step));
             Vec3 gap = to.subtract(position());
+            face(gap);
             double far = gap.length();
             if (far <= left) {
                 setPos(to);
@@ -304,6 +394,7 @@ public final class RecoveryUnit extends PathfinderMob {
         RecoveryTuning.Siphon tuning = target.siphon();
         target.people().forEach(person -> robbed.add(person.getUUID()));
         setPos(target.seat());
+        face(target.body().position().subtract(position()));
         // With nobody aboard the siphon stands still and its time runs on: to hop out and in again gains nothing.
         siphoned += target.isMinded() ? 1 : 0;
         int ores = target.ores();
@@ -427,9 +518,11 @@ public final class RecoveryUnit extends PathfinderMob {
     }
 
     /** A person on foot strikes it: a few blows free the pod it holds, or break it where it holds none. */
-    private void strike(ServerLevel level, ServerPlayer hand) {
+    private void strike(ServerLevel level, ServerPlayer hand, DamageSource source) {
         blows++;
         int left = blowsLeft();
+        // A client sees it reel.
+        level.broadcastDamageEvent(this, source);
         if (left > 0) {
             cry(level, DeepSound.CREATURE_TALLY_CLICK);
             // action-bar: creature.deepcharter.recovery_blow creature.deepcharter.recovery_blow_shackle
@@ -467,12 +560,18 @@ public final class RecoveryUnit extends PathfinderMob {
                 || hand.isSpectator()) {
             return false;
         }
-        strike(level, hand);
+        strike(level, hand, source);
         return true;
     }
 
     private void cry(ServerLevel level, DeepSound sound) {
         level.playSound(null, getX(), getY(), getZ(), sound.event(), SoundSource.HOSTILE, 1f, 1f);
+    }
+
+    /** Its blows have a sound of their own. */
+    @Override
+    protected @Nullable SoundEvent getHurtSound(DamageSource source) {
+        return null;
     }
 
     /** However it goes, whom it held is free, and what it carried stays in the world unless its chunk unloads. */

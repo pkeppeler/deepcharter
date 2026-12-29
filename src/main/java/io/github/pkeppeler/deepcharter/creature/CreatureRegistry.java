@@ -183,6 +183,7 @@ public final class CreatureRegistry {
         FabricDefaultAttributeRegistry.register(LIMPET, Limpet.attributes());
         Listener.init();
         FabricDefaultAttributeRegistry.register(LISTENER, Listener.attributes());
+        RecoveryUnit.init();
         FabricDefaultAttributeRegistry.register(RECOVERY_UNIT, RecoveryUnit.attributes());
         Warden.init();
     }
