@@ -14,7 +14,11 @@ weights and sources of the tree the job ran, and takes each class's tests from t
 not hold exactly the tests the sources give is refused: that is the wrong tree. In a cut-off shard a class counts only if every
 environment it uses ran all of the shard's tests in it to the end.
 
-Usage: tools/py tools/server_weights.py [--out FILE] [--tree LABEL DIR]... --run LABEL LOG... [--run LABEL LOG...]...
+A class whose body changed under the same name takes `--changed CLASS LABEL...`: only those runs count for it, as in
+tools/client_weights.py. With no LABEL, for a body no run has timed (a split class), it gets no line: give it a first guess with
+`tools/landing_weights.py guess`.
+
+Usage: tools/py tools/server_weights.py [--out FILE] [--tree LABEL DIR]... [--changed CLASS [LABEL...]]... --run LABEL LOG... [--run LABEL LOG...]...
   LABEL names the run in the file header, for example "51252101892 (d731a439)". Give every shard's log of a run under it.
   --tree is the checkout the run tested (default: this one). CI tests the head merged with main, so for another branch's run:
     git archive $(git merge-tree --write-tree origin/main <sha>) src/gametest gradle | tar -x -C DIR
@@ -33,7 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_shards  # noqa: E402
-from client_weights import stamp  # noqa: E402
+from client_weights import only_from, stamp  # noqa: E402
 
 DEFAULT_ENVIRONMENT = "minecraft:default"
 # Every server run also holds vanilla's minecraft:always_pass, a test of the default environment and the first of it.
@@ -313,6 +317,23 @@ def weights(runs: list[dict[str, float]]) -> dict[str, int]:
     return result
 
 
+def changed(args: list[str], labels: list[str], runs: list[dict[str, float]]) -> None:
+    """One `--changed CLASS [LABEL...]`: CLASS keeps only the named runs' seconds, none with no LABEL. CLASS is a simple or a
+    full name."""
+    name, *only = args
+    if not set(only) <= set(labels):
+        raise ValueError(f"--changed {name} names a run not given with --run: {only}")
+    found = {c for run in runs for c in run if name in (c, c.rsplit(".", 1)[-1])}
+    if len(found) > 1:
+        raise ValueError(f"--changed {name} is {' and '.join(sorted(found))}: give the full name")
+    if not found:
+        raise ValueError(f"--changed {name}: no run timed it")
+    if only and not any(c in run for label, run in zip(labels, runs) if label in only for c in found):
+        raise ValueError(f"--changed {name}: no run timed it among {only}, so it would get no weight")
+    for c in found:
+        only_from(c, set(only), labels, runs)
+
+
 def render(weight_by_class: dict[str, int], labels: list[str]) -> str:
     entries = "".join(f"{name} {seconds}\n" for name, seconds in sorted(weight_by_class.items()))
     return HEADER.format(runs=" and ".join(labels)) + entries
@@ -322,6 +343,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("gradle/server-test-weights.txt"))
     parser.add_argument("--tree", action="append", nargs=2, default=[], metavar=("LABEL", "DIR"))
+    parser.add_argument("--changed", action="append", nargs="+", default=[], metavar="CLASS_THEN_LABELS")
     parser.add_argument("--run", action="append", nargs="+", metavar=("LABEL", "LOG"), required=True)
     args = parser.parse_args()
     trees = {label: Path(root) for label, root in args.tree}
@@ -340,6 +362,11 @@ def main() -> None:
             parser.error(str(e))
         runs.append(seconds)
         finished += ended
+    try:
+        for names in args.changed:
+            changed(names, labels, runs)
+    except ValueError as e:
+        parser.error(str(e))
     found = weights(runs)
     args.out.write_text(render(found, labels))
     # The model's check: how far each finished shard's measured suite time is from the sum of its classes' new weights.

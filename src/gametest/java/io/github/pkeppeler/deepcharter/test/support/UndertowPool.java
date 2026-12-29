@@ -40,6 +40,8 @@ public final class UndertowPool {
     public static final int APART = 192;
 
     public static final int HALLS = 7;
+    /** The halls of the hunt's tests, after the others: a hall has one owner in {@link TestSiteTable}. */
+    private static final int HUNT_HALLS = 3;
     /** The most tests that share a hall, for a test's {@code maxTicks}. */
     public static final int MOST_TURNS = 7;
 
@@ -84,11 +86,21 @@ public final class UndertowPool {
     /** Builds hall {@code index} once its chunks tick, runs {@code begin} in it, then {@code each} every tick after. */
     public static void start(
             GameTestHelper helper, int index, Consumer<UndertowPool> begin, Consumer<UndertowPool> each) {
+        startIn(helper, index % HALLS, begin, each);
+    }
+
+    /** As {@link #start}, in one of the hunt's halls. */
+    public static void startHunt(
+            GameTestHelper helper, int index, Consumer<UndertowPool> begin, Consumer<UndertowPool> each) {
+        startIn(helper, HALLS + index % HUNT_HALLS, begin, each);
+    }
+
+    private static void startIn(
+            GameTestHelper helper, int hall, Consumer<UndertowPool> begin, Consumer<UndertowPool> each) {
         ServerLevel level = TestLayers.level(helper, Undertow.LAYER);
         int y = Zones.span(TestLayers.band(level, Undertow.LAYER), Undertow.ZONE)
                         .low()
                 + ROWS_UP;
-        int hall = index % HALLS;
         BlockPos floor = new BlockPos(X, y, Z + hall * APART);
         List<BlockPos> chunks = new ArrayList<>();
         for (int dx = -2; dx <= 2; dx++) {
@@ -102,8 +114,8 @@ public final class UndertowPool {
         queue.add(self);
         if (queue.size() > MOST_TURNS) {
             throw new IllegalStateException("hall " + hall + " has " + queue.size() + " tests, at most " + MOST_TURNS
-                    + " fit in a test's maxTicks: give this one an index of a hall with fewer (index modulo " + HALLS
-                    + "), or raise HALLS and the claim in TestSiteTable");
+                    + " fit in a test's maxTicks: give this one an index of a hall with fewer, or raise the number of"
+                    + " halls and their claims in TestSiteTable");
         }
         UndertowPool[] made = {null};
         boolean[] loaded = {false};

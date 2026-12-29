@@ -16,14 +16,22 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT
 # A user config with push.negotiate=true warns on every push to a local bare repo.
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.negotiate GIT_CONFIG_VALUE_0=false
 
-# gh answers the compare alone: $COMPARE is the status, and empty is an unreadable compare.
+# gh answers the compare alone: $COMPARE is the status, and empty is an unreadable compare. `origin` answers as GitHub does, from
+# $ORIGIN_GIT, where a tag or branch named like a short sha wins over the commit.
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 [[ $1 == api && $2 == */compare/* && -n $COMPARE ]] || exit 1
-echo "$COMPARE"
+[[ $COMPARE == origin ]] || { echo "$COMPARE"; exit; }
+range=${2##*/compare/}
+old=$(git -C "$ORIGIN_GIT" rev-parse --verify -q "${range%...*}^{commit}") || exit 1
+new=$(git -C "$ORIGIN_GIT" rev-parse --verify -q "${range#*...}^{commit}") || exit 1
+if [[ $old == "$new" ]]; then echo identical
+elif git -C "$ORIGIN_GIT" merge-base --is-ancestor "$old" "$new"; then echo ahead
+else echo diverged; fi
 STUB
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH"
+export ORIGIN_GIT=$work/origin.git
 
 flow=.github/workflows/ci.yml
 hook=.githooks/pre-push
@@ -119,6 +127,26 @@ COMPARE=diverged gate_check "$(line "$flow")" "$flow"
 refused "a sha that is not an ancestor" "not an ancestor of the head"
 COMPARE='' gate_check "$(line "$flow")" "$flow"
 refused "an unreadable compare" "could not be verified"
+
+# A tag or branch on origin named like the swept short sha, on a commit the head does have (#2805). The swept commit is one the
+# branch was reset away from.
+branch && echo 'on: workflow_dispatch' >"$flow" && publish
+gone=$head
+branch && echo 'on: pull_request' >"$flow" && publish
+for kind in tags heads; do
+  git push -q origin "$base:refs/$kind/${gone:0:12}"
+  COMPARE=origin gate_check "Gate sweep (${gone:0:12}): nothing swept ($flow). Checked by hand: $hand" "$flow"
+  refused "a name in refs/$kind like the short sha does not answer for it" "not an ancestor of the head"
+  git push -q origin ":refs/$kind/${gone:0:12}"
+  git tag -d "${gone:0:12}" >/dev/null 2>&1 || true
+done
+# A clone that has the tag reads the name as the tag, so the line names no commit it can trust.
+git tag "${gone:0:12}" "$base"
+COMPARE=origin gate_check "Gate sweep (${gone:0:12}): nothing swept ($flow). Checked by hand: $hand" "$flow"
+refused "a local tag named like the short sha is not taken for it" "git here does not read that sha as one commit"
+git tag -d "${gone:0:12}" >/dev/null
+COMPARE=origin gate_check "$(line "$flow")" "$flow"
+allowed "the head itself, by its short sha, passes"
 
 branch && echo 'on: pull_request' >"$flow" && echo '# x' >>"$hook" && publish
 gate_check "$(line "$flow, $hook")" "$flow" "$hook"
