@@ -189,7 +189,11 @@ public final class PodTowing {
     private static final double DRAPE_CLEARANCE = 0.04;
     /** Blocks the tower moves between two points of the path it leaves. */
     private static final double PATH_STEP = 0.25;
-    /** Blocks that a line of sight reaches at most: past any cable and the path kept behind it. */
+    /**
+     * Blocks from the towed pod within which it looks for its way: more than any cable and the path kept behind it.
+     * Never more than 32: a pod that ticks has two rings of chunks loaded round its own, and past them a look loads
+     * chunks itself, on the server's thread.
+     */
     private static final double LOOK_REACH = 32.0;
     /** Blocks of path kept behind the line's length: where a tow that is stuck lies when its crew is told of it. */
     private static final double PATH_TAIL = 6.0;
@@ -1775,18 +1779,22 @@ public final class PodTowing {
         return Optional.empty();
     }
 
+    /**
+     * The first block on the line from {@code from} to {@code to}. One with an end over {@link #LOOK_REACH} from the
+     * pod counts as blocked: its tower may be thousands of blocks off, and a look loads every chunk it crosses.
+     */
     private static BlockHitResult clip(PodEntity towed, Vec3 from, Vec3 to) {
+        // From where the tick began: the chunk of that place is the one that ticks.
+        Vec3 pod = startOfTick(towed);
+        if (!pod.closerThan(from, LOOK_REACH) || !pod.closerThan(to, LOOK_REACH)) {
+            return new BlockHitResult(to, Direction.UP, BlockPos.containing(to), false);
+        }
         return towed.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, towed));
     }
 
-    /**
-     * True when no block lies on the straight line from {@code from} to {@code to}. Never over more than {@link
-     * #LOOK_REACH}: a line of sight loads every chunk it crosses, and a tow left behind may be thousands of blocks from
-     * its tower.
-     */
+    /** True when no block lies on the straight line from {@code from} to {@code to}. */
     private static boolean clear(PodEntity towed, Vec3 from, Vec3 to) {
-        return from.distanceToSqr(to) <= LOOK_REACH * LOOK_REACH
-                && clip(towed, from, to).getType() == HitResult.Type.MISS;
+        return clip(towed, from, to).getType() == HitResult.Type.MISS;
     }
 
     /**

@@ -489,6 +489,59 @@ public class TowNeverJumpsTest {
     }
 
     /**
+     * The tower leaves its tow in a room under a shaft that only the tower fits and flies on, past where the tow looks
+     * for it. The tow stays in the room, and the crew can read how far off it is. When the tower comes back for it, it
+     * follows again by itself.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    public void aTowLeftFarBehindFollowsAgainWhenItsTowerComesBack(GameTestHelper helper) {
+        int z = Z + 15 * STEP;
+        int high = 42;
+        Dig dig = (level, at) -> {
+            RoomCarver.carve(level, X, X + 30, FLOOR - 1, FLOOR + high + 4, at, at + 12, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 1, X + 29, FLOOR, FLOOR + 4, at + 1, at + 11, Blocks.AIR);
+            RoomCarver.carve(level, X + 10, X + 10, FLOOR + 5, FLOOR + high + 3, at + 6, at + 7, Blocks.AIR);
+        };
+        Vec3 start = new Vec3(X + 10.5, FLOOR, z + 7);
+        int turn = (int) Math.ceil(high / SPEED) + 40;
+        int down = turn + (int) Math.ceil(high / SPEED);
+        stage(
+                helper,
+                15,
+                dig,
+                start,
+                start.add(-4, 0, 0),
+                age -> age < turn
+                        ? start.add(0, Math.min(high, age * SPEED), 0)
+                        : start.add(
+                                Math.clamp((age - down) * SPEED, 0, 15), Math.max(0, high - (age - turn) * SPEED), 0),
+                (tower, towed, age) -> {
+                    expect(
+                            helper,
+                            towed.getBoundingBox().maxY < FLOOR + 5.01,
+                            "the tow left the room by a shaft it does not fit, to %s",
+                            towed.position());
+                    if (age == turn) {
+                        double told = PodTowing.farTow(tower)
+                                .map(PodTowing.FarTow::blocks)
+                                .orElse(0.0);
+                        expect(helper, told > 36, "the crew should read of a tow left 36 blocks behind, not %s", told);
+                    }
+                    if (age < down + 100) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            towed.getX() > start.x + 5
+                                    && PodTowing.farTow(tower).isEmpty(),
+                            "the tow should follow its tower to %s again, it is at %s",
+                            tower.position(),
+                            towed.position());
+                    return true;
+                });
+    }
+
+    /**
      * One flight after another through caves whose rocks are up to {@code most} high, the tug {@code over} the floor.
      */
     private static void rocks(GameTestHelper helper, int hall, int most, double over) {
