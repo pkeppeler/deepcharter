@@ -14,7 +14,6 @@ import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns.Does;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
 import io.github.pkeppeler.deepcharter.layer.LayerItems;
-import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.LymphiumNodeBlock;
 import io.github.pkeppeler.deepcharter.pod.HullArm;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
@@ -84,7 +83,7 @@ import org.slf4j.LoggerFactory;
  * Basin ({@link UndertowPool}). Which pod it turns to as it hunts is in {@link UndertowHuntTest}.
  */
 public class UndertowTest {
-    private static final Logger LOGGER = LoggerFactory.getLogger(UndertowTest.class);
+    static final Logger LOGGER = LoggerFactory.getLogger(UndertowTest.class);
     static final UndertowTuning TUNING = UndertowTuning.DEFAULT;
     /** The most ticks a test takes in its hall: some draws from the waking on, or one and the wait for it to sleep. */
     static final int LONGEST = 3000;
@@ -106,7 +105,7 @@ public class UndertowTest {
     private static final int LONG_MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONG_FIGHT;
 
     /** Ticks after which the water of a new hall has settled: until then it would run into a hole in the floor. */
-    private static final int SETTLED_TICKS = 40;
+    static final int SETTLED_TICKS = 40;
 
     /** Ticks between two pings of a robot navigator, and ticks a robot operator takes to shoot at a mark. */
     private static final int ROBOT_PING_TICKS = 120;
@@ -1113,154 +1112,6 @@ public class UndertowTest {
         pod.setDrillDirection(Direction.DOWN);
         PodEvents.AFTER_TICK.invoker().afterTick(pod);
         pod.setDrilling(false);
-    }
-
-    /**
-     * A pod can always go down: a stock Mole's bore shelters it, at no cost in hull, from a draw that takes a pod in
-     * the open beside it to the coil.
-     */
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aBoreSheltersAStockMoleAllTheWayDown(GameTestHelper helper) {
-        MockPlayer[] pilot = {null};
-        PodEntity[] pod = {null};
-        PodEntity[] open = {null};
-        float[] hull = {0};
-        boolean[] took = {false};
-        UndertowPool.start(
-                helper,
-                11,
-                pool -> {
-                    pilot[0] = pool.person("UndertowCrosser", 0, 0);
-                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pilot[0]);
-                    hull[0] = pod[0].hull();
-                    open[0] = pool.pod(PodRegistry.POD, 6.5, 0.5, pool.person("UndertowOpen", 6, 0));
-                    pool.wake();
-                    pilot[0].setInput(Inputs.SPRINT);
-                },
-                pool -> {
-                    int down = pool.floor().getY() - pod[0].getBlockY();
-                    expect(
-                            helper,
-                            pool.ticks() < LONGEST,
-                            "the Mole is %s rows down, and the pod in the open was coiled: %s",
-                            down,
-                            took[0]);
-                    expect(helper, does(pod[0]) != Does.PULLS && does(pod[0]) != Does.COILS, "the bore shelters it");
-                    took[0] |= does(open[0]) == Does.COILS;
-                    if (down >= UndertowPool.BED - 1) {
-                        pilot[0].releaseInput();
-                    }
-                    if (took[0] && down >= UndertowPool.BED - 1) {
-                        LOGGER.info("[undertow] a stock Mole is {} rows down in {} ticks", down, pool.ticks());
-                        expect(helper, pod[0].hull() >= hull[0], "it costs no hull, %s is left", pod[0].hull());
-                        pool.succeed();
-                    }
-                });
-    }
-
-    /**
-     * A pod down its bore is no shelter for one that comes by in the open (#2661): the Undertow swims round the first,
-     * under the floor there, and still lies down where it has open water to the other.
-     */
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aPodInTheOpenIsDrawnWhileItSwimsRoundOneDeepInItsBore(GameTestHelper helper) {
-        PodEntity[] pod = {null, null};
-        int deep = UndertowPool.BED - 1;
-        // By then all of it has followed its head under the floor, wherever on its circle it began.
-        int comesBy = TUNING.stirTicks() + 2 * TUNING.circleTicks();
-        UndertowPool.start(
-                helper,
-                27,
-                pool -> {
-                    pool.bore(deep);
-                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pool.person("UndertowDeep", 0, 0));
-                    pod[0].setPos(pod[0].position().add(0, -deep, 0));
-                    pool.wake();
-                },
-                pool -> {
-                    expect(helper, pool.ticks() < LONGEST, "the pod in the open should be coiled by now");
-                    Does does = does(pod[0]);
-                    expect(
-                            helper,
-                            does != Does.PULLS && does != Does.COILS,
-                            "the bore shelters the other, it %s",
-                            does);
-                    if (pool.ticks() == comesBy) {
-                        pod[1] = pool.pod(PodRegistry.POD, 6.5, 0.5, pool.person("UndertowBeside", 6, 0));
-                    }
-                    if (pod[1] != null && does(pod[1]) == Does.COILS) {
-                        pool.succeed();
-                    }
-                });
-    }
-
-    /**
-     * A crust that has been opened is a dry hole with the water over it ({@code LayerTuning.crustThickness}): a pod in
-     * it is out of its reach while it draws one in the open. So it never holds a crew off the way down.
-     */
-    @GameTest(maxTicks = MAX_TICKS)
-    public void aPodInADryHoleOfTheFloorIsOutOfItsReach(GameTestHelper helper) {
-        PodEntity[] pod = {null, null};
-        Vec3[] still = {null, null};
-        UndertowPool.start(
-                helper,
-                17,
-                pool -> {
-                    pod[0] = pool.pod(PodRegistry.BADGER, 0.5, 0.5, pool.person("UndertowHole", 0, 0));
-                    pod[1] = pool.pod(PodRegistry.POD, 0.5, 9.5, pool.person("UndertowOver", 0, 9));
-                    pool.wake();
-                    still[1] = pod[1].position();
-                },
-                pool -> {
-                    if (pool.ticks() == SETTLED_TICKS) {
-                        // Cut to the last row: its roof still stands in the water, its middle does not.
-                        int deep = LayerTuning.DEFAULT.crustThickness() - 1;
-                        pool.dryHole(2, deep);
-                        pod[0].setPos(pod[0].position().add(0, -deep, 0));
-                        still[0] = pod[0].position();
-                    }
-                    if (still[0] == null) {
-                        return;
-                    }
-                    Does does = does(pod[0]);
-                    expect(helper, pool.ticks() < LONGEST, "the pod in the open should be drawn");
-                    expect(
-                            helper,
-                            does == Does.STIRS || does == Does.NOTHING,
-                            "a pod in a dry hole feels nothing of it, it %s",
-                            does);
-                    expect(
-                            helper,
-                            pod[0].position().distanceTo(still[0]) < 0.01,
-                            "a pod in a dry hole stays, it went to %s",
-                            pod[0].position());
-                    if (does(pod[1]) == Does.PULLS && pod[1].position().distanceTo(still[1]) > 3) {
-                        pool.succeed();
-                    }
-                });
-    }
-
-    /** A pod in a hollow that it can see out of is no shelter: the water lifts it over the lip, and on to its mouth. */
-    @GameTest(maxTicks = MAX_TICKS)
-    public void theWaterLiftsAPodOverTheLipOfAHollow(GameTestHelper helper) {
-        PodEntity[] pod = {null};
-        UndertowPool.start(
-                helper,
-                16,
-                pool -> {
-                    pool.hollow(3);
-                    pod[0] = pool.pod(PodRegistry.POD, 0.5, 0.5, pool.person("UndertowHollow", 0, 0));
-                    pod[0].setPos(pod[0].position().add(0, -1, 0));
-                    pool.wake();
-                },
-                pool -> {
-                    double low = pod[0].getY() - pool.floor().getY();
-                    expect(helper, pool.ticks() < LONGEST, "it should be out and coiled, it is at %.1f", low);
-                    if (does(pod[0]) == Does.COILS) {
-                        expect(helper, low >= -0.01, "it is out of the hollow, at %.1f", low);
-                        pool.succeed();
-                    }
-                });
     }
 
     /**

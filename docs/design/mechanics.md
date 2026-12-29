@@ -4517,7 +4517,7 @@ No chassis built takes a hull past tier 4, so today the first crack always leaks
 
 Everything of layer 4 is bought a minute later at most: after 359 minutes for one player, not 358, and after 359 with or without them for a crew of four with a pod each. A crew of a Badger with an operator pays less than that, a second of the arm for each, which the model does not count. The averages hide that nine dives in ten turn back early there: a dive in the Basin that goes its whole length meets 0.92 of them and gives 10 s for each, about 5% of its time. Only a pod that bores without a pause pays more, 22 s of waiting for each minute of drilling in the Basin, and no dive of the model does that.
 
-**Left alone.** On a stock Mole, the weakest pod there is, `LimpetTest` measures 124 s from the knock to the wreck with one limpet and 80 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
+**Left alone.** On a stock Mole, the weakest pod there is, `LimpetSuitTest` measures 124 s from the knock to the wreck with one limpet and 80 s with three that knock at once, 30 s more for a crew's first. The gauges name a cure from the knock on, so all of it is left to act in. That Mole's cab leaks at this depth with no limpet too, so its crew has its own air to think of first.
 
 **Two pods.** A limpet goes for the pod whose drill drew it, and only to a person in the water within 5 blocks instead. A pod with nobody in it draws none and gets none, even when it is the nearer.
 

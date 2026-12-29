@@ -37,7 +37,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_shards  # noqa: E402
-from client_weights import only_from, stamp  # noqa: E402
+from client_weights import changed, stamp  # noqa: E402
 
 DEFAULT_ENVIRONMENT = "minecraft:default"
 # Every server run also holds vanilla's minecraft:always_pass, a test of the default environment and the first of it.
@@ -315,23 +315,6 @@ def weights(runs: list[dict[str, float]]) -> dict[str, int]:
         short = name.rsplit(".", 1)[-1]
         result[short if simple[short] == 1 else name] = max(1, round(sum(seen) / len(seen)))
     return result
-
-
-def changed(args: list[str], labels: list[str], runs: list[dict[str, float]]) -> None:
-    """One `--changed CLASS [LABEL...]`: CLASS keeps only the named runs' seconds, none with no LABEL. CLASS is a simple or a
-    full name."""
-    name, *only = args
-    if not set(only) <= set(labels):
-        raise ValueError(f"--changed {name} names a run not given with --run: {only}")
-    found = {c for run in runs for c in run if name in (c, c.rsplit(".", 1)[-1])}
-    if len(found) > 1:
-        raise ValueError(f"--changed {name} is {' and '.join(sorted(found))}: give the full name")
-    if not found:
-        raise ValueError(f"--changed {name}: no run timed it")
-    if only and not any(c in run for label, run in zip(labels, runs) if label in only for c in found):
-        raise ValueError(f"--changed {name}: no run timed it among {only}, so it would get no weight")
-    for c in found:
-        only_from(c, set(only), labels, runs)
 
 
 def render(weight_by_class: dict[str, int], labels: list[str]) -> str:

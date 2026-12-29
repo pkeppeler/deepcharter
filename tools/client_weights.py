@@ -17,9 +17,10 @@ the deadline's message, a lower bound. A log with neither a START line nor that 
 reason) is refused, and the run it belongs to is left out by whoever runs this.
 
 A class whose body changed under the same name (a split keeps one half's name) takes `--changed CLASS LABEL...`: only
-those runs count for it, so the older runs' times of the old body do not.
+those runs count for it, so the older runs' times of the old body do not. With no LABEL, for a body no run has timed, it
+gets no line: give it a first guess with `tools/landing_weights.py guess`.
 
-Usage: tools/py tools/client_weights.py [--out FILE] [--overhead-out FILE] [--changed CLASS LABEL...]...
+Usage: tools/py tools/client_weights.py [--out FILE] [--overhead-out FILE] [--changed CLASS [LABEL...]]...
          --run LABEL LOG... [--run LABEL LOG...]...
   LABEL names the run in the file header, for example "46042722092 (7b52fef1)".
   Fetch a shard's log with: gh api repos/pkeppeler/deepcharter/actions/jobs/<job id>/logs > shard1.log
@@ -113,6 +114,23 @@ def only_from(name: str, only: set[str], labels: list[str], runs: list[dict[str,
             run.pop(name, None)
 
 
+def changed(args: list[str], labels: list[str], runs: list[dict[str, float]]) -> None:
+    """One `--changed CLASS [LABEL...]`: CLASS keeps only the named runs' seconds, none with no LABEL. CLASS is a simple or a
+    full name."""
+    name, *only = args
+    if not set(only) <= set(labels):
+        raise ValueError(f"--changed {name} names a run not given with --run: {only}")
+    found = {c for run in runs for c in run if name in (c, c.rsplit(".", 1)[-1])}
+    if len(found) > 1:
+        raise ValueError(f"--changed {name} is {' and '.join(sorted(found))}: give the full name")
+    if not found:
+        raise ValueError(f"--changed {name}: no run timed it")
+    if only and not any(c in run for label, run in zip(labels, runs) if label in only for c in found):
+        raise ValueError(f"--changed {name}: no run timed it among {only}, so it would get no weight")
+    for c in found:
+        only_from(c, set(only), labels, runs)
+
+
 def never_finished(cut_short: dict[str, str], runs: list[dict[str, float]]) -> dict[str, str]:
     """Of the classes a log shows started and not finished (class to that log), those no run has a time for."""
     return {name: log for name, log in cut_short.items() if not any(name in run for run in runs)}
@@ -141,7 +159,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("gradle/client-test-weights.txt"))
     parser.add_argument("--overhead-out", type=Path, default=Path("gradle/client-overhead.txt"))
-    parser.add_argument("--changed", action="append", nargs="+", default=[], metavar=("CLASS", "LABEL"))
+    parser.add_argument("--changed", action="append", nargs="+", default=[], metavar="CLASS_THEN_LABELS")
     parser.add_argument("--run", action="append", nargs="+", metavar=("LABEL", "LOG"), required=True)
     args = parser.parse_args()
     labels = []
@@ -165,10 +183,11 @@ def main() -> None:
             merged.update(finished)
         labels.append(label)
         runs.append(merged)
-    for name, *only in args.changed:
-        if not only or not set(only) <= set(labels):
-            parser.error(f"--changed {name} names no run, or a run not given with --run: {only}")
-        only_from(name, set(only), labels, runs)
+    try:
+        for names in args.changed:
+            changed(names, labels, runs)
+    except ValueError as e:
+        parser.error(str(e))
     if len(runs) < 3:
         parser.error("average at least three runs, so one loaded runner does not skew a class")
     for name, log in sorted(never_finished(cut_short, runs).items()):

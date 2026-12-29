@@ -29,13 +29,11 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
-import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.LimpetScene;
 import io.github.pkeppeler.deepcharter.test.support.Payloads;
-import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
@@ -49,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -66,7 +65,8 @@ import net.minecraft.world.level.GameType;
  * #2557: the pod's readout and the line above the item bar never cover each other, on the two smallest GUIs, in the
  * cockpit and with the plain readout. The readout is as long as a real dive makes it: a Badger under water with limpets
  * on, a low tank, more ore than it can lift and ore loose in the pack. The line is the widest the mod sends to
- * the bar. Both are read from what the HUD draws.
+ * the bar. Both are read from what the HUD draws. How the line holds its place, and how it fares in the other seat and on
+ * foot, is in {@link ActionBarHoldsItsPlaceClientTest}.
  */
 public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     /** The window that gives each GUI at GUI scale 2: the smallest, and the default window. */
@@ -97,7 +97,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         {"overloaded", "loose"},
     };
 
-    private static final String COCKPIT_OFF = "cockpit_off";
+    static final String COCKPIT_OFF = "cockpit_off";
     /** Where vanilla draws the line's text, up from the bottom of the GUI. */
     private static final int VANILLA_TEXT_ABOVE = 72;
 
@@ -130,6 +130,21 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
+        onTheDive(context, singleplayer -> {
+            List<String> problems =
+                    new ArrayList<>(context.computeOnClient(ActionBarClearOfReadoutClientTest::coolantNounProblems));
+            problems.addAll(context.computeOnClient(ActionBarClearOfReadoutClientTest::urgencyProblems));
+            problems.addAll(atEachSize(context, "cockpit"));
+            return problems;
+        });
+    }
+
+    /**
+     * Builds the dive with the worst readout, runs {@code stages} in it from the pilot's seat of the hurt pod, and fails
+     * with every problem they found.
+     */
+    // seats-pod: it waits with ClientWait.lightSettled after its own carve, before it seats the pilot
+    static void onTheDive(ClientGameTestContext context, Function<TestSingleplayerContext, List<String>> stages) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             singleplayer.getServer().runOnServer(server -> {
                 LimpetScene.build(LimpetScene.level(server));
@@ -191,36 +206,9 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                     client -> keys(client).containsAll(MUST_SHOW),
                     client -> "readout " + keys(client));
             ClientWait.until(context, "the scanner's map beside the plate", client -> ScannerHud.hasMap());
-            List<String> problems =
-                    new ArrayList<>(context.computeOnClient(ActionBarClearOfReadoutClientTest::coolantNounProblems));
+            List<String> problems;
             try {
-                problems.addAll(context.computeOnClient(ActionBarClearOfReadoutClientTest::urgencyProblems));
-                problems.addAll(atEachSize(context, "cockpit"));
-                mend(singleplayer);
-                problems.addAll(holdsItsPlace(context, singleplayer));
-                mend(singleplayer);
-                try (var _ = QuietTransmissions.shown()) {
-                    problems.addAll(crowded(context));
-                }
-                mend(singleplayer);
-                ClientPacks.enable(context, COCKPIT_OFF);
-                try {
-                    problems.addAll(atEachSize(context, "plain"));
-                    mend(singleplayer);
-                } finally {
-                    ClientPacks.disable(context, COCKPIT_OFF);
-                }
-                problems.addAll(operatorsSeat(context, singleplayer));
-                singleplayer
-                        .getServer()
-                        .runOnServer(server ->
-                                server.getPlayerList().getPlayers().getFirst().stopRiding());
-                ClientWait.until(
-                        context,
-                        "the pilot on foot",
-                        client -> ClientSession.player(client).getVehicle() == null);
-                problems.addAll(context.computeOnClient(ActionBarClearOfReadoutClientTest::onFootProblems));
-                problems.addAll(onFootUnderChat(context, singleplayer));
+                problems = stages.apply(singleplayer);
             } finally {
                 context.getInput().resizeWindow(854, 480);
             }
@@ -234,7 +222,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
      * A line that is up stays where it was put while the plate under it changes: a warning goes and comes back, and the
      * plate's rows and width change with the ore in the pack.
      */
-    private static List<String> holdsItsPlace(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    static List<String> holdsItsPlace(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         resize(context, 640, 480);
         sendWidest(context);
         List<String> problems = new ArrayList<>();
@@ -302,7 +290,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /** The smallest GUI with a transmission and a step popup up: the line still finds a place off the readout. */
-    private static List<String> crowded(ClientGameTestContext context) {
+    static List<String> crowded(ClientGameTestContext context) {
         resize(context, 640, 480);
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
@@ -325,7 +313,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /** An ordinary short line, then the pilot's seat left for the operator's, who reads the same plate. */
-    private static List<String> operatorsSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    static List<String> operatorsSeat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         resize(context, 854, 480);
         context.runOnClient(client -> client.gui.hud.setOverlayMessage(shortLine(), false));
         context.takeScreenshot("action-bar-short-line-427");
@@ -384,7 +372,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /** The limpets eat the hull while the test runs: it is made whole between stages, so the pod is not lost. */
-    private static void mend(TestSingleplayerContext singleplayer) {
+    static void mend(TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
             PodEntity pod =
                     TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
@@ -392,7 +380,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         });
     }
 
-    private static List<String> atEachSize(ClientGameTestContext context, String readout) {
+    static List<String> atEachSize(ClientGameTestContext context, String readout) {
         List<String> problems = new ArrayList<>();
         for (int[] window : WINDOWS) {
             resize(context, window[0], window[1]);
@@ -716,7 +704,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /** With no readout and no chat the line is where vanilla draws it: in one row, its text 72 up from the bottom. */
-    private static List<String> onFootProblems(Minecraft client) {
+    static List<String> onFootProblems(Minecraft client) {
         Component line = widest(client);
         // No chat: with rows of it in vanilla's row the line steps aside on foot too.
         client.gui.hud.getChat().clearMessages(false);
@@ -733,7 +721,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
      * On foot the line says which creature holds you and how to get free (#2785). With rows of chat in vanilla's place
      * it steps aside from them, clear of the HUD; with two rows or none it stays where vanilla draws it, to the pixel.
      */
-    private static List<String> onFootUnderChat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+    static List<String> onFootUnderChat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));

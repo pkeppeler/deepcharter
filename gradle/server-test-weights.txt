@@ -194,12 +194,12 @@ LightTowerCrewTest 83
 LightTowerTest 51
 LightWatchReportTest 8
 LimpetSuitTest 55 # first guess, no batch yet
-LimpetTest 56 # first guess, no batch yet
+LimpetTest 55 # first guess, no batch yet
 LiningStrainPassingTest 11
 LiningStrainTest 24
-ListenerMovesTest 57 # first guess, no batch yet
+ListenerMovesTest 55 # first guess, no batch yet
 ListenerStandsTest 48
-ListenerTest 57 # first guess, no batch yet
+ListenerTest 59 # first guess, no batch yet
 LoadedBlocksTest 5
 LogCaptureTest 1
 LoosePartFittingTest 1
@@ -409,8 +409,8 @@ TransmissionsTest 7
 TugDockingTest 7
 TugShaftDescentTest 22
 TugTripTest 15
-UndertowHuntTest 62 # first guess, no batch yet
-UndertowTest 62 # first guess, no batch yet
+UndertowHuntTest 56 # first guess, no batch yet
+UndertowTest 68 # first guess, no batch yet
 UnreadableAccessTest 2
 UpgradeOfferTest 1
 UpgradeTerminalTest 1

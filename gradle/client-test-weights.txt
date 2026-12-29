@@ -7,8 +7,9 @@
 # and one that ends in `# first guess, no batch yet` came with its class: the shards are cut by both, and the tool tests that
 # bound something by this file leave them out until the mark goes.
 AccountClearsChatClientTest 42
-ActionBarClearOfReadoutClientTest 107
+ActionBarClearOfReadoutClientTest 70 # first guess, no batch yet
 ActionBarFitClientTest 1
+ActionBarHoldsItsPlaceClientTest 70 # first guess, no batch yet
 AmbienceClientTest 48
 BeamsClientTest 22
 BlockReadoutClientTest 29
@@ -157,7 +158,7 @@ PodSeatsClientTest 25
 PodShellClientTest 27
 PodSootHudClientTest 25
 PodSounderClientTest 12
-PodSprintHudClientTest 34
+PodSprintHudClientTest 33
 ProspectorChassisClientTest 27
 QuestMapClientTest 17
 RadioClientTest 65

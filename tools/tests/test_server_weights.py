@@ -1,10 +1,13 @@
 """tools/server_weights.py writes gradle/server-test-weights.txt from build-shard logs (#2281). A class's seconds are what its
 tests held the server thread plus, for each test, its share of its batch's time: each moment is split among the tests still running."""
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
@@ -304,6 +307,23 @@ class ServerWeightsTest(unittest.TestCase):
         ):
             with self.subTest(args), self.assertRaisesRegex(ValueError, message):
                 server_weights.changed(args, ["1", "2"], [{"x.Alpha": 9.0}, {"x.Beta": 6.0}])
+
+    def test_the_tool_drops_and_keeps_what_its_changed_arguments_say(self):
+        log = self.root / "shard.log"
+        log.write_text("\n".join(LOG) + "\n")
+        out = self.root / "written.txt"
+
+        def written(*changed: str) -> list[str]:
+            argv = ["server_weights.py", "--out", str(out), "--tree", "1", str(self.root), *changed, "--run", "1", str(log)]
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()):
+                server_weights.main()
+            return [line.split()[0] for line in out.read_text().splitlines() if not line.startswith("#")]
+
+        self.assertEqual(["AlphaTest", "BetaTest"], written())
+        self.assertEqual(["BetaTest"], written("--changed", "AlphaTest"))
+        self.assertEqual(["AlphaTest", "BetaTest"], written("--changed", "AlphaTest", "1"))
+        with self.assertRaises(SystemExit):
+            written("--changed", "AlphaTest", "2")
 
     def test_classes_that_share_a_simple_name_are_named_in_full(self):
         self.assertEqual(server_weights.weights([{"a.XTest": 2, "b.XTest": 3}]), {"a.XTest": 2, "b.XTest": 3})

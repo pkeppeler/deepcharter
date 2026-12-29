@@ -633,7 +633,7 @@ jobs:
           tools/shellcheck.sh
 
   # The gate checks on fixtures (gate_checks.py): hundreds of fixture trees through one Gradle run, which needs the compiled build like
-  # the shards do. Three jobs, the parts 16 to 18 of the tool tests (artifacts tool-main-16 to -18): the two checks
+  # the shards do. Three jobs, the parts 19 to 21 of the tool tests (artifacts tool-main-19 to -21): the two checks
   # that scan the real tree for each shard count, one job each (4:30 together), and every other check (1:30).
   # `tool-tests` below waits for them with the others.
   tool-gates:

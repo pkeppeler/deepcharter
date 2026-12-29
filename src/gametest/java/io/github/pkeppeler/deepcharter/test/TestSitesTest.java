@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestSites;
 import io.github.pkeppeler.deepcharter.test.support.TestSites.Site;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -120,6 +121,25 @@ public class TestSitesTest {
                 helper,
                 TestSites.ownerOf(List.of(TestSites.class, Thread.class)).isEmpty(),
                 "a stack with no test frame has an owner");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aPartOfAWholeWithNoClaimOrWithClaimsOfItsOwnIsAFault(GameTestHelper helper) {
+        List<Site> sites = List.of(new Site("Whole", 1, 0, 1, 0, 1), new Site("Claimer", 1, 4, 5, 4, 5));
+        expect(helper, TestSites.partFaults(sites, Map.of("Part", "Whole")).isEmpty(), "a sound part is a fault");
+        List<String> noClaim = TestSites.partFaults(sites, Map.of("Part", "Nobody"));
+        expect(
+                helper,
+                noClaim.size() == 1 && noClaim.getFirst().contains("claims nothing"),
+                "a whole with no claim: %s",
+                noClaim);
+        List<String> own = TestSites.partFaults(sites, Map.of("Claimer", "Whole"));
+        expect(
+                helper,
+                own.size() == 1 && own.getFirst().contains("claims sites of its own"),
+                "a part with claims of its own: %s",
+                own);
         helper.succeed();
     }
 

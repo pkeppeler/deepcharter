@@ -1,8 +1,10 @@
 """tools/client_weights.py writes gradle/client-test-weights.txt from client job logs (#1553). The boundary rule: a class
 runs from its START line to the next one, and a shard's last class to the job's final BUILD SUCCESSFUL line."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
@@ -72,6 +74,19 @@ class WeightsTest(unittest.TestCase):
         runs = [old, dict(old), new]
         client_weights.only_from("AlphaClientTest", {"3"}, ["1", "2", "3"], runs)
         self.assertEqual(client_weights.weights(runs)["AlphaClientTest"], 70)
+
+    def test_the_tool_writes_no_line_for_a_changed_class_no_run_has_timed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "shard.log"
+            log.write_text(f"{stamp(0)} JOB_START: 0\n" + shard_log())
+            out = Path(directory) / "written.txt"
+            argv = ["client_weights.py", "--out", str(out), "--overhead-out", str(Path(directory) / "overhead.txt")]
+            argv += ["--changed", "AlphaClientTest", *(word for label in "123" for word in ("--run", label, str(log)))]
+            with mock.patch.object(sys, "argv", argv):
+                client_weights.main()
+            names = [line.split()[0] for line in out.read_text().splitlines() if not line.startswith("#")]
+        self.assertNotIn("AlphaClientTest", names)
+        self.assertTrue(names)
 
     def test_a_class_cut_short_and_finished_in_no_run_is_named(self):
         runs = [{"AlphaClientTest": 30.0}]

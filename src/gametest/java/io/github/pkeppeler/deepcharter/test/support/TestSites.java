@@ -96,6 +96,10 @@ public final class TestSites {
 
     static {
         TestSiteTable.fill();
+        List<String> faults = partFaults(SITES, PARTS);
+        if (!faults.isEmpty()) {
+            throw new IllegalStateException(String.join("\n", faults));
+        }
     }
 
     private TestSites() {}
@@ -129,6 +133,24 @@ public final class TestSites {
      */
     static void partOf(String owner, String whole) {
         PARTS.put(owner, whole);
+    }
+
+    /**
+     * What is wrong with {@code parts}, each a split-off class to its whole, among {@code sites}: a whole with no claim
+     * gives its part nowhere to stage, and a part's own claim would never be looked at. One line each.
+     */
+    public static List<String> partFaults(List<Site> sites, Map<String, String> parts) {
+        Set<String> claimants = sites.stream().map(Site::owner).collect(Collectors.toSet());
+        List<String> faults = new ArrayList<>();
+        parts.forEach((part, whole) -> {
+            if (!claimants.contains(whole)) {
+                faults.add(part + " is a part of " + whole + ", which claims nothing in TestSiteTable");
+            }
+            if (claimants.contains(part)) {
+                faults.add(part + " is a part of " + whole + " and claims sites of its own, which no check reads");
+            }
+        });
+        return faults;
     }
 
     /** Every claim. */
