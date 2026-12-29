@@ -21,10 +21,13 @@ import org.jspecify.annotations.Nullable;
  * What the campaign's noise fill writes in the rows of each layer whose material rule lays strata, instead of its
  * default block: layer 1's strata (#1472), and layer 3's and layer 4's rock under the beds of the layer above (#2162).
  * The guess is the strata's rock for a column with unmoved contacts, at each block's own position so a gradient's
- * dither is guessed as it will be laid (#1551). The material rule writes a block over every solid block of such a band
- * (the strata, and the breach crust under them), so the fill's choice never reaches the world; a good guess only makes
- * most of those writes a block over the same block, which {@code SurfaceWrites} skips. A row the guess gets wrong (near
- * a moved contact) is written as before. Why and the target: ADR 0108.
+ * dither is guessed as it will be laid (#1551).
+ *
+ * <p>Where the strata move (layer 1), the material rule writes a block over every solid block of the band, so the
+ * fill's choice never reaches the world; a good guess only makes most of those writes a block over the same block, which
+ * {@code SurfaceWrites} skips, and a row the guess gets wrong (near a moved contact) is written as before. Where they
+ * stay put (layers 3 to 6), the guess is the rock itself, and {@link #left} takes the band's strata out of the surface
+ * pass (#2775). Why and the target: ADR 0108.
  */
 public final class StrataPrefill {
     private static final ResourceKey<NoiseGeneratorSettings> CAMPAIGN = ResourceKey.create(
@@ -120,10 +123,7 @@ public final class StrataPrefill {
      * put, in rows this prefill takes from that same strata. Strata that moves is guessed only, so its span stays.
      */
     private MaterialRule leftOf(MaterialRule rule) {
-        if (rule instanceof MaterialRule.HolderHolder holder) {
-            return leftOf(holder.holder().value());
-        }
-        if (!(rule instanceof SpansRule spans)) {
+        if (!(SpansRule.unwrap(rule) instanceof SpansRule spans)) {
             return rule;
         }
         List<SpansRule.Span> left = new ArrayList<>();

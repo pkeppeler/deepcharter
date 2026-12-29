@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.gen.SpansRule;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -192,20 +193,46 @@ public class SpansRuleTest {
         helper.succeed();
     }
 
+    /**
+     * The pass leaves out the rows of a span without a rule, but only where every rule under them reads a block's
+     * position alone: a stone depth is counted on the way down, over the rows left out too.
+     */
+    @GameTest
+    public void thePassLeavesOutOnlyRowsNothingUnderThemCounts(GameTestHelper helper) {
+        MaterialRule crust = new BlockRule(LayerBlocks.BREACH_CRUST.defaultBlockState());
+        MaterialRule counting = new SequenceRule(List.of(crust));
+        List<SpansRule.Span> spans = List.of(
+                new SpansRule.Span(40, Optional.of(counting)),
+                new SpansRule.Span(30, Optional.empty()),
+                new SpansRule.Span(20, Optional.of(counting)),
+                new SpansRule.Span(10, Optional.empty()),
+                new SpansRule.Span(0, Optional.of(crust)));
+        SpansRule.IdleRows idle = Objects.requireNonNull(SpansRule.idleRows(new SpansRule(spans)));
+        for (int y = -5; y < 50; y++) {
+            boolean expected = y >= 10 && y < 20;
+            expect(helper, idle.contains(y) == expected, "row %s left out: %s", y, !expected);
+        }
+        expect(helper, SpansRule.idleRows(crust) == null, "a rule without spans leaves no row out");
+        helper.succeed();
+    }
+
     /** A spans rule over block rules, which read nothing of the context. */
     @SuppressWarnings("NullAway")
     private static RuleEvaluator compile(SpansRule rule) {
         return rule.compile(null);
     }
 
-    /** Without its mixin the pass walks the unbuilt depth again: the same world, only slower, so nothing else fails. */
+    /** Without its mixin the pass walks every row again: the same world, only slower, so nothing else fails. */
     @GameTest
-    public void thePassesEarlyEndIsApplied(GameTestHelper helper) {
-        expect(
-                helper,
-                Arrays.stream(MaterialSystem.class.getDeclaredMethods())
-                        .anyMatch(method -> method.getName().endsWith("deepcharter$stopAtTheRulesFloor")),
-                "MaterialSystemMixin is not applied to MaterialSystem");
+    public void thePassKeepsToTheRulesRows(GameTestHelper helper) {
+        for (String handler : List.of("deepcharter$stopAtTheRulesFloor", "deepcharter$passOverIdleRows")) {
+            expect(
+                    helper,
+                    Arrays.stream(MaterialSystem.class.getDeclaredMethods())
+                            .anyMatch(method -> method.getName().endsWith(handler)),
+                    "MaterialSystemMixin's %s is not applied to MaterialSystem",
+                    handler);
+        }
         helper.succeed();
     }
 }

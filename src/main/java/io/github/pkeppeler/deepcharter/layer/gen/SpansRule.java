@@ -25,7 +25,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>It does what a tree of vanilla {@code y_above} conditions does, but it finds a row's span once per span and
  * column, where the tree tests up to six conditions on every block of a world 2352 rows tall. Under the last span
- * there is nothing to lay, so {@code MaterialSystemMixin} ends the surface pass at {@link #floorOf}. Why: ADR 0239.
+ * there is nothing to lay, so {@code MaterialSystemMixin} ends the surface pass at {@link #floorOf}, and it passes
+ * over the {@link #idleRows} between. Why: ADR 0239.
  *
  * @param spans the spans, top first
  */
@@ -71,11 +72,9 @@ public record SpansRule(List<Span> spans) implements MaterialRule {
      * settings' own top rule is asked: one that wraps a spans rule takes the whole world.
      */
     public static int floorOf(MaterialRule rule, int worldFloor) {
-        return switch (rule) {
-            case SpansRule spans -> Math.max(worldFloor, spans.spans().getLast().minY());
-            case MaterialRule.HolderHolder holder -> floorOf(holder.holder().value(), worldFloor);
-            default -> worldFloor;
-        };
+        return unwrap(rule) instanceof SpansRule spans
+                ? Math.max(worldFloor, spans.spans().getLast().minY())
+                : worldFloor;
     }
 
     /** The rule behind {@code rule}'s references. */
@@ -86,9 +85,9 @@ public record SpansRule(List<Span> spans) implements MaterialRule {
     }
 
     /**
-     * The rows a surface pass by {@code rule} need not walk (#2775), or null for none: those of the spans without a
-     * rule, as long as no span under them asks how far a block lies under air or water. The pass counts that on its way
-     * down, and a walk that leaves rows out counts it wrong.
+     * The rows a surface pass by {@code rule} need not walk (#2775), null when it is no spans rule: those of the spans
+     * without a rule, unless a span under them may ask how deep a block lies under air or water. The pass counts that on
+     * its way down, and a walk that leaves rows out counts it wrong.
      */
     public static @Nullable IdleRows idleRows(MaterialRule rule) {
         if (!(unwrap(rule) instanceof SpansRule spans)) {

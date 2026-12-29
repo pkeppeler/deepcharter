@@ -19,9 +19,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Ends the surface pass at the lowest row the material rule lays (#1406). Target: {@code MaterialSystem.buildSurface},
- * its one call to {@code ChunkAccess.getMinY()}, the row each column's walk ends at. Why the world stays the same:
- * ADR 0239.
+ * Keeps the surface pass to the rows the material rule lays. Target: {@code MaterialSystem.buildSurface}. Its one call
+ * to {@code ChunkAccess.getMinY()} is the row each column's walk ends at, here the lowest row the rule lays (#1406).
+ * Its two calls to {@code BlockColumn.getBlock(I)} are the walk's read of a row and the look down for the ground's lower
+ * side; both see air in a row the rule lays nothing in, so the walk does no more there (#2775). Why the world stays the
+ * same: ADR 0239.
  */
 @Mixin(MaterialSystem.class)
 public abstract class MaterialSystemMixin {
@@ -41,7 +43,6 @@ public abstract class MaterialSystemMixin {
         idle.set(SpansRule.idleRows(rule));
     }
 
-    /** Both reads of a column: the walk's own, and its look down for the ground's lower side. */
     @WrapOperation(
             method = "buildSurface",
             at =
