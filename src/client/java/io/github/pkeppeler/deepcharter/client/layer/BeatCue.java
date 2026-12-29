@@ -16,7 +16,8 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The beat of layer 7 (#2813), heard at the ears of everybody in the layer: the sound starts when the beat begins to
- * swell and strikes with it, and the stroke shakes dust from the bone overhead. The client works the time out itself ({@link Beat}).
+ * swell and strikes with it, and the stroke shakes dust from the bone overhead. The client works the time out itself
+ * ({@link Beat}).
  */
 final class BeatCue {
     /** The number of the last beat played, so that a game time the server set back plays none twice. */
