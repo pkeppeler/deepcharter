@@ -492,7 +492,8 @@ public final class WriteOff {
             throw new IllegalStateException("a write-off's debt was refused: " + refusal.get());
         }
         ARMED.forget(player.getUUID());
-        Hangar.destroyWreck(server, data, pod.pod(), ownMole ? Optional.of(player.getUUID()) : Optional.empty());
+        Hangar.destroyWreck(
+                server, data, pod.pod(), ownMole ? Optional.of(player.getUUID()) : Optional.empty(), player.getUUID());
         lost.get().forget(pod.pod());
         ProspectorTrail.ended(server, pod.pod());
         HangarEvents.LOSS_PAID.invoker().onLossPaid(server, pod.pod(), HangarEvents.WayBack.GIVEN_UP, price);

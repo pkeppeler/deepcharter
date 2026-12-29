@@ -13,12 +13,15 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitState.Mode;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -55,6 +58,8 @@ public final class SuitTicker {
     public static final int SOLID_SECONDS = 2;
     /** An amber beep every this many seconds, a red one every second. */
     private static final int AMBER_BEEP_SECONDS = 5;
+    /** While a suit stays breached its alarm sounds again this often, for somebody who missed the first (#2736). */
+    private static final int BREACH_BEEP_SECONDS = 4;
     /** How many drips a second shows in a leaking hall, and how far across the hall's ceiling they fall. */
     private static final int DRIPS = 12;
 
@@ -63,10 +68,15 @@ public final class SuitTicker {
     /** The players who respawned since the last tick, whose suits the next tick refills. Server thread only. */
     private static final Set<UUID> NEW_LIVES = new HashSet<>();
 
+    /** The seconds since each breached player's suit last sounded its alarm. Server thread only. */
+    private static final Map<UUID, Integer> SINCE_BREACH_BEEP = new HashMap<>();
+
     private SuitTicker() {}
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(SuitTicker::tick);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> SINCE_BREACH_BEEP.clear());
+        ServerPlayerEvents.LEAVE.register(player -> SINCE_BREACH_BEEP.remove(player.getUUID()));
         // The new player's attachments are copied from the old one's around this event, in no order I can rely on, so
         // the refill waits for the next tick. A respawn alive (out of the End) is no new life and refills nothing.
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
@@ -145,6 +155,7 @@ public final class SuitTicker {
         if (mode.drains()) {
             after = warn(player, before, after, plan);
         }
+        alarmWhileBreached(player, mode);
         if (mode == Mode.LEAKING) {
             drip(player, plan.hall().orElseThrow());
         }
@@ -266,10 +277,22 @@ public final class SuitTicker {
         if (tierNow == RED || (tierNow == AMBER && (int) Math.ceil(leftNow) % AMBER_BEEP_SECONDS == 0)) {
             beep(player, tierNow == RED ? DeepSound.SUIT_CRITICAL : DeepSound.SUIT_WARNING, 1.2f);
         }
-        if (tierNow == SPENT && tier != SPENT) {
-            beep(player, DeepSound.SUIT_CRITICAL, 0.6f);
-        }
         return told;
+    }
+
+    /** The breach's alarm: as the suit breaches, then every {@value #BREACH_BEEP_SECONDS} seconds until it ends. */
+    private static void alarmWhileBreached(ServerPlayer player, Mode mode) {
+        if (mode != Mode.BREACHED) {
+            SINCE_BREACH_BEEP.remove(player.getUUID());
+            return;
+        }
+        Integer since = SINCE_BREACH_BEEP.get(player.getUUID());
+        if (since == null || since + 1 >= BREACH_BEEP_SECONDS) {
+            beep(player, DeepSound.SUIT_CRITICAL, 0.6f);
+            SINCE_BREACH_BEEP.put(player.getUUID(), 0);
+        } else {
+            SINCE_BREACH_BEEP.put(player.getUUID(), since + 1);
+        }
     }
 
     private static int tier(float secondsLeft, SuitTuning tuning) {
