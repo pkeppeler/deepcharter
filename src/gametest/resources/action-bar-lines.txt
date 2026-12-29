@@ -73,6 +73,7 @@ creature.deepcharter.recovery_let_go
 creature.deepcharter.recovery_foot_let_go
 creature.deepcharter.recovery_foot_off
 creature.deepcharter.recovery_takes  6 | 10
+creature.deepcharter.recovery_foot_takes  2 | 3
 creature.deepcharter.recovery_broken
 creature.deepcharter.recovery_won_back  6
 creature.deepcharter.recovery_spilled  6 | 6

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits.Refusal;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,6 +42,22 @@ interface RecoveryMark {
     void takeHold(Vec3 from);
 
     Vec3 seat();
+
+    /** {@code way} to the body, as it goes to this one. */
+    default List<BlockPos> approach(ServerLevel level, List<BlockPos> way) {
+        return way;
+    }
+
+    /** One tick of its hold. */
+    default void tick() {}
+
+    /** Ticks it stays by the body with what it took, to stow its hose, before it sets out. */
+    default int stowTicks() {
+        return 0;
+    }
+
+    /** What its people are told as it lets go with {@code ores}. */
+    Component leaves(int ores);
 
     /** The way it faces there, from {@code seat}. */
     default Vec3 front(Vec3 seat) {

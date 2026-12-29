@@ -295,6 +295,7 @@ public final class Tally extends PathfinderMob {
         mark = pod;
         post = casing;
         phase = Phase.WATCH;
+        entityData.set(WATCHING, true);
         trailed = 0;
         lost = 0;
         tell(

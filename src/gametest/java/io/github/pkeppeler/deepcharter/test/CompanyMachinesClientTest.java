@@ -7,6 +7,7 @@ import com.geckolib.cache.GeckoLibResources;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.creature.machine.MachineAssets;
 import io.github.pkeppeler.deepcharter.client.creature.machine.MachineRenderState;
+import io.github.pkeppeler.deepcharter.client.creature.machine.RecoveryUnitRenderer;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit.Act;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.creature.warden.WardenTuning;
 import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -35,9 +37,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -72,6 +77,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                 Charters.found(minecraftServer, player.getUUID(), "Repossessed");
                 player.getInventory().add(OreRegistry.stack(OreType.IRONIUM));
             });
+            context.runOnClient(CompanyMachinesClientTest::drawnWhereItIsHit);
             Set<Act> foot = visit(context, server, "foot");
             require(
                     foot.containsAll(List.of(Act.COMES, Act.SHACKLES, Act.CARRIES)),
@@ -163,24 +169,38 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         Set<Act> seen = EnumSet.noneOf(Act.class);
         Act last = Act.LEAVES;
         int since = 0;
-        int behind = 0;
+        // Ticks since it last set out or stood still, and whether it was ever seen to walk.
+        int steady = 0;
+        boolean moved = false;
+        boolean walked = false;
+        Vec3 was = Vec3.ZERO;
         for (int tick = 0; tick < LONGEST; tick++) {
-            Optional<Act> act = server.computeOnServer(minecraftServer ->
+            Optional<Seen> there = server.computeOnServer(minecraftServer ->
                     first(minecraftServer.getPlayerList().getPlayers()).level().getEntity(id)
                                     instanceof RecoveryUnit unit
-                            ? Optional.of(unit.act())
+                            ? Optional.of(new Seen(unit.act(), unit.position()))
                             : Optional.empty());
-            if (act.isEmpty()) {
+            if (there.isEmpty()) {
+                require(walked, where + ": it is never seen to walk");
                 return seen;
             }
-            Act now = act.get();
+            Act now = there.get().act();
+            boolean moves = there.get().at().distanceToSqr(was) > 1.0e-4;
+            was = there.get().at();
+            steady = moves == moved ? steady + 1 : 0;
+            moved = moves;
             since = now == last ? since + 1 : 0;
             last = now;
             seen.add(now);
             int into = since;
-            boolean right = context.computeOnClient(client -> isDrawnAs(client, id, now, into));
-            behind = right ? 0 : behind + 1;
-            require(behind <= LAG, where + ": it is not drawn as one that " + now + " for " + behind + " ticks");
+            boolean right = context.computeOnClient(client -> isDrawnAs(client, id, now, moves, into));
+            // Every tick but the first few of each act and of each start and stop: a pose that flickers is wrong.
+            boolean settled = since > LAG && steady > LAG;
+            require(
+                    right || !settled,
+                    where + ": " + since + " ticks in it is not drawn as one that " + now
+                            + (moves ? " and moves" : ""));
+            walked |= right && settled && moves;
             if (since == PICTURE) {
                 context.takeScreenshot("recovery-unit-" + where + "-" + now);
             }
@@ -195,7 +215,35 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                 : Optional.empty();
     }
 
-    private static boolean isDrawnAs(Minecraft client, int id, Act act, int since) {
+    /** What the server has of a unit in a tick. */
+    private record Seen(Act act, Vec3 at) {}
+
+    /**
+     * On each chassis and at each spot, square to the world and across it, the middle of what is drawn lies in the
+     * unit's own box and out of the pod's: a hand that strikes what it sees hits the unit.
+     */
+    private static void drawnWhereItIsHit(Minecraft client) {
+        ClientLevel level = Objects.requireNonNull(client.level, "in a world");
+        for (EntityType<PodEntity> type :
+                List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER, PodRegistry.HAULER)) {
+            PodEntity pod = TestEntities.create(type, level);
+            for (float yaw : new float[] {0, 40}) {
+                pod.setYRot(yaw);
+                pod.setOldPosAndRot();
+                for (HullSpot spot : HullSpot.values()) {
+                    Vec3 drawn = RecoveryUnitRenderer.middleOn(pod, spot);
+                    AABB box = CreatureRegistry.RECOVERY_UNIT
+                            .getDimensions()
+                            .makeBoundingBox(RecoveryUnits.seatOn(pod, spot));
+                    String where = pod.chassis().id() + " at " + yaw + ", " + spot + ": it is drawn at " + drawn;
+                    require(box.contains(drawn), where + ", not in its box " + box);
+                    require(!pod.getBoundingBox().contains(drawn), where + ", in the pod's box");
+                }
+            }
+        }
+    }
+
+    private static boolean isDrawnAs(Minecraft client, int id, Act act, boolean moves, int since) {
         Optional<RecoveryUnit> there = unit(client, id);
         if (there.isEmpty()) {
             return false;
@@ -204,18 +252,16 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         ClientSession.player(client).lookAt(EntityAnchorArgument.Anchor.EYES, unit.position());
         MachineRenderState state =
                 (MachineRenderState) client.getEntityRenderDispatcher().extractEntity(unit, 1f);
-        List<String> poses = switch (act) {
-            case COMES, LEAVES -> List.of("walk", "stand");
-            case GRIPS -> List.of("grip");
-            case DRINKS -> List.of("drink");
-            case SHACKLES -> List.of("shackle");
-            case CARRIES -> List.of("carry");
+        String pose = switch (act) {
+            case COMES, LEAVES -> moves ? "walk" : "stand";
+            case GRIPS -> "grip";
+            case DRINKS -> "drink";
+            case SHACKLES -> "shackle";
+            case CARRIES -> moves ? "carry" : "stow";
         };
         boolean holds = act == Act.GRIPS || act == Act.DRINKS || act == Act.SHACKLES;
         boolean flat = act == Act.GRIPS || act == Act.DRINKS;
-        return poses.stream()
-                        .map(pose -> RawAnimation.begin().thenLoop(MachineAssets.RECOVERY_UNIT.animation(pose)))
-                        .anyMatch(loop -> Objects.equals(loop, state.pose))
+        return Objects.equals(RawAnimation.begin().thenLoop(MachineAssets.RECOVERY_UNIT.animation(pose)), state.pose)
                 && state.alert == holds
                 && (flat ? state.up != null : state.up == null || since <= GETS_UP);
     }

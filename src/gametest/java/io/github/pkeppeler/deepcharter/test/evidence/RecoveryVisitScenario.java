@@ -64,6 +64,8 @@ public class RecoveryVisitScenario extends EvidenceScenario {
     private static final int STILL = 16;
 
     private static final int LIT = 11;
+    /** Ticks after the chime at which a player's first has been explained in the chat. */
+    private static final int EXPLAINED = 90;
 
     /** Degrees down of the view from behind the pod. */
     private static final float BEHIND_PITCH = 20;
@@ -214,6 +216,10 @@ public class RecoveryVisitScenario extends EvidenceScenario {
             last = act;
             framesWithinTicks(context, 2, 1);
             frames += 2;
+            if (since == EXPLAINED && act.equals(Optional.of(Act.COMES))) {
+                screenshot(context, "visit-" + where + "-first");
+                smallStill(context, "visit-" + where + "-first-320");
+            }
             if (since == STILL && act.isPresent()) {
                 String still = "visit-" + where + "-" + act.get().name().toLowerCase(Locale.ROOT);
                 screenshot(context, still);

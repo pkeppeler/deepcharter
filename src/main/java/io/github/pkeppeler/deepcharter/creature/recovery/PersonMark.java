@@ -20,9 +20,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -38,7 +40,16 @@ final class PersonMark implements RecoveryMark {
     /** Blocks before the person's feet at which it sits, in their sight and in reach of their hand. */
     private static final double BEFORE_THEM = 0.8;
 
+    /** Degrees in a tick it goes round them, and between two places it looks at to stand. */
+    private static final float ROUND = 12;
+    /** Blocks beside them under which it is over them. */
+    private static final double OVER = 0.5;
+
     private final ServerPlayer person;
+    /** The way from them to it, in degrees; and whether it sits over them, where no side can be come to. */
+    private float side;
+
+    private boolean over;
     /** The ores in the pack as they were shackled. */
     private int had;
 
@@ -117,6 +128,9 @@ final class PersonMark implements RecoveryMark {
     @Override
     public void takeHold(Vec3 from) {
         Shackle.putOn(person);
+        Vec3 off = from.subtract(person.position());
+        side = (float) (Mth.atan2(-off.x, off.z) * Mth.RAD_TO_DEG);
+        over = off.horizontalDistance() < OVER || !isOpenAt(side);
         had = ores();
     }
 
@@ -125,10 +139,44 @@ final class PersonMark implements RecoveryMark {
         Shackle.takeOff(person);
     }
 
+    /** It goes round them to where they look, as far as there is room, and never through them. */
+    @Override
+    public void tick() {
+        float next = Mth.approachDegrees(side, person.getYRot(), ROUND);
+        if (!over && isOpenAt(next)) {
+            side = next;
+        }
+    }
+
+    private boolean isOpenAt(float yaw) {
+        return RecoveryWay.isOpen(person.level(), BlockPos.containing(beside(yaw)));
+    }
+
+    private Vec3 beside(float yaw) {
+        return person.position().add(Vec3.directionFromRotation(0, yaw).scale(BEFORE_THEM));
+    }
+
     @Override
     public Vec3 seat() {
-        return person.position()
-                .add(Vec3.directionFromRotation(0, person.getYRot()).scale(BEFORE_THEM));
+        return over ? person.position().add(0, person.getBbHeight(), 0) : beside(side);
+    }
+
+    @Override
+    public List<BlockPos> approach(ServerLevel level, List<BlockPos> way) {
+        return RecoveryWay.toBeside(level, person, way);
+    }
+
+    @Override
+    public int stowTicks() {
+        return RecoveryTuning.DEFAULT.foot().stowTicks();
+    }
+
+    @Override
+    public Component leaves(int ores) {
+        return Component.translatable(
+                "creature.deepcharter.recovery_foot_takes",
+                ores,
+                RecoveryTuning.DEFAULT.clamp().blows());
     }
 
     @Override

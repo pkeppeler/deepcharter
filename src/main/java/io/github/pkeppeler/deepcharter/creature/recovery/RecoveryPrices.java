@@ -18,6 +18,11 @@ public final class RecoveryPrices {
 
     private RecoveryPrices() {}
 
+    /** The most a visit is billed. */
+    static long fee() {
+        return FEE.dollars();
+    }
+
     /**
      * Takes the fee of one visit from the account of {@code charter}, as much of it as is there, and returns what it
      * took. What the account cannot cover is not owed: it never becomes debt.

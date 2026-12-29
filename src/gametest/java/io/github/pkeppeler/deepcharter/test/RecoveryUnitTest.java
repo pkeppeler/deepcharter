@@ -82,11 +82,13 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -107,6 +109,7 @@ import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -515,7 +518,7 @@ public class RecoveryUnitTest {
                             shaft.told(shaft.pilot, "comes_pilot")
                                     && shaft.told(shaft.pilot, "first_pilot")
                                     && shaft.told(shaft.pilot, "takes")
-                                    && shaft.told(shaft.pilot, "receipt"),
+                                    && shaft.told(shaft.pilot, "receipt_none"),
                             "the pilot is told of it, how to answer it, and what it took: %s",
                             shaft.lines(shaft.pilot).toList());
                     return true;
@@ -717,7 +720,7 @@ public class RecoveryUnitTest {
                             shaft.pod.cargo().entries());
                     return shaft.told(hand[0], "blow")
                             && shaft.told(hand[0], "freed")
-                            && shaft.told(hand[0], "receipt");
+                            && shaft.told(hand[0], "receipt_none");
                 });
     }
 
@@ -792,7 +795,7 @@ public class RecoveryUnitTest {
                 return false;
             }
             expect(helper, shaft.ore(OreType.IRONIUM) == 0, "it took the one that was left");
-            return shaft.told(shaft.pilot, "less") && shaft.told(shaft.pilot, "receipt");
+            return shaft.told(shaft.pilot, "less") && shaft.told(shaft.pilot, "receipt_none");
         });
     }
 
@@ -1008,6 +1011,8 @@ public class RecoveryUnitTest {
     /** What a visit costs a charter with {@code before} dollars, and what its receipt says. */
     private static void theFeeIs(GameTestHelper helper, int slot, long before, long fee) {
         long[] logged = {0};
+        String key = "creature.deepcharter.recovery_receipt"
+                + (fee == 0 ? "_none" : fee < RecoveryTuning.DEFAULT.feeDollars() ? "_all" : "");
         run(
                 helper,
                 slot,
@@ -1040,7 +1045,7 @@ public class RecoveryUnitTest {
                     return shaft.pilot.chatMessages().stream()
                             .map(Component::getContents)
                             .anyMatch(line -> line instanceof TranslatableContents receipt
-                                    && receipt.getKey().equals("creature.deepcharter.recovery_receipt")
+                                    && receipt.getKey().equals(key)
                                     && receipt.getArgs()[2].equals(Money.format(fee)));
                 });
     }
@@ -1878,6 +1883,7 @@ public class RecoveryUnitTest {
         private final Shaft shaft;
         private final MockPlayer person;
         private Optional<RecoveryUnit> unit = Optional.empty();
+        private @Nullable Vec3 last;
         private int sentAt = -1;
         private int heldAt = -1;
         private int freeAt = -1;
@@ -1915,7 +1921,33 @@ public class RecoveryUnitTest {
                     && person.player().getAttributeValue(Attributes.JUMP_STRENGTH) > 0;
         }
 
+        /** The whole way it goes in a tick keeps out of their eyes, and it is never in rock beside them. */
+        private void keepsOutOfThem(RecoveryUnit unit) {
+            Vec3 at = unit.position();
+            Vec3 before = last;
+            last = at;
+            Vec3 eyes = person.player().getEyePosition();
+            for (int part = 0; before != null && part <= 8; part++) {
+                AABB body = unit.getDimensions(Pose.STANDING).makeBoundingBox(before.lerp(at, part / 8.0));
+                expect(shaft.helper, !body.contains(eyes), "it goes through their eyes, from %s to %s", before, at);
+            }
+            BlockPos cell = BlockPos.containing(at);
+            expect(
+                    shaft.helper,
+                    shaft.level
+                            .getBlockState(cell)
+                            .getCollisionShape(shaft.level, cell)
+                            .isEmpty(),
+                    "it is in rock at %s",
+                    at);
+        }
+
         private void tick() {
+            expect(
+                    shaft.helper,
+                    sentAt < 0 || shaft.age() > sentAt + 60 || !shaft.told(person, "first_foot"),
+                    "the chat covers the line of the chime while that is up");
+            unit.filter(RecoveryUnit::isAlive).ifPresent(this::keepsOutOfThem);
             // The mock sends no moves, which is how the server knows that somebody stands.
             person.player().setOnGround(true);
             if (shaft.age() == SETTLED) {
@@ -2006,7 +2038,7 @@ public class RecoveryUnitTest {
                             walker.person.player().getHealth()
                                     == walker.person.player().getMaxHealth(),
                             "it harms nobody");
-                    return List.of("comes_foot", "first_foot", "shackled", "foot_ore", "takes", "receipt").stream()
+                    return List.of("comes_foot", "first_foot", "shackled", "foot_ore", "foot_takes", "receipt").stream()
                             .allMatch(line -> walker.shaft.told(walker.person, line));
                 });
     }
@@ -2320,7 +2352,7 @@ public class RecoveryUnitTest {
                 return false;
             }
             expect(helper, person.containerMenu.getCarried().isEmpty(), "the ore is on the cursor still");
-            return walker.shaft.told(walker.person, "takes");
+            return walker.shaft.told(walker.person, "foot_takes");
         });
     }
 
@@ -2487,7 +2519,7 @@ public class RecoveryUnitTest {
                 });
     }
 
-    /** It never sits on a pod's back, where nobody aboard would see it. */
+    /** It sits on a pod's back, where nobody aboard would see it, only where nothing else has room. */
     @GameTest
     public void itSitsWhereTheCrewSeesIt(GameTestHelper helper) {
         PodEntity pod = TestEntities.create(PodRegistry.POD, helper.getLevel());
@@ -2496,6 +2528,38 @@ public class RecoveryUnitTest {
         Vec3 left = pod.position().add(HullSpot.LEFT.outward(pod.getYRot()).scale(6));
         expect(helper, HullSpot.nearestOpen(pod, behind) != HullSpot.BACK, "it sits on the back");
         expect(helper, HullSpot.nearestOpen(pod, left) == HullSpot.LEFT, "from the left it sits on the left");
+        helper.succeed();
+    }
+
+    /** In a sideways bore no wider and no higher than the pod it sits behind it, and never in the rock. */
+    @GameTest
+    public void inABoreOfItsOwnWidthItSitsBehind(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos low = helper.absolutePos(new BlockPos(0, 60, 0));
+        for (EntityType<PodEntity> type :
+                List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER, PodRegistry.HAULER)) {
+            PodEntity pod = TestEntities.create(type, level);
+            int width = Mth.ceil(pod.getBbWidth());
+            int height = Mth.ceil(pod.getBbHeight());
+            pod.setPos(new Vec3(low.getX() + width / 2.0, low.getY(), low.getZ() + width / 2.0));
+            for (BlockPos cell : BlockPos.betweenClosed(low.offset(-1, -1, -3), low.offset(width, height, width))) {
+                boolean open = cell.getX() >= low.getX()
+                        && cell.getX() < low.getX() + width
+                        && cell.getY() >= low.getY()
+                        && cell.getY() < low.getY() + height
+                        && cell.getZ() < low.getZ() + width;
+                // room-carver: a bore of its own in the test's own air
+                level.setBlock(cell, (open ? Blocks.AIR : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            HullSpot spot = HullSpot.nearestOpen(pod, pod.position().add(0, 9, 0));
+            BlockPos at = BlockPos.containing(RecoveryUnits.seatOn(pod, spot).add(0, 0.35, 0));
+            expect(helper, spot == HullSpot.BACK, "on a %s it sits at %s", pod.chassis(), spot);
+            expect(helper, level.getBlockState(at).isAir(), "on a %s it sits in rock", pod.chassis());
+            for (BlockPos cell : BlockPos.betweenClosed(low.offset(-1, -1, -3), low.offset(width, height, width))) {
+                // room-carver: the bore goes again
+                level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
         helper.succeed();
     }
 
@@ -2513,7 +2577,7 @@ public class RecoveryUnitTest {
                 return false;
             }
             expect(helper, grid.getItem().isEmpty(), "the ore lies in the grid still");
-            return walker.shaft.told(walker.person, "takes");
+            return walker.shaft.told(walker.person, "foot_takes");
         });
     }
 
@@ -2658,5 +2722,64 @@ public class RecoveryUnitTest {
             }
             return off.y > 6;
         });
+    }
+
+    /** Once it has let go it stays before the person, and three blows of a bare hand win it all back. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aBareHandWinsTheOreBack(GameTestHelper helper) {
+        int stows = RecoveryTuning.DEFAULT.foot().stowTicks();
+        onFoot(helper, 87, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            if (walker.freeAt < 0) {
+                return false;
+            }
+            ServerPlayer person = walker.person.player();
+            int since = walker.shaft.age() - walker.freeAt;
+            if (walker.sent().isRemoved()) {
+                expect(helper, walker.ore(OreType.IRONIUM) == 3, "all the ore is back in the pack");
+                expect(helper, since < stows, "that takes %s ticks", since);
+                return walker.shaft.told(walker.person, "foot_takes") && walker.shaft.told(walker.person, "won_back");
+            }
+            expect(helper, walker.ore(OreType.IRONIUM) < 3, "it has let go with ore");
+            expect(
+                    helper,
+                    person.isWithinEntityInteractionRange(walker.sent().getBoundingBox(), 0),
+                    "it is out of reach after %s ticks",
+                    since);
+            // Not before two thirds of that time are over: somebody has to read what they are told first.
+            if (since >= stows * 2 / 3 && since % 5 == 0) {
+                person.attack(walker.sent());
+            }
+            return false;
+        });
+    }
+
+    /** Over somebody in a hole of their own width it comes no nearer than the top of their head, and can be struck. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void inATightHoleItSitsOverThem(GameTestHelper helper) {
+        onFoot(
+                helper,
+                88,
+                walker -> {
+                    walker.carry(OreType.IRONIUM, 1);
+                    BlockPos feet = walker.person.player().blockPosition();
+                    for (BlockPos cell : BlockPos.betweenClosed(feet.offset(-1, 0, -1), feet.offset(1, 3, 1))) {
+                        if (cell.getX() != feet.getX() || cell.getZ() != feet.getZ()) {
+                            // room-carver: a hole in this test's own shaft
+                            walker.shaft.level.setBlock(cell, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                        }
+                    }
+                },
+                walker -> {
+                    ServerPlayer person = walker.person.player();
+                    if (walker.heldAt >= 0 && walker.freeAt < 0) {
+                        RecoveryUnit unit = walker.sent();
+                        expect(helper, unit.getY() >= person.getBoundingBox().maxY - 0.01, "it is over their head");
+                        expect(
+                                helper,
+                                person.isWithinEntityInteractionRange(unit.getBoundingBox(), 0),
+                                "it is out of reach");
+                    }
+                    return walker.freeAt >= 0 && walker.sent().getY() > person.getY() + 6;
+                });
     }
 }

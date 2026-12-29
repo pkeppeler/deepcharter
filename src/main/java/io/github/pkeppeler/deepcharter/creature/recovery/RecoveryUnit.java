@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -86,6 +85,8 @@ public final class RecoveryUnit extends PathfinderMob {
     /** Blocks to the side, squared, under which a step says nothing of where it faces: it climbs. */
     private static final double SIDEWAYS = 1.0e-4;
 
+    /** Ticks after the chime at which a player's first is explained: the chat would cover the line of the chime. */
+    private static final int EXPLAINS = 70;
     /** Ticks for which it settles on a hull before its hose is seen to run. */
     private static final int SETTLES = 20;
 
@@ -110,6 +111,8 @@ public final class RecoveryUnit extends PathfinderMob {
     private int since;
     /** Ticks it waits before it sets out, so that the notice is never shorter for a short way. */
     private int waits;
+    /** Ticks of its leaving that it stays where it let go. */
+    private int stows;
     /** Ticks without coming nearer to its pod. */
     private int lost;
 
@@ -210,7 +213,7 @@ public final class RecoveryUnit extends PathfinderMob {
         RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
         mark = target;
         visited = target.charter();
-        this.way = way;
+        this.way = level() instanceof ServerLevel level ? target.approach(level, way) : way;
         seenAt = target.body().blockPosition();
         waits = Math.max(0, tuning.noticeTicks() - Mth.floor(way.size() / tuning.speed()));
         setPos(Vec3.atBottomCenterOf(way.getFirst()));
@@ -258,7 +261,7 @@ public final class RecoveryUnit extends PathfinderMob {
         switch (phase) {
             case COMES -> come(level);
             case HOLDS -> hold(level);
-            case LEAVES -> leave();
+            case LEAVES -> leave(level);
         }
         show();
     }
@@ -276,6 +279,9 @@ public final class RecoveryUnit extends PathfinderMob {
         if (target == null || target.isGone(level)) {
             goHome();
             return;
+        }
+        if (since == EXPLAINS) {
+            RecoveryUnits.tellFirst(target);
         }
         if (since <= waits) {
             return;
@@ -300,7 +306,9 @@ public final class RecoveryUnit extends PathfinderMob {
 
     private void search(ServerLevel level, RecoveryMark target) {
         seenAt = target.body().blockPosition();
-        way = RecoveryWay.between(level, target.body(), blockPosition()).orElse(List.of());
+        way = RecoveryWay.between(level, target.body(), blockPosition())
+                .map(found -> target.approach(level, found))
+                .orElse(List.of());
         step = 0;
         nearest = way.isEmpty() ? Integer.MAX_VALUE : way.size();
         pause = way.isEmpty() ? Math.min(2 * pause, MOST_LOOK_TICKS) : LOOK_TICKS;
@@ -397,6 +405,7 @@ public final class RecoveryUnit extends PathfinderMob {
         }
         RecoveryTuning.Siphon tuning = target.siphon();
         target.people().forEach(person -> robbed.add(person.getUUID()));
+        target.tick();
         setPos(target.seat());
         face(target.front(position()));
         // With nobody aboard the siphon stands still and its time runs on: to hop out and in again gains nothing.
@@ -439,12 +448,7 @@ public final class RecoveryUnit extends PathfinderMob {
         }
         if (target != null && !carried.isEmpty()) {
             payer = target.charter();
-            RecoveryUnits.tell(
-                    target,
-                    Component.translatable(
-                            "creature.deepcharter.recovery_takes",
-                            carried.size(),
-                            RecoveryUnits.seconds(RecoveryTuning.DEFAULT.way().leaveTicks())));
+            RecoveryUnits.tell(target, target.leaves(carried.size()));
         } else if (target != null) {
             RecoveryUnits.tell(target, target.off());
         }
@@ -455,9 +459,13 @@ public final class RecoveryUnit extends PathfinderMob {
         free();
         turn(Phase.LEAVES);
         hose = 0;
-        way = new ArrayList<>(trail);
-        Collections.reverse(way);
-        if (level() instanceof ServerLevel level && mark != null && mark.body() instanceof ServerPlayer person) {
+        stows = mark == null || carried.isEmpty() ? 0 : mark.stowTicks();
+        way = List.of();
+    }
+
+    private void setOut(ServerLevel level) {
+        way = trail.reversed();
+        if (mark != null && mark.body() instanceof ServerPlayer person) {
             // Not through their eyes.
             way = RecoveryWay.roundABody(level, person, blockPosition(), way);
         }
@@ -471,7 +479,14 @@ public final class RecoveryUnit extends PathfinderMob {
     }
 
     /** Until it has got away it can be broken and the ore won back, so only then is the visit billed. */
-    private void leave() {
+    private void leave(ServerLevel level) {
+        if (since <= stows && mark != null) {
+            face(position().subtract(mark.body().position()));
+            return;
+        }
+        if (since == stows + 1) {
+            setOut(level);
+        }
         walk(way);
         if (since >= RecoveryTuning.DEFAULT.way().leaveTicks()) {
             if (mark != null && !carried.isEmpty()) {

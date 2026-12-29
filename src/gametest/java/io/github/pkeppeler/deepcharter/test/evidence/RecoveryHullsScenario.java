@@ -45,11 +45,11 @@ import net.minecraft.world.phys.Vec3;
  * strikes as it holds them, and breaks as it leaves.
  */
 public class RecoveryHullsScenario extends EvidenceScenario {
-    private static final int LAYER = 6;
-    private static final int X = 3700;
-    private static final int Z = 3800;
-    private static final int FLOOR_Y = TestLayers.worldY(LAYER, 60);
-    private static final int HALF = 9;
+    static final int LAYER = 6;
+    static final int X = 3700;
+    static final int Z = 3800;
+    static final int FLOOR_Y = TestLayers.worldY(LAYER, 60);
+    static final int HALF = 9;
     private static final int RISE = 9;
     private static final int BORE = 46;
     private static final int LONGEST = 900;
@@ -89,7 +89,7 @@ public class RecoveryHullsScenario extends EvidenceScenario {
         return server.getPlayerList().getPlayers().getFirst();
     }
 
-    private static void stage(MinecraftServer server) {
+    static void stage(MinecraftServer server) {
         ServerLevel level = TestLayers.level(server, LAYER);
         RoomCarver.carve(
                 level,
@@ -166,7 +166,7 @@ public class RecoveryHullsScenario extends EvidenceScenario {
         });
     }
 
-    /** A still from the seat of a pod of {@code type} once a unit drinks on its roof, or from behind of one on its side. */
+    /** Stills of a pod of {@code type}, from the seat and from behind, once a unit drinks on its roof or its side. */
     private void hull(
             ClientGameTestContext context,
             TestServerContext server,
@@ -208,7 +208,8 @@ public class RecoveryHullsScenario extends EvidenceScenario {
         ClientWait.arrived(context, server);
     }
 
-    private static int board(ServerPlayer player, EntityType<PodEntity> type) {
+    // seats-pod: every caller waits for the light of the room before the first one
+    static int board(ServerPlayer player, EntityType<PodEntity> type) {
         PodEntity pod = TestEntities.create(type, player.level());
         pod.setPos(X, FLOOR_Y, Z);
         PodComponents.register(
@@ -223,7 +224,7 @@ public class RecoveryHullsScenario extends EvidenceScenario {
         return pod.getId();
     }
 
-    private static void await(ClientGameTestContext context, int id, Act act) {
+    static void await(ClientGameTestContext context, int id, Act act) {
         for (int ticks = 0; ticks < LONGEST; ticks++) {
             boolean there = context.computeOnClient(client -> {
                 TransmissionOverlay.reset();

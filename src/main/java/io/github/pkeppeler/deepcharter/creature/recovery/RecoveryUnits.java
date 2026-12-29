@@ -360,6 +360,15 @@ public final class RecoveryUnits {
         return true;
     }
 
+    /**
+     * Where a unit is that holds {@code pod} at {@code spot}: on the face of the pod's box, so that a hand on foot
+     * meets it before the pod, and on a side or the back with its middle at the plate. Either side.
+     */
+    public static Vec3 seatOn(PodEntity pod, HullSpot spot) {
+        Vec3 hold = spot.hold(pod);
+        return spot == HullSpot.TOP ? hold : hold.subtract(0, CreatureRegistry.RECOVERY_UNIT.getHeight() / 2, 0);
+    }
+
     static void hold(RecoveryMark mark, RecoveryUnit unit) {
         COMING.remove(mark.body(), unit);
         HELD.put(mark.body(), unit);
@@ -475,6 +484,33 @@ public final class RecoveryUnits {
             };
         }
 
+        /** What it does and what this seat can do, for a player's first. */
+        Component first() {
+            return switch (this) {
+                case DRILL ->
+                    Component.translatable(
+                            "creature.deepcharter.recovery_first_pilot",
+                            Component.keybind("key.sprint"),
+                            Money.format(RecoveryPrices.fee()));
+                case ARM ->
+                    Component.translatable(
+                            "creature.deepcharter.recovery_first_operator",
+                            Component.keybind("key.attack"),
+                            Money.format(RecoveryPrices.fee()));
+                case PING ->
+                    Component.translatable(
+                            "creature.deepcharter.recovery_first_navigator", Money.format(RecoveryPrices.fee()));
+                case GET_OUT ->
+                    Component.translatable(
+                            "creature.deepcharter.recovery_first_rider", Money.format(RecoveryPrices.fee()));
+                case STRIKE ->
+                    Component.translatable(
+                            "creature.deepcharter.recovery_first_foot",
+                            RecoveryTuning.DEFAULT.clamp().blows(),
+                            Money.format(RecoveryPrices.fee()));
+            };
+        }
+
         /** The mark of the chat line that says, at a player's first unit, what it does and what this seat can do. */
         Identifier mark() {
             return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_recovery_" + key);
@@ -490,9 +526,16 @@ public final class RecoveryUnits {
             // action-bar: creature.deepcharter.recovery_comes_navigator creature.deepcharter.recovery_comes_rider
             // action-bar: creature.deepcharter.recovery_comes_foot
             rider.sendOverlayMessage(answer.line("comes"));
+        }
+    }
+
+    /** Tells whoever it is the first for what it does and what they can do about it. */
+    static void tellFirst(RecoveryMark mark) {
+        for (ServerPlayer rider : mark.people()) {
+            Answer answer = Answer.of(mark.body(), rider);
             if (ReadMarks.isReadable(rider) && !ReadMarks.isRead(rider, answer.mark())) {
                 ReadMarks.mark(rider, answer.mark());
-                rider.sendSystemMessage(answer.line("first"));
+                rider.sendSystemMessage(answer.first());
             }
         }
     }
@@ -511,7 +554,8 @@ public final class RecoveryUnits {
     static void tell(RecoveryMark mark, Component line) {
         for (ServerPlayer rider : mark.people()) {
             // action-bar: creature.deepcharter.recovery_gives_up creature.deepcharter.recovery_less
-            // action-bar: creature.deepcharter.recovery_takes creature.deepcharter.recovery_foot_off
+            // action-bar: creature.deepcharter.recovery_takes creature.deepcharter.recovery_foot_takes
+            // action-bar: creature.deepcharter.recovery_foot_off
             // action-bar: creature.deepcharter.recovery_let_go creature.deepcharter.recovery_foot_let_go
             // action-bar: creature.deepcharter.recovery_off creature.deepcharter.recovery_broken
             // action-bar: creature.deepcharter.recovery_won_back creature.deepcharter.recovery_spilled
@@ -539,8 +583,7 @@ public final class RecoveryUnits {
         if (body.level() instanceof ServerLevel level) {
             long fee = payer.map(charter -> RecoveryPrices.bill(level.getServer(), charter))
                     .orElse(0L);
-            Component receipt = Component.translatable(
-                    "creature.deepcharter.recovery_receipt", goods, Money.format(0), Money.format(fee));
+            Component receipt = receipt(goods, fee);
             level.getServer().getPlayerList().getPlayers().stream()
                     .filter(person -> robbed.contains(person.getUUID())
                             || person.getVehicle() == body
@@ -549,5 +592,17 @@ public final class RecoveryUnits {
                                     && person.distanceToSqr(body) <= near * near))
                     .forEach(person -> person.sendSystemMessage(receipt));
         }
+    }
+
+    private static Component receipt(Component goods, long fee) {
+        if (fee == 0) {
+            return Component.translatable(
+                    "creature.deepcharter.recovery_receipt_none", goods, Money.format(0), Money.format(fee));
+        }
+        return fee < RecoveryPrices.fee()
+                ? Component.translatable(
+                        "creature.deepcharter.recovery_receipt_all", goods, Money.format(0), Money.format(fee))
+                : Component.translatable(
+                        "creature.deepcharter.recovery_receipt", goods, Money.format(0), Money.format(fee));
     }
 }

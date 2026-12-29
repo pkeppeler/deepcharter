@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Queue;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -38,6 +39,8 @@ final class RecoveryWay {
     private static final int ROUND_CELLS = 400;
     /** Blocks from somebody's middle to a unit's that leave one between them. */
     private static final double BESIDE = 1.45;
+    /** Blocks from somebody's middle to a unit's at which it is before their eyes and not in them. */
+    private static final double CLEAR = 0.75;
 
     /** A cell to look at, {@code steps} from the hull; where there is an order the lowest {@code rank} goes first. */
     private record Next(long cell, int steps, int rank) {}
@@ -118,6 +121,31 @@ final class RecoveryWay {
      * room for that within a few steps.
      */
     static List<BlockPos> roundABody(ServerLevel level, Entity body, BlockPos cell, List<BlockPos> home) {
+        return round(level, body, cell, home).orElse(home);
+    }
+
+    /**
+     * {@code way} to {@code body}, but to a cell beside it and round it on the way there, the one nearest to where it
+     * looks that can be come to so; as it is where none can, from over somebody in a shaft of their own width say.
+     */
+    static List<BlockPos> toBeside(ServerLevel level, Entity body, List<BlockPos> way) {
+        BlockPos feet = body.blockPosition();
+        Vec3 look = body.position().add(Vec3.directionFromRotation(0, body.getYRot()));
+        List<BlockPos> back = way.reversed();
+        return BlockPos.betweenClosedStream(feet.offset(-1, 0, -1), feet.offset(1, 0, 1))
+                .map(BlockPos::immutable)
+                .filter(cell -> offAcross(body, cell) >= CLEAR && isOpen(level, cell))
+                .sorted(Comparator.comparingDouble(
+                        cell -> Vec3.atBottomCenterOf(cell).distanceToSqr(look)))
+                .map(cell -> round(level, body, cell, back)
+                        .map(home -> Stream.concat(home.reversed().stream(), Stream.of(cell))
+                                .toList()))
+                .flatMap(Optional::stream)
+                .findFirst()
+                .orElse(way);
+    }
+
+    private static Optional<List<BlockPos>> round(ServerLevel level, Entity body, BlockPos cell, List<BlockPos> home) {
         int clear = 0;
         for (int i = 0; i < home.size(); i++) {
             clear = isBeside(body, home.get(i)) ? i + 1 : clear;
@@ -125,6 +153,9 @@ final class RecoveryWay {
         Map<BlockPos, Integer> goals = new HashMap<>();
         for (int i = clear; i < home.size(); i++) {
             goals.put(home.get(i), i);
+        }
+        if (goals.isEmpty()) {
+            return Optional.empty();
         }
         Map<BlockPos, BlockPos> cameFrom = new HashMap<>(Map.of(cell, cell));
         Queue<BlockPos> next = new ArrayDeque<>(List.of(cell));
@@ -137,7 +168,7 @@ final class RecoveryWay {
                         back = cameFrom.getOrDefault(back, cell)) {
                     way.addFirst(back);
                 }
-                return way;
+                return Optional.of(way);
             }
             for (Direction side : SIDES) {
                 BlockPos to = at.relative(side);
@@ -149,7 +180,7 @@ final class RecoveryWay {
                 }
             }
         }
-        return home;
+        return Optional.empty();
     }
 
     /** Whether a unit in {@code cell} would be less than a block beside {@code body}, or just over or under it. */

@@ -103,7 +103,7 @@ final class PodMark implements RecoveryMark {
 
     @Override
     public Vec3 seat() {
-        return spot.hold(pod);
+        return RecoveryUnits.seatOn(pod, spot);
     }
 
     @Override
@@ -182,6 +182,14 @@ final class PodMark implements RecoveryMark {
                         hose,
                         isMinded() ? RecoveryUnits.seconds(siphon().untilNext(siphoned)) : 0,
                         RecoveryUnits.seconds(tuning.cutTicks() - cut))));
+    }
+
+    @Override
+    public Component leaves(int ores) {
+        return Component.translatable(
+                "creature.deepcharter.recovery_takes",
+                ores,
+                RecoveryUnits.seconds(RecoveryTuning.DEFAULT.way().leaveTicks()));
     }
 
     /** The readout counts them. */

@@ -105,12 +105,14 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
      * What it does to a person on foot. The blows that free them are the clamp's.
      *
      * @param siphon    what it takes: less than of a pod, and sooner over
+     * @param stowTicks ticks it stays before them once it has let go, of those in which it can be broken: within
+     *                  reach of a hand for as many blows as that takes
      * @param leastLeft the share of the suit, and of the breath, below which it leaves a person alone
      */
-    public record Foot(Siphon siphon, float leastLeft) {
+    public record Foot(Siphon siphon, int stowTicks, float leastLeft) {
         public Foot {
-            if (!(leastLeft > 0 && leastLeft < 1)) {
-                throw new IllegalArgumentException("a Recovery unit's shackle is out of range: " + leastLeft);
+            if (stowTicks < 1 || !(leastLeft > 0 && leastLeft < 1)) {
+                throw new IllegalArgumentException("a Recovery unit's shackle is out of range: " + this);
             }
         }
     }
@@ -206,7 +208,7 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
     public static final RecoveryTuning DEFAULT = new RecoveryTuning(
             new Way(240, 0.15, 36, 96, 4_000, 10, 24, 1800, 400, 200, 12),
             new Clamp(200, 80, 6, 600, 120, 3, 16),
-            new Foot(new Siphon(80, 60, 2, 160), 0.5f),
+            new Foot(new Siphon(80, 60, 2, 160), 60, 0.5f),
             new Draw(
                     Map.of("cinder_crust", 3.5, "arteries", 3.5, "checkpoint", 2.5),
                     100,
