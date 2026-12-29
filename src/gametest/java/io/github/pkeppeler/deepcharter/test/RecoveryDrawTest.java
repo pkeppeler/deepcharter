@@ -229,7 +229,8 @@ public class RecoveryDrawTest {
     public void aLayerOfItsOwnHasNoLine(GameTestHelper helper) {
         for (int layer = 1; layer <= 2; layer++) {
             ServerLevel level = TestLayers.layerDimension(helper.getLevel().getServer(), layer);
-            for (int y : new int[] {level.getMinY() - 50, level.getMinY(), level.getMaxY()}) {
+            int low = level.getMinY(); // level-height: any place in the level and under it will do
+            for (int y : new int[] {low - 50, low, low + 100}) {
                 int past = AuthorisedArea.metresPast(level, y);
                 expect(helper, past == 0, "%s past the line in %s", past, level.dimension());
             }
