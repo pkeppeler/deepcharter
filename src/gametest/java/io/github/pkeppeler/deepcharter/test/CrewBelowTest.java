@@ -29,9 +29,11 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -67,15 +69,19 @@ public class CrewBelowTest {
      * and the class waits for far less new world (#2794). East to west, the crews of one, at most {@link #FAR} blocks
      * west of its upper pod, stay more than the 32 blocks aside clear of the next one's cells; north to south the rows
      * are further apart than that on their own. Never one plot under another: a crew keeps the cells over its own
-     * box open however far up they are.
+     * box open however far up they are. {@link FarChunks} forces one chunk for each position, so every row's z is one
+     * whose room, z - 4 to z + 3, lies in a single chunk.
      */
     private record Plot(int x, int z) {
         private static final int COLUMNS = 5;
 
         static Plot of(int number) {
-            return new Plot(5000 + 80 * (number % COLUMNS), 49016 + 40 * (number / COLUMNS));
+            return new Plot(5000 + 80 * (number % COLUMNS), 49020 + 40 * (number / COLUMNS));
         }
     }
+
+    /** The test that stages on each plot: two on one plot would read each other's blocks and pass or fail by chance. */
+    private static final Map<Plot, String> TAKEN = new ConcurrentHashMap<>();
 
     private static final String LINE = "deepcharter.pod.lining.crew_below";
     private static final String BOILED = "deepcharter.pod.lining.crew_below_boiled";
@@ -211,6 +217,12 @@ public class CrewBelowTest {
     }
 
     private static void staged(GameTestHelper helper, Plot plot, Stage stage, Check check) {
+        String test = MockPlayers.testInfo(helper).id().toString();
+        String holder = TAKEN.putIfAbsent(plot, test);
+        if (holder != null && !holder.equals(test)) {
+            throw new IllegalStateException(
+                    "%s is taken by %s: give %s a plot no other test uses".formatted(plot, holder, test));
+        }
         ServerLevel level = TestLayers.level(helper, 1);
         Site site = new Site(level, plot);
         boolean[] built = {false};
