@@ -1298,8 +1298,9 @@ public class PodDrillTest {
     }
 
     /**
-     * A cable is put on the drilling pod, its tower pulls it off its slab and back, and the cable comes off. A towed pod never counts
-     * as on the ground (the cable holds it still), so the drill stops, and the pod starts its slab over.
+     * A cable is put on the drilling pod, its tower flies off and pulls it from its slab, then flies over to the other
+     * side and pulls it back, and the cable comes off. The pod starts its slab over. Hooking alone moves no pod (#2781),
+     * so the tower has to fly.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void progressIsLostWhenATowedPodIsPulledOffItsSlabAndBack(GameTestHelper helper) {
@@ -1310,7 +1311,8 @@ public class PodDrillTest {
         // open air.
         room(level, x, FLOOR, 12);
         PodEntity[] tower = {null};
-        int[] backTicks = {0};
+        double[] flown = {trail};
+        double[] furthest = {0};
         boreInterruptedBy(
                 helper,
                 level,
@@ -1319,14 +1321,16 @@ public class PodDrillTest {
                 pod -> {},
                 (pod, at) -> {
                     tower[0] = TestEntities.create(PodRegistry.POD, level);
-                    tower[0].setPos(at + 1.3 + trail, FLOOR, Z);
+                    tower[0].setPos(at + trail, FLOOR, Z);
                     level.addFreshEntity(tower[0]);
                     PodTowing.attach(tower[0], pod);
                 },
                 (pod, at) -> {
-                    // The cable pulls the pod at the end of its next tick; the tick after that it is let go.
-                    if (backTicks[0]++ == 0) {
-                        tower[0].setPos(at - trail, FLOOR, Z);
+                    furthest[0] = Math.max(furthest[0], pod.getX() - at);
+                    // Off by 3 blocks, then back over the pod: under the 4 a tick that count as a teleport.
+                    flown[0] = furthest[0] < 1.3 ? trail + 3 : Math.max(-trail, flown[0] - 3);
+                    tower[0].setPos(at + flown[0], FLOOR, Z);
+                    if (flown[0] > -trail || pod.getX() - at > 0.3) {
                         return false;
                     }
                     PodTowing.detach(pod);
