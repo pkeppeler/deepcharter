@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -22,6 +23,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.ToIntFunction;
@@ -30,9 +32,11 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 
 /** Client GameTest: the altimeter string matches the depth maths, and a crossing in place shakes the HUD without a fade. */
 public class BreachHudTest implements FabricClientGameTest {
@@ -117,6 +121,21 @@ public class BreachHudTest implements FabricClientGameTest {
             // The same in a pod with a scanner, where the row hangs under the ribbon.
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                // The unbuilt depth is rock: a shaft to hang and then fall in.
+                BlockPos at = player.blockPosition();
+                RoomCarver.carve(
+                        player.level(),
+                        at.getX() - 3,
+                        at.getX() + 3,
+                        at.getY() - 60,
+                        at.getY() + 4,
+                        at.getZ() - 3,
+                        at.getZ() + 3,
+                        Blocks.AIR);
+            });
+            ClientWait.lightSettled(context, singleplayer.getServer(), 5, (int) X, (int) Z, 4);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
                 player.setGameMode(GameType.SURVIVAL);
                 PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
                 pod.setNoGravity(true);
@@ -134,6 +153,26 @@ public class BreachHudTest implements FabricClientGameTest {
             context.waitTicks(20);
             assertPast(context, "a pod in the unbuilt depth", true);
             context.takeScreenshot("past-authorised-cockpit");
+
+            // A fall brings up the SINK plate in their place.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> Objects.requireNonNull(server.getPlayerList()
+                                    .getPlayers()
+                                    .getFirst()
+                                    .getVehicle())
+                            .setNoGravity(false));
+            ClientWait.until(
+                    context,
+                    "the SINK plate",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && CockpitHud.sinkShown(pod));
+            context.runOnClient(client -> {
+                Optional<HudKeepClear.Rect> row = BreachHud.pastAuthorisedBox(client, 427, 240);
+                if (row.isPresent()) {
+                    throw new AssertionError("The authorised row should give way to the SINK plate, is " + row);
+                }
+            });
         }
     }
 

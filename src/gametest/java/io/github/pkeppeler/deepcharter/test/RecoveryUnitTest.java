@@ -36,6 +36,7 @@ import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTroubles;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
@@ -124,8 +125,12 @@ public class RecoveryUnitTest {
     /** The pods that a grip of these tests' own has hold of. */
     private static final Set<PodEntity> GRABBED = Collections.newSetFromMap(new WeakHashMap<>());
 
+    /** The pods that are in a trouble of these tests' own. */
+    private static final Set<PodEntity> TROUBLED = Collections.newSetFromMap(new WeakHashMap<>());
+
     static {
         PodHolds.register("a test", GRABBED::contains);
+        PodTroubles.register(TROUBLED::contains);
     }
 
     /** One test's shaft, its pod and who is there. */
@@ -2371,6 +2376,31 @@ public class RecoveryUnitTest {
                             "nothing but the way keeps it");
                     expect(helper, shaft.unit.isEmpty(), "one starts at %s", shaft.unit.map(RecoveryUnit::position));
                     return true;
+                });
+    }
+
+    /** A trouble that asks for the crew of a held pod ends the hold at once, with nothing taken. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void anotherTroubleFreesAHeldPod(GameTestHelper helper) {
+        PodEntity[] troubled = {null};
+        run(
+                helper,
+                77,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 3);
+                    troubled[0] = shaft.pod;
+                },
+                shaft -> {
+                    int at = CLAMP.firstOreTicks() + 20;
+                    if (shaft.held() == at) {
+                        TROUBLED.add(troubled[0]);
+                    }
+                    if (shaft.freeAt < 0) {
+                        expect(helper, shaft.held() <= at + 20 + SLACK, "it holds on");
+                        return false;
+                    }
+                    expect(helper, shaft.held() >= at, "it let go before");
+                    return shaft.ore(OreType.IRONIUM) == 3;
                 });
     }
 }

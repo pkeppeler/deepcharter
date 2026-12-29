@@ -114,6 +114,9 @@ creature.deepcharter.undertow_wall
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken
+creature.deepcharter.tally_watches  15
+creature.deepcharter.tally_called
+creature.deepcharter.tally_watch_broken
 creature.deepcharter.tally_clamp_foot
 creature.deepcharter.tally_clamp_pod
 creature.deepcharter.tally_sample  @item.deepcharter.einsteinium

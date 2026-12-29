@@ -39,7 +39,7 @@
 - **A delta feed that can answer "nothing here" sends a removal for what it sent before.**
 - **A mark's model carries what is known about its place** (every axis, or only the scan's plane); no view states a position or distance for an axis the model does not know.
 - **What an entity writes on a pod, the pod's own tick clears when it finds that entity gone:** a chunk that unloads calls `setRemoved`, never `remove()` (`RecoveryUnits.keepInPlace`).
-- **Anything that takes hold of a pod registers with `PodHolds`,** by a name for the log. Only the Recovery unit asks it: it gives way to every other hold. The others do not ask, so two of them can still meet.
+- **Anything that takes hold of a pod registers with `PodHolds`,** by a name for the log. Only the Recovery unit asks it: it gives way to every other hold. The others do not ask, so two of them can still meet. A hazard that asks for the crew now, without a hold, registers with `PodTroubles`.
 - **A static per-entity cache is weak-keyed and its value never references the entity (or it is removed on `ServerEntityEvents.ENTITY_UNLOAD`); a value holding its key pins the entity and its level forever.** `PodFuelSlot` does both.
 - **A per-entity map is `new MapMaker().weakKeys().makeMap()`: a `WeakHashMap` compares entities by id.** So a respawned player, or a copy left behind at a seam, reads the old one's entry (`PodSeats`, `Limpets`).
 - **An entity that sits against a vehicle returns `PASS` to its riders' interactions.** Otherwise it takes the click meant for what they hold (`Limpet.mobInteract`).

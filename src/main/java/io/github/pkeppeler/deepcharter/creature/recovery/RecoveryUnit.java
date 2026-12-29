@@ -103,6 +103,8 @@ public final class RecoveryUnit extends PathfinderMob {
     private final List<ItemStack> carried = new ArrayList<>();
     /** The charter of the pod it took that from. */
     private Optional<CharterId> payer = Optional.empty();
+    /** The charter it set out for, which has a pause once it is gone. */
+    private Optional<CharterId> visited = Optional.empty();
     /** Everybody who was held, or aboard what was: they are told what it cost, wherever they have gone since. */
     private final Set<UUID> robbed = new HashSet<>();
     /** The game time of its last tick. */
@@ -122,6 +124,7 @@ public final class RecoveryUnit extends PathfinderMob {
     void come(RecoveryMark target, List<BlockPos> way) {
         RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
         mark = target;
+        visited = target.charter();
         this.way = way;
         seenAt = target.body().blockPosition();
         waits = Math.max(0, tuning.noticeTicks() - Mth.floor(way.size() / tuning.speed()));
@@ -479,6 +482,9 @@ public final class RecoveryUnit extends PathfinderMob {
         if (reason.shouldDestroy() && level() instanceof ServerLevel level) {
             carried.forEach(ore -> spill(level, ore));
             carried.clear();
+            if (mark != null) {
+                RecoveryDraw.pause(level, mark, visited);
+            }
         }
         super.remove(reason);
     }

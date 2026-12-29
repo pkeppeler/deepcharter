@@ -15,7 +15,6 @@ public final class ActThree {
     private ActThree() {}
 
     /** False for a charter whose messages cannot be read: what the Chairman sends stays away then. */
-    // test-seam: what brings a Recovery unit is a later step of #930, and asks this
     public static boolean entered(MinecraftServer server, CharterId charter) {
         TransmissionData data = TransmissionData.get(server);
         return data.isReadable() && data.progress(charter).fired().contains(FIRST_NOTICE);

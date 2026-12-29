@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -145,6 +146,22 @@ public final class Tallies {
      */
     @ReadsLight
     private static void sendTo(ServerLevel level, Entity mark) {
+        put(level, mark, tally -> {});
+    }
+
+    /**
+     * Sends one that takes nothing and calls a Recovery unit (#930): below the authorised area a Tally watches {@code
+     * pod}, by the Conduit's casing at {@code casing}. None where one is by it already.
+     */
+    @ReadsLight
+    public static void sendSpotter(ServerLevel level, PodEntity pod, BlockPos casing) {
+        if (talliesNear(level, pod) < TallyTuning.DEFAULT.maxNear()) {
+            put(level, pod, tally -> tally.watch(pod, casing));
+        }
+    }
+
+    @ReadsLight
+    private static void put(ServerLevel level, Entity mark, Consumer<Tally> job) {
         TallyTuning tuning = TallyTuning.DEFAULT;
         for (int attempt = 0; attempt < PLACE_TRIES; attempt++) {
             double angle = level.getRandom().nextDouble() * Math.PI * 2;
@@ -162,6 +179,7 @@ public final class Tallies {
                 }
                 tally.setPos(place.getX() + 0.5, place.getY() + 0.5, place.getZ() + 0.5);
                 level.addFreshEntity(tally);
+                job.accept(tally);
                 return;
             }
         }

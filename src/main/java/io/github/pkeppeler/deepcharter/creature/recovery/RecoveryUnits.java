@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTroubles;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SoundPackets;
@@ -53,8 +54,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The Recovery units (#930): sends one to a pod, keeps the pod it holds in its place, and tells the crew. What brings
- * one, by the depth and the act of the story, is not here yet: only {@link #send} makes one. Server thread only, but
+ * The Recovery units (#930): sends one to a pod or a person, keeps the pod it holds in its place, and tells the crew.
+ * What brings one is {@link RecoveryDraw}'s. Server thread only, but
  * for what the grip says ({@link RecoveryGrip}).
  */
 public final class RecoveryUnits {
@@ -64,6 +65,8 @@ public final class RecoveryUnits {
         NOBODY,
         /** Something else has hold of it ({@link PodHolds}): one trouble at a time. */
         HELD,
+        /** In another trouble that asks for the crew now ({@link PodTroubles}), or a person's like. */
+        BUSY,
         /** On no charter, so there is nobody to bill. */
         NO_CHARTER,
         /** No power: a dry tank is trouble enough. */
@@ -104,6 +107,7 @@ public final class RecoveryUnits {
 
     public static void init() {
         RecoveryGrip.init();
+        RecoveryDraw.init();
         PodEvents.AFTER_TICK.register(RecoveryUnits::keepInPlace);
         PodEvents.CAN_MOUNT.register((pod, passenger) -> mayBoard(passenger));
         ServerTickEvents.END_SERVER_TICK.register(RecoveryUnits::freeTheLeftBehind);
@@ -112,18 +116,18 @@ public final class RecoveryUnits {
     }
 
     /** Why no unit comes to {@code pod} now; empty for one that it may come to. */
-    // test-seam: what brings a unit is a later step of #930, and asks this
+    // test-seam: the tests read why none comes
     public static Optional<Refusal> refusal(ServerLevel level, PodEntity pod) {
         return refusal(level, new PodMark(pod));
     }
 
     /** Why no unit comes to {@code person} on foot now; empty for one that it may come to. */
-    // test-seam: what brings a unit is a later step of #930, and asks this
+    // test-seam: the tests read why none comes
     public static Optional<Refusal> refusal(ServerLevel level, ServerPlayer person) {
         return refusal(level, new PersonMark(person));
     }
 
-    private static Optional<Refusal> refusal(ServerLevel level, RecoveryMark mark) {
+    static Optional<Refusal> refusal(ServerLevel level, RecoveryMark mark) {
         return mark.refusal(level)
                 .or(() -> unitOn(mark.body()).isPresent() || isComing(mark.body())
                         ? Optional.of(Refusal.TAKEN)
@@ -154,6 +158,9 @@ public final class RecoveryUnits {
         }
         if (otherHolder(pod).isPresent()) {
             return Optional.of(Refusal.HELD);
+        }
+        if (PodTroubles.any(pod)) {
+            return Optional.of(Refusal.BUSY);
         }
         if (PodComponents.ownerCharter(pod).isEmpty()) {
             return Optional.of(Refusal.NO_CHARTER);
@@ -191,18 +198,18 @@ public final class RecoveryUnits {
      * Sends a unit to {@code pod}, unless there is a {@link #refusal} or no open way to it; the crew hears it and is
      * told, each what their own seat can do.
      */
-    // test-seam: what brings a unit is a later step of #930, and calls this
+    // test-seam: the tests of a visit send their own
     public static Optional<RecoveryUnit> send(ServerLevel level, PodEntity pod) {
         return send(level, new PodMark(pod));
     }
 
     /** Sends a unit to {@code person} on foot, as to a pod. */
-    // test-seam: what brings a unit is a later step of #930, and calls this
+    // test-seam: the tests of a visit send their own
     public static Optional<RecoveryUnit> send(ServerLevel level, ServerPlayer person) {
         return send(level, new PersonMark(person));
     }
 
-    private static Optional<RecoveryUnit> send(ServerLevel level, RecoveryMark mark) {
+    static Optional<RecoveryUnit> send(ServerLevel level, RecoveryMark mark) {
         if (refusal(level, mark).isPresent()) {
             return Optional.empty();
         }

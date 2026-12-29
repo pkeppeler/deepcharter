@@ -4645,7 +4645,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Problem.** Layer 6 is where the Company turns on the crew that feeds it, and nothing in the game takes what a pod carries but a Tally's pinch. CREATURES gives act 3 the Recovery unit: a machine that takes cargo outright and bills you for it.
 
-**Built so far: the visit itself.** Nothing brings one yet. The draw, the rate, the sounds and the body come in later steps; dust and an amber mote show where one is, and it borrows the Tally's sounds.
+**Built so far: the visit itself.** What brings one is built too, but only the zones below the authorised area have a rate, and none of them is on the map yet: so none comes in play. The measured rate, the sounds and the body come in later steps; dust and an amber mote show where one is, and it borrows the Tally's sounds.
 
 **A visit, in order.**
 
@@ -4684,13 +4684,34 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Measured** (`RecoveryUnitTest`): 240 ticks from the chime to the clamp down a straight shaft, the first ore 200 ticks later, 600 ticks held when left alone, 120 ticks of the drill key, 20 ticks for the arm.
 
+**What brings one (A).** In act 3 each crewed pod with ore, and each person on foot with ore, has a chance of a visit every 5 s, by the zone it is in:
+
+| Zone | One visit in, on average |
+|---|---|
+| Cinder Crust | 5 min |
+| The Arteries | 3.5 min |
+| Checkpoint | 2.5 min |
+
+These are first figures, to be set by measured dives. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None comes, for a pod or a person:
+
+- within 2 minutes of the end of a visit to their charter or to anybody aboard; 10 minutes for a person who was visited on foot;
+- while three of them are in the level;
+- in the hall of an outpost;
+- to a pod whose tank would not last the climb to sea level;
+- to a person alone, unless an open way leads to a pod of their charter within 64 blocks. A crewmate within 32 blocks is help enough;
+- while another trouble asks for the crew: lava coming at the pod, a crack in the lining (`PodTroubles`), a cave-in warning, a limpet on the suit. One that starts while a unit holds ends the hold, with nothing taken.
+
+Beside a lining that holds lava back, a held pod gathers no strain: it cannot move off.
+
+**Tallies as spotters (A).** Below the line, within 48 blocks of the Conduit, a Tally may come to a pod with ore, lit or not. It takes nothing. Its eye turns red, its clicks come faster, and after 15 s it calls: a unit sets out within 20 s, if one can come at all. One blow breaks it, and it calls nobody. It calls nobody either for a pod that leaves the Conduit or empties its hold.
+
 **The line (A).** The authorised area ends at the floor of layer 5, for every charter and in every act, and never moves (`AuthorisedArea`): a line that rose would send units after a crewmate in layer 1. Below it two short lines under the altimeter say how far past it the player is ("137 m PAST / AUTHORISED AREA"), on foot and in a pod. The true depth stays above them. In the cockpit they give way to the SINK plate. **Act 3** begins for a charter with the Chairman's first notice, T35 (`ActThree`), which is saved with its messages. A charter whose messages cannot be read is not in act 3. The notice itself is not in the game yet.
 
 **The search** goes round the hull ring by ring, to 4,000 cells. Only where there is more room than that does it go on outward, for 4,000 more. Measured over 1,600 places in the caves of layers 1, 2, 3 and 5: 1 to 2 ms a search, 28 ms for the slowest while the server was warming up. Every place that had a way showed it within 6,412 cells. In layer 4 no dry floor was found to stand a pod on. One unit searches once a second at the most, and every 8 s where it finds no way, so four at once cost under 8 ms a second. The bad case, 8,000 cells with no start allowed and four people about, costs 4 ms: a search looks from where people stand at 48 cells at most, one in four along the way. Without that bound it was 29 ms.
 
-**Knobs.** `RecoveryTuning`: `Way` (notice, speed, steps, patience, the way out), `Foot` (its hose, the least suit and breath) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back), and `feeDollars`. Decided in [ADR 0322](../adr/0322-a-recovery-unit-holds-a-pod-only-while-it-may-and-the-ore-stays-aboard-until-it-goes.md).
+**Knobs.** `RecoveryTuning`: `Draw` (the rates, the pauses, the cap, the Tally's watch), `Way` (notice, speed, steps, patience, the way out), `Foot` (its hose, the least suit and breath) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back), and `feeDollars`. Decided in [ADR 0322](../adr/0322-a-recovery-unit-holds-a-pod-only-while-it-may-and-the-ore-stays-aboard-until-it-goes.md).
 
-**Open.** The cut over hot rock has no test until layer 6 is on main.
+**Open.** The rate is not measured, as layer 6 is not on main. The Tally's red eye is dust until its glowmask has a second colour. The cut over hot rock has no test until layer 6 is on main.
 
 ## Flare and decoy rounds (#2469, A)
 
