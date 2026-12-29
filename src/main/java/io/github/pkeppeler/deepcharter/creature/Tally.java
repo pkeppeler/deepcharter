@@ -267,17 +267,23 @@ public final class Tally extends PathfinderMob {
             forget();
             return;
         }
+        follow(followed, distance);
+        // It latches only from beside the mark: a Tally that cannot get there (walled off, or held back by rock) goes
+        // on trailing and never clamps.
+        if (trailed >= tuning.trailTicks() && distance <= tuning.trailGapBlocks() + 1) {
+            latch(followed);
+        }
+    }
+
+    /** Flies after its mark, to the trail's gap from it, and keeps its eye on it. */
+    private void follow(Entity followed, double distance) {
+        TallyTuning tuning = TallyTuning.DEFAULT;
         if (distance > tuning.trailGapBlocks() && tickCount % CreatureTuning.DEFAULT.senseCheckTicks() == 0) {
             getNavigation().moveTo(followed.getX(), followed.getY() + 1.0, followed.getZ(), 1.0);
         } else if (distance <= tuning.trailGapBlocks()) {
             getNavigation().stop();
         }
         face(followed);
-        // It latches only from beside the mark: a Tally that cannot get there (walled off, or held back by rock) goes
-        // on trailing and never clamps.
-        if (trailed >= tuning.trailTicks() && distance <= tuning.trailGapBlocks() + 1) {
-            latch(followed);
-        }
     }
 
     private void forget() {
@@ -317,30 +323,21 @@ public final class Tally extends PathfinderMob {
                 || !Tallies.nearCasing(pod, post)
                 || !RecoveryDraw.isWorthACall(level, pod)
                 || lost > tuning.forgetTicks()) {
-            mark = null;
-            phase = Phase.LEAVE;
-            leaving = 0;
+            flyOff();
             return;
         }
         double distance = distanceTo(pod);
         boolean sees = distance <= tuning.senseBlocks();
         trailed += sees ? 1 : 0;
         lost = sees ? 0 : lost + 1;
-        if (distance > tuning.trailGapBlocks() && tickCount % CreatureTuning.DEFAULT.senseCheckTicks() == 0) {
-            getNavigation().moveTo(pod.getX(), pod.getY() + 1.0, pod.getZ(), 1.0);
-        } else if (distance <= tuning.trailGapBlocks()) {
-            getNavigation().stop();
-        }
-        face(pod);
+        follow(pod, distance);
         if (tickCount % Math.max(FASTEST_CLICK_TICKS, WANDER_TICKS * (needs - trailed) / needs) == 0) {
             level.playSound(null, getX(), getY(), getZ(), DeepSound.CREATURE_TALLY_CLICK.event(), SoundSource.HOSTILE);
         }
         if (trailed >= needs) {
             RecoveryDraw.call(level, pod);
             tell(pod, Component.translatable("creature.deepcharter.tally_called"));
-            mark = null;
-            phase = Phase.LEAVE;
-            leaving = 0;
+            flyOff();
         }
     }
 
@@ -439,9 +436,7 @@ public final class Tally extends PathfinderMob {
             tell(held, Component.translatable("creature.deepcharter.tally_sample", name));
         }
         unclamp();
-        mark = null;
-        phase = Phase.LEAVE;
-        leaving = 0;
+        flyOff();
     }
 
     /** The cheapest ore in the bay, the oldest of equals: a sample is a pinch, and the Company counts, it does not pick the best. */
@@ -506,6 +501,12 @@ public final class Tally extends PathfinderMob {
     private void unclamp() {
         noPhysics = false;
         entityData.set(CLAMPED, false);
+    }
+
+    private void flyOff() {
+        mark = null;
+        phase = Phase.LEAVE;
+        leaving = 0;
     }
 
     private void leave() {
