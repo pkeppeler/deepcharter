@@ -368,11 +368,6 @@ public final class HandbookScreen extends Screen {
         return Component.translatable(key);
     }
 
-    /** The lang key of the margin note beside page {@code part} of the text of a chapter. */
-    public static String textMarginKey(Identifier chapter, int part) {
-        return textKey(chapter, part) + ".margin";
-    }
-
     // test-seam: the page in view is navigation state that reaches the player only as a flipping sheet (the counter
     // shows the page being left until the flip ends), and goTo's clamping at the cover and the end is what tests pin
     public int page() {

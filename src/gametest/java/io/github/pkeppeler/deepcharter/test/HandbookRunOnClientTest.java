@@ -136,7 +136,7 @@ public class HandbookRunOnClientTest implements FabricClientGameTest {
         for (int part : text.parts()) {
             texts.add(squeezed(HandbookScreen.chapterText(text.id(), part).getString()));
             String margin = Revisions.key(
-                    HandbookScreen.textMarginKey(text.id(), part),
+                    HandbookParts.textKey(text.id(), part) + ".margin",
                     ClientHandbook.revision(),
                     Language.getInstance()::has);
             notes.add(
