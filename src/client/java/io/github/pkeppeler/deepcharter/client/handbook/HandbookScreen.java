@@ -326,8 +326,7 @@ public final class HandbookScreen extends Screen {
      * as bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page
      * its burn and radius (#1614).
      */
-    // test-seam: the tests read a page as the client prints it now; an open screen reads it at the revision it opened
-    // at
+    // test-seam: the tests read a page at the client's revision; an open screen keeps the one it opened at
     public static Component chapterText(Identifier chapter, int part) {
         return chapterText(chapter, part, ClientHandbook.revision());
     }
@@ -1603,8 +1602,7 @@ public final class HandbookScreen extends Screen {
                 graphics, font, tr("appendix.restricted"), textLeft, y, textWidth, tuning().inkColor());
         // Appendix A has no contents row to carry its NEW, so the page before it does.
         if (revisionUnread(content -> content instanceof HandbookPage.Contract)) {
-            // Set off from the restricted line, and NEW where a contents row has it: at the right of the title's last
-            // line.
+            // Set off from the restricted line, with NEW at the right of the title's last line, as on a contents row.
             Component stamp = tr("contents.new");
             int titleEnd = PaperDraw.wrapped(
                     graphics,

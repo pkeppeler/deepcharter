@@ -97,6 +97,9 @@ public class LangFitClientTest implements FabricClientGameTest {
     /** A panel: how a line is measured in it, and what to do when one does not fit. */
     private record Panel(Measure measure, String fix) {}
 
+    /** What makes a key the text of a later revision of a line: it is drawn where its base key is. */
+    private static final Pattern REVISION_SUFFIX = Pattern.compile("\\.rev\\d+$");
+
     /** How much of a line a failure quotes. */
     private static final int QUOTED = 100;
 
@@ -292,7 +295,8 @@ public class LangFitClientTest implements FabricClientGameTest {
         for (String glob : family.globs()) {
             Pattern pattern = globPattern(glob);
             List<String> matched = lang.keySet().stream()
-                    .filter(key -> pattern.matcher(key).matches())
+                    .filter(key -> pattern.matcher(REVISION_SUFFIX.matcher(key).replaceFirst(""))
+                            .matches())
                     .sorted()
                     .toList();
             if (matched.isEmpty()) {
