@@ -44,8 +44,11 @@ public class TowThroughRealRockTest {
     private static final int STEP = 64;
 
     private static final int LAYERS = 5;
+    /** Ticks a leg takes at most: a stock drill's slab takes up to 30 seconds in the deep. */
+    private static final int LEG_TICKS = 5000;
     /** Ticks a pod's drill does nothing before the rock ahead counts as refused. */
     private static final int REFUSED_TICKS = 60;
+
     private static final double SPEED = 0.35;
     /** Where the drift is cut in layer 1. */
     private static final int DRIFT_X = 17600;
@@ -77,6 +80,10 @@ public class TowThroughRealRockTest {
         private int still;
         private Vec3 was = Vec3.ZERO;
         int refused;
+        /** Legs left unfinished after {@link #LEG_TICKS}. */
+        int cut;
+
+        private int legTicks;
 
         Dig(PodEntity pod, MockPlayer pilot, List<Leg> legs) {
             this.pod = pod;
@@ -111,7 +118,9 @@ public class TowThroughRealRockTest {
                 still = 0;
                 refused++;
             }
-            if (along - from >= now.blocks && pod.onGround()) {
+            if ((along - from >= now.blocks && pod.onGround()) || ++legTicks > LEG_TICKS) {
+                cut += legTicks > LEG_TICKS ? 1 : 0;
+                legTicks = 0;
                 leg++;
                 from = Double.NaN;
                 pilot.setInput(Input.EMPTY);
@@ -129,8 +138,8 @@ public class TowThroughRealRockTest {
             BlockPos low = BlockPos.containing(
                     pod.getX() - wide / 2.0 + 0.01, pod.getY() + 0.01, pod.getZ() - wide / 2.0 + 0.01);
             BlockPos high = low.offset(wide - 1, pod.chassis().boreHeight() - 1, wide - 1);
-            for (BlockPos cell :
-                    BlockPos.betweenClosed(low.relative(way), way == Direction.DOWN ? high.atY(low.getY() - 1) : high.relative(way))) {
+            for (BlockPos cell : BlockPos.betweenClosed(
+                    low.relative(way), way == Direction.DOWN ? high.atY(low.getY() - 1) : high.relative(way))) {
                 pod.level().setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
             }
         }
@@ -244,6 +253,16 @@ public class TowThroughRealRockTest {
                 towed.discard();
                 tug = null;
                 flight++;
+                if (done()) {
+                    DeepCharter.LOGGER.info(
+                            "[tow-rock] layer {} {}: dug {} blocks, {} slabs blasted, {} legs cut short: {}",
+                            layer,
+                            chassis.id(),
+                            Math.round(length()),
+                            digging.refused,
+                            digging.cut,
+                            results);
+                }
             }
         }
 
@@ -303,13 +322,6 @@ public class TowThroughRealRockTest {
             }
             List<String> lost = new ArrayList<>();
             for (Trip trip : trips) {
-                DeepCharter.LOGGER.info(
-                        "[tow-rock] layer {} {}: dug {} blocks, {} slabs blasted: {}",
-                        trip.layer,
-                        trip.chassis.id(),
-                        Math.round(trip.length()),
-                        trip.dig == null ? 0 : trip.dig.refused,
-                        trip.results);
                 trip.results.stream()
                         .filter(result -> !result.startsWith("home"))
                         .forEach(result -> lost.add("layer " + trip.layer + " " + trip.chassis.id() + ": " + result));
