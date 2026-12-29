@@ -119,7 +119,7 @@ class Fixture(unittest.TestCase):
                 self.assertEqual(1, len(self.found("a.md", text)))
 
     def test_a_bare_number_fails_only_in_the_page_of_todays_figures(self) -> None:
-        for text in ("Ready after 60 minutes.\n", "It costs $400.\n", "Drill 3 adds 6%.\n", "| Parts: 34.8 |\n",
+        for text in ("Ready after 60 minutes.\n", "It costs $400.\n", "Drill 3 adds 6%.\n", "| Parts | 34.8 |\n",
                      "Drill 3 to 6 minutes.\n", "Take heat 2 and 8 dives.\n", "Wait for hull 5 minutes.\n",
                      "In layers 1 to 9 minutes.\n", "In layers 5 and 9 ores.\n", "Wait for hull 5 hours.\n",
                      "Take heat 2 slabs.\n"):

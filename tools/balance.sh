@@ -25,7 +25,6 @@ export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Ddeepcharter
 for filter in "${filters[@]}"; do
   tools/gametest.sh "$filter"
 done
-# The figures the design docs quote follow the snapshot (#2622).
 tools/py tools/snapshot_figures.py write
 git --no-pager diff --stat -- balance docs/design src/main/resources/data/deepcharter/start_stages.json
 echo "balance.sh: now run the rest of the model's tests: tools/gametest.sh 'balance_model_test*'"

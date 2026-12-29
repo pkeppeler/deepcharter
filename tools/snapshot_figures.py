@@ -13,11 +13,13 @@ by its place, so a line that gains a figure moves none:
 
 `check` fails a figure that differs from its line, and words that a line holds not at all or twice. `write`
 (tools/balance.sh runs it) puts the line's figure in. A rule of the model after `WARNING` cannot be quoted: the warning
-may clear. No marker holds a `|`, which splits a table row even in a comment. In docs/design/balance.md, the page of today's figures, `check` also fails a number with no wrapper; the
-numbers of layers, tiers, parts, issues and ADRs and dates need none.
+may clear. No marker holds a `|`, which splits a table row even in a comment. In docs/design/balance.md, the page of
+today's figures, `check` also fails a number with no wrapper; the numbers of layers, tiers, parts, issues and ADRs and
+dates need none.
 
 Not seen: a figure written in words ("half", "one time in twenty"), whether the words around a figure are still true,
-whether an `at` or `of` figure is right, a number of a layer, tier or part before a unit that NO_UNIT does not list, and an unwrapped quote of the snapshot outside balance.md.
+whether an `at` or `of` figure is right, a number of a layer, tier or part before a unit that NO_UNIT does not list, and
+an unwrapped quote of the snapshot outside balance.md.
 """
 import re
 import sys
@@ -37,8 +39,9 @@ NUMBER = re.compile(rf"(?<![\w.]){ONE}")
 WHOLE = rf"(?<![\w.$+-])(?<!\d,){ONE}(?![\d%]|[.,]\d)"
 AT = re.compile(r"at (?:#\d+|\d{4}-\d\d-\d\d)")
 # A number that a unit follows is a figure, whatever stands before it.
-NO_UNIT = (r"(?![\d%]|[,.]\d|\s*(?:%|(?:hours?|h|minutes?|min|seconds?|s|days?|ticks?|dives?|times|m|blocks?|slabs?|bricks?|ores?|"
-           r"litres?|L|points?|starts|dollars?)\b))")
+NO_UNIT = (r"(?![,.]?\d|\s*(?:%|(?:hours?|h|minutes?|min|seconds?|s|days?|ticks?|dives?|times|m|blocks?|slabs?|"
+           r"bricks?|ores?|litres?|L|points?|starts|dollars?)\b))")
+NUMBERED = rf"\d{NO_UNIT}"
 # What holds a digit and is no figure.
 NAMES = (
     re.compile(r"\]\([^)]*\)"),
@@ -46,8 +49,8 @@ NAMES = (
     re.compile(r"\d{4}-\d\d-\d\d"),
     re.compile(r"(?:#|\bADR )\d+"),
     re.compile(r"^\s*\d+\. "),
-    re.compile(rf"\b(?:[Ll]ayer|[Tt]ier|drill|liner|coolant|heat|pressure|air|hull|radiator) \d{NO_UNIT}"),
-    re.compile(rf"\b(?:[Ll]ayers|[Tt]iers) \d{NO_UNIT}(?:(?: and | to |, )\d{NO_UNIT})*"),
+    re.compile(rf"\b(?:[Ll]ayer|[Tt]ier|drill|liner|coolant|heat|pressure|air|hull|radiator) {NUMBERED}"),
+    re.compile(rf"\b(?:[Ll]ayers|[Tt]iers) {NUMBERED}(?:(?: and | to |, ){NUMBERED})*"),
 )
 
 

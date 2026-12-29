@@ -2,7 +2,7 @@
 
 What the progression model ([ADR 0222](../adr/0222-the-balance-is-a-model-of-the-games-own-values-with-its-answer-committed.md)) says of the game's own values.
 
-**Today's figures are in [`balance/snapshot.txt`](../../balance/snapshot.txt),** which CI holds to the game: prices, dives, when each thing is bought, and an `answer` line for each question. `tools/balance.sh` writes it anew; `grep '^answer pace' balance/snapshot.txt` reads how long each layer takes. Each figure here sits in a hidden comment that names where it is from, and a measurement made earlier names its PR or date in the text. A test holds those from the snapshot and the limits to them, and `tools/balance.sh` rewrites them; the others name when they were measured or the file that sets them. All minutes are play after the first pod reaches layer 1.
+**Today's figures are in [`balance/snapshot.txt`](../../balance/snapshot.txt),** which CI holds to the game: prices, dives, when each thing is bought, and an `answer` line for each question. `tools/balance.sh` writes it anew; `grep '^answer pace' balance/snapshot.txt` reads how long each layer takes. Each figure here sits in a hidden comment that names where it is from (the rule is in the [conventions skill](../../.claude/skills/deepcharter-conventions/SKILL.md)), and a measurement made earlier names its PR or date in the text. All minutes are play after the first pod reaches layer 1.
 
 ## The six questions
 
