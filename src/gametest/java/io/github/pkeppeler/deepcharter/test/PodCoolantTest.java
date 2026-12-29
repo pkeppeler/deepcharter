@@ -221,7 +221,8 @@ public class PodCoolantTest {
                     .map(Component::getContents)
                     .filter(TranslatableContents.class::isInstance)
                     .map(line -> ((TranslatableContents) line).getKey())
-                    .filter(key -> key.startsWith("deepcharter.layer.first_lava_burn"))
+                    .filter(key -> key.startsWith("deepcharter.layer.first_lava_burn")
+                            || (bricks > 0 && key.startsWith("deepcharter.layer.lava_brick")))
                     .toList();
             if (!said.equals(List.of(wanted))) {
                 throw failure(helper, "with %s quenches the first burn says %s, not %s", quenches, said, wanted);

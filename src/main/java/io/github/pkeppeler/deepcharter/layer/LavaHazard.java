@@ -111,7 +111,6 @@ public final class LavaHazard {
             return;
         }
         ReadMarks.mark(player, FIRST_BURN_MARK);
-        ReadMarks.mark(player, BRICK_OWED_MARK);
         // A pod with coolant in its rack burns through the prime first: the line says so, or the part looks dead
         // (#1666). A dry rack primes nothing (#2770).
         // A pilot with brick to lay where they are stays and lines: up is the way that lava and water close (#2792).
@@ -120,6 +119,8 @@ public final class LavaHazard {
                     "deepcharter.layer.first_lava_burn_brick", Component.keybind("key.deepcharter.line_slab")));
             return;
         }
+        // Who has brick aboard knows where it comes from.
+        ReadMarks.mark(player, BRICK_OWED_MARK);
         player.sendSystemMessage(Component.translatable(
                 PodCoolant.quenches(pod) > 0
                         ? "deepcharter.layer.first_lava_burn_coolant"

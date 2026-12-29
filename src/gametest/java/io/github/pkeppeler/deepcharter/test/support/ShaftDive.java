@@ -73,13 +73,15 @@ public final class ShaftDive {
      * What a dive is flown with.
      *
      * @param fullLoad the share of the load the rotor climbs with at which the pilot turns for home
+     * @param gas whether the gas stays in the rock: the pilot bores through it
      */
     public record Rig(
             EntityType<PodEntity> type,
             Map<ComponentTrack, Integer> parts,
             Lines lines,
             int mostRows,
-            double fullLoad) {}
+            double fullLoad,
+            boolean gas) {}
 
     /** How it ended. */
     public enum End {
@@ -225,7 +227,7 @@ public final class ShaftDive {
                 room.getY() - 1,
                 room.getZ() + reach)) {
             BlockState state = level.getBlockState(at);
-            if (state.is(HazardBlocks.GAS_POCKET) || state.is(HazardBlocks.UNDIGGABLE)) {
+            if ((state.is(HazardBlocks.GAS_POCKET) && !rig.gas()) || state.is(HazardBlocks.UNDIGGABLE)) {
                 level.setBlock(at, LayerBlocks.layerGround(layer).defaultBlockState(), Block.UPDATE_CLIENTS);
             }
         }
