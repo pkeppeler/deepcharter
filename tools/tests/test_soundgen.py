@@ -802,6 +802,63 @@ class ListenerHeardTest(unittest.TestCase):
                 self.assertNotIn(f"creature/listener_{event}", close)
 
 
+class GreatListenerHeardTest(unittest.TestCase):
+    """#929: a leg over the pod is its crew's only warning beside the dust, so it is heard over their drill, and so is the blow."""
+
+    def heard(self, event, blocks):
+        return OwnCuesTest.heard_at(f"creature.great_listener_{event}", *called(f"creature.great_listener_{event}"), blocks)
+
+    def drill(self):
+        return max(OwnCuesTest.loudest(loop) for loop in OwnCuesTest.DRILLS)
+
+    def test_a_leg_overhead_and_its_blow_are_heard_over_the_drill(self):
+        for event, blocks, over in (("lift", 8, 1), ("strike", 8, 3), ("stand", 20, 0), ("fold", 20, 0), ("rise", 20, 0), ("draw", 20, 0)):
+            with self.subTest(event=event):
+                self.assertGreater(self.heard(event, blocks), self.drill() + over)
+
+    def test_none_is_over_the_hull_alarm_or_at_full_scale(self):
+        close = over_full_scale(soundgen.OUT, 0.95)
+        for event in ("wake", "stand", "lift", "strike", "fold", "rise", "draw", "leave"):
+            with self.subTest(event=event):
+                self.assertLess(self.heard(event, 0), OwnCuesTest.as_called(OwnCuesTest.HULL_ALARM))
+                self.assertNotIn(f"creature/great_listener_{event}", close)
+
+    def test_a_suit_that_runs_out_of_air_is_heard_over_all_of_the_fight(self):
+        # Nobody lives through standing nearer than 4 blocks to a strike; the client starts what AirDuck names at its share.
+        duck = (REPO / "src/client/java/io/github/pkeppeler/deepcharter/client/sound/AirDuck.java").read_text()
+        share = 20 * math.log10(float(re.search(r"SHARE = ([\d.]+)f", duck)[1]))
+        fight = (SOUND_TUNING.parents[1] / "creature/greatlistener/GreatListenerSound.java").read_text()
+        warning = min(OwnCuesTest.loudest(event, 1.0, 1.2) for event in ("suit.warning", "suit.critical"))
+        events = sound_events()
+        for name, volume in re.findall(r"DeepSound\.(\w+)\.event\(\), SoundSource\.HOSTILE, (\w+),", fight):
+            with self.subTest(sound=name):
+                if volume == "1f":  # A charge being set: a click in the hand.
+                    continue
+                self.assertIn(f"DeepSound.{name},", duck.replace(")", ","))
+                loud = OwnCuesTest.heard_at(events[name], {"LAIR": 4.0, "LEG": 3.0}[volume], 1.0, 4)
+                self.assertLess(loud + share, warning - 1)
+
+    def test_its_hum_is_heard_over_a_pod_at_rest_and_farther_off_over_the_drone_and_is_under_every_alarm(self):
+        def hum(blocks):
+            return OwnCuesTest.heard_at("creature.great_listener_call", 1.0, 1.0, blocks)
+
+        self.assertGreater(hum(24), OwnCuesTest.loudest("pod.engine_idle"))
+        self.assertGreater(hum(48), OwnCuesTest.loudest("ambient.layer_5_loop") + 2)
+        self.assertLess(hum(0), min(OwnCuesTest.as_called(alarm) for alarm in (OwnCuesTest.HULL_ALARM, *OwnCuesTest.FUEL_ALARMS)))
+        self.assertNotIn("creature/great_listener_call", over_full_scale(soundgen.OUT, 0.95))
+
+    def test_the_game_knows_how_long_its_hum_plays(self):
+        # GreatListenerCall plays the next only once this one is over: it counts GreatListenerTuning.Call.soundTicks.
+        java = (SOUND_TUNING.parents[1] / "creature/greatlistener/GreatListenerTuning.java").read_text()
+        self.assertEqual(ticks_played("creature/great_listener_call"), int(re.search(r"new Call\(\d+, \d+, (\d+), \d+\)", java).group(1)))
+
+    def test_the_tone_of_a_leg_overhead_climbs_until_it_falls(self):
+        signal = recipes.render("creature/great_listener_lift").left
+        third = len(signal) // 4
+        crossings = [sum(a < 0 <= b for a, b in zip(part, part[1:])) for part in (signal[:third], signal[2 * third : 3 * third])]
+        self.assertGreater(crossings[1], 1.3 * crossings[0])
+
+
 class LoudCallsTest(unittest.TestCase):
     """#2448: SoundRangeTest works out how far a sound is heard from a table of the calls louder than 1. The table has to be what the calls say."""
 

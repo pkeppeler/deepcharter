@@ -11,6 +11,7 @@ import io.github.pkeppeler.deepcharter.client.theme.BreachLook;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.ContinuityLook;
+import io.github.pkeppeler.deepcharter.client.theme.GreatListenerLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
@@ -358,6 +359,7 @@ public class ThemeLooksTest {
                         0xFFE040E0,
                         0xFF7A8896,
                         0xFFFF7A2A,
+                        0xFFF2E14C,
                         0xFF66F0D0,
                         0xFF7CE0FF,
                         0x80000000,
@@ -378,6 +380,11 @@ public class ThemeLooksTest {
                 "hush",
                 new HushLook(0xFFEDFFFF, 0.66, 0.8, 0.5, 0.035, 0xFFC2E6FF, 0.3, 0.2),
                 HushLook.of(area("hush", null)));
+        expect(
+                helper,
+                "great_listener",
+                new GreatListenerLook(0xF0FF6A1E, 0.35, 0xF0FFC04A, 0.2, 0xD0FFE2B0, 6),
+                GreatListenerLook.of(area("great_listener", null)));
         expect(
                 helper,
                 "suit",
@@ -962,6 +969,7 @@ public class ThemeLooksTest {
                 "waypoint",
                 "plinth",
                 "hush",
+                "great_listener",
                 "xray")) {
             areas.put(name, area(name, null));
         }

@@ -134,6 +134,14 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_UNDERTOW_HURT, 3f); // UndertowSound.SHAPE
         LOUDER.put(DeepSound.CREATURE_UNDERTOW_THROW, 3f); // UndertowSound.SHAPE
         LOUDER.put(DeepSound.CREATURE_LIMPET_STIR, 1.5f); // Limpets.place: the first warning of one
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_WAKE, 4f); // GreatListenerSound.LAIR
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_STAND, 3f); // GreatListenerSound.LEG
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_LIFT, 3f); // GreatListenerSound.LEG
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_STRIKE, 3f); // GreatListenerSound.LEG
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_FOLD, 3f); // GreatListenerSound.LEG
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_RISE, 3f); // GreatListenerSound.LEG
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_DRAW, 3f); // GreatListenerSound.LEG
+        LOUDER.put(DeepSound.CREATURE_GREAT_LISTENER_LEAVE, 4f); // GreatListenerSound.LAIR
         LOUDER.put(DeepSound.CREATURE_LISTENER_WAKE, 4f); // Listener.WAKE_VOLUME: it wakes to a ring 60 blocks off
         LOUDER.put(DeepSound.CREATURE_LISTENER_WALK, 3.5f); // Listener.WALK_VOLUME: heard the whole way
         LOUDER.put(DeepSound.CREATURE_LISTENER_LEAVE, 3.5f); // as far as its steps
@@ -212,6 +220,17 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_LISTENER_WAKE, 64f);
         FADES.put(DeepSound.CREATURE_LISTENER_WALK, 56f);
         FADES.put(DeepSound.CREATURE_LISTENER_LEAVE, 56f);
+        // The Great Listener's (#929): its waking and its end past its lair, 24 blocks from its middle; its legs from
+        // one side of the lair to the other.
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_WAKE, 64f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_STAND, 48f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_LIFT, 48f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_STRIKE, 48f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_FOLD, 48f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_RISE, 48f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_DRAW, 48f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_LEAVE, 64f);
+        FADES.put(DeepSound.CREATURE_GREAT_LISTENER_CALL, 64f); // GreatListenerTuning.Call.near
         // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
         // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
         FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);

@@ -250,7 +250,8 @@ Zones: **Geode Fields → Singing Halls → the Switchboard.**
 - Altimeter: shows the depth twice, the second time with its digits reversed.
 - **Template 0:** Joy's own warning. *"Whatever he offers you at the bottom, don't sign it. Keep your lamp lit."*
 - At the floor: *"Your account has been escalated. The Chairman will handle your charter personally."*
-- Catalyst (proposal): Nervium.
+- **The Halls have an ear.** What hangs in their roof answers a ping with a hum. Once a crew has driven it off, the Halls are silent for them, for good: nothing says what it was listening for.
+- Catalyst: Nervium, from one node on the floor of the Great Listener's lair.
 
 ### 6 · The Magma Belt (blood)
 
