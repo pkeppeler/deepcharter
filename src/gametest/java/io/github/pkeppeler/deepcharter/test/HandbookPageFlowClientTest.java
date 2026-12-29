@@ -114,9 +114,11 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
      * the sheet in view is read, and Next answers to the sheets there are now.
      */
     private static void aThemeSwappedUnderAnOpenBookLaysItOutAgain(ClientGameTestContext context) {
+        // Chapter 4, whose texts just fit on the sheet of its steps.
         HandbookPage.Chapter text = context.computeOnClient(client -> ShippedHandbook.everyChapterFull(client).stream()
                 .filter(HandbookPage.Chapter.class::isInstance)
                 .map(HandbookPage.Chapter.class::cast)
+                .filter(chapter -> chapter.number() == 4)
                 .findFirst()
                 .orElseThrow());
         List<Identifier> viewed = new ArrayList<>();

@@ -104,6 +104,8 @@ public class HandbookRevisionClientTest implements FabricClientGameTest {
         require(!text(screen, 0).contains("Rev. 2"), "the book as issued has no revision line: " + text(screen, 0));
         String chapter = text(screen, chapterOne(client));
         require(chapter.contains("relocated") && !chapter.contains("▸"), "chapter 1 as issued: " + chapter);
+        // Its last text runs on to a second sheet, which has to be seen too for the chapter to be read.
+        HandbookSheets.next(screen);
         String clauses = contract(client, screen);
         require(
                 clauses.contains("Retirement") && !clauses.contains("Friday") && !clauses.contains("▸"),

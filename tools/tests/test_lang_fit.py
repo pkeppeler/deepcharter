@@ -52,7 +52,8 @@ ENUM_ID = re.compile(r"^\s*[A-Z_]+\(\"([a-z_]+)\"", re.MULTILINE)
 SHIPPED = re.compile(r"\bSHIPPED = (\d+);")
 NAMED_MARGIN = re.compile(r'margin\(graphics, "([a-z0-9_.]+\.margin)"\)')
 # The rows of the contents under the chapters.
-CONTENTS_ROWS = {"deepcharter.handbook.controls.label", "deepcharter.handbook.contents.appendix"}
+CONTENTS_ROWS = {"deepcharter.handbook.controls.label", "deepcharter.handbook.contents.appendix",
+                 "deepcharter.handbook.slip.heading", "deepcharter.handbook.letter.heading"}
 MAP_NOTE = re.compile(r"deepcharter\.handbook\.chapter\.[a-z0-9_]+\.[a-z0-9_]+\.margin")
 STOCK_REASONS = {"on purpose", "by design", "intentional", "it is cut", "too long", "cut on purpose"}
 
