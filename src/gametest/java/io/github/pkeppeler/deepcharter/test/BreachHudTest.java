@@ -87,7 +87,7 @@ public class BreachHudTest implements FabricClientGameTest {
             float peak = 0;
             boolean shook = false;
             int inLayerTwoFor = 0;
-            for (int tick = 0; tick < PATIENCE && inLayerTwoFor <= BreachEffects.fadeTicks(); tick++) {
+            for (int step = 0; step < PATIENCE && inLayerTwoFor <= BreachEffects.fadeTicks(); step++) {
                 peak = Math.max(peak, context.computeOnClient(client -> BreachEffects.fadeAlpha(0f)));
                 shook |= !context.computeOnClient(
                         client -> BreachEffects.jitter().equals(new BreachEffects.Offset(0, 0)));
@@ -251,7 +251,7 @@ public class BreachHudTest implements FabricClientGameTest {
         context.runOnClient(client -> BreachEffects.begin(false));
         boolean shook = false;
         float peak = 0;
-        for (int tick = 0; tick <= BreachEffects.fadeTicks(); tick++) {
+        for (int step = 0; step <= BreachEffects.fadeTicks(); step++) {
             shook |= !context.computeOnClient(client -> BreachEffects.jitter().equals(new BreachEffects.Offset(0, 0)));
             peak = Math.max(peak, context.computeOnClient(client -> BreachEffects.fadeAlpha(0f)));
             context.waitTick();

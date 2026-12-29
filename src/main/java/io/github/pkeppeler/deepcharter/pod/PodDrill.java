@@ -240,18 +240,6 @@ public final class PodDrill {
         return PodLining.working(pod) || RecoveryUnits.holds(pod) || EngineSoot.launchRefused(pod);
     }
 
-    /**
-     * Whether the pilot holds a key that drills, down or ahead: what has hold of the hull is cut with it, whatever lies
-     * round the pod. Server only.
-     */
-    public static boolean holdsKey(PodEntity pod) {
-        if (!(pod.getControllingPassenger() instanceof ServerPlayer pilot)) {
-            return false;
-        }
-        Input input = pilot.getLastClientInput();
-        return input.sprint() || input.forward();
-    }
-
     private static boolean steers(Input input) {
         return input.forward() || input.backward() || input.left() || input.right();
     }

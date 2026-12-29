@@ -117,7 +117,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         });
         Set<Gesture> seen = EnumSet.noneOf(Gesture.class);
         int behind = 0;
-        for (int tick = 0; tick < WardenTuning.DEFAULT.refuseTicks() + WardenTuning.DEFAULT.waveTicks() + 40; tick++) {
+        for (int step = 0; step < WardenTuning.DEFAULT.refuseTicks() + WardenTuning.DEFAULT.waveTicks() + 40; step++) {
             Gesture now = server.computeOnServer(minecraftServer ->
                     first(minecraftServer.getPlayerList().getPlayers()).level().getEntity(id) instanceof Warden warden
                             ? warden.gesture()
@@ -139,8 +139,8 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
             });
             behind = right ? 0 : behind + 1;
             require(behind <= 2 * LAG, "a warden that " + now + " is not drawn so for " + behind + " ticks");
-            if (tick % PICTURE == PICTURE - 1) {
-                context.takeScreenshot("warden-" + tick);
+            if (step % PICTURE == PICTURE - 1) {
+                context.takeScreenshot("warden-" + step);
             }
             context.waitTick(); // tick-wait: the gestures are followed tick by tick
         }
@@ -174,7 +174,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         boolean moved = false;
         boolean walked = false;
         Vec3 was = Vec3.ZERO;
-        for (int tick = 0; tick < LONGEST; tick++) {
+        for (int step = 0; step < LONGEST; step++) {
             Optional<Seen> there = server.computeOnServer(minecraftServer ->
                     first(minecraftServer.getPlayerList().getPlayers()).level().getEntity(id)
                                     instanceof RecoveryUnit unit

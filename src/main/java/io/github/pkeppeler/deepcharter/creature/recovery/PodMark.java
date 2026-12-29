@@ -8,8 +8,8 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
-import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
@@ -120,7 +120,7 @@ final class PodMark implements RecoveryMark {
 
     @Override
     public boolean cuts() {
-        return PodDrill.holdsKey(pod);
+        return PodHolds.isCut(pod);
     }
 
     @Override

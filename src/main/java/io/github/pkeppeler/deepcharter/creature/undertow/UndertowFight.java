@@ -11,10 +11,10 @@ import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.HullCause;
 import io.github.pkeppeler.deepcharter.pod.HullLosses;
-import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
@@ -673,7 +673,7 @@ final class UndertowFight {
         }
         pod.setDeltaMovement(Vec3.ZERO);
         pod.setPos(grip.at());
-        int cut = PodDrill.holdsKey(pod) ? grip.cut() + 1 : grip.cut();
+        int cut = PodHolds.isCut(pod) ? grip.cut() + 1 : grip.cut();
         int coils = grip.coils();
         if (grip.pried() || cut >= tuning.cutTicks()) {
             cut = 0;
