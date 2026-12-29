@@ -1915,8 +1915,10 @@ public class RecoveryUnitTest {
                 helper,
                 61,
                 walker -> {
-                    walker.carry(OreType.GOLDIUM, 1);
+                    // The cheapest is neither the first in the pack nor the last.
+                    walker.carry(OreType.BRONZIUM, 1);
                     walker.carry(OreType.IRONIUM, 5);
+                    walker.carry(OreType.GOLDIUM, 1);
                     walker.shaft.pay(5000);
                 },
                 walker -> {
@@ -1931,7 +1933,9 @@ public class RecoveryUnitTest {
                     expect(helper, heldFor <= foot.holdTicks() + SLACK, "it holds for %s ticks", heldFor);
                     expect(
                             helper,
-                            walker.ore(OreType.IRONIUM) == 5 - foot.mostOres() && walker.ore(OreType.GOLDIUM) == 1,
+                            walker.ore(OreType.IRONIUM) == 5 - foot.mostOres()
+                                    && walker.ore(OreType.BRONZIUM) == 1
+                                    && walker.ore(OreType.GOLDIUM) == 1,
                             "it takes the cheapest two");
                     if (!walker.sent().isRemoved()) {
                         return false;

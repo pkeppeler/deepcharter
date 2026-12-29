@@ -108,11 +108,13 @@ public final class RecoveryUnits {
     }
 
     /** Why no unit comes to {@code pod} now; empty for one that it may come to. */
+    // test-seam: what brings a unit is a later step of #930, and asks this
     public static Optional<Refusal> refusal(ServerLevel level, PodEntity pod) {
         return refusal(level, new PodMark(pod));
     }
 
     /** Why no unit comes to {@code person} on foot now; empty for one that it may come to. */
+    // test-seam: what brings a unit is a later step of #930, and asks this
     public static Optional<Refusal> refusal(ServerLevel level, ServerPlayer person) {
         return refusal(level, new PersonMark(person));
     }

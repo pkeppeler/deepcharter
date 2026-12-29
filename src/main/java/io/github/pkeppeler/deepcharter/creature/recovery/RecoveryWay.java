@@ -25,7 +25,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * The way a Recovery unit goes (#930): cell by cell, never through a fluid, a light tower's light or a block with a
  * collision shape. A block without one, such as a sign, a rail or a plant, does not stop it. The search runs out from
- * the hull or the person, each cell once and to a bound, so one that is shut in has no way to it. Reads loaded ground only.
+ * the hull or the person, each cell once and to a bound, so one that is shut in has no way to it. Reads loaded
+ * ground only.
  */
 final class RecoveryWay {
     private static final long NONE = Long.MIN_VALUE;
@@ -61,9 +62,9 @@ final class RecoveryWay {
     }
 
     /**
-     * The way from a cell where one may start to {@code body}, that cell first: the nearest that {@code start} allows of
-     * those {@link RecoveryTuning.Way#minSteps} off or more. One in a pocket with less room than that has none: a
-     * unit never appears in a space that is shut.
+     * The way from a cell where one may start to {@code body}, that cell first: the nearest that {@code start}
+     * allows of those {@link RecoveryTuning.Way#minSteps} off or more. One in a pocket with less room than that has
+     * none: a unit never appears in a space that is shut.
      *
      * <p>Where there is too much room to look at it all, a wide hall say, the rest of the cells go on outward, the
      * farthest first. Such a way may wind, so its length says nothing: there a start is so far off along the axes.

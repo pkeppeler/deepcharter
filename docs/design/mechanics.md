@@ -4645,7 +4645,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Problem.** Layer 6 is where the Company turns on the crew that feeds it, and nothing in the game takes what a pod carries but a Tally's pinch. CREATURES gives act 3 the Recovery unit: a machine that takes cargo outright and bills you for it.
 
-**Built so far: the visit itself.** Nothing brings one yet. The draw, the rate, people on foot, the sounds and the body come in later steps; dust and an amber mote show where one is, and it borrows the Tally's sounds.
+**Built so far: the visit itself.** Nothing brings one yet. The draw, the rate, the sounds and the body come in later steps; dust and an amber mote show where one is, and it borrows the Tally's sounds.
 
 **A visit, in order.**
 
@@ -4655,7 +4655,8 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 | 12 s at the earliest | It clamps a pod that stands on something. It trails one in the air | the clamp; "CLAMPED: TAKES AN ORE IN 10 S" and "HOLD Left Control: CUT FREE IN 6 S" on the readout |
 | 10 s later | The first ore is in its hose | a click, and the count on the readout |
 | each 4 s after | One more, the cheapest first, six at most | the same |
-| 30 s after the clamp at the latest | It lets go, and only now does the ore leave the hold. The pod's charter pays the recovery fee, $1,000 or what the account has if that is less, and is never in debt for it. A visit that took nothing is free | the receipt in the chat, with the fee that was really taken |
+| 30 s after the clamp at the latest | It lets go, and only now does the ore leave the hold | what it has, and how long it can still be broken |
+| 10 s after that | It has got away. Only now does the pod's charter pay the recovery fee: $1,000, or what the account has if that is less, and never into debt. A visit that got away with nothing is free | the receipt in the chat, with the fee that was really taken |
 
 **What it leaves alone.** The hull, the tank and the pod's place: a held pod burns nothing, bores nothing and cannot fall. No ore is ever between the hold and the unit, so a crash, a logout or an unloaded chunk costs nothing.
 
@@ -4664,24 +4665,28 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 | Who | How | What it costs |
 |---|---|---|
 | The pilot | the drill key, held for 6 s in all: letting go keeps what is cut. It cuts the clamp and no rock, so a full hold, a full hopper or rock the drill cannot cut makes no difference | the 6 s; the unit breaks and all the ore is aboard |
-| The pilot | takes off before it arrives: it gives up after 20 s without coming nearer | the time |
+| The pilot | takes off before it arrives: it gives up after 20 s without coming nearer, and 90 s after the chime however the pod moves | the time |
 | The operator | the arm, 1 s | what is in the hose, so nothing in the first 10 s |
 | Anyone on foot | three blows on it | the same |
 | A blast | breaks it on its way, on the hull or as it leaves, where the blast reaches it or the pod it holds: 3 blocks, as far as it hurts a hull | the charge, and what it does to the hull |
 | A friend's cable, at either end | it lets go at once | what is in the hose, as with the arm |
 | A teleporter | a held pod that is suddenly more than 2 blocks off is not pulled back | the teleporter; all the ore is aboard |
 
-**What is won back.** One broken in the 10 s it takes to leave gives back what it carried: into the hold it came from within 16 blocks, as far as there is room, and on the ground otherwise. It drops nothing of its own.
+**What is won back.** One broken in the 10 s it takes to leave gives back what it carried: into the hold it came from within 16 blocks, as far as there is room, and on the ground otherwise. Then nothing is billed. It drops nothing of its own.
 
-**What is no way out (A).** Getting off: with nobody aboard the siphon stands still, but the 30 s run on. Throwing ore out: it takes what is left. A pod that leaves the game with its last rider comes back free, with all its ore. The steering keys do nothing while it holds; the drill keys cut.
+**On foot (A).** One comes to a person with loose ore in the pack in the same way, and shackles them where they stand: they cannot walk, jump or board a pod. The first ore is in its hose after 4 s, the second after 7 s, and it lets go after 8 s at most. Three blows, the person's or a crewmate's, free them, and it leaves with what is in the hose. Broken as it leaves, it gives that back to the pack. Their own charter pays the same fee. It cannot cost a life: it takes no hold of anybody with less than half of their suit or breath left, and lets go with nothing of one who comes to that, or is hurt by anything. What is in a box or a bundle it leaves alone.
 
-**Where none comes.** To a pod with nobody aboard, no charter, no power or no ore; a wreck; a pod that something else holds (`PodHolds`: the Hush, the Undertow's coils, a Tally on the hatch); a pod that tows or is towed; one with another crew's pod within 12 rows under it, whose way up a held pod would shut; one in a light tower's light; and one with no open way of 36 cells to it. All of this is asked again as it arrives and once a second while it holds. So a pod that no longer qualifies is not clamped, and one it holds is let go with all its ore: when another crew comes under it, a tower is lit on it, or something bigger takes it. It goes through no fluid, tower's light or block with a collision shape (a sign or a rail does not stop it), and starts at least 10 blocks from everybody, 24 where they could see it. Pod lights and flares do not keep it off: its draw is not the dark.
+**What is no way out (A).** Getting off once it holds: with nobody aboard the siphon stands still, but the 30 s run on. Getting out before it arrives does avoid the visit: the crew then stands on foot, beside whatever is there, for as long as it waits. Throwing ore out: it takes what is left. A pod that leaves the game with its last rider comes back free, with all its ore. The steering keys do nothing while it holds; the drill keys cut.
+
+**Where none comes.** To a pod with nobody aboard, no charter, no power or no ore; a wreck; a pod that something else holds (`PodHolds`: the Hush, the Undertow's coils, a Tally on the hatch); a pod that tows or is towed; one with another crew's pod within 12 rows under it, whose way up a held pod would shut; one in a light tower's light; and one with no way of 36 cells to it. All of this is asked again as it arrives and once a second while it holds. So a pod that no longer qualifies is not clamped, and one it holds is let go with all its ore: when another crew comes under it, a tower is lit on it, or something bigger takes it. It goes through no fluid, tower's light or block with a collision shape (a sign or a rail does not stop it), and starts at least 10 blocks from everybody, 24 where they could see it. Pod lights and flares do not keep it off: its draw is not the dark.
 
 **Trade-offs.** The drill answers it alone, so a lone pilot is never helpless; a crew is quicker by a second seat. It collides with nothing, so it never blocks a bore.
 
 **Measured** (`RecoveryUnitTest`): 240 ticks from the chime to the clamp down a straight shaft, the first ore 200 ticks later, 600 ticks held when left alone, 120 ticks of the drill key, 20 ticks for the arm.
 
-**Knobs.** `RecoveryTuning`: `Way` (notice, speed, steps, patience, the way out) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back), and `feeDollars`. Decided in [ADR 0322](../adr/0322-a-recovery-unit-holds-a-pod-only-while-it-may-and-the-ore-stays-aboard-until-it-goes.md).
+**The search** goes round the hull ring by ring, to 4,000 cells. Only where there is more room than that does it go on outward, for 4,000 more. Measured over 1,600 places in the caves of layers 1, 2, 3 and 5: 1 to 2 ms a search, 28 ms for the slowest while the server was warming up. Every place that had a way showed it within 6,412 cells. In layer 4 no dry floor was found to stand a pod on. One unit searches once a second at the most, and every 8 s where it finds no way, so four at once cost under 8 ms a second.
+
+**Knobs.** `RecoveryTuning`: `Way` (notice, speed, steps, patience, the way out), `Foot` (its hose, the least suit and breath) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back), and `feeDollars`. Decided in [ADR 0322](../adr/0322-a-recovery-unit-holds-a-pod-only-while-it-may-and-the-ore-stays-aboard-until-it-goes.md).
 
 **Open.** The cut over hot rock has no test until layer 6 is on main.
 
