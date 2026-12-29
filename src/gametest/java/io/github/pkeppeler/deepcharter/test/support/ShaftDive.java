@@ -104,7 +104,7 @@ public final class ShaftDive {
     }
 
     private static final int OPENS_AFTER = 40;
-    /** Ticks on one slab after which the pilot tries beside it, once a row: the layer's rock takes about two seconds. */
+    /** Ticks on one slab after which the pilot tries beside it, once a row: plain rock takes about two seconds. */
     private static final int TIRES_AFTER = 200;
 
     private static final int LOOKS_EVERY = 5;

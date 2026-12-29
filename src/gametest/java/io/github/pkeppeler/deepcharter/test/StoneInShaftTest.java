@@ -34,11 +34,12 @@ import org.slf4j.LoggerFactory;
 /**
  * How often lava and water shut a crew's own shaft in layer 4 (#2792), in dives flown with keys ({@link ShaftDive}).
  *
- * <p>The default run is one short dive. {@value #DIVES_ENV}{@code =<n>} asks for n dives, a quarter from the top of each
- * zone, and prints {@code [stone-shaft]} lines; dive i has the same column in every run, for the world's seed is fixed.
- * {@value #RIG_ENV} is one or more of {@code coolant}, {@code liner}, {@code shield}, {@code lava} (the lining key at
- * lava, as the handbook says) and {@code every} (at every slab), with commas. {@value #POD_ENV} names the pod, {@value
- * #LAYER_ENV} another layer, {@value #LOAD_ENV} the share of a full load to turn at and {@value #FIRST_ENV} the first dive.
+ * <p>The default run is one short dive. {@value #DIVES_ENV}{@code =<n>} asks for n dives, a quarter from the top of
+ * each zone, and prints {@code [stone-shaft]} lines. Dive i has the same column in every run: the world's seed is fixed.
+ * {@value #RIG_ENV} is one or more, with commas, of {@code coolant}, {@code liner}, {@code shield}, {@code lava} (the
+ * lining key at lava, as the handbook says) and {@code every} (at every slab). {@value #POD_ENV} names the pod,
+ * {@value #LAYER_ENV} another layer, {@value #LOAD_ENV} the share of a full load to turn at and {@value #FIRST_ENV}
+ * the first dive.
  */
 public class StoneInShaftTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(StoneInShaftTest.class);
@@ -73,7 +74,7 @@ public class StoneInShaftTest {
         return asked == null ? otherwise : asked;
     }
 
-    /** What a crew owns that is ready for layer 4 ({@code start_stages.json}, layer_4), less every guard against lava. */
+    /** What a crew ready for layer 4 owns ({@code start_stages.json}, layer_4), less every guard against lava. */
     private static ShaftDive.Rig rig() {
         Map<ComponentTrack, Integer> parts = new EnumMap<>(ComponentTrack.class);
         for (ComponentTrack track : List.of(
