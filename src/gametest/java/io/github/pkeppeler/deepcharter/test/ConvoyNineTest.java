@@ -68,7 +68,6 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Input;
@@ -459,18 +458,21 @@ public class ConvoyNineTest {
         NotePlacer placer = new NotePlacer(level);
         boolean[] there = {false};
         FarChunks.whenBlocksLoaded(helper, List.copyOf(chunks), () -> {
-            ConvoyNine.Stop over = stops.get(6);
             crew.player().setGameMode(GameType.SURVIVAL);
             crew.player().setPermanentlyInvulnerable(true);
-            // arrived-ok: a server GameTest's mock, sent into chunks the test holds
-            crew.teleportTo(level, new Vec3(over.x() + 0.5, road.high() - 1, over.z() + 0.5), 0f, 0f);
+            crew.player().snapTo(helper.absoluteVec(Vec3.ZERO));
             there[0] = true;
         });
         TestTicks.each(helper, () -> {
             if (!there[0]) {
                 return;
             }
-            placer.look(List.of(crew.player()), level.getGameTime());
+            ConvoyNine.Stop over = stops.get(6);
+            lookFrom(
+                    helper,
+                    crew,
+                    new Vec3(over.x() + 0.5, road.high() - 1, over.z() + 0.5),
+                    () -> placer.look(List.of(crew.player()), level.getGameTime()));
             PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.HYMN).ifPresent(place -> {
                 BlockPos at = place.sheet().at().pos();
                 TestCleanups.onFinish(
@@ -494,6 +496,13 @@ public class ConvoyNineTest {
                 helper.succeed();
             });
         });
+    }
+
+    /** There for the look alone: a Hauler comes to the head for whoever is near it at a tick's end. */
+    private static void lookFrom(GameTestHelper helper, MockPlayer crew, Vec3 place, Runnable look) {
+        crew.player().snapTo(place);
+        look.run();
+        crew.player().snapTo(helper.absoluteVec(Vec3.ZERO));
     }
 
     /** Roz's page in the Basin keeps clear of the Lymphium, which the Undertow is woken at: a crew near it gets none. */
@@ -520,23 +529,22 @@ public class ConvoyNineTest {
             if (!there[0]) {
                 return;
             }
-            // There for the look alone: a Hauler comes to the head for whoever is near it at a tick's end.
-            Vec3 home = helper.absoluteVec(Vec3.ZERO);
-            RandomSource random = RandomSource.create(looks[0]);
-            crew.player()
-                    .snapTo(Vec3.atBottomCenterOf(over)
-                            .add(random.nextIntBetweenInclusive(-42, 42), 0, random.nextIntBetweenInclusive(-42, 42)));
+            // Some ways down, each long enough that the crew is not taken for one that goes sideways.
+            BlockPos way = over.relative(Direction.from2DDataValue(looks[0] / 250), looks[0] < 1_000 ? 30 : 0);
             // Each look past the longest pause, so that every one is made.
-            placer.look(List.of(crew.player()), 1_000L * looks[0]);
-            crew.player().snapTo(home);
+            lookFrom(
+                    helper,
+                    crew,
+                    Vec3.atBottomCenterOf(way),
+                    () -> placer.look(List.of(crew.player()), 1_000L * looks[0]));
             expect(
                     helper,
                     PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.BASIN)
                             .isEmpty(),
                     "set at %s",
                     PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.BASIN));
-            if (placer.searches() > 0 && ++looks[0] > 400) {
-                expect(helper, placer.searches() > 60, "it was looked for %s times", placer.searches());
+            if (placer.searches() > 0 && ++looks[0] > 1_250) {
+                expect(helper, placer.searches() > 1_000, "it was looked for %s times", placer.searches());
                 helper.succeed();
             }
         });
