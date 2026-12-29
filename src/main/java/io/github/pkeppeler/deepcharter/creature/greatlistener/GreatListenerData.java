@@ -51,12 +51,12 @@ public final class GreatListenerData extends BossData {
     }
 
     /** Marks {@code lair} as one where it sleeps. */
-    // test-seam: a test leaves none of its lairs awake in the world's record
     public static void sleeps(MinecraftServer server, GlobalPos lair) {
-        setAwake(server, lair, false);
+        in(server).markAwake(lair, false);
     }
 
-    static void setAwake(MinecraftServer server, GlobalPos lair, boolean awake) {
-        in(server).markAwake(lair, awake);
+    /** Marks {@code lair} as one where it is awake. */
+    static void wakes(MinecraftServer server, GlobalPos lair) {
+        in(server).markAwake(lair, true);
     }
 }

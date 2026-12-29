@@ -17,12 +17,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -113,7 +115,11 @@ public final class GreatListenerHall {
     }
 
     public PodEntity parked(double dx, double dz) {
-        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        return parked(PodRegistry.POD, dx, dz);
+    }
+
+    public PodEntity parked(EntityType<PodEntity> type, double dx, double dz) {
+        PodEntity pod = TestEntities.create(type, level);
         pod.setPos(at(dx, dz));
         pod.setFuel(100f);
         pod.setOnGround(true);
@@ -129,6 +135,13 @@ public final class GreatListenerHall {
         DrawSources.addDecoy(level, place, tuning.pullBlocks(), level.getGameTime() + tuning.noiseTicks());
         decoys.add(place);
         return place;
+    }
+
+    /** The first of the hall's decoys that still sounds. */
+    public Optional<Vec3> soundingDecoy() {
+        return decoys.stream()
+                .filter(place -> DrawSources.isSounding(level, place))
+                .findFirst();
     }
 
     public List<Vec3> open() {
@@ -175,7 +188,6 @@ public final class GreatListenerHall {
     /** It is asleep, and its lair is not saved as awake. */
     public void clearFight() {
         GreatListener.forget(level, lair);
-        level.getServer().getDataStorage().computeIfAbsent(GreatListenerData.TYPE);
         GreatListenerData.sleeps(level.getServer(), lair.middle());
     }
 
@@ -229,6 +241,11 @@ public final class GreatListenerHall {
                 is[1] = true;
             }
         });
+    }
+
+    /** How often {@code person} has heard a folded leg come up again. */
+    public static long rises(MockPlayer person) {
+        return heard(person, DeepSound.CREATURE_GREAT_LISTENER_RISE);
     }
 
     /** How often {@code person} has heard {@code sound}. */

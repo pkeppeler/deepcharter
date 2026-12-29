@@ -251,25 +251,13 @@ final class GreatListenerFight {
     }
 
     private void listen(ServerLevel level, List<ServerPlayer> crew) {
-        GreatListenerTuning.Legs tuning = GreatListenerTuning.DEFAULT.legs();
         List<PodEntity> working = BossCrew.aboard(crew)
                 .filter(pod -> BossCrew.isMinded(pod) && isWorking(pod))
                 .toList();
         BossCrew.aboard(crew).forEach(pod -> before.put(pod.getUUID(), pod.position()));
         List<Vec3> noises = noises(level, working);
         quiet = noises.isEmpty() ? quiet + 1 : 0;
-        for (Leg leg : legs) {
-            leg.folded = Math.max(0, leg.folded - 1);
-            if (leg.folded == tuning.riseTicks()) {
-                GreatListenerSound.rise(level, leg.foot);
-            }
-            leg.shut = Math.max(0, leg.shut - 1);
-            leg.pod &= leg.shut > 0;
-            if (working.stream().anyMatch(pod -> leg.foot.closerThan(pod.position(), tuning.shutBlocks()))) {
-                leg.shut = tuning.shutTicks();
-                leg.pod = true;
-            }
-        }
+        tendLegs(level, working);
         carry(level);
         if (stunned == GreatListenerTuning.DEFAULT.will().stunTicks()) {
             // A tick after the burst: its navigator reads at once how far it reaches, and this in place of that.
@@ -282,24 +270,47 @@ final class GreatListenerFight {
         } else {
             // A decoy that broke has brought the quiet, unless something rang since.
             broken &= noises.isEmpty();
-            boolean wasDown = isDown();
-            down = quiet < tuning.quietTicks() ? Math.min(tuning.downTicks(), down + 1) : Math.max(0, down - 1);
-            if (isDown() && !wasDown) {
-                GreatListenerSound.stand(level, middle);
-            }
-            if (wasDown && !isDown()) {
-                GreatListenerSound.draw(level, middle);
-                Component why = broken
-                        ? Component.translatable(
-                                "creature.deepcharter.great_listener_quiet_decoy",
-                                GreatListenerTuning.DEFAULT.strike().decoy())
-                        : line("quiet");
-                crew.forEach(player -> tell(player, why));
-            }
+            lowerOrLift(level, crew);
             strikes(level, crew, noises);
         }
         if (since % SHOWN_TICKS == 0) {
             show(level);
+        }
+    }
+
+    /** One tick of each leg's fold and of its shut node, which a pod of {@code working} near it shuts again. */
+    private void tendLegs(ServerLevel level, List<PodEntity> working) {
+        GreatListenerTuning.Legs tuning = GreatListenerTuning.DEFAULT.legs();
+        for (Leg leg : legs) {
+            leg.folded = Math.max(0, leg.folded - 1);
+            if (leg.folded == tuning.riseTicks()) {
+                GreatListenerSound.rise(level, leg.foot);
+            }
+            leg.shut = Math.max(0, leg.shut - 1);
+            leg.pod &= leg.shut > 0;
+            if (working.stream().anyMatch(pod -> leg.foot.closerThan(pod.position(), tuning.shutBlocks()))) {
+                leg.shut = tuning.shutTicks();
+                leg.pod = true;
+            }
+        }
+    }
+
+    /** Noise brings its legs down a tick further, and quiet lifts them. */
+    private void lowerOrLift(ServerLevel level, List<ServerPlayer> crew) {
+        GreatListenerTuning.Legs tuning = GreatListenerTuning.DEFAULT.legs();
+        boolean wasDown = isDown();
+        down = quiet < tuning.quietTicks() ? Math.min(tuning.downTicks(), down + 1) : Math.max(0, down - 1);
+        if (isDown() && !wasDown) {
+            GreatListenerSound.stand(level, middle);
+        }
+        if (wasDown && !isDown()) {
+            GreatListenerSound.draw(level, middle);
+            Component why = broken
+                    ? Component.translatable(
+                            "creature.deepcharter.great_listener_quiet_decoy",
+                            GreatListenerTuning.DEFAULT.strike().decoy())
+                    : line("quiet");
+            crew.forEach(player -> tell(player, why));
         }
     }
 
@@ -319,7 +330,7 @@ final class GreatListenerFight {
             if (leg.fuse > 0 && leg.setter.isPresent()) {
                 leg.fuse = 0;
                 if (blows.strike(server, List.of(), leg.setter, whole()).over()) {
-                    GreatListenerData.setAwake(server, lair.middle(), false);
+                    GreatListenerData.sleeps(server, lair.middle());
                 }
             }
         }
@@ -646,9 +657,7 @@ final class GreatListenerFight {
         for (ServerPlayer player : crew) {
             int left = struck.leftFor(level.getServer(), player);
             // Not a stranger, whose blows count together: theirs may be enough while a charter's are not.
-            boolean signedOn = Charters.readableCharterOf(level.getServer(), player.getUUID())
-                    .isPresent();
-            if (signedOn && blows.driven(level.getServer(), player) >= 1) {
+            if (isSignedOn(player) && blows.driven(level.getServer(), player) >= 1) {
                 player.sendSystemMessage(Component.translatable("creature.deepcharter.great_listener_done", left));
             } else {
                 tell(player, Component.translatable("creature.deepcharter.great_listener_struck", left, tight));
@@ -659,16 +668,19 @@ final class GreatListenerFight {
     private void finish(ServerLevel level, List<ServerPlayer> crew) {
         begin(Phase.LEAVES);
         // Not only once it is gone: a server that stops meanwhile must not find it awake.
-        GreatListenerData.setAwake(level.getServer(), lair.middle(), false);
+        GreatListenerData.sleeps(level.getServer(), lair.middle());
         GreatListenerSound.leave(level, middle);
         for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
             // Whoever of the charter is elsewhere hears of it too, whoever joins it or comes back later as they do.
             if (!tellOver(player, "over") && crew.contains(player)) {
-                boolean signedOn = Charters.readableCharterOf(level.getServer(), player.getUUID())
-                        .isPresent();
-                player.sendSystemMessage(line(signedOn ? "over" : "over_no_charter"));
+                player.sendSystemMessage(line(isSignedOn(player) ? "over" : "over_no_charter"));
             }
         }
+    }
+
+    private static boolean isSignedOn(ServerPlayer player) {
+        return Charters.readableCharterOf(player.level().getServer(), player.getUUID())
+                .isPresent();
     }
 
     /** Tells {@code player} by line {@code name} that their charter has driven it off, once for each. Did it? */

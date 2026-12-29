@@ -2,7 +2,6 @@ package io.github.pkeppeler.deepcharter.creature.greatlistener;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
-import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.boss.BossCrew;
@@ -133,7 +132,7 @@ public final class GreatListener {
     public static boolean wake(ServerLevel level, LairData.Lair lair) {
         boolean wakes = rouse(level, lair);
         if (wakes) {
-            GreatListenerData.setAwake(level.getServer(), lair.middle(), true);
+            GreatListenerData.wakes(level.getServer(), lair.middle());
             DeepCharter.LOGGER.info(
                     "The Great Listener wakes at {}", lair.middle().pos().toShortString());
         }
@@ -160,7 +159,7 @@ public final class GreatListener {
 
     private static void end(ServerLevel level, GreatListenerFight fight) {
         forget(level, fight.lair());
-        GreatListenerData.setAwake(level.getServer(), fight.lair().middle(), false);
+        GreatListenerData.sleeps(level.getServer(), fight.lair().middle());
     }
 
     /** The nodes of {@code lair} that would take a charge now. */
@@ -191,12 +190,9 @@ public final class GreatListener {
 
     /** A drill in crystal or a charge at {@code at} is loud enough to wake it, once for each charter. */
     private static void hears(ServerLevel level, Vec3 at) {
-        MinecraftServer server = level.getServer();
-        LairData.lair(server)
-                .filter(lair -> lair.middle().dimension().equals(level.dimension())
-                        && Vec3.atCenterOf(lair.middle().pos())
-                                .closerThan(
-                                        at, GreatListenerTuning.DEFAULT.legs().wakeBlocks()))
+        LairData.lair(level.getServer())
+                .filter(lair -> isWithin(
+                        level, lair, at, GreatListenerTuning.DEFAULT.legs().wakeBlocks()))
                 .ifPresent(lair -> hears(level, lair, at));
     }
 
@@ -205,9 +201,7 @@ public final class GreatListener {
     public static void hears(ServerLevel level, LairData.Lair lair, Vec3 at) {
         MinecraftServer server = level.getServer();
         for (ServerPlayer player : level.players()) {
-            if (!BossCrew.fights(player)
-                    || !player.position()
-                            .closerThan(at, GreatListenerTuning.DEFAULT.legs().arenaBlocks())) {
+            if (!isRound(player, at)) {
                 continue;
             }
             Charters.readableCharterOf(server, player.getUUID())
@@ -217,22 +211,32 @@ public final class GreatListener {
                         // Heard only where it woke: awake already, it has not come for this charter's noise.
                         if (!record.heard() && !record.isBeaten() && wake(level, lair)) {
                             GreatListenerData.update(server, charter, was -> new BossData.Record(was.driven(), true));
-                            level.players().stream()
-                                    .filter(other -> BossCrew.fights(other)
-                                            && !GreatListenerCall.isDriven(other)
-                                            && other.position()
-                                                    .closerThan(
-                                                            at,
-                                                            GreatListenerTuning.DEFAULT
-                                                                    .legs()
-                                                                    .arenaBlocks()))
-                                    .filter(other ->
-                                            near(level, other.position()).isEmpty())
-                                    .forEach(other -> other.sendSystemMessage(
-                                            GreatListenerCall.way("heard", other.blockPosition(), lair)));
+                            tellTheWay(level, lair, at);
                         }
                     });
         }
+    }
+
+    /** Tells those round the noise at {@code at}, but outside its reach, the way to {@code lair}. */
+    private static void tellTheWay(ServerLevel level, LairData.Lair lair, Vec3 at) {
+        level.players().stream()
+                .filter(player -> isRound(player, at) && !GreatListenerCall.isDriven(player))
+                .filter(player -> near(level, player.position()).isEmpty())
+                .forEach(player ->
+                        player.sendSystemMessage(GreatListenerCall.way("heard", player.blockPosition(), lair)));
+    }
+
+    /** Whether {@code player} can be in a fight and is within an arena's width of {@code at}. */
+    private static boolean isRound(ServerPlayer player, Vec3 at) {
+        return BossCrew.fights(player)
+                && player.position()
+                        .closerThan(at, GreatListenerTuning.DEFAULT.legs().arenaBlocks());
+    }
+
+    /** Whether {@code at} of {@code level} is within {@code blocks} of the middle of {@code lair}. */
+    private static boolean isWithin(ServerLevel level, LairData.Lair lair, Vec3 at, double blocks) {
+        return lair.middle().dimension().equals(level.dimension())
+                && Vec3.atCenterOf(lair.middle().pos()).closerThan(at, blocks);
     }
 
     /** A charge in the hand of {@code player}, who may be before a node. */
@@ -255,23 +259,19 @@ public final class GreatListener {
     public static boolean guards(ServerPlayer taker) {
         ServerLevel level = taker.level();
         MinecraftServer server = level.getServer();
-        Optional<CharterId> charter =
-                Charters.readableCharterOf(server, taker.getUUID()).map(Charter::id);
-        if (taker.isCreative()
-                || charter.filter(id -> GreatListenerData.of(server, id).isBeaten())
-                        .isPresent()) {
+        if (taker.isCreative() || GreatListenerCall.isDriven(taker)) {
             return false;
         }
-        if (charter.isEmpty()) {
+        if (Charters.readableCharterOf(server, taker.getUUID()).isEmpty()) {
             REFUSALS.tell(taker, Component.translatable("creature.deepcharter.great_listener_no_charter"));
             return true;
         }
         LairData.lair(server)
-                .filter(lair -> lair.middle().dimension().equals(level.dimension())
-                        && Vec3.atCenterOf(lair.middle().pos())
-                                .closerThan(
-                                        taker.position(),
-                                        GreatListenerTuning.DEFAULT.legs().arenaBlocks()))
+                .filter(lair -> isWithin(
+                        level,
+                        lair,
+                        taker.position(),
+                        GreatListenerTuning.DEFAULT.legs().arenaBlocks()))
                 .ifPresent(lair -> wake(level, lair));
         boolean leaves = near(level, taker.position())
                 .filter(GreatListenerFight::isLeaving)

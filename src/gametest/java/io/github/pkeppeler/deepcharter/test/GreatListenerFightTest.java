@@ -44,7 +44,6 @@ import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
-import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -325,7 +324,6 @@ public class GreatListenerFightTest {
                 hall -> {
                     if (hall.ticks == 1) {
                         MockPlayer nobody = hall.person("ListenerStray", 0, 0);
-                        hall.level.getServer().getDataStorage().computeIfAbsent(GreatListenerData.TYPE);
                         GreatListener.hears(
                                 hall.level, hall.lair, nobody.player().position());
                         expect(helper, hall.open().isEmpty(), "one of no charter does not wake it");
@@ -410,8 +408,7 @@ public class GreatListenerFightTest {
                 },
                 hall -> {
                     MockPlayer person = hall.people.getFirst();
-                    if (hall.ticks >= WARNED
-                            && hall.decoys.stream().noneMatch(at -> DrawSources.isSounding(hall.level, at))) {
+                    if (hall.ticks >= WARNED && hall.soundingDecoy().isEmpty()) {
                         hall.decoy(15, 15);
                     }
                     if (hall.ticks == WARNED + DOWN + 5) {
@@ -438,10 +435,10 @@ public class GreatListenerFightTest {
                     over[0] = lifted;
                     if (hall.ticks == blown[0] + 1400) {
                         expect(helper, GreatListener.folded(hall.level, hall.lair) == 1, "folded for 72 s");
-                        expect(helper, rises(person) == 0, "and still");
+                        expect(helper, GreatListenerHall.rises(person) == 0, "and still");
                     }
                     if (hall.ticks == blown[0] + 1480) {
-                        expect(helper, rises(person) == 1, "it is heard as it comes up");
+                        expect(helper, GreatListenerHall.rises(person) == 1, "it is heard as it comes up");
                         expect(
                                 helper,
                                 hall.open().stream().noneMatch(node -> node.closerThan(hall.at(-9, -9), 4)),
@@ -456,11 +453,6 @@ public class GreatListenerFightTest {
                         hall.succeed();
                     }
                 });
-    }
-
-    /** How often {@code person} has heard a folded leg come up again. */
-    private static long rises(MockPlayer person) {
-        return GreatListenerHall.heard(person, DeepSound.CREATURE_GREAT_LISTENER_RISE);
     }
 
     /**
@@ -740,8 +732,7 @@ public class GreatListenerFightTest {
                 hall -> {
                     MockPlayer person = hall.people.getFirst();
                     MockPlayer stray = hall.people.getLast();
-                    if (hall.ticks >= WARNED
-                            && hall.decoys.stream().noneMatch(at -> DrawSources.isSounding(hall.level, at))) {
+                    if (hall.ticks >= WARNED && hall.soundingDecoy().isEmpty()) {
                         hall.decoy(15, 15);
                     }
                     if (hall.ticks == WARNED + 5) {
@@ -843,12 +834,7 @@ public class GreatListenerFightTest {
                 helper,
                 0,
                 hall -> {
-                    PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, hall.level);
-                    pod.setPos(hall.at(0, 0));
-                    pod.setFuel(100f);
-                    pod.setOnGround(true);
-                    hall.level.addFreshEntity(pod);
-                    hall.pods.add(pod);
+                    PodEntity pod = hall.parked(PodRegistry.PROSPECTOR, 0, 0);
                     expect(helper, hall.person("ListenerPings", 0, 3).player().startRiding(pod), "they board");
                     GreatListener.wake(hall.level, hall.lair);
                 },
@@ -964,12 +950,7 @@ public class GreatListenerFightTest {
                 2,
                 hall -> {
                     CharterId charter = hall.found(hall.person("ListenerHit", 0, 0));
-                    PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, hall.level);
-                    pod.setPos(hall.at(17, 0));
-                    pod.setFuel(100f);
-                    pod.setOnGround(true);
-                    hall.level.addFreshEntity(pod);
-                    hall.pods.add(pod);
+                    PodEntity pod = hall.parked(PodRegistry.PROSPECTOR, 17, 0);
                     // The pilot, and the navigator, who bursts.
                     for (String name : List.of("ListenerDrives", "ListenerWastes")) {
                         expect(helper, hall.person(name, 17, 3).player().startRiding(pod), "they board");
@@ -1030,7 +1011,7 @@ public class GreatListenerFightTest {
                         // They stay where it rings to the last of the shut rounds.
                         person.player().setPermanentlyInvulnerable(true);
                     }
-                    if (hit[0] > 0 && hall.decoys.stream().noneMatch(at -> DrawSources.isSounding(hall.level, at))) {
+                    if (hit[0] > 0 && hall.soundingDecoy().isEmpty()) {
                         hall.decoy(-12, 0);
                     }
                     if (hit[0] > 0 && hall.ticks == hit[0] + 3) {
@@ -1342,7 +1323,7 @@ public class GreatListenerFightTest {
                     if (hall.ticks < WARNED) {
                         return;
                     }
-                    if (hall.decoys.stream().noneMatch(at -> DrawSources.isSounding(hall.level, at))) {
+                    if (hall.soundingDecoy().isEmpty()) {
                         hall.decoy(-12, 0);
                     }
                     long struck = stranger.actionBarMessages().stream()

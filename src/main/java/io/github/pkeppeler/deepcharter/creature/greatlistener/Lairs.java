@@ -338,7 +338,9 @@ public final class Lairs {
             reading = ExploredMaps.trail(
                     level,
                     next,
-                    lowestLaid(halls) - GreatListenerTuning.DEFAULT.lair().belowRows(),
+                    halls.low()
+                            - LairGround.UNDER
+                            - GreatListenerTuning.DEFAULT.lair().belowRows(),
                     halls.high() + LairGround.OVER);
             return false;
         }
@@ -513,11 +515,6 @@ public final class Lairs {
                 .filter(one -> one.layer() == LAYER)
                 .findFirst()
                 .orElseThrow();
-    }
-
-    /** The lowest row that a floor may be laid in. */
-    private static int lowestLaid(Zones.Span halls) {
-        return halls.low() - LairGround.UNDER;
     }
 
     private static AABB volume(LairGround.Plan plan) {

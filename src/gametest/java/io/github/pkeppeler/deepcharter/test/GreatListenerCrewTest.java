@@ -4,7 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -119,15 +118,13 @@ public class GreatListenerCrewTest {
                     steady[0] = now == up[0] ? steady[0] + 1 : 0;
                     up[0] = now;
                     if (steady[0] > 5) {
-                        long heard = rises(onFoot.getFirst());
+                        long heard = GreatListenerHall.rises(onFoot.getFirst());
                         expect(helper, heard == now, "%s legs are up again, %s were heard", now, heard);
                     }
                     if (hall.ticks < WARNED) {
                         return;
                     }
-                    Optional<Vec3> decoy = hall.decoys.stream()
-                            .filter(place -> DrawSources.isSounding(hall.level, place))
-                            .findFirst();
+                    Optional<Vec3> decoy = hall.soundingDecoy();
                     if (decoy.isEmpty()) {
                         Vec3 off = onFoot.getFirst().player().position().subtract(hall.at(0, 0));
                         hall.decoy(off.x > 0 ? -14 : 14, off.z > 0 ? -4 : 4);
@@ -190,11 +187,6 @@ public class GreatListenerCrewTest {
             hall.look(one, here.add(step.normalize().scale(Math.min(WALK, step.length()))), to.add(0, 1, 0));
         }
         return false;
-    }
-
-    /** How often {@code person} has heard a folded leg come up again. */
-    private static long rises(MockPlayer person) {
-        return GreatListenerHall.heard(person, DeepSound.CREATURE_GREAT_LISTENER_RISE);
     }
 
     /** How often {@code person} has heard a leg fold. */
