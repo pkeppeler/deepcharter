@@ -173,7 +173,7 @@ public class RecoveryHullsScenario extends EvidenceScenario {
             EntityType<PodEntity> type,
             String name,
             boolean onRoof) {
-        int pod = server.computeOnServer(minecraftServer -> board(player(minecraftServer), type));
+        int pod = server.computeOnServer(minecraftServer -> board(player(minecraftServer), type, X));
         ClientWait.until(
                 context,
                 "the client aboard",
@@ -209,9 +209,9 @@ public class RecoveryHullsScenario extends EvidenceScenario {
     }
 
     // seats-pod: every caller waits for the light of the room before the first one
-    static int board(ServerPlayer player, EntityType<PodEntity> type) {
+    static int board(ServerPlayer player, EntityType<PodEntity> type, int x) {
         PodEntity pod = TestEntities.create(type, player.level());
-        pod.setPos(X, FLOOR_Y, Z);
+        pod.setPos(x, FLOOR_Y, Z);
         PodComponents.register(
                 pod,
                 Charters.readableCharterOf(player.level().getServer(), player.getUUID())

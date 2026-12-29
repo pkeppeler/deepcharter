@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -96,6 +97,7 @@ public final class RecoveryUnit extends PathfinderMob {
     private static final EntityDataAccessor<Integer> HELD =
             SynchedEntityData.defineId(RecoveryUnit.class, EntityDataSerializers.INT);
 
+    private static final int SPARKS = 24;
     private static final DustParticleOptions BODY = new DustParticleOptions(0x6A6058, 1.6f);
 
     private Phase phase = Phase.COMES;
@@ -504,6 +506,8 @@ public final class RecoveryUnit extends PathfinderMob {
     void breakApart(ServerLevel level, Optional<ServerPlayer> by) {
         cry(level, DeepSound.CREATURE_RECOVERY_BREAK);
         level.sendParticles(BODY, getX(), getY() + 0.4, getZ(), 24, 0.35, 0.3, 0.35, 0);
+        // The plates alone are not seen in the dark.
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 0.4, getZ(), SPARKS, 0.3, 0.3, 0.3, 0.1);
         Component line =
                 carried.isEmpty() ? Component.translatable("creature.deepcharter.recovery_broken") : giveBack(level);
         Set<ServerPlayer> told = new LinkedHashSet<>(mark == null ? List.of() : mark.people());
