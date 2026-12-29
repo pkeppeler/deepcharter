@@ -629,7 +629,11 @@ final class GreatListenerFight {
     /** The charge on {@code leg}'s node goes off: a blow for whoever is there and whoever set it, and it rings. */
     private void blown(ServerLevel level, Leg leg) {
         Vec3 node = leg.node();
+        // Seen from across the hall: sparks and shards that fly, and smoke that stays for a while.
         level.sendParticles(ParticleTypes.EXPLOSION, true, true, node.x, node.y, node.z, 6, 0.6, 0.6, 0.6, 0);
+        level.sendParticles(ParticleTypes.LAVA, true, true, node.x, node.y, node.z, 40, 0.8, 0.8, 0.8, 0);
+        level.sendParticles(crystal(), true, true, node.x, node.y, node.z, 60, 0.7, 0.7, 0.7, 0.4);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, true, true, node.x, node.y, node.z, 24, 0.8, 0.8, 0.8, 0.03);
         GreatListenerSound.blast(level, node);
         GreatListenerSound.fold(level, node);
         leg.over = null;
