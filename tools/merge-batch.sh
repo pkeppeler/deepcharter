@@ -22,7 +22,7 @@ merge_pr=${MERGE_PR:-$root/tools/merge-pr.sh}
 lock=${MERGE_QUEUE_LOCK:-$HOME/.cache/deepcharter/merge-queue.lock}
 ci_poll=${MERGE_BATCH_CI_POLL:-20}
 # Must stay above the longest CI chain: the build shards in waves of max-parallel then the build aggregate, or the client shards in
-# waves of max-parallel after the changes job, either with a second try of a stalled job (ADR 0303), with room for queueing.
+# waves of max-parallel after the changes job, either with up to two more tries of a stalled job (ADR 0303), with room for queueing.
 ci_max=${MERGE_BATCH_CI_MAX:-4200}
 stale_sleep=${MERGE_BATCH_STALE_SLEEP:-90}
 pending_max=${MERGE_BATCH_PENDING_RETRIES:-10}

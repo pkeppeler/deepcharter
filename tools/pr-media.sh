@@ -93,9 +93,19 @@ export GIT_AUTHOR_EMAIL="${author%>*}" GIT_COMMITTER_EMAIL="${committer%>*}"
 # Every git call from here on works in the temporary repository. The working directory stays, so relative paths hold.
 export GIT_DIR=$media
 
+# git never gives up a dead or slow transfer by itself (#2755), and each request has a time limit too.
+export GIT_HTTP_LOW_SPEED_LIMIT=${GIT_HTTP_LOW_SPEED_LIMIT:-200000}
+export GIT_HTTP_LOW_SPEED_TIME=${GIT_HTTP_LOW_SPEED_TIME:-15}
+# limited <seconds> <command...>: a Mac has no `timeout`; the runners do.
+limited() {
+  local seconds=$1
+  shift
+  if command -v timeout >/dev/null; then timeout -k 5 "$seconds" "$@"; else "$@"; fi
+}
+
 # The branch must exist; the tip is fetched fresh on every attempt below.
 found=0
-git ls-remote --exit-code --heads "$remote" "$branch" >/dev/null || found=$?
+limited 30 git ls-remote --exit-code --heads "$remote" "$branch" >/dev/null || found=$?
 if [[ $found -eq 2 ]]; then
   echo "no ${branch} branch on ${remote}: create the orphan branch ${branch} first" >&2
   exit 1
@@ -182,13 +192,17 @@ lost_race() {
 max_attempts=5
 attempt=1
 while :; do
-  if git fetch -q --no-tags --depth=1 --filter=blob:none "$remote" "refs/heads/${branch}"; then
+  if limited 30 git fetch -q --no-tags --depth=1 --filter=blob:none "$remote" "refs/heads/${branch}"; then
     build_commit
     # --no-thin: a thin pack deltas a replaced file against its old blob, which the push would then fetch from the remote.
-    if push_err=$(git push -q --no-thin "$remote" "${commit}:refs/heads/${branch}" 2>&1); then
+    # An upload from a home line can be far under 200,000 bytes a second, so a push is given up only when it is dead.
+    pushed=0
+    push_err=$(GIT_HTTP_LOW_SPEED_LIMIT=1000 limited 120 git push -q --no-thin "$remote" "${commit}:refs/heads/${branch}" 2>&1) || pushed=$?
+    if ((pushed == 0)); then
       break
     fi
     echo "$push_err" >&2
+    ((pushed != 124 && pushed != 137)) || echo "the push did not end in 120 s: look at ${branch} before you run this again" >&2
     lost_race "$push_err" || exit 1
     failure="push rejected"
     cause="likely another publisher"
