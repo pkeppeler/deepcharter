@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
@@ -173,9 +174,8 @@ public final class PodDrill {
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
-        if (slab.isHardFor(drillTier)) {
-            HardRock.grind(pod, slab.level(), wanted, ticks);
-        }
+        slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock));
+        slab.hot().ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
         float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
         if (ticks
                 < damped * slab.drillTicks(stats, drillTier)
@@ -367,8 +367,17 @@ public final class PodDrill {
             return true;
         }
 
-        boolean isHardFor(int drillTier) {
-            return cells.stream().anyMatch(pos -> HardRock.slows(state(pos), drillTier) > 1);
+        /** The rock of the slab that is too hard for a drill of {@code drillTier}, if any is. */
+        Optional<BlockState> hardFor(int drillTier) {
+            return cells.stream()
+                    .map(this::state)
+                    .filter(state -> HardRock.slows(state, drillTier) > 1)
+                    .findFirst();
+        }
+
+        /** The hot rock of the slab, if it has any. */
+        Optional<BlockState> hot() {
+            return cells.stream().map(this::state).filter(HotRock::is).findFirst();
         }
 
         int drillTicks(PodStats stats, int drillTier) {
@@ -399,6 +408,7 @@ public final class PodDrill {
         void bore(PodEntity pod, PodStats stats) {
             boolean band = hasBand();
             boolean crust = false;
+            Optional<BlockState> hot = hot();
             for (BlockPos pos : cells) {
                 BlockState state = state(pos);
                 if (!breakable(state)) {
@@ -467,6 +477,7 @@ public final class PodDrill {
             if (crust) {
                 HullLosses.take(pod, HullCause.CRUST_BORE, stats.crustHullDamage());
             }
+            hot.ifPresent(rock -> HotRock.bored(pod, rock));
         }
 
         /**

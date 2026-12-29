@@ -1,6 +1,7 @@
 {
   "deepcharter.layer.dry_breach": "The Basin stays up there. No water follows you down. The Company is not asking why.",
-  "deepcharter.layer.old_ground": "No Lattice here. This rock was settled before the Company charted it. Bore sideways, away from where crews have been, about 300 blocks, until the rock changes.",
+  "deepcharter.layer.old_ground.5": "No Lattice here. This rock was settled before the Company charted it. Bore sideways, away from where crews have been, about 300 blocks, until the rock changes.",
+  "deepcharter.layer.old_ground.6": "No Magma Belt here. This rock was settled before the Company charted it. Bore sideways, away from where crews have been, about 300 blocks, until the rock changes.",
   "block.deepcharter.drowned_pod": "Drowned Pod",
   "block.deepcharter.lymphium_node": "Lymphium Node",
   "item.deepcharter.lymphium": "Lymphium",
@@ -20,6 +21,8 @@
   "block.deepcharter.basalt_core": "Basalt Core",
   "block.deepcharter.siltstone": "Siltstone",
   "block.deepcharter.hornfels": "Hornfels",
+  "block.deepcharter.scoria": "Scoria",
+  "block.deepcharter.artery": "Artery Wall",
   "block.deepcharter.chalcedony": "Chalcedony",
   "block.deepcharter.lattice_crystal": "Lattice Crystal",
   "block.deepcharter.crystal_cluster": "Lattice Crystal Cluster",

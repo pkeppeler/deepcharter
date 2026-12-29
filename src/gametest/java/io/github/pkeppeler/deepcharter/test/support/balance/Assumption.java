@@ -83,7 +83,15 @@ public enum Assumption {
      * who buys the fifth bay first, in layer 4, gets 0.1% more haul for $47,000 and 22% less survival. With this they
      * buy it in layer 5; nothing here shows that it pays in layer 4 with the engine in. No lower bay is regretted.
      */
-    BAY_WAITS_FROM(5, "lowest tier of the cargo bay that a pilot buys only once the engine is of that tier too");
+    BAY_WAITS_FROM(5, "lowest tier of the cargo bay that a pilot buys only once the engine is of that tier too"),
+    /**
+     * Friends who share an account finish the pod that holds them all up. A pod that is ready for the next layer gets
+     * no
+     * more while a crewmate is short of something for it, and a crewmate who is short does not wait for the first pilot
+     * to land when the account holds enough for both. With 0 the ready ones buy on, and nobody buys what the first
+     * pilot has not.
+     */
+    READY_SHARES(1, "whether a crew spends on the pod that is not ready before the ones that are, 1 for yes");
 
     private final double value;
     private final String meaning;
@@ -127,6 +135,11 @@ public enum Assumption {
         /** This pilot, who knows from the first dive what the next layer asks. */
         public Pilot mendingFromLayerOne() {
             return with(MENDS_FROM_LAYER, 1 / MENDS_FROM_LAYER.value);
+        }
+
+        /** This pilot, in a crew where whoever lands buys for their own pod. */
+        public Pilot sharingNothing() {
+            return with(READY_SHARES, 0);
         }
 
         /** True when they know in {@code layer} what the next one asks of a pod. */

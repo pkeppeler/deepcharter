@@ -176,6 +176,15 @@
             "deepcharter:singing_halls",
             "deepcharter:switchboard"
           ]
+        },
+        {
+          "min_y": -1536,
+          "height": 256,
+          "biomes": [
+            "deepcharter:cinder_crust",
+            "deepcharter:arteries",
+            "deepcharter:checkpoint"
+          ]
         }
       ],
       "unbuilt": "deepcharter:unbuilt_depth"
