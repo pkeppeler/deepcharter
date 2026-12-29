@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -32,7 +33,7 @@ public class TowNeverJumpsTest {
     /** The halls stand in a row along z in layer 1, {@link #STEP} apart (TestSiteTable). */
     private static final int X = 16400;
 
-    private static final int Z = 14600;
+    private static final int Z = 14480;
     private static final int STEP = 32;
     private static final int LENGTH = 40;
     private static final int WIDTH = 20;
@@ -41,6 +42,8 @@ public class TowNeverJumpsTest {
     private static final double SPEED = 0.35;
 
     private static final double EPSILON = 1e-6;
+    /** How many caves a tow is drawn through, each with rocks of its own. */
+    private static final int CAVES = 8;
 
     /** Looks at the two pods after each tick, counted from the hook; true ends the test as passed. */
     private interface Watch {
@@ -115,9 +118,7 @@ public class TowNeverJumpsTest {
                 dig,
                 start,
                 lies,
-                age -> age * SPEED <= 9
-                        ? start.add(0, 0, age * SPEED)
-                        : turn.add(-Math.min(10, age * SPEED - 9), 0, 0),
+                age -> age * SPEED <= 9 ? start.add(0, 0, age * SPEED) : turn.add(-Math.min(10, age * SPEED - 9), 0, 0),
                 (tower, towed, age) -> {
                     if (age < 120) {
                         return false;
@@ -245,6 +246,142 @@ public class TowNeverJumpsTest {
             expect(helper, towed.position().distanceTo(lies) < 0.01, "moved to %s on tick %s", towed.position(), age);
             return age > 60;
         });
+    }
+
+    /**
+     * A tug flies low over a cave floor strewn with rocks up to 3 high, its Hauler behind it on the ground: the
+     * Hauler is drawn over and round them, in every one of eight caves. It used to leap over them to the tug.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1200)
+    public void aTowComesOverTheRocksOfACaveFloor(GameTestHelper helper) {
+        rocks(helper, 8, 3, 3.2);
+    }
+
+    /** As above among steps one block high, with the tug on the ground: its line pulls the Hauler along, never up. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1200)
+    public void aTowComesOverTheStepsOfACaveFloor(GameTestHelper helper) {
+        rocks(helper, 9, 1, 1);
+    }
+
+    /**
+     * A tower whose rotor is off falls down a deep hall, 2.5 blocks a tick at the end of it: its tow falls after it,
+     * never faster than a block a tick or than its tower does, and stays in the cable's reach.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTowFallsNoFasterThanItsFallingTower(GameTestHelper helper) {
+        int z = Z + 10 * STEP;
+        int deep = 60;
+        Dig dig = (level, at) -> {
+            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + deep + 10, at, at + 12, Blocks.STONE);
+            RoomCarver.carve(level, X + 1, X + 19, FLOOR, FLOOR + deep + 9, at + 1, at + 11, Blocks.AIR);
+        };
+        Vec3 start = new Vec3(X + 6, FLOOR + deep, z + 6);
+        Vec3[] was = {start, start.add(7, 0, 0)};
+        double[] speed = {0};
+        double[] fastest = {0};
+        stage(
+                helper,
+                10,
+                dig,
+                start,
+                was[1],
+                age -> {
+                    speed[0] = age < 20 ? 0 : (speed[0] + 0.08) * 0.98;
+                    return new Vec3(start.x, Math.max(FLOOR, was[0].y - speed[0]), start.z);
+                },
+                (tower, towed, age) -> {
+                    double flown = tower.position().distanceTo(was[0]);
+                    double step = towed.position().distanceTo(was[1]);
+                    was[0] = tower.position();
+                    was[1] = towed.position();
+                    fastest[0] = Math.max(fastest[0], flown);
+                    // The tow sees where its tower was put after its last tick, or before this one.
+                    expect(
+                            helper,
+                            step <= Math.max(1, Math.max(flown, speed[0])) + EPSILON,
+                            "the tow went %s in a tick, its tower %s",
+                            step,
+                            flown);
+                    expect(
+                            helper,
+                            PodTowing.towed(tower).contains(towed),
+                            "the tow is out of reach at %s, the tower at %s",
+                            towed.position(),
+                            tower.position());
+                    if (age < 140) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            fastest[0] > 2,
+                            "the tower fell %s in a tick only: this no longer tests it",
+                            fastest[0]);
+                    return true;
+                },
+                true);
+    }
+
+    /** One flight after another through caves whose rocks are up to {@code most} high, the tug {@code over} the floor. */
+    private static void rocks(GameTestHelper helper, int hall, int most, double over) {
+        int z = Z + hall * STEP;
+        Vec3 lies = new Vec3(X + 4, FLOOR, z + 10);
+        int trip = (int) Math.ceil(26 / SPEED);
+        int each = trip + 60;
+        int[] cave = {-1};
+        Vec3[] was = {lies};
+        Dig dig = (level, at) -> {
+            hall().in(level, at);
+            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR + 7, FLOOR + 9, at + 1, at + WIDTH - 1, Blocks.AIR);
+            RandomSource random = RandomSource.create(2781L + ++cave[0]);
+            for (int i = 0; i < 40; i++) {
+                int x = X + 8 + random.nextInt(LENGTH - 9);
+                int row = at + 5 + random.nextInt(11);
+                RoomCarver.carve(level, x, x, FLOOR, FLOOR + random.nextInt(most), row, row, Blocks.STONE);
+            }
+        };
+        Vec3 start = lies.add(7, over, 0);
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                age -> start.add(Math.min(26, (age + 1) % each * SPEED), 0, 0),
+                (tower, towed, age) -> {
+                    double step = towed.position().distanceTo(was[0]);
+                    was[0] = towed.position();
+                    expect(
+                            helper,
+                            step <= 1 + EPSILON && towed.level().noBlockCollision(towed, towed.getBoundingBox()),
+                            "in cave %s the tow went %s in a tick to %s",
+                            cave[0],
+                            step,
+                            towed.position());
+                    if (age % each != each - 1) {
+                        return false;
+                    }
+                    double gap = towed.position().distanceTo(tower.position());
+                    double rope = TowTuning.DEFAULT.trailDistance(tower, towed);
+                    expect(
+                            helper,
+                            gap <= rope + 0.5,
+                            "in cave %s the tow is %s behind on a line of %s, at %s",
+                            cave[0],
+                            gap,
+                            rope,
+                            towed.position());
+                    if (cave[0] == CAVES - 1) {
+                        return true;
+                    }
+                    PodTowing.detach(towed);
+                    dig.in((ServerLevel) towed.level(), z);
+                    towed.setPos(lies);
+                    was[0] = lies;
+                    tower.setPos(start);
+                    PodTowing.attach(tower, towed);
+                    return false;
+                },
+                true);
     }
 
     private static double middle(int hall) {

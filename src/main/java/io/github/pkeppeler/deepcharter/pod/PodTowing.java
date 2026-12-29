@@ -61,6 +61,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The tow cable between two pods. A person on foot, holding a {@link PodRegistry#TOW_CABLE}, right-clicks one pod to
@@ -148,8 +149,22 @@ public final class PodTowing {
      * it. More, and something other than that wall holds the pod.
      */
     private static final double SLIDE_SLACK = 0.25;
-    /** Blocks a pod is pulled along a wall in one tick at most: more than a tower flies, and no yank. */
+    /** Blocks a tick that a pod is pulled to its place on the line, over what its tower flies: it catches up, with no yank. */
     private static final double SLIDE_REACH = 0.5;
+    /** Blocks a towed pod moves in a tick at most (#2781), but for one whose tower itself falls faster. */
+    private static final double STEP_REACH = 1.0;
+    /** Blocks that a pull must bring the pod nearer to its place on the path, or a corner of the rock holds it. */
+    private static final double PULL_LEAST = 1e-3;
+    /** Blocks aside that a pod caught on an edge is drawn at most, to pass it: past a pillar, for the widest hull. */
+    private static final double EDGE_REACH = 2.5;
+    /** Blocks that it must then have open on its way for the edge to be passed. */
+    private static final double EDGE_PASSED = 0.5;
+
+    private static final Direction[] EDGE_WAYS = {
+        Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN
+    };
+    /** Share of its tower's flight by which a line hooked longer than it is drawn in. */
+    private static final double DRAW_IN = 0.25;
     /** Blocks that a pod out of its line must come nearer to it, over the ticks that make it stuck, not to be. */
     private static final double NEARER_LEAST = 0.1;
     /** Ticks a tow must follow for the next time it is stuck to be a new case, with its own line and chime. */
@@ -160,7 +175,7 @@ public final class PodTowing {
     private static final double DRAPE_CLEARANCE = 0.04;
     /** Blocks the tower moves between two points of the path it leaves. */
     private static final double PATH_STEP = 0.25;
-    /** Blocks the tower moves in one tick, at the least, for it to count as having been carried across a breach: the path starts over. */
+    /** Blocks the tower moves in one tick, at the least, for it to have been teleported: more than the fastest fall. */
     private static final double PATH_JUMP = 4.0;
     /** Blocks a breach crossing shortens the towed pod's arrival distance by, for each try, when the place is not open. */
     private static final double ARRIVAL_STEP = 0.5;
@@ -190,8 +205,32 @@ public final class PodTowing {
         long sayStuckAt;
         /** The lip the line is draped over while the tower does not see the pod, in the middle-of-the-hull space the line is measured in. */
         Optional<Vec3> bend = Optional.empty();
+        /**
+         * How long the line is now: as long as the pods were apart when it was hooked, or first ticked after a load, so
+         * that neither moves the pod; then never longer than they are, down to its length when taut.
+         */
+        double length = Double.POSITIVE_INFINITY;
+        /** The places by which the pod is on its way round an edge that holds it, the next one first. */
+        final ArrayDeque<Vec3> round = new ArrayDeque<>();
+        /** Where the tower was when the pod last ticked, and the game time of it. */
+        private @Nullable Vec3 seen;
+
+        private long seenAt;
         /** Where the tower has been, newest first, {@link #PATH_STEP} apart, for as far back as the line is long. */
         private final ArrayDeque<Vec3> path = new ArrayDeque<>();
+
+        /** How far the tower came since the last tick, 0 when the pod did not tick then: it was not there to see. */
+        double towerStep(Vec3 anchor, long now) {
+            double step = seen != null && seenAt == now - 1 ? seen.distanceTo(anchor) : 0;
+            seen = anchor;
+            seenAt = now;
+            return step;
+        }
+
+        /** Fits the line to pods {@code apart} from each other, its tower {@code flown} since the last tick. */
+        void fit(double rope, double apart, double flown) {
+            length = Math.max(rope, Math.min(Math.min(length, reach()), apart) - DRAW_IN * flown);
+        }
 
         /** Adds the tower's place to the path and drops what lies further back than {@code rope}. */
         void remember(Vec3 anchor, double rope) {
@@ -200,6 +239,8 @@ public final class PodTowing {
                 path.clear();
                 last = null;
             }
+            retrace(anchor);
+            last = path.peekFirst();
             if (last == null || last.distanceToSqr(anchor) >= PATH_STEP * PATH_STEP) {
                 path.addFirst(anchor);
             }
@@ -216,6 +257,32 @@ public final class PodTowing {
                 previous = point;
                 past = arc > rope + PATH_STEP;
             }
+        }
+
+        /** Takes in the path that a tower on its way back has flown twice, up to the oldest point it is at again. */
+        private void retrace(Vec3 anchor) {
+            int back = 0;
+            int at = 0;
+            for (Vec3 point : path) {
+                at++;
+                if (point.distanceToSqr(anchor) < PATH_STEP * PATH_STEP) {
+                    back = at;
+                }
+            }
+            for (int i = 1; i < back; i++) {
+                path.removeFirst();
+            }
+        }
+
+        /** How long the path is from {@code anchor} to its oldest point. */
+        double pathLength(Vec3 anchor) {
+            double arc = 0;
+            Vec3 previous = anchor;
+            for (Vec3 point : path) {
+                arc += previous.distanceTo(point);
+                previous = point;
+            }
+            return arc;
         }
 
         /**
@@ -918,28 +985,38 @@ public final class PodTowing {
         PodEntity tower = found.get();
         TowTuning tuning = TowTuning.DEFAULT;
         Line line = LINES.computeIfAbsent(towed, pod -> new Line());
-        double rope = tuning.trailDistance(tower, towed);
         Vec3 anchor = tower.position();
         Vec3 held = new Vec3(towed.xo, towed.yo, towed.zo);
+        double flown = line.towerStep(anchor, towed.level().getGameTime());
+        double taut = tuning.trailDistance(tower, towed);
+        if (flown > PATH_JUMP) {
+            LINES.remove(towed);
+            arriveBeside(tower, towed);
+            return;
+        }
+        line.fit(taut, held.distanceTo(anchor), flown);
+        double rope = line.length;
         line.remember(anchor, rope);
+        double most = Math.max(STEP_REACH, flown);
         Vec3 eye = tower.getBoundingBox().getCenter();
         Vec3 middle = towed.getBoundingBox().getCenter().subtract(towed.position());
         // The line stays draped while the tower still does not see the pod where it was and the line reaches the lip.
-        Optional<Vec3> bend = line.bend.filter(lip -> eye.distanceTo(lip) < rope
-                && clear(towed, eye, lip)
-                && !sees(towed, eye, towed.getBoundingBox().move(held.subtract(towed.position()))));
+        Optional<Vec3> bend = line.bend.filter(
+                lip -> eye.distanceTo(lip) < rope && clear(towed, eye, lip) && !sees(towed, eye, hullAt(towed, held)));
 
         double slowing = line.resting ? tuning.groundFriction() : tuning.drag();
         Vec3 wanted = new Vec3(
                 line.velocity.x * slowing,
                 (line.velocity.y - towed.gravityPull(tuning.gravity())) * tuning.drag(),
                 line.velocity.z * slowing);
-        AABB box = towed.getBoundingBox().move(held.subtract(towed.position()));
+        AABB box = hullAt(towed, held);
         List<VoxelShape> blocks = new ArrayList<>();
         towed.level().getBlockCollisions(towed, box.expandTowards(wanted)).forEach(blocks::add);
+        List<AABB> laid = laidInto(box, blocks);
         Vec3 moved = collide(wanted, box, blocks);
         line.resting = wanted.y < 0 && moved.y > wanted.y + EPSILON;
-        Vec3 next = restOnTower(tower, towed, held.add(moved));
+        Vec3 fallen = restOnTower(tower, towed, held.add(moved));
+        Vec3 next = fallen;
         Vec3 pivot = anchor;
         double left = rope;
         if (bend.isPresent()) {
@@ -948,38 +1025,96 @@ public final class PodTowing {
         }
         next = clamp(next, pivot, left);
         Vec3 from = bend.orElse(eye);
-        Vec3 carried = null;
+        boolean carried = false;
         boolean follows = true;
         if (!fits(towed, from, next, bend.isEmpty())) {
             Optional<Drape> draped = bend.isPresent() ? Optional.empty() : drape(towed, eye, middle, next, rope);
+            double pull = Math.min(STEP_REACH, flown + SLIDE_REACH);
             Optional<Vec3> caught =
-                    bend.isPresent() ? caughtOnLip(towed, bend.get(), pivot, left, held, next) : Optional.empty();
+                    bend.isPresent() ? caughtOnLip(towed, bend.get(), pivot, left, held, next, pull) : Optional.empty();
             if (draped.isPresent()) {
                 bend = Optional.of(draped.get().lip());
                 pivot = bend.get().subtract(middle);
                 next = draped.get().next();
             } else if (caught.isPresent()) {
                 next = caught.get();
-                carried = Vec3.ZERO;
+                carried = true;
             } else {
                 bend = Optional.empty();
                 pivot = anchor;
-                Place place = placeFor(tower, towed, line.pathPoints(anchor, rope), held, next, rope);
-                carried = place.at();
+                Place place = placeFor(tower, towed, line, held, fallen, pull);
+                next = place.at();
                 follows = place.follows();
-                next = carried;
-                line.resting = false;
+                carried = !next.equals(fallen);
+                line.resting &= !carried;
             }
+        }
+        if (next.distanceTo(held) > most) {
+            // The line ran out by more than a step: the pod is drawn there, and no rock is on the way.
+            next = drawn(towed, held, next, most);
+            carried = true;
+        }
+        if (!laid.isEmpty() && !leavesOnItsSide(box, next.subtract(held), laid)) {
+            next = held;
+            carried = true;
+            follows = false;
+        }
+        if (!carried) {
+            line.round.clear();
         }
         double out = follows ? 0 : next.distanceTo(anchor) - rope;
         tellStuck(tower, towed, line, out > LINE_SLACK ? OptionalDouble.of(out) : OptionalDouble.empty());
         line.bend = bend;
-        line.velocity = carried == null ? withoutPullAgainstLine(moved, next.subtract(pivot)) : Vec3.ZERO;
+        line.velocity = carried ? Vec3.ZERO : withoutPullAgainstLine(moved, next.subtract(pivot));
         Vec3 dragged = next.subtract(towed.position());
         towed.setPos(next);
         trail(towed, dragged);
         towed.setDeltaMovement(Vec3.ZERO);
         towed.resetFallDistance();
+    }
+
+    /** Sets {@code towed} down in the sight of a tower that a teleporter took away, or leaves it where no place is. */
+    private static void arriveBeside(PodEntity tower, PodEntity towed) {
+        openTrailSpot((ServerLevel) tower.level(), tower, towed).ifPresent(spot -> {
+            towed.setPos(spot);
+            towed.setDeltaMovement(Vec3.ZERO);
+            towed.resetFallDistance();
+        });
+    }
+
+    /** The boxes of {@code blocks} that {@code hull} is in already. */
+    private static List<AABB> laidInto(AABB hull, List<VoxelShape> blocks) {
+        List<AABB> laid = new ArrayList<>();
+        AABB inside = hull.deflate(EPSILON);
+        for (VoxelShape block : blocks) {
+            if (block.bounds().intersects(inside)) {
+                block.toAabbs().stream().filter(inside::intersects).forEach(laid::add);
+            }
+        }
+        return laid;
+    }
+
+    /**
+     * Whether {@code move} takes {@code hull} no deeper into any block that is {@code laid} into it: a wall holds a pod
+     * on the side its middle is on, across the way it is in it least, however thin the wall is.
+     */
+    private static boolean leavesOnItsSide(AABB hull, Vec3 move, List<AABB> laid) {
+        for (AABB block : laid) {
+            double least = Double.POSITIVE_INFINITY;
+            double deeper = 0;
+            for (Direction.Axis axis : Direction.Axis.VALUES) {
+                boolean above = hull.getCenter().get(axis) >= block.getCenter().get(axis);
+                double depth = above ? block.max(axis) - hull.min(axis) : hull.max(axis) - block.min(axis);
+                if (depth < least) {
+                    least = depth;
+                    deeper = above ? -move.get(axis) : move.get(axis);
+                }
+            }
+            if (deeper > EPSILON) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Where a pod goes that does not fit where it swings to, and whether that keeps it on its line. */
@@ -990,44 +1125,73 @@ public final class PodTowing {
     }
 
     /**
-     * Where a pod goes that does not fit at {@code swung}, where its line would swing it from {@code held}: the first
-     * open point of the {@code path}, else beside one, along the wall, or on the straight line to its tower. A pod out
-     * of its line with none of these does not follow: it is dragged along the wall as far as the wall lets it.
+     * Where a pod goes that its line cannot reach straight, {@code fallen} from {@code held} in this tick: the line
+     * lies along the tower's path, so the pod is drawn along that path, {@code pull} at most and through no rock.
+     *
+     * <ol>
+     *   <li>One whose middle the tower sees swings on, along the wall that its hull lies against.
+     *   <li>While the path is shorter than the line, the rest of the line is slack, and the pod is free on it.
+     *   <li>Else it goes to its place on the path, or to the open one {@link #beside} it, round an edge in its way
+     *       ({@link #roundTheEdge}).
+     *   <li>One that no such place can be reached from is drawn along the wall as far as the wall lets it. If that does
+     *       not keep it on its line, it does not follow.
+     * </ol>
      */
-    private static Place placeFor(
-            PodEntity tower, PodEntity towed, List<Vec3> path, Vec3 held, Vec3 swung, double rope) {
-        for (Vec3 point : path) {
-            if (openAt(towed.level(), towed, point)) {
-                return Place.following(point);
-            }
-        }
+    private static Place placeFor(PodEntity tower, PodEntity towed, Line line, Vec3 held, Vec3 fallen, double pull) {
         Vec3 anchor = tower.position();
-        // Less than a block from the hull where it was, so that no wall is between it and a place in there.
-        AABB near = hullAt(towed, held).inflate(1 - EPSILON);
-        // A path shorter than the line ends at the tower's heels, a leap ahead: the slide comes before it.
-        boolean whole = path.size() > 1;
-        Optional<Vec3> beside = whole ? besideThePath(tower, towed, path, near) : Optional.empty();
-        if (beside.isPresent()) {
-            return Place.following(beside.get());
-        }
-        Vec3 slid = alongTheWall(towed, held, swung);
-        if (anchor.distanceTo(slid) <= rope + SLIDE_SLACK
-                && fits(towed, tower.getBoundingBox().getCenter(), slid, true)) {
-            return Place.following(slid);
-        }
-        if (!whole) {
-            beside = besideThePath(tower, towed, path, near);
-            if (beside.isPresent()) {
-                return Place.following(beside.get());
+        if (clear(
+                towed, tower.getBoundingBox().getCenter(), hullAt(towed, fallen).getCenter())) {
+            Vec3 at = alongTheWall(towed, anchor, held, fallen, line.length, pull);
+            if (at.distanceTo(anchor) <= line.length + LINE_SLACK) {
+                return Place.following(at);
             }
         }
-        if (held.distanceToSqr(anchor) <= rope * rope) {
-            return new Place(held, false);
+        double slack = line.length - line.pathLength(anchor);
+        List<Vec3> path = line.pathPoints(anchor, line.length);
+        if (slack > 0 && fallen.distanceTo(path.getLast()) <= slack && openAt(towed.level(), towed, fallen)) {
+            return Place.following(fallen);
         }
-        // Dragged only to an open place: a pod with a block laid into it is not swept against that block.
-        return nearestOpenOnLine(towed, anchor, held, rope, near)
-                .map(Place::following)
-                .orElseGet(() -> new Place(openAt(towed.level(), towed, slid) ? slid : held, false));
+        if (!line.round.isEmpty()) {
+            Vec3 by = line.round.getFirst();
+            Vec3 at = drawn(towed, held, by, pull);
+            if (at.distanceToSqr(by) < EPSILON) {
+                line.round.removeFirst();
+            }
+            if (at.distanceTo(held) > PULL_LEAST) {
+                return Place.following(at);
+            }
+            line.round.clear();
+        }
+        Optional<Vec3> goal = Optional.empty();
+        for (Vec3 point : path) {
+            Optional<Vec3> open =
+                    openAt(towed.level(), towed, point) ? Optional.of(point) : beside(tower, towed, point);
+            if (open.isEmpty()) {
+                continue;
+            }
+            goal = goal.or(() -> open);
+            if (!clear(
+                    towed,
+                    hullAt(towed, open.get()).getCenter(),
+                    hullAt(towed, held).getCenter())) {
+                continue;
+            }
+            double far = held.distanceTo(open.get());
+            double due = Math.min(pull, slack > 0 ? far - slack : far);
+            Vec3 at = drawn(towed, held, open.get(), due);
+            double nearer = far - at.distanceTo(open.get());
+            if (due <= 0 || nearer > PULL_LEAST) {
+                // One that only trembles against the rock does not follow.
+                return new Place(at, at.distanceTo(held) >= Math.min(due, NEARER_LEAST) - EPSILON);
+            }
+        }
+        if (goal.isPresent() && roundTheEdge(towed, held, goal.get(), line.round)) {
+            return new Place(drawn(towed, held, line.round.getFirst(), pull), true);
+        }
+        Vec3 slid = alongTheWall(towed, anchor, held, fallen, line.length, pull);
+        boolean follows = anchor.distanceTo(slid) <= line.length + SLIDE_SLACK
+                && fits(towed, tower.getBoundingBox().getCenter(), slid, true);
+        return new Place(slid, follows);
     }
 
     /**
@@ -1095,15 +1259,21 @@ public final class PodTowing {
     /**
      * Where a pod hanging from a lip goes when its swing would carry it into rock, as in under the ledge it hangs from: down the
      * line it hangs on if the way is open, else nowhere. The line is caught on the lip and the pod keeps to the side it is on.
+     * As its tower leaves and the line over the lip runs out, the pod is hauled up to the lip, {@code pull} at most.
      */
     private static Optional<Vec3> caughtOnLip(
-            PodEntity towed, Vec3 lip, Vec3 pivot, double left, Vec3 held, Vec3 next) {
+            PodEntity towed, Vec3 lip, Vec3 pivot, double left, Vec3 held, Vec3 next, double pull) {
         Vec3 down = new Vec3(held.x, next.y, held.z);
         if (pivot.distanceTo(down) <= left + LINE_SLACK && fits(towed, lip, down, false)) {
             return Optional.of(down);
         }
-        return pivot.distanceTo(held) <= left + LINE_SLACK && fits(towed, lip, held, false)
-                ? Optional.of(held)
+        double far = pivot.distanceTo(held);
+        if (far <= left + LINE_SLACK) {
+            return fits(towed, lip, held, false) ? Optional.of(held) : Optional.empty();
+        }
+        Vec3 hauled = drawn(towed, held, pivot, Math.min(pull, far - left));
+        return far - pivot.distanceTo(hauled) > PULL_LEAST && fits(towed, lip, hauled, false)
+                ? Optional.of(hauled)
                 : Optional.empty();
     }
 
@@ -1157,24 +1327,85 @@ public final class PodTowing {
     }
 
     /**
-     * Where the towed pod comes to when the line pulls it from {@code held} toward {@code swung} with a wall in the
-     * way: it slides along the wall, as in a fall. It is swept there, so no rock is between the two places, and by
-     * {@link #SLIDE_REACH} at most, so that a tower far off makes no large search.
+     * Where a pod comes to that a line {@code length} long pulls from {@code held} straight toward {@code anchor}, with
+     * a wall in the way: along the wall, on to where the line is long enough again, {@code pull} at most.
      */
-    private static Vec3 alongTheWall(PodEntity towed, Vec3 held, Vec3 swung) {
-        Vec3 pull = clamp(swung, held, SLIDE_REACH).subtract(held);
-        AABB box = hullAt(towed, held);
-        List<VoxelShape> blocks = new ArrayList<>();
-        towed.level().getBlockCollisions(towed, box.expandTowards(pull)).forEach(blocks::add);
-        return held.add(collide(pull, box, blocks));
+    private static Vec3 alongTheWall(PodEntity towed, Vec3 anchor, Vec3 held, Vec3 fallen, double length, double pull) {
+        Vec3 slid = drawn(towed, held, clamp(fallen, anchor, length), pull);
+        double over = slid.distanceTo(anchor) - length;
+        // The wall took the part of the pull across it: along it the pod has further to go.
+        return over > LINE_SLACK ? drawn(towed, held, anchor, Math.min(pull, slid.distanceTo(held) + 2 * over)) : slid;
     }
 
-    /** The first open place {@link #beside} a point of the path that meets {@code near}. */
-    private static Optional<Vec3> besideThePath(PodEntity tower, PodEntity towed, List<Vec3> path, AABB near) {
-        return path.stream()
-                .flatMap(point -> beside(tower, towed, point).stream())
-                .filter(at -> near.intersects(hullAt(towed, at)))
-                .findFirst();
+    /**
+     * Finds a way for a pod at {@code held} round an edge that holds it back from {@code goal}: a step, a pillar or a
+     * corner that its hull is caught on by less than {@link #EDGE_REACH}. Up is tried first, then the two sides, then
+     * down, and the least move aside from which the way on is open and {@code goal} is in sight wins. Puts that place
+     * and the one beyond the edge in {@code round}. Both are swept to, so no wall is ever passed.
+     */
+    private static boolean roundTheEdge(PodEntity towed, Vec3 held, Vec3 goal, ArrayDeque<Vec3> round) {
+        Vec3 whole = goal.subtract(held);
+        Direction.Axis along = Direction.getApproximateNearest(whole).getAxis();
+        Vec3 on = Vec3.ZERO.with(along, Math.copySign(EDGE_PASSED, whole.get(along)));
+        Vec3 middle = towed.getBoundingBox().getCenter().subtract(towed.position());
+        double[] open = new double[EDGE_WAYS.length];
+        List<VoxelShape> blocks = new ArrayList<>();
+        AABB box = hullAt(towed, held);
+        towed.level().getBlockCollisions(towed, box.inflate(EDGE_REACH)).forEach(blocks::add);
+        for (int i = 0; i < EDGE_WAYS.length; i++) {
+            Direction way = EDGE_WAYS[i];
+            double far = way.getAxis() == along
+                    ? 0
+                    : EDGE_REACH * way.getAxisDirection().getStep();
+            open[i] = Math.abs(Shapes.collide(way.getAxis(), box, blocks, far));
+        }
+        for (double aside = OPEN_STEP; aside <= EDGE_REACH; aside += OPEN_STEP) {
+            for (int i = 0; i < EDGE_WAYS.length; i++) {
+                Vec3 at = held.add(EDGE_WAYS[i].getUnitVec3().scale(Math.min(aside, open[i])));
+                if (aside - open[i] < OPEN_STEP
+                        && Math.abs(Shapes.collide(along, hullAt(towed, at), blocks, on.get(along)))
+                                >= EDGE_PASSED - EPSILON
+                        && clear(towed, goal.add(middle), at.add(on).add(middle))) {
+                    round.add(at);
+                    round.add(at.add(on));
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Where the towed pod comes to when it is drawn from {@code held} toward {@code to}, {@code reach} at most. It is
+     * swept there, so no rock is between the two places. What a wall takes of the pull goes into the ways that are
+     * open, one after another: up or down first, so that a pod comes round the corner from a tunnel into a shaft.
+     */
+    private static Vec3 drawn(PodEntity towed, Vec3 held, Vec3 to, double reach) {
+        Vec3 whole = to.subtract(held);
+        Vec3 pull = clamp(to, held, reach).subtract(held);
+        AABB box = hullAt(towed, held);
+        List<VoxelShape> blocks = new ArrayList<>();
+        Vec3 most = new Vec3(
+                Mth.clamp(whole.x, -reach, reach),
+                Mth.clamp(whole.y, -reach, reach),
+                Mth.clamp(whole.z, -reach, reach));
+        towed.level().getBlockCollisions(towed, box.expandTowards(most)).forEach(blocks::add);
+        Vec3 went = collide(pull, box, blocks);
+        double spare = reach - went.length();
+        if (went.distanceToSqr(pull) < EPSILON || spare < EPSILON) {
+            return held.add(went);
+        }
+        boolean zFirst = Math.abs(whole.z) > Math.abs(whole.x);
+        for (Direction.Axis axis : List.of(
+                Direction.Axis.Y,
+                zFirst ? Direction.Axis.Z : Direction.Axis.X,
+                zFirst ? Direction.Axis.X : Direction.Axis.Z)) {
+            double rest = Mth.clamp(whole.get(axis) - went.get(axis), -spare, spare);
+            double more = Shapes.collide(axis, box.move(went), blocks, rest);
+            went = went.with(axis, went.get(axis) + more);
+            spare -= Math.abs(more);
+        }
+        return held.add(went);
     }
 
     /**
@@ -1220,23 +1451,6 @@ public final class PodTowing {
             case Y -> new AABB(box.minX, other.minY, box.minZ, box.maxX, other.maxY, box.maxZ);
             case Z -> new AABB(box.minX, box.minY, other.minZ, box.maxX, box.maxY, other.maxZ);
         };
-    }
-
-    /**
-     * The open place farthest from {@code anchor} that is at most {@code rope} from it, on the line toward {@code toward}: for a pod
-     * that no point of the path suits, so that it is not left behind as its tower leaves. Only one that meets
-     * {@code near}, or the line would pull the pod through the rock into the next shaft (#2774).
-     */
-    private static Optional<Vec3> nearestOpenOnLine(PodEntity towed, Vec3 anchor, Vec3 toward, double rope, AABB near) {
-        Vec3 direction = toward.subtract(anchor);
-        direction = direction.lengthSqr() < EPSILON ? new Vec3(0, -1, 0) : direction.normalize();
-        for (double distance = rope; distance > OPEN_STEP; distance -= OPEN_STEP) {
-            Vec3 spot = anchor.add(direction.scale(distance));
-            if (near.intersects(hullAt(towed, spot)) && openAt(towed.level(), towed, spot)) {
-                return Optional.of(spot);
-            }
-        }
-        return Optional.empty();
     }
 
     /** How far {@code box} moves along {@code move} before the {@code blocks}, one axis at a time as a pod does: up or down first, then the longer of the two horizontal ones. */
@@ -1423,6 +1637,11 @@ public final class PodTowing {
      * in the tower's place, which is open space.
      */
     private static Vec3 trailSpot(ServerLevel to, PodEntity tower, PodEntity towed) {
+        return openTrailSpot(to, tower, towed).orElse(tower.position());
+    }
+
+    /** As {@link #trailSpot}, or empty where the pod fits nowhere near its tower. In its tower's sight, never next door. */
+    private static Optional<Vec3> openTrailSpot(ServerLevel to, PodEntity tower, PodEntity towed) {
         Vec3 side = new Vec3(towed.getX() - tower.getX(), 0, towed.getZ() - tower.getZ());
         if (side.lengthSqr() < 1e-6) {
             side = Vec3.directionFromRotation(0, tower.getYRot()).scale(-1);
@@ -1434,12 +1653,24 @@ public final class PodTowing {
         for (double distance = full; distance >= least; distance -= ARRIVAL_STEP) {
             for (Vec3 direction : directions) {
                 Vec3 spot = tower.position().add(direction.scale(distance));
-                if (openAt(to, towed, spot)) {
-                    return spot;
+                if (openAt(to, towed, spot)
+                        && inSight(to, tower, hullAt(towed, spot).getCenter())) {
+                    return Optional.of(spot);
                 }
             }
         }
-        return tower.position();
+        return openAt(to, towed, tower.position()) ? Optional.of(tower.position()) : Optional.empty();
+    }
+
+    private static boolean inSight(ServerLevel level, PodEntity tower, Vec3 at) {
+        return level.clip(new ClipContext(
+                                tower.getBoundingBox().getCenter(),
+                                at,
+                                ClipContext.Block.COLLIDER,
+                                ClipContext.Fluid.NONE,
+                                tower))
+                        .getType()
+                == HitResult.Type.MISS;
     }
 
     private static InteractionResult onUse(

@@ -328,7 +328,7 @@ public class TowTightBoreTest {
     }
 
     /** How often {@code pilot} was told that the tow is stuck. */
-    private static long toldStuck(MockPlayer pilot) {
+    static long toldStuck(MockPlayer pilot) {
         pilot.readSent();
         return pilot.actionBarMessages().stream()
                 .filter(line -> line.getContents() instanceof TranslatableContents contents
