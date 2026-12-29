@@ -97,8 +97,6 @@ public class ConvoyNineTest {
     private static final int SEEDS = 200;
     /** A batch of its own: its tests change the ground that the others read. */
     private static final String GROUND = "deepcharter-test:convoy_ground";
-    /** Its crew is near the head too: apart from the tests of who brings a Hauler there. */
-    private static final String BASIN = "deepcharter-test:convoy_basin";
 
     /** The line of many worlds: twelve pods, each a pod's room from the last and none on another, the head in reach. */
     @GameTest(maxTicks = 100)
@@ -498,7 +496,7 @@ public class ConvoyNineTest {
     }
 
     /** Roz's page in the Basin keeps clear of the Lymphium, which the Undertow is woken at: a crew over it gets none. */
-    @GameTest(environment = BASIN, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
+    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
     public void noNoteComesByTheLymphium(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
         Zones.Span basin = PlacedNote.BASIN.rows(TestLayers.band(level, ConvoyNine.LAYER));
@@ -514,15 +512,17 @@ public class ConvoyNineTest {
                 () -> {
                     crew.player().setGameMode(GameType.SURVIVAL);
                     crew.player().setPermanentlyInvulnerable(true);
-                    // arrived-ok: a server GameTest's mock, sent into chunks the test holds
-                    crew.teleportTo(level, Vec3.atBottomCenterOf(over), 0f, 0f);
                     there[0] = true;
                 });
         TestTicks.each(helper, () -> {
             if (!there[0]) {
                 return;
             }
+            // There for the look alone: a Hauler comes to the head for whoever is near it at a tick's end.
+            Vec3 home = crew.player().position();
+            crew.player().snapTo(Vec3.atBottomCenterOf(over));
             placer.look(List.of(crew.player()), 5L * looks[0]);
+            crew.player().snapTo(home);
             expect(
                     helper,
                     PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.BASIN)
