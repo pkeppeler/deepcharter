@@ -7,17 +7,24 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPages;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.client.handbook.QuestMapTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
+import io.github.pkeppeler.deepcharter.client.theme.Colors;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -36,6 +43,9 @@ public final class HandbookStepsChecks {
     private static final List<Integer> WIDTHS = List.of(427, 320);
     private static final int LEFT_MOUSE = 1;
     private static final int CHAPTERS = 7;
+    /** A label whole only in a box as wide as the sheet. */
+    private static final String LONG_LABEL =
+            "Carry the long copper pipe from the yard to the old pump house by the gate.";
 
     private HandbookStepsChecks() {}
 
@@ -55,7 +65,9 @@ public final class HandbookStepsChecks {
             theCoverLeadsToTheOpenChapter(client, width);
             aBookLeftOnItsStepsOpensOnThem(client, width);
             aClassifiedChaptersTextStandsUnderItsBars(client, width);
+            noStampStandsBetweenTheStepsAndAText(client, width);
         }
+        anArrowJoinsEachStepToTheNext(client);
     }
 
     private static void aChapterOpensOnItsStepsWithItsTextUnderThem(Minecraft client, int width) {
@@ -469,6 +481,147 @@ public final class HandbookStepsChecks {
         return steps(drawn).stream()
                 .map(step -> new Box(step.box().x(), step.box().y(), 0, 0))
                 .toList();
+    }
+
+    /** The bars of the chapters ahead stay, but carry their stamp only where no text follows them. */
+    private static void noStampStandsBetweenTheStepsAndAText(Minecraft client, int width) {
+        List<HandbookPage> pages = ShippedHandbook.signedOn(client);
+        HandbookScreen screen = screen(pages, width, new HandbookMemory());
+        String stamp = Component.translatable("deepcharter.handbook.chapter.stamp.classified")
+                .getString();
+        int black = HandbookScreenTuning.current().redactionColor();
+        for (int number : new int[] {1, 2}) {
+            HandbookPage.Chapter chapter = chapter(pages, number);
+            HandbookSheets.open(screen, pages.indexOf(chapter));
+            require(
+                    DrawnText.frame(screen, -1, -1).fills().stream().anyMatch(fill -> fill.color() == black),
+                    at(width, number) + " has the bars of the chapters ahead");
+            require(
+                    HandbookSheets.text(screen).contains(stamp)
+                            == chapter.parts().isEmpty(),
+                    at(width, number) + " is stamped only with no text: " + HandbookSheets.text(screen));
+        }
+    }
+
+    /**
+     * In rows of three, two and one, every step but the first has one arrow into it, and its line comes from the step
+     * before it. The books are finished ones, so that no pen loop or bar is drawn in the same ink.
+     */
+    private static void anArrowJoinsEachStepToTheNext(Minecraft client) {
+        Set<Integer> columns = new HashSet<>();
+        for (int width : WIDTHS) {
+            for (HandbookPage page : ShippedHandbook.everyChapterFull(client)) {
+                if (page instanceof HandbookPage.Chapter chapter) {
+                    columns.add(arrowsFollowTheSteps(chapter, width));
+                }
+            }
+            for (String label : List.of("Carry the pipe to the old pump house.", LONG_LABEL)) {
+                List<HandbookChapter.Entry> steps = IntStream.rangeClosed(1, 5)
+                        .mapToObj(step -> new HandbookChapter.Entry(
+                                Identifier.fromNamespaceAndPath("deepcharter", "handbook/test/arrow" + step),
+                                Component.literal(label),
+                                List.of()))
+                        .toList();
+                columns.add(arrowsFollowTheSteps(
+                        new HandbookPage.Chapter(
+                                1,
+                                Identifier.fromNamespaceAndPath("deepcharter", "arrows"),
+                                new HandbookChapter(1, Component.literal("Arrows"), steps),
+                                HandbookVisibility.FULL,
+                                steps.stream().map(HandbookChapter.Entry::id).collect(Collectors.toSet()),
+                                List.of()),
+                        width));
+            }
+        }
+        require(columns.containsAll(Set.of(1, 2, 3)), "setup: rows of one, two and three steps, got " + columns);
+    }
+
+    /** Checks the arrows of {@code chapter}, and returns how many of its steps stand in the first row. */
+    private static int arrowsFollowTheSteps(HandbookPage.Chapter chapter, int width) {
+        HandbookScreen screen = screen(List.of(chapter), width, new HandbookMemory());
+        int ink = Colors.opaque(HandbookScreenTuning.current().inkColor());
+        List<Box> fills = DrawnText.frame(screen, -1, -1).fills().stream()
+                .filter(fill -> fill.color() == ink)
+                .map(DrawnText.Fill::box)
+                .toList();
+        int height = QuestMapTuning.current().stepHeight();
+        // A step's box is the only pair of level lines, one above the other, a box apart.
+        List<Box> boxes = fills.stream()
+                .filter(top -> top.height() == 1
+                        && top.width() > height
+                        && fills.contains(new Box(top.x(), top.y() + height - 1, top.width(), 1)))
+                .map(top -> new Box(top.x(), top.y(), top.width(), height))
+                .toList();
+        String where = at(width, chapter.number());
+        require(boxes.size() == chapter.chapter().directives().size(), where + " has a box for each step: " + boxes);
+        Set<Pixel> lines = new HashSet<>();
+        for (Box fill : fills) {
+            for (int x = fill.x(); x < fill.right(); x++) {
+                for (int y = fill.y(); y < fill.bottom(); y++) {
+                    Pixel pixel = new Pixel(x, y);
+                    if (boxes.stream().noneMatch(pixel::isIn)) {
+                        lines.add(pixel);
+                    }
+                }
+            }
+        }
+        for (int step = 0; step < boxes.size(); step++) {
+            Box box = boxes.get(step);
+            List<Pixel> tips = Stream.of(new Pixel(box.x() - 1, middleY(box)), new Pixel(middleX(box), box.y() - 1))
+                    .filter(lines::contains)
+                    .toList();
+            require(
+                    tips.size() == (step == 0 ? 0 : 1),
+                    where + ", step " + (step + 1) + " has one arrow in, the first none: " + tips);
+            if (step == 0) {
+                continue;
+            }
+            Set<Pixel> line = joined(lines, tips.getFirst());
+            List<Integer> from = IntStream.range(0, boxes.size())
+                    .filter(other -> line.contains(new Pixel(boxes.get(other).right(), middleY(boxes.get(other))))
+                            || line.contains(new Pixel(
+                                    middleX(boxes.get(other)), boxes.get(other).bottom())))
+                    .boxed()
+                    .toList();
+            require(
+                    from.equals(List.of(step - 1)),
+                    where + ": the arrow into step " + (step + 1) + " comes from the step before it, came from "
+                            + from.stream().map(other -> other + 1).toList());
+        }
+        return (int)
+                boxes.stream().filter(box -> box.y() == boxes.getFirst().y()).count();
+    }
+
+    private static int middleX(Box box) {
+        return box.x() + box.width() / 2;
+    }
+
+    private static int middleY(Box box) {
+        return box.y() + box.height() / 2;
+    }
+
+    /** The pixels of {@code lines} joined to {@code start}, corners included. */
+    private static Set<Pixel> joined(Set<Pixel> lines, Pixel start) {
+        Set<Pixel> joined = new HashSet<>(Set.of(start));
+        Deque<Pixel> open = new ArrayDeque<>(joined);
+        while (!open.isEmpty()) {
+            Pixel at = open.remove();
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    Pixel next = new Pixel(at.x() + dx, at.y() + dy);
+                    if (lines.contains(next) && joined.add(next)) {
+                        open.add(next);
+                    }
+                }
+            }
+        }
+        return joined;
+    }
+
+    private record Pixel(int x, int y) {
+        boolean isIn(Box box) {
+            return x >= box.x() && x < box.right() && y >= box.y() && y < box.bottom();
+        }
     }
 
     /** The first line of each step's box: only they start with a check box. */

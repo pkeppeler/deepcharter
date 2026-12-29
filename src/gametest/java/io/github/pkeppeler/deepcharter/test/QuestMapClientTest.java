@@ -237,9 +237,10 @@ public class QuestMapClientTest implements FabricClientGameTest {
                 texts.stream().noneMatch(text -> text.contains("Title 2") || text.contains("Do thing 2")),
                 "the map does not preview the next chapter: " + texts);
         require(
-                texts.contains(Component.translatable("deepcharter.handbook.chapter.stamp.classified")
-                        .getString()),
-                "the redaction bars carry the CLASSIFIED stamp");
+                texts(mapScreen(new HandbookMemory(), 2))
+                        .contains(Component.translatable("deepcharter.handbook.chapter.stamp.classified")
+                                .getString()),
+                "the redaction bars carry the CLASSIFIED stamp on a chapter with no text yet");
     }
 
     private static void nothingBeyondTheNextChapterIsReadable() {
@@ -686,64 +687,69 @@ public class QuestMapClientTest implements FabricClientGameTest {
     private static void everyShippedMapFitsTheSheetWhole() {
         Map<Identifier, HandbookChapter> chapters = shippedLike();
         net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
-        for (int chapter = 1; chapter <= chapters.size(); chapter++) {
-            List<HandbookPage> pages = HandbookPages.of(chapters, doneBefore(chapters, chapter));
-            HandbookScreen screen = new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
-            screen.init(WIDTH, HEIGHT);
-            for (int index = 0; index < pages.size(); index++) {
-                if (pages.get(index) instanceof HandbookPage.Chapter map && map.number() == chapter) {
-                    screen.goTo(index);
-                }
-            }
-            settle(screen);
-            String where = "chapter " + chapter + "'s map at " + WIDTH + " x " + HEIGHT;
-            require(
-                    screen.mapSpareHeight(chapter) >= 0,
-                    where + " is " + -screen.mapSpareHeight(chapter) + " px too tall");
-            List<Drawn> drawn = DrawnText.of(screen);
-            String back =
-                    Component.translatable("deepcharter.handbook.screen.back").getString();
-            String next =
-                    Component.translatable("deepcharter.handbook.screen.next").getString();
-            List<AbstractWidget> buttons = new ArrayList<>();
-            for (var child : screen.children()) {
-                if (child instanceof AbstractWidget widget
-                        && widget.visible
-                        && (widget.getMessage().getString().equals(back)
-                                || widget.getMessage().getString().equals(next))) {
-                    buttons.add(widget);
-                }
-            }
-            for (Drawn text : drawn) {
-                require(
-                        DrawnText.underWidget(text, buttons).isEmpty(),
-                        where + ": " + DrawnText.underWidget(text, buttons).orElse(""));
-            }
-            String stampText = Component.translatable("deepcharter.handbook.chapter.stamp.classified")
-                    .getString();
-            for (Drawn mark : drawn) {
-                if (!mark.text().equals(stampText)) {
-                    continue;
-                }
-                for (Drawn other : drawn) {
-                    if (other != mark) {
-                        require(
-                                !stampFrameHits(font, mark.box(), stampText, other.box()),
-                                where + ": the CLASSIFIED stamp frame, centred at " + mark.box()
-                                        + ", overlaps the text '" + other.shortText() + "' at " + other.box());
+        int stamps = 0;
+        // Each chapter twice: as the one the player is on, and as the one after it, whose bars carry the stamp.
+        for (int current = 1; current <= chapters.size(); current++) {
+            for (int chapter = current; chapter <= Math.min(current + 1, chapters.size()); chapter++) {
+                List<HandbookPage> pages = HandbookPages.of(chapters, doneBefore(chapters, current));
+                HandbookScreen screen =
+                        new HandbookScreen(pages, id -> true, id -> {}, List.of(), new HandbookMemory());
+                screen.init(WIDTH, HEIGHT);
+                for (int index = 0; index < pages.size(); index++) {
+                    if (pages.get(index) instanceof HandbookPage.Chapter map && map.number() == chapter) {
+                        screen.goTo(index);
                     }
                 }
-            }
-            String stamp = Component.translatable("deepcharter.handbook.chapter.stamp.classified")
-                    .getString();
-            if (chapter + 1 < chapters.size()) {
+                settle(screen);
+                String where = "chapter " + chapter + "'s map at " + WIDTH + " x " + HEIGHT;
                 require(
-                        drawn.stream()
-                                .anyMatch(entry -> entry.text().equals(stamp)
-                                        && entry.box().height() >= font.lineHeight),
-                        where + " draws the CLASSIFIED stamp whole: " + texts(screen));
+                        screen.mapSpareHeight(chapter) >= 0,
+                        where + " is " + -screen.mapSpareHeight(chapter) + " px too tall");
+                List<Drawn> drawn = DrawnText.of(screen);
+                String back = Component.translatable("deepcharter.handbook.screen.back")
+                        .getString();
+                String next = Component.translatable("deepcharter.handbook.screen.next")
+                        .getString();
+                List<AbstractWidget> buttons = new ArrayList<>();
+                for (var child : screen.children()) {
+                    if (child instanceof AbstractWidget widget
+                            && widget.visible
+                            && (widget.getMessage().getString().equals(back)
+                                    || widget.getMessage().getString().equals(next))) {
+                        buttons.add(widget);
+                    }
+                }
+                for (Drawn text : drawn) {
+                    require(
+                            DrawnText.underWidget(text, buttons).isEmpty(),
+                            where + ": " + DrawnText.underWidget(text, buttons).orElse(""));
+                }
+                String stampText = Component.translatable("deepcharter.handbook.chapter.stamp.classified")
+                        .getString();
+                for (Drawn mark : drawn) {
+                    if (!mark.text().equals(stampText)) {
+                        continue;
+                    }
+                    for (Drawn other : drawn) {
+                        if (other != mark) {
+                            require(
+                                    !stampFrameHits(font, mark.box(), stampText, other.box()),
+                                    where + ": the CLASSIFIED stamp frame, centred at " + mark.box()
+                                            + ", overlaps the text '" + other.shortText() + "' at " + other.box());
+                        }
+                    }
+                }
+                if (chapter > current && chapter + 1 < chapters.size()) {
+                    stamps++;
+                    require(
+                            drawn.stream()
+                                    .anyMatch(entry -> entry.text().equals(stampText)
+                                            && entry.box().height() >= font.lineHeight),
+                            where + " draws the CLASSIFIED stamp whole: " + texts(screen));
+                }
             }
         }
+        require(stamps > 1, "setup: some previewed chapters carry the stamp, " + stamps);
     }
 
     /**

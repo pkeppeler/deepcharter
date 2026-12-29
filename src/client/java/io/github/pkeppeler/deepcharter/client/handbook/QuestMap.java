@@ -147,7 +147,11 @@ final class QuestMap {
                 List.copyOf(bars),
                 stampX,
                 stampY,
-                Math.max(last.bottom(), stampY + q.stampReach()));
+                Math.max(
+                        last.bottom(),
+                        isStamped(model)
+                                ? stampY + q.stampReach()
+                                : bars.getFirst().bottom()));
     }
 
     /**
@@ -223,12 +227,17 @@ final class QuestMap {
                     q.loopRadius(),
                     Colors.opaque(t.inkColor()));
         }
-        drawBars(graphics, font, layout, classified);
+        drawBars(graphics, font, layout, isStamped(model) ? classified : null);
         graphics.pose().popMatrix();
         graphics.disableScissor();
     }
 
-    private static void drawBars(GuiGraphicsExtractor graphics, Font font, Layout layout, Component classified) {
+    /** Whether the bars carry the stamp: not over a text, which it would draw the eye from. */
+    private static boolean isStamped(Model model) {
+        return model.main().parts().isEmpty();
+    }
+
+    private static void drawBars(GuiGraphicsExtractor graphics, Font font, Layout layout, @Nullable Component stamp) {
         if (layout.bars().isEmpty()) {
             return;
         }
@@ -250,14 +259,16 @@ final class QuestMap {
             int dropX = last.x() + layout.boxWidth() * q.dropLinkPercent() / 100;
             graphics.fill(dropX, last.bottom(), dropX + 1, bars.getFirst().y(), t.redactionColor());
         }
-        PaperDraw.stamp(
-                graphics,
-                font,
-                classified,
-                layout.stampX(),
-                layout.stampY(),
-                q.classifiedStampDegrees(),
-                t.stampColor());
+        if (stamp != null) {
+            PaperDraw.stamp(
+                    graphics,
+                    font,
+                    stamp,
+                    layout.stampX(),
+                    layout.stampY(),
+                    q.classifiedStampDegrees(),
+                    t.stampColor());
+        }
     }
 
     /**
@@ -333,8 +344,8 @@ final class QuestMap {
     }
 
     /**
-     * Arrows between the steps: along each row, and from the last box of a row down to the last box of the next row, with an elbow
-     * when the next row is short.
+     * An arrow from each step to the one after it: along a row, and from the last box of a row, by an elbow between the
+     * rows, to the first box of the next.
      */
     private static void connect(GuiGraphicsExtractor graphics, List<Rect> boxes, int columns, int color) {
         QuestMapTuning q = QuestMapTuning.current();
@@ -354,7 +365,7 @@ final class QuestMap {
         }
         for (int rowEnd = columns - 1; rowEnd + 1 < boxes.size(); rowEnd += columns) {
             Rect from = boxes.get(rowEnd);
-            Rect to = boxes.get(Math.min(rowEnd + columns, boxes.size() - 1));
+            Rect to = boxes.get(rowEnd + 1);
             int mid = (from.bottom() + to.y()) / 2;
             int[][] path = from.centerX() == to.centerX()
                     ? new int[][] {{from.centerX(), from.bottom()}, {to.centerX(), to.y() - 1}}

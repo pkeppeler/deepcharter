@@ -1502,11 +1502,17 @@ public final class HandbookScreen extends Screen {
             lines.add(new SheetFlow.Line(last.pitch() + QuestMapTuning.current().headingGap(), last.draw()));
             lines.addAll(inked(title, tuning().inkColor(), width, null));
         }
-        lines.add(new SheetFlow.Line(
-                tuning().paragraphGap() + 2,
-                (graphics, y) ->
-                        graphics.fill(textLeft, y + 1, textLeft + width, y + 2, Colors.opaque(tuning().inkColor()))));
+        lines.add(new SheetFlow.Line(ruleHeight(), (graphics, y) -> inkRule(graphics, y + 1, width)));
         return lines;
+    }
+
+    /** From the line above an ink rule to the text under it, less that line's own pitch. */
+    private int ruleHeight() {
+        return tuning().paragraphGap() + 2;
+    }
+
+    private void inkRule(GuiGraphicsExtractor graphics, int y, int width) {
+        graphics.fill(textLeft, y, textLeft + width, y + 1, Colors.opaque(tuning().inkColor()));
     }
 
     /** {@code text} in {@code color} ink, one paragraph {@code width} wide, a line each, after {@code stamp} if any. */
@@ -1563,7 +1569,8 @@ public final class HandbookScreen extends Screen {
         int noteEnd = PaperDraw.wrapped(
                 graphics, font, tr("chapter.classified"), textLeft, noteY, textWidth, tuning().inkColor());
         if (!chapter.parts().isEmpty()) {
-            // Its texts stand under the note, so the stamp goes over the bars.
+            // Its texts stand under the note, so the stamp goes over the bars, and a rule ends the note.
+            inkRule(graphics, noteEnd + 1, textWidth);
             if (steps.bars() > 0) {
                 PaperDraw.stamp(
                         graphics,
@@ -1612,7 +1619,7 @@ public final class HandbookScreen extends Screen {
             int noteHeight = font.split(tr("chapter.classified"), textWidth).size() * (font.lineHeight + 1);
             // A short sheet gives up redaction bars before the note runs under Back and Next.
             int bars = Mth.clamp((bottom() - headingBottom - 10 - noteHeight) / (font.lineHeight + 4), 0, 3);
-            int bottom = classifiedNoteTop(headingBottom, bars) + noteHeight + tuning().paragraphGap();
+            int bottom = classifiedNoteTop(headingBottom, bars) + noteHeight + ruleHeight();
             return new Steps(headingBottom, bottom, null, null, bars);
         }
         QuestMapTuning q = QuestMapTuning.current();
