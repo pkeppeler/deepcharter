@@ -13,20 +13,25 @@ import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
+import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.test.support.Aim;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.GreatListenerCampaign;
+import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.Comparator;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +52,8 @@ public class GreatListenerScenario extends EvidenceScenario {
     private static final Vec3 NOISE = new Vec3(4, 0, 13);
 
     private int frames;
+    /** What is filmed now. */
+    private String part = "";
     /** What rings, over and over: it breaks a decoy in four strikes. */
     private Vec3 noise = Vec3.ZERO;
 
@@ -77,6 +84,11 @@ public class GreatListenerScenario extends EvidenceScenario {
             setHudHidden(context, true);
             context.waitTicks(60); // tick-wait: what the camera newly looks at is built
             screenshot(context, "1-asleep");
+            // As a crew walks in, at the height of their eyes.
+            look(context, server, middle.add(-3, 0, 19), middle.add(0, 7, 0));
+            context.waitTicks(40); // tick-wait: as above
+            screenshot(context, "1-asleep-as-a-crew-walks-in");
+            look(context, server, edge, middle.add(UP));
 
             server.runOnServer(running -> GreatListener.wake(running.overworld(), lair));
             film(context, "wakes", 50, 2);
@@ -91,6 +103,8 @@ public class GreatListenerScenario extends EvidenceScenario {
             aCharge(context, server, lair, edge);
             aBurst(context, server, lair, middle);
             itLeaves(context, server, lair, middle);
+            again(context, server, lair, 0);
+            inTheDark(context, server, lair, middle);
         }
     }
 
@@ -102,44 +116,67 @@ public class GreatListenerScenario extends EvidenceScenario {
         until(context, server, lair, true);
         film(context, "a strike on foot", 14, 1);
         screenshot(context, "4-hangs-over-a-person");
+        aim(context, decoy.add(-0.5, 0, -0.5));
+        screenshot(context, "4-looking-down");
         look(context, server, decoy.add(-11, 0, 1), decoy.add(0, 4, 0));
-        film(context, "a strike on foot", 60, 1);
+        until(context, server, lair, false);
+        until(context, server, lair, true);
+        film(context, "a strike on foot", 12, 1);
+        screenshot(context, "4-from-outside");
+        film(context, "a strike on foot", 40, 1);
         look(context, server, decoy.add(1.5, 0, 1.5), decoy.add(-6, 3, -5));
-        smallHang(context, server, lair, "4-hangs-over-a-person-320");
+        smallHang(context, server, lair, "4-hangs-over-a-person-320", () -> {});
     }
 
     private void strikeOverAPod(
             ClientGameTestContext context, TestServerContext server, LairData.Lair lair, Vec3 middle) {
         Vec3 at = middle.add(NOISE).add(-6, 0, 1);
-        server.runOnServer(running -> {
-            ServerLevel level = running.overworld();
-            DrawSources.removeDecoy(level, middle.add(NOISE));
-            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-            pod.setPos(at);
-            pod.setYRot(150f);
-            pod.setFuel(100f);
-            level.addFreshEntity(pod);
-            player(running).startRiding(pod);
-        });
+        server.runOnServer(running -> DrawSources.removeDecoy(running.overworld(), middle.add(NOISE)));
         decoy(server, at);
-        ClientWait.until(
-                context, "the pilot in the seat", client -> client.player != null && client.player.isPassenger());
-        aim(context, middle.add(0, 2.5, 0));
+        boards(context, server, at, middle);
         until(context, server, lair, false);
         until(context, server, lair, true);
         film(context, "a strike on a pod", 14, 1);
         screenshot(context, "5-hangs-over-a-pod");
         film(context, "a strike on a pod", 40, 1);
-        // Back to where it was thrown from.
-        server.runOnServer(running ->
-                TestEntities.vehicle(player(running), PodEntity.class).setPos(at));
+        // Once more, where it stood before it was thrown aside.
+        leaves(server);
+        smallHang(context, server, lair, "5-hangs-over-a-pod-320", () -> boards(context, server, at, middle));
+        leaves(server);
+        server.runOnServer(running -> DrawSources.removeDecoy(running.overworld(), at));
+        decoy(server, middle.add(NOISE));
+    }
+
+    /** Sits the player down in a pod at {@code at}, with their eyes on the floor before its window. */
+    private static void boards(ClientGameTestContext context, TestServerContext server, Vec3 at, Vec3 middle) {
+        server.runOnServer(running -> {
+            ServerLevel level = running.overworld();
+            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+            pod.setPos(at);
+            pod.setYRot(150f);
+            pod.setFuel(100f);
+            level.addFreshEntity(pod);
+            // Nothing in the hand, which would be before the window.
+            player(running).getInventory().clearContent();
+            player(running).startRiding(pod);
+        });
+        ClientWait.until(
+                context, "the pilot in the seat", client -> client.player != null && client.player.isPassenger());
+        context.runOnClient(client -> {
+            if (client.player != null) {
+                // The handbook comes back into the first slot, and a hand with it is before the window.
+                client.player.getInventory().setSelectedSlot(8);
+            }
+        });
+        aim(context, at.add(middle.subtract(at).normalize().scale(5)));
+    }
+
+    private static void leaves(TestServerContext server) {
         server.runOnServer(running -> {
             PodEntity pod = TestEntities.vehicle(player(running), PodEntity.class);
             player(running).stopRiding();
             pod.discard();
-            DrawSources.removeDecoy(running.overworld(), at);
         });
-        decoy(server, middle.add(NOISE));
     }
 
     /** By hand on a lit node; it burns, breaks the leg, and that folds. */
@@ -148,6 +185,12 @@ public class GreatListenerScenario extends EvidenceScenario {
         Vec3 node = node(context, server, lair);
         Vec3 out = middle.subtract(node).multiply(1, 0, 1).normalize();
         look(context, server, node.add(out.scale(3)).subtract(0, 2.5, 0), node);
+        context.runOnClient(client -> {
+            if (client.player != null) {
+                client.player.getInventory().setSelectedSlot(0);
+            }
+        });
+        context.waitTicks(2); // tick-wait: the server has the slot
         server.runOnServer(running -> player(running)
                 .setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(RepairRegistry.item(Consumable.DYNAMITE))));
         context.waitTicks(10); // tick-wait: the hand comes up with the charge
@@ -158,24 +201,50 @@ public class GreatListenerScenario extends EvidenceScenario {
         film(context, "a charge", 6, 2);
         context.getInput().pressKey(options -> options.keyUse);
         film(context, "a charge", 8, 2);
-        look(context, server, edge, middle.add(0, 11, 0));
-        film(context, "a charge", 6, 2);
+        // From ten blocks off, as one who has walked away.
+        look(context, server, node.add(out.scale(10)).subtract(0, 2.5, 0), node.add(0, 1, 0));
         screenshot(context, "7-a-charge-burns");
-        film(context, "a charge", 40, 2);
+        film(context, "a charge", 45, 1);
+        look(context, server, edge, middle.add(0, 11, 0));
+        film(context, "a charge", 30, 2);
         screenshot(context, "8-a-leg-folded-the-rest-shut");
     }
 
     private void aBurst(ClientGameTestContext context, TestServerContext server, LairData.Lair lair, Vec3 middle) {
-        setHudHidden(context, true);
         // As a crew finds it that comes back: a blow shuts it to a burst until it has struck.
         again(context, server, lair, 0);
         look(context, server, middle.add(-2, 0, 17), middle.add(0, 9, 0));
         node(context, server, lair);
         film(context, "a burst", 8, 2);
+        screenshot(context, "9-not-held");
         burst(server, middle);
         film(context, "a burst", 25, 2);
         screenshot(context, "9-held");
         film(context, "a burst", 40, 2);
+    }
+
+    /**
+     * In the dark, with one lantern beside the one who looks: everything of the hall that shines is put out. It hangs
+     * among the hall's own crystal, 20 blocks off.
+     */
+    private void inTheDark(ClientGameTestContext context, TestServerContext server, LairData.Lair lair, Vec3 middle) {
+        Vec3 from = middle.add(-2, 0, 19);
+        server.runOnServer(running -> {
+            ServerLevel level = running.overworld();
+            BlockPos at = BlockPos.containing(middle);
+            for (BlockPos pos : BlockPos.betweenClosed(at.offset(-48, -10, -48), at.offset(48, 50, 48))) {
+                if (level.getBlockState(pos).getLightEmission() > 0) {
+                    level.setBlock(pos, Blocks.CALCITE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            level.setBlockAndUpdate(BlockPos.containing(from.add(1, 0, 1)), Blocks.LANTERN.defaultBlockState());
+        });
+        look(context, server, from, middle.add(0, 9, 0));
+        node(context, server, lair);
+        context.waitTicks(100); // tick-wait: the hall is lit anew
+        screenshot(context, "11-in-the-dark");
+        look(context, server, from, middle.add(0, 17, 0));
+        screenshot(context, "11-in-the-dark-looking-up");
     }
 
     private void itLeaves(ClientGameTestContext context, TestServerContext server, LairData.Lair lair, Vec3 middle) {
@@ -199,8 +268,9 @@ public class GreatListenerScenario extends EvidenceScenario {
             player.getMainHandItem().use(player.level(), player, InteractionHand.MAIN_HAND);
             player.setPos(was);
         });
-        film(context, "it leaves", 60, 2);
-        screenshot(context, "10-gone");
+        film(context, "it leaves", 36, 2);
+        screenshot(context, "10-the-last-line");
+        film(context, "it leaves", 24, 2);
     }
 
     /** It wakes again, with nothing done but {@code driven} of the way. */
@@ -273,6 +343,7 @@ public class GreatListenerScenario extends EvidenceScenario {
             player.getAbilities().mayfly = true;
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
+            SuitScenes.setReserve(player, SuitTuning.DEFAULT.capacities().getFirst(), true);
             Aim aim = Aim.from(feet.add(0, player.getEyeHeight(), 0), at);
             GreatListenerCampaign.to(running, feet, aim.yaw(), aim.pitch());
         });
@@ -292,7 +363,8 @@ public class GreatListenerScenario extends EvidenceScenario {
         context.waitTicks(3); // tick-wait: the head turns to it
     }
 
-    private void film(ClientGameTestContext context, String part, int count, int ticks) {
+    private void film(ClientGameTestContext context, String name, int count, int ticks) {
+        part = name;
         LOGGER.info("EVIDENCE PART {}: frames {} to {}", part, frames + 1, frames + count);
         for (int i = 0; i < count; i++) {
             context.waitTicks(ticks);
@@ -303,9 +375,15 @@ public class GreatListenerScenario extends EvidenceScenario {
     }
 
     /** The still {@code name} of the next leg that hangs, at the smallest GUI, 320 x 240. */
-    private void smallHang(ClientGameTestContext context, TestServerContext server, LairData.Lair lair, String name) {
+    private void smallHang(
+            ClientGameTestContext context,
+            TestServerContext server,
+            LairData.Lair lair,
+            String name,
+            Runnable between) {
         context.getInput().resizeWindow(640, 480);
         until(context, server, lair, false);
+        between.run();
         until(context, server, lair, true);
         context.waitTicks(25); // tick-wait: it swings over the place, and hangs there for a while more
         quiet(context);
@@ -315,11 +393,13 @@ public class GreatListenerScenario extends EvidenceScenario {
     }
 
     /** Takes the radio and the slips of paper out of the picture. */
-    private static void quiet(ClientGameTestContext context) {
+    private void quiet(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
             client.gui.toastManager().clear();
-            client.gui.hud.getChat().clearMessages(false);
+            if (!part.equals("it leaves")) {
+                client.gui.hud.getChat().clearMessages(false);
+            }
         });
     }
 

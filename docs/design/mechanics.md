@@ -4810,7 +4810,7 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **What hurts it.** A charge set by hand on a lit node, 2.5 blocks up a standing leg. It burns 3 s, counts for whoever set it wherever they are by then, and folds the leg for 75 s. One burns at a time. A blow shuts every node until it has struck some rounds more: 12 shared over the fight. A shot, something thrown or a working pod within 12 blocks shuts a node for 4 s.
 
-**What it takes.** 4 blows, 2 more for each pod past the first and 1 for each person on foot past the first, 12 at most, saved for each charter as a share. A crew that makes no mistake takes 102 s alone and 142 s as four, with 4 to 7 charges and 4 or 5 decoys.
+**What it takes.** 4 blows, 2 more for each pod past the first and 1 for each person on foot past the first, 12 at most, saved for each charter as a share. A crew that makes no mistake takes 102 s alone and 149 s as four, with 4 to 7 charges and 4 to 6 decoys.
 
 **What its body shows.** A cluster of crystal grown down out of the roof, on four legs. Each leg says what the fight does with it:
 
@@ -4818,14 +4818,16 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 |---|---|
 | Quiet | Drawn up under the cluster, node behind its lids |
 | Noise | Comes down in 3 s and stands |
-| Before a strike | It swings over the place in 0.8 s. Six claws stand on the ground round it, on the very edge of what the strike reaches, and the foot hangs in the middle, over a pod too. At 3 s it falls |
-| Node open | Lids off, lit |
-| Node shut | Lids closed, dark |
+| Before a strike | It swings over the place in 0.8 s. Six claws stand on the ground round it, on the very edge of what the strike reaches, and the foot hangs in the middle, over a pod too. At 3 s it falls, and 1.2 s later its foot is home |
+| Node open | Lids off, lit, from the moment that the foot is home. The block readout names it "Listener Node" |
+| Node shut | Lids clapped shut, dark; the same name |
 | Charge set | The charge round the node, which blinks hot, twice as fast in the last 1.2 s |
-| Broken | Thrown up, claws limp, for 75 s; the last 3 s on its way down |
-| Held by a burst | The cluster shivers and its nerve goes dark, while the nodes stay lit |
+| Broken | Thrown up, claws limp, for 75 s; the last 3 s on its way down. Driven off, it goes with its legs as broken as they are |
+| Held by a burst | All of it shakes and goes dark, its nerve too, while the nodes stay lit |
 
-Asleep it hangs 3 blocks further up, closed and dark. Driven off, it draws up into the roof in 5 s, and is not there any more for that charter. It never has a hit box.
+**The ring.** From the lift to the fall an amber ring lies on the ground on the edge of what the strike hits, and a second one in it closes from there to the middle, where it is on the tick of the blow. Then the whole place flashes once. Both go up and down steps, and lie flat in the air round what flies. Under a burst the second one stands still. It is no particle, so it is there at every setting, and it belongs to the fight, not to the look (`GreatListenerRing`; colours and widths in `theme/great_listener.json`).
+
+For the 10 s that it warns, all of it beats, bright and dark, once a second. Asleep it hangs 3 blocks further up, closed and dark. Driven off, it draws up into the roof in 5 s, and is not there any more for that charter. It never has a hit box.
 
 **How a crew finds it.**
 - A ping in the Geode Fields or the Halls within 192 blocks of its lair is answered by a deep hum from that side, and a line gives the metres and the way. The first time it stands in the chat and says that what hums is far larger than a Listener.
@@ -4842,7 +4844,7 @@ Asleep it hangs 3 blocks further up, closed and dark. Driven off, it draws up in
 
 **Solo.** A decoy on the far side, a charge on the nearest open node, back from the leg, air, again: 4 decoys and 4 charges.
 
-**Knobs.** `GreatListenerTuning` (`Lair`, `Legs`, `Strike`, `Will`, `Call`); `AirDuck.SHARE`; the sounds in `tools/sounds/recipes.py` (`great_listener_*`).
+**Knobs.** `theme/great_listener.json`; `GreatListenerTuning` (`Lair`, `Legs`, `Strike`, `Will`, `Call`); `AirDuck.SHARE`; the sounds in `tools/sounds/recipes.py` (`great_listener_*`).
 
 ## Passive listening (#1028, A)
 

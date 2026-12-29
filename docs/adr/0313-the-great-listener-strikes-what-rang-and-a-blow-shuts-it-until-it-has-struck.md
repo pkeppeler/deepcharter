@@ -19,9 +19,9 @@ Crews that make no mistake (scripted, `GreatListenerCrewTest`), from the end of 
 | Crew | Time | Charges | Decoys |
 |---|---|---|---|
 | 1 on foot, who goes back to a pod for air | 102 s | 4 | 4 |
-| 2 on foot | 106 s | 5 | 4 |
-| 4 on foot | 142 s | 7 | 5 |
-| 2 on foot, 2 in pods | 142 s | 7 | 5 |
+| 2 on foot | 112 s | 5 | 5 |
+| 4 on foot | 149 s | 7 | 6 |
+| 2 on foot, 2 in pods | 123 to 150 s | 7 | 5 or 6 |
 
 The floor for one is 84 s by sums: a gap from blow to blow is four strikes and a fuse. People take longer.
 
@@ -39,6 +39,8 @@ The floor for one is 84 s by sums: a gap from blow to blow is four strikes and a
 - A pod parked there with nobody aboard is never struck. With somebody aboard it is struck only when something rings within 5 blocks of it, and a whole hull takes 10 strikes.
 - It departs from [ADR 0262](0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md) in how it is drawn: it has an edge, so one entity that is not saved carries its body (`GreatListenerBody`). The state stays the world's, so an unload or a `/kill` loses nothing: `GreatListenerBodies` puts another there.
 - The body is told moments of the game's clock (`GreatListenerPose`: when a strike falls, when a leg stands again), not counts, so it is sent only when something else begins. Each client works out from it where a leg is, and the server's tests ask the same code.
+- **A node opens once its foot is seen on the ground**: 24 ticks after a strike, 8 after a burst that has brought the legs down. It is never drawn open while it refuses a charge.
+- The ring on the ground that says where a strike falls is worked out from the same pose and drawn apart from the body, so another look keeps it. What is hit and what is drawn ask one class (`GreatListenerRing`), as a charge in the hand and the readout's name of a node do (`GreatListenerNodes`).
 - Its legs are aimed in code, not by an animation file: the feet stand elsewhere in every lair and it strikes anywhere. A shin is three pieces that slide into each other.
 - While it is awake no charge is set by hand on its floor but on a node. No blast, gas included, opens the floor that was laid, awake or asleep (`PodCharge.SPARES`): under it are wells. A drill does.
 - A charge that a resting pod sets beside a node does nothing. The blast does not say whose it was, so everybody there is told that it takes a hand.
