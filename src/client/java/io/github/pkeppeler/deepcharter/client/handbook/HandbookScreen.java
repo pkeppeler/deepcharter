@@ -1016,8 +1016,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * The rows of sheet {@code onSheet} (from 0) of the contents, top to bottom, every one on one line. Needs the screen
-     * to be initialised. The same boxes are drawn and are the click targets.
+     * The rows of sheet {@code onSheet} (from 0) of the contents, top to bottom, every one on one line. Needs the
+     * screen to be initialised. The same boxes are drawn and are the click targets.
      */
     public List<ContentsEntry> contentsEntries(HandbookPage.Contents contents, int onSheet) {
         List<ContentsEntry> entries = new ArrayList<>();

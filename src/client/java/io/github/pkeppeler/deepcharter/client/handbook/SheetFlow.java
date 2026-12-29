@@ -5,9 +5,9 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
- * Lines of the handbook laid out down the paper, and a Note split into sheets: each sheet takes the lines that fit above
- * Back and Next, and the rest run on to the next sheet, so no copy edit or window size can push text off the paper. A
- * page of several parts is cut by {@link RunOn}.
+ * Lines of the handbook laid out down the paper, and a Note split into sheets: each sheet takes the lines that fit
+ * above Back and Next, and the rest run on to the next sheet, so no copy edit or window size can push text off the
+ * paper. A page of several parts is cut by {@link RunOn}.
  */
 final class SheetFlow {
     private SheetFlow() {}

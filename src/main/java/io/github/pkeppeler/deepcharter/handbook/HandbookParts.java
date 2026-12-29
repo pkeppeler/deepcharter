@@ -13,9 +13,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * The parts of a player's handbook that have a read mark of their own (#2767): each text of a chapter, each topic of the
- * controls and each page of Appendix A, once it is bound. A part's mark is the passage of its lang key
- * ({@link Revisions#passage}); a text that a revision has changed has the mark of the revised key instead.
+ * The parts of a player's handbook that have a read mark of their own (#2767): each text of a chapter, each topic of
+ * the controls and each page of Appendix A, once it is bound. A part's mark is the passage of its lang key ({@link
+ * Revisions#passage}); a text that a revision has changed has the mark of the revised key instead.
  */
 public final class HandbookParts {
     /** Set once a player's marks are by part. Before #2767 a chapter had one mark, and the rest had none. */
@@ -87,8 +87,9 @@ public final class HandbookParts {
 
     /**
      * Brings the marks of {@code player} from one a chapter to one a part, once: what their book already holds and did
-     * not call NEW stays read. That is the texts of a chapter they have read or finished, the controls and Appendix A. A
-     * revised text keeps the mark it has. Does nothing while anything it reads is unreadable; the next join tries again.
+     * not call NEW stays read. That is the texts of a chapter they have read or finished, the controls and Appendix A.
+     * A revised text keeps the mark it has. Does nothing while anything it reads is unreadable; the next join tries
+     * again.
      */
     public static void settle(MinecraftServer server, ServerPlayer player) {
         if (!ReadMarks.isReadable(player)

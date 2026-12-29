@@ -290,8 +290,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     }
 
     /**
-     * With chapter 1 done, chapters 1 and 2 are full and 3 is a preview. Each full chapter has a page with each text key it has,
-     * in order, before its own page; the preview and the classified chapters have none.
+     * With chapter 1 done, chapters 1 and 2 are full and 3 is a preview. Each full chapter has a page with each text
+     * key it has, in order, before its own page; the preview and the classified chapters have none.
      */
     private static void textPagesComeBeforeTheirChapterAndOnlyForFullChapters() {
         List<HandbookPage> pages = HandbookPages.of(realChapters(), done(1));
@@ -322,7 +322,9 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                 "with nothing done only the first chapter has text pages");
     }
 
-    /** A new book holds one topic of the controls; each other one arrives with the step it covers, behind the chapters. */
+    /**
+     * A new book holds one topic of the controls; each other one arrives with the step it covers, behind the chapters.
+     */
     private static void controlsPagesFollowTheChaptersAndArriveWithTheirSteps() {
         require(bound(Set.of()).equals(List.of(ControlSheet.HANDBOOK)), "a new book holds the page about itself");
         Set<Identifier> joined =

@@ -7,8 +7,9 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Where the player left the handbook: the page, the part at the top of its sheet, and the picked step of each chapter's flowchart. The book opens there
- * next time. {@link #SESSION} is the one a player's own opening uses; it is forgotten on leaving a world. Client thread.
+ * Where the player left the handbook: the page, the part at the top of its sheet, and the picked step of each chapter's
+ * flowchart. The book opens there next time. {@link #SESSION} is the one a player's own opening uses; it is forgotten
+ * on leaving a world. Client thread.
  */
 public final class HandbookMemory {
     /** What {@link HandbookScreen#open} uses. */
