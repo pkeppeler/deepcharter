@@ -69,8 +69,10 @@ for ((attempt = 1; ; attempt++)); do
     exit 1
   fi
   # What git says when the lazy fetch of a file's contents fails, whatever failed it; 124 and 137 are the time limit's.
-  ((status == 124 || status == 137)) || grep -q 'from promisor remote' "$log" \
-    || { echo "::error::git merge failed, and not on a conflict (the error is above)"; exit 1; }
+  if ((status != 124 && status != 137)) && ! grep -q 'from promisor remote' "$log"; then
+    echo "::error::git merge failed, and not on a conflict (the error is above)"
+    exit 1
+  fi
   rm -f "$(git rev-parse --git-path index.lock)"  # a killed git leaves it
   git reset -q --hard "$head_sha"
   backoff "$attempt" "git merge could not fetch file contents" && continue
