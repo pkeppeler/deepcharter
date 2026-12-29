@@ -1,17 +1,14 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
-import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 /**
@@ -50,17 +47,8 @@ public class HandbookCockpitSheetScenario extends EvidenceScenario {
                         context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
                 context.runOnClient(client -> {
                     screen.resize(width, HEIGHT);
-                    for (int turned = 0; turned <= pages.size(); turned++) {
-                        for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
-                            screen.tick();
-                        }
-                        if (DrawnText.of(screen).stream()
-                                .anyMatch(drawn -> drawn.text().equals(title))) {
-                            return;
-                        }
-                        screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
-                    }
-                    throw new AssertionError("the book at " + width + " wide has no sheet titled '" + title + "'");
+                    int controls = ShippedHandbook.pageOf(pages, HandbookPage.Controls.class);
+                    HandbookSheets.turnTo(screen, controls, List.of(title));
                 });
                 for (int frame = 0; frame < HOLD_FRAMES; frame++) {
                     context.waitTicks(1);
