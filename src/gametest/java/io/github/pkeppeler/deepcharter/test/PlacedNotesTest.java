@@ -331,8 +331,13 @@ public class PlacedNotesTest {
         ServerLevel level = helper.getLevel();
         BlockPos column = IntStream.range(14, 18)
                 .mapToObj(slot -> new BlockPos(AT_X + slot * APART, 0, AT_Z))
-                .filter(at -> ChunkPos.rangeClosed(ChunkPos.containing(at), 4)
-                        .noneMatch(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk)))
+                // As far from a clearing's middle as a place beside the way down has to be.
+                .filter(at -> ChunkPos.rangeClosed(ChunkPos.containing(at), 5)
+                        .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk)
+                                && CrystalSpireFeature.clearing(
+                                        level.getSeed(), new ChunkPos(chunk.x() + 1, chunk.z() + 1)))
+                        .map(chunk -> new BlockPos(chunk.getMinBlockX() + 16, 0, chunk.getMinBlockZ() + 16))
+                        .noneMatch(clearing -> clearing.closerThan(at, 42)))
                 .findFirst()
                 .orElseThrow(() -> failure(helper, "a clearing by every place"));
         List<PlacedNote> notes = List.of(
