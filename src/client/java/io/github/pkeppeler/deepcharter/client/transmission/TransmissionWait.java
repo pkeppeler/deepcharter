@@ -1,22 +1,18 @@
 package io.github.pkeppeler.deepcharter.client.transmission;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.client.creature.hush.ClientHush;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
-import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
-import io.github.pkeppeler.deepcharter.creature.Tally;
+import io.github.pkeppeler.deepcharter.creature.HeldFlag;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
-import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.Entity;
 
 /**
  * When a transmission waits so as not to be in the way (#2752): the local player, or the pod they are in, has a
@@ -24,9 +20,6 @@ import net.minecraft.world.entity.Entity;
  * {@link TransmissionOverlay#tick}.
  */
 final class TransmissionWait {
-    /** Blocks round the player or pod in which a clamped Tally, or a lobe of the Hush, is on them. */
-    private static final double ON_THEM = 1.5;
-
     private TransmissionWait() {}
 
     /**
@@ -62,14 +55,7 @@ final class TransmissionWait {
         } else if (suitRunsOut(client, player)) {
             return true;
         }
-        Entity body = player.getRootVehicle();
-        // entity-query: only what stands against the player, which the client holds
-        boolean clamped = !level.getEntitiesOfClass(
-                        Tally.class, body.getBoundingBox().inflate(ON_THEM), Tally::isClamped)
-                .isEmpty();
-        return clamped
-                || SuitLimpet.on(player)
-                || LamplessFigure.holds(level, player)
-                || ClientHush.reachesNear(level, body.getBoundingBox());
+        // The server's one answer to whether a creature has hold of them or of their pod.
+        return HeldFlag.on(player);
     }
 }

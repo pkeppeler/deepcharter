@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -75,9 +76,8 @@ public final class PlayLog {
         });
         ServerPlayConnectionEvents.JOIN.register(
                 (handler, sender, server) -> guard("join", () -> Sessions.join(server, handler.getPlayer())));
-        // Fabric does not promise the server thread here.
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                server.execute(() -> guard("leave", () -> Sessions.leave(server, handler.getPlayer()))));
+        ServerPlayerEvents.LEAVE.register(
+                player -> guard("leave", () -> Sessions.leave(player.level().getServer(), player)));
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, LAST);
         ServerTickEvents.END_SERVER_TICK.register(
                 LAST,

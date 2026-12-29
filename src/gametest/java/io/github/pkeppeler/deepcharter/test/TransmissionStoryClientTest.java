@@ -4,7 +4,6 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
-import io.github.pkeppeler.deepcharter.client.creature.hush.ClientHush;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.sound.VoiceDuck;
@@ -13,19 +12,13 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKe
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
-import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
-import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
-import io.github.pkeppeler.deepcharter.creature.hush.HushStatePayload;
-import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.creature.HeldFlag;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
-import io.github.pkeppeler.deepcharter.test.mixin.LamplessFigureDataAccess;
-import io.github.pkeppeler.deepcharter.test.mixin.TallyDataAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
@@ -38,22 +31,17 @@ import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Objects;
-import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 
 /**
  * Client GameTest for #2752: what the overlay makes of the script's fields, empty message and echoing headers, and that
@@ -77,14 +65,13 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
             ClientWait.until(
                     context, "the client in the world", client -> client.player != null && client.level != null);
             context.runOnClient(client -> theFieldsAndHeadersAreAsTheScriptSays());
-            context.runOnClient(TransmissionStoryClientTest::theSuitAndACreatureHoldOnFoot);
+            context.runOnClient(TransmissionStoryClientTest::theSuitHoldsOnFoot);
             aMessageWaitsForAWarningToPass(context, singleplayer);
             aWreckHoldsAndAnEmptyTankDoesNot(context, singleplayer);
             aWaitingMessageCountsAsNotThere(context, singleplayer);
             aReplayDoesNotPlayTwice(context, singleplayer);
             aReplayIsNotHeldByTheOneBeforeIt(context, singleplayer);
-            aTallyAndAFigureHold(context, singleplayer);
-            theHushHoldsBesideATendon(context, singleplayer);
+            aHoldOnThePlayerHoldsAMessage(context, singleplayer);
         }
     }
 
@@ -274,78 +261,6 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         context.runOnClient(client -> TransmissionOverlay.reset());
     }
 
-    /** A Tally clamped beside the player and a figure that holds their pod each hold a message. */
-    private static void aTallyAndAFigureHold(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        int pod = riddenPod(context);
-        ClientWait.until(context, "nothing to wait for", client -> !waits());
-        for (boolean tally : new boolean[] {true, false}) {
-            int creature = singleplayer.getServer().computeOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                Mob mob = tally
-                        ? TestEntities.create(CreatureRegistry.TALLY, player.level())
-                        : TestEntities.create(CreatureRegistry.LAMPLESS_FIGURE, player.level());
-                mob.setNoAi(true);
-                mob.setNoGravity(true);
-                mob.setPos(player.getX(), player.getY(), player.getZ());
-                player.level().addFreshEntity(mob);
-                if (tally) {
-                    mob.getEntityData().set(TallyDataAccess.clamped(), true);
-                } else {
-                    mob.getEntityData().set(LamplessFigureDataAccess.holding(), pod);
-                }
-                return mob.getId();
-            });
-            ClientWait.until(context, tally ? "a clamped Tally holds" : "a figure holds", client -> waits());
-            singleplayer
-                    .getServer()
-                    .runOnServer(server -> TestEntities.require(server.overworld(), creature, Mob.class)
-                            .discard());
-            ClientWait.until(context, "nothing to wait for again", client -> !waits());
-        }
-    }
-
-    /**
-     * The Hush's lobe is measured from the skin's resting height, as the server measures a grip, also beside a tendon
-     * where the skin itself rides high.
-     */
-    private static void theHushHoldsBesideATendon(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
-        int[] column = context.computeOnClient(client -> {
-            for (int x = 0; x < 200; x++) {
-                for (int z = 0; z < 200; z++) {
-                    if (HushShape.sag(x, z) > 9) {
-                        return new int[] {x, z};
-                    }
-                }
-            }
-            throw new AssertionError("no tendon in 200 blocks");
-        });
-        double x = column[0];
-        double z = column[1];
-        double rest = context.computeOnClient(client -> {
-            ClientLevel level = Objects.requireNonNull(client.level, "a world is loaded");
-            CampaignBands.Band band = CampaignBands.layer(HushShape.LAYER);
-            return HushShape.restHeight(
-                    LayerChain.layerAt(level, band.maxY() - band.height() + 4).orElseThrow());
-        });
-        double depth = 30;
-        singleplayer
-                .getServer()
-                .runOnServer(server -> ServerPlayNetworking.send(
-                        server.getPlayerList().getPlayers().getFirst(),
-                        new HushStatePayload(UUID.randomUUID(), x, z, (float) depth)));
-        ClientWait.until(context, "a lobe down to the body", client -> reaches(client, x, rest - depth - 1, z));
-        context.runOnClient(client -> {
-            require(!reaches(client, x, rest - depth - 20, z), "a body far under the tip is free");
-            require(!reaches(client, x, rest + 20, z), "a body far over the skin is free");
-        });
-    }
-
-    /** Whether the client's Hush is on a body a block high whose feet are at (x, y, z). */
-    private static boolean reaches(Minecraft client, double x, double y, double z) {
-        ClientLevel level = Objects.requireNonNull(client.level, "a world is loaded");
-        return ClientHush.reachesNear(level, new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1, z + 0.3));
-    }
-
     /** Queues a message and ticks once: whether it stays off the screen. */
     private static boolean waits() {
         TransmissionOverlay.reset();
@@ -357,10 +272,10 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     }
 
     /**
-     * On foot: a suit whose air runs out holds, one that cannot be read does not, and a limpet on the suit does. The
-     * client's copy of each is set in the task that reads it, so the server cannot put its own back first.
+     * On foot: a suit whose air runs out holds, and one that cannot be read does not. The client's copy of each is set
+     * in the task that reads it, so the server cannot put its own back first.
      */
-    private static void theSuitAndACreatureHoldOnFoot(Minecraft client) {
+    private static void theSuitHoldsOnFoot(Minecraft client) {
         LocalPlayer player = ClientSession.player(client);
         player.setAttached(SuitRegistry.SUIT, Versioned.of(new SuitState(2f, true, SuitState.Mode.EXPOSED, 1f, 1)));
         require(waits(), "a suit nearly out of air holds a message");
@@ -368,9 +283,37 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         require(!waits(), "a suit that cannot be read warns of nothing");
         player.removeAttached(SuitRegistry.SUIT);
         require(!waits(), "nothing holds a message with no warning up");
-        player.setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0)));
-        require(waits(), "a limpet on the suit holds a message");
-        player.removeAttached(SuitLimpet.STATE);
+    }
+
+    /**
+     * While the server says something holds the player (a limpet on the suit here), a message waits; it plays once the
+     * hold is over and things have been calm.
+     */
+    private static void aHoldOnThePlayerHoldsAMessage(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        setLimpet(singleplayer, true);
+        ClientWait.until(context, "the hold told", client -> client.player != null && HeldFlag.on(client.player));
+        context.runOnClient(
+                client -> TransmissionOverlay.enqueue(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        context.waitTicks(WATCHED_TICKS);
+        require(context.computeOnClient(client -> !TransmissionOverlay.active()), "a message waits while held");
+        setLimpet(singleplayer, false);
+        ClientWait.until(context, "the hold over", client -> client.player != null && !HeldFlag.on(client.player));
+        require(context.computeOnClient(client -> !TransmissionOverlay.drawn()), "not at once");
+        ClientWait.until(context, "the message after the calm", client -> onScreen("t24"));
+        context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    private static void setLimpet(TestSingleplayerContext singleplayer, boolean on) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            if (on) {
+                player.setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0)));
+            } else {
+                player.removeAttached(SuitLimpet.STATE);
+            }
+        });
     }
 
     private static void aWreckHoldsAndAnEmptyTankDoesNot(

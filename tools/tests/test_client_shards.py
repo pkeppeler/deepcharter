@@ -8,6 +8,8 @@ import subprocess
 import unittest
 from pathlib import Path
 
+from test_ci_checkout import job_steps
+
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = (REPO / ".github/workflows/client-tests.yml").read_text()
 ACTION = (REPO / ".github/actions/client-gametest/action.yml").read_text()
@@ -194,7 +196,8 @@ class ClientShardWorkflowTest(unittest.TestCase):
         for other in ("compile", "client-shard"):
             self.assertIn(merge, job(other), f"{other} merges the same way")
         self.assertIn(merge, gate)
-        checkout, after = gate.split(merge, 1)
+        # The checkout steps are aliases of the first job's.
+        checkout, after = "".join(job_steps(WORKFLOW)["compile-gate"]).split(merge, 1)
         self.assertIn("fetch-depth: 0", checkout, "the merge needs the history")
         self.assertIn("filter: blob:none", checkout, "the history without every blob, as the other jobs fetch it")
         self.assertNotIn("sparse-checkout", checkout)

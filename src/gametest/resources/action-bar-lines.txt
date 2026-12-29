@@ -311,6 +311,9 @@ message.deepcharter.light_tower.dark
 message.deepcharter.light_tower.full  5.5 | 6.0
 message.deepcharter.light_tower.low  1
 message.deepcharter.light_tower.out
+message.deepcharter.light_tower.out_and_low  99 | 99
+message.deepcharter.light_tower.out_many  99
+message.deepcharter.light_tower.low_many  99 | 1
 message.deepcharter.light_tower.status  30 | 6.0 | 6.0
 
 # Part fitting
@@ -369,6 +372,8 @@ deepcharter.hangar.tug_bought  TUG-0042 | 2,500
 deepcharter.hangar.tug_docked
 deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
+deepcharter.hangar.tug_left
+deepcharter.hangar.tug_left_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
 deepcharter.hangar.tug_tow_stuck  9999 | @key.keyboard.right.control

@@ -3,10 +3,12 @@ package io.github.pkeppeler.deepcharter.test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.HeldFlag;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
@@ -16,6 +18,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.start.Stage;
 import io.github.pkeppeler.deepcharter.start.TestLaterStart;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -546,6 +549,32 @@ public class TransmissionsTest {
                     expectSurvivesTheWire(helper, sent);
                 })
                 .thenSucceed();
+    }
+
+    /** The flag a player's client waits by (#2752) follows a hold on them: here a limpet on the suit, on and off. */
+    @GameTest
+    public void theHeldFlagFollowsAHold(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "tx-held");
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectHeld(helper, mock, false, "nothing holds one who has just joined");
+                    mock.player().setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0)));
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectHeld(helper, mock, true, "a limpet on the suit holds");
+                    mock.player().removeAttached(SuitLimpet.STATE);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> expectHeld(helper, mock, false, "the hold is over"))
+                .thenSucceed();
+    }
+
+    private static void expectHeld(GameTestHelper helper, MockPlayer mock, boolean held, String what) {
+        if (HeldFlag.on(mock.player()) != held) {
+            throw helper.assertionException("%s: the flag reads %s", what, !held);
+        }
     }
 
     /** The first saved form had neither a count nor filed marks: it loads with none, and is written as today's. */

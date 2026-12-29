@@ -58,6 +58,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
+import io.github.pkeppeler.deepcharter.test.support.CueLines;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
@@ -1373,7 +1374,23 @@ public class TowJobTest {
             foundTheHangar(helper);
             expectDone(helper, act(presser.player(), console, HangarTerminal.BUY_TUG), "the free tug again");
         });
-        dockEmpty(helper, steps, presser, tugOf(helper, before, presser), () -> {
+        // With something in its hold, a free tug's docking line says both: the next is free, and pick it up.
+        PodEntity loaded = tugOf(helper, before, presser);
+        loaded.cargo().stow(loaded, HoldReason.GEAR, new ItemStack(Items.COAL));
+        AABB floor = new AABB(hangarAnchor(helper)).inflate(HangarTuning.DEFAULT.bayRadius() + 4);
+        TestCleanups.onFinish(
+                helper,
+                () -> server(helper)
+                        .overworld()
+                        .getEntitiesOfClass(
+                                ItemEntity.class, floor, item -> item.getItem().is(Items.COAL))
+                        .forEach(ItemEntity::discard));
+        dockEmpty(helper, steps, presser, loaded, () -> {
+            expect(
+                    helper,
+                    CueLines.told(presser.actionBarMessages(), "deepcharter.hangar.tug_left_free") > 0,
+                    "a free tug that left a load should say so, was told %s",
+                    presser.actionBarMessages());
             freeAgain(helper, presser, console);
             withFreshWorld(helper, () -> {
                 foundTheHangar(helper);

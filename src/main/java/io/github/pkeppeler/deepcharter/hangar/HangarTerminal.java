@@ -640,15 +640,43 @@ public final class HangarTerminal {
 
     /**
      * Gives the wreck's pack back to its pilots, or to {@code holder} for a pilot who is away, and tells each player
-     * who got stacks.
+     * who got stacks whose they are and from which wreck. {@code payer} is told of a pilot's own pack that went home,
+     * at their next login when they are away.
      */
-    static void handBackPack(MinecraftServer server, PodEntity wreck, Optional<UUID> holder) {
-        Wrecks.returnPack(server, wreck, holder).forEach((id, count) -> {
-            ServerPlayer recipient = server.getPlayerList().getPlayer(id);
+    static void handBackPack(MinecraftServer server, PodEntity wreck, Optional<UUID> holder, Optional<UUID> payer) {
+        Optional<String> serial = PodComponents.registration(wreck).map(PodComponents.Registration::serial);
+        Wrecks.returnPack(server, wreck, holder).forEach(returned -> {
+            ServerPlayer recipient = server.getPlayerList().getPlayer(returned.recipient());
+            boolean home = returned.recipient().equals(returned.pilot());
+            String pilot = Hangar.nameOf(server, returned.pilot());
             if (recipient != null) {
-                recipient.sendSystemMessage(Component.translatable("deepcharter.hangar.pack_returned", count));
+                recipient.sendSystemMessage(
+                        home
+                                ? Component.translatable(
+                                        "deepcharter.hangar.pack_returned", wreckName(serial), returned.stacks())
+                                : Component.translatable(
+                                        "deepcharter.hangar.pack_held", pilot, wreckName(serial), returned.stacks()));
             }
+            payer.filter(id -> home && !id.equals(returned.pilot())).ifPresent(id -> {
+                ServerPlayer paid = server.getPlayerList().getPlayer(id);
+                if (paid != null) {
+                    paid.sendSystemMessage(wentHome(pilot, serial));
+                } else {
+                    HangarData.readable(server)
+                            .ifPresent(data -> data.owePackNotice(new HangarData.PackNotice(id, pilot, serial)));
+                }
+            });
         });
+    }
+
+    /** The line for whoever paid for a wreck, once a pilot's pack has gone home from it. */
+    static Component wentHome(String pilot, Optional<String> serial) {
+        return Component.translatable("deepcharter.hangar.pack_went_home", pilot, wreckName(serial));
+    }
+
+    private static Component wreckName(Optional<String> serial) {
+        return serial.<Component>map(Component::literal)
+                .orElseGet(() -> Component.translatable("deepcharter.hangar.pack_wreck_unnamed"));
     }
 
     /**
@@ -765,7 +793,7 @@ public final class HangarTerminal {
             ProspectorTrail.own(server, charter.id(), wreck);
             data.get().moveHeld(charter.id(), wreck.getUUID());
         }
-        handBackPack(server, wreck, holder);
+        handBackPack(server, wreck, holder, Optional.of(player.getUUID()));
         rare.ifPresent(taken -> take(player.getInventory(), taken.item(), taken.count()));
         if (onDebt) {
             buyOnDebt(server, player, charter, price, "restore");

@@ -375,7 +375,7 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 closeWidth,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.close"),
-                button -> onClose()));
+                button -> super.onClose()));
         List<String> carried = sellLines("screen.deepcharter.processor.sell_inventory", sales().carried());
         List<String> hold = sellLines("screen.deepcharter.processor.sell_cargo", sales().cargo());
         int inventoryY = closeY - GAP - LinesButton.heightOf(carried);
@@ -426,6 +426,20 @@ public final class OreProcessorScreen extends TerminalViewScreen {
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.processor.press"),
                 button -> press(button, OreProcessor.PRESS_CRATES, new CompoundTag())));
+    }
+
+    /** Escape on the withdraw, order or price sheet goes where its BACK does. */
+    @Override
+    public void onClose() {
+        if (withdrawing) {
+            stopWithdrawing();
+        } else if (showingOrders) {
+            showOrders(false);
+        } else if (showingPrices) {
+            showPrices(false);
+        } else {
+            super.onClose();
+        }
     }
 
     private void startWithdrawing() {
