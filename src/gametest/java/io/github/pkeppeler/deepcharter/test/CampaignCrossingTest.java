@@ -114,8 +114,21 @@ public class CampaignCrossingTest {
                 new Step(layer1Floor + crust + 0.5, "1>2", "2>1"),
                 new Step(layer1Floor + 2, "1>2", "2>1"),
                 new Step(layer1Floor - 0.5, "1>2", "2>1", "1>2"),
-                new Step(CampaignBands.UNBUILT.minY() + 100, "1>2", "2>1", "1>2", "2>3", "3>4", "4>5"),
-                new Step(layer1Floor + 100, "1>2", "2>1", "1>2", "2>3", "3>4", "4>5", "5>4", "4>3", "3>2", "2>1"),
+                new Step(CampaignBands.UNBUILT.minY() + 100, "1>2", "2>1", "1>2", "2>3", "3>4", "4>5", "5>6"),
+                new Step(
+                        layer1Floor + 100,
+                        "1>2",
+                        "2>1",
+                        "1>2",
+                        "2>3",
+                        "3>4",
+                        "4>5",
+                        "5>6",
+                        "6>5",
+                        "5>4",
+                        "4>3",
+                        "3>2",
+                        "2>1"),
                 new Step(
                         surfaceFloor + crust + 0.5,
                         "1>2",
@@ -124,12 +137,28 @@ public class CampaignCrossingTest {
                         "2>3",
                         "3>4",
                         "4>5",
+                        "5>6",
+                        "6>5",
                         "5>4",
                         "4>3",
                         "3>2",
                         "2>1",
                         "1>0"),
-                new Step(surfaceFloor + 1, "1>2", "2>1", "1>2", "2>3", "3>4", "4>5", "5>4", "4>3", "3>2", "2>1", "1>0"),
+                new Step(
+                        surfaceFloor + 1,
+                        "1>2",
+                        "2>1",
+                        "1>2",
+                        "2>3",
+                        "3>4",
+                        "4>5",
+                        "5>6",
+                        "6>5",
+                        "5>4",
+                        "4>3",
+                        "3>2",
+                        "2>1",
+                        "1>0"),
                 new Step(
                         surfaceFloor - 0.5,
                         "1>2",
@@ -138,6 +167,8 @@ public class CampaignCrossingTest {
                         "2>3",
                         "3>4",
                         "4>5",
+                        "5>6",
+                        "6>5",
                         "5>4",
                         "4>3",
                         "3>2",
@@ -152,6 +183,8 @@ public class CampaignCrossingTest {
                         "2>3",
                         "3>4",
                         "4>5",
+                        "5>6",
+                        "6>5",
                         "5>4",
                         "4>3",
                         "3>2",
@@ -166,6 +199,8 @@ public class CampaignCrossingTest {
                         "2>3",
                         "3>4",
                         "4>5",
+                        "5>6",
+                        "6>5",
                         "5>4",
                         "4>3",
                         "3>2",
@@ -500,7 +535,9 @@ public class CampaignCrossingTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE)
     public void theBandTableReadsTheSameForEveryY(GameTestHelper helper) {
         List<String> seen = new ArrayList<>();
-        for (int y : new int[] {319, -64, -65, -256, -257, -512, -513, -768, -769, -1024, -1025, -1280, -1281}) {
+        for (int y :
+                new int[] {319, -64, -65, -256, -257, -512, -513, -768, -769, -1024, -1025, -1280, -1281, -1536, -1537
+                }) {
             seen.add(y + "="
                     + CampaignBands.bandAt(y)
                             .map(band -> String.valueOf(band.layer()))
@@ -519,7 +556,9 @@ public class CampaignCrossingTest {
                 "-1024=4",
                 "-1025=5",
                 "-1280=5",
-                "-1281=none");
+                "-1281=6",
+                "-1536=6",
+                "-1537=none");
         if (!seen.equals(expected)) {
             throw failure(helper, "expected %s, got %s", expected, seen);
         }

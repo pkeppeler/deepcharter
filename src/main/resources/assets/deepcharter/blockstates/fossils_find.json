@@ -223,6 +223,38 @@
       {
         "model": "deepcharter:block/fossils_find_hornfels_9"
       }
+    ],
+    "host=scoria": [
+      {
+        "model": "deepcharter:block/fossils_find_scoria_0"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_1"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_2"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_3"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_4"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_5"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_6"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_7"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_8"
+      },
+      {
+        "model": "deepcharter:block/fossils_find_scoria_9"
+      }
     ]
   }
 }

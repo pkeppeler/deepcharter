@@ -38,7 +38,7 @@ BlockReadoutsTest 1
 BoltDriverPacingTest 17
 BoltDriverTest 48
 BoreBotTest 1
-BossRecordsTest 1 # measured in batches #2803
+BossRecordsTest 1
 BreachCrossingTest 12
 BreachCrustMoversTest 24
 BreachWaterTest 68
@@ -56,6 +56,7 @@ CaveOreSurveyTest 12
 ChargeLauncherTest 40
 CharterCoreTest 1
 CharterSidebarTest 1
+CheckpointTest 1 # measured in batches #2810
 ChunkTaskQueueOrderTest 1
 ChunkUnloadTest 1
 ChunkWritesTest 1
@@ -88,6 +89,7 @@ CrewWaypointTest 1
 DamageKnockbackTest 1
 DebtShownTest 1
 DeepCharterGameTest 1
+DeepLavaTest 15 # measured in batches #2810
 DeepOutpostTest 10
 DeepestPointTest 12
 DigMetalTest 1
@@ -136,11 +138,11 @@ GateBreakerTest 1
 GiantFungusTest 2
 GrainedCrustDecoyTest 11
 GrainedCrustTest 39
-GreatListenerBodyTest 12 # measured in batches #2803
-GreatListenerCallTest 1 # measured in batches #2803
-GreatListenerCrewTest 30 # measured in batches #2803
-GreatListenerFightTest 81 # measured in batches #2803
-GreatListenerLairTest 59 # measured in batches #2803
+GreatListenerBodyTest 10
+GreatListenerCallTest 1
+GreatListenerCrewTest 57 # measured in batches #2803 #2806 #2810
+GreatListenerFightTest 75 # measured in batches #2803 #2806 #2810
+GreatListenerLairTest 52 # measured in batches #2803 #2806 #2810
 HandBreakTest 30
 HandChargeTest 27
 HandDepthTest 14
@@ -148,7 +150,7 @@ HandbookChaptersOneToFiveTest 2
 HandbookChaptersSixToNineTest 2
 HandbookCoreTest 1
 HandbookFirstStepsTest 1
-HandbookPartsTest 1 # measured in batches #2803
+HandbookPartsTest 1
 HandbookRevisionTest 1
 HangarForeignWreckTest 1
 HangarHatchTest 2
@@ -188,7 +190,7 @@ LayerTerrainTest 24
 LeftoverGuardTest 2
 LightSyncRingHoldTest 20
 LightSyncSafetyNetTest 38
-LightTowerCrewTest 75 # measured in batches #2803
+LightTowerCrewTest 82 # measured in batches #2803 #2806 #2810
 LightTowerTest 104
 LightWatchReportTest 8
 LimpetTest 96
@@ -202,6 +204,7 @@ LoosePartFittingTest 1
 LootTableDropsTest 1
 M2SliceTest 1
 MachineAndChapterStingsTest 2
+MagmaBeltTest 8 # measured in batches #2810
 MaterialsTreeTest 1
 MineTimberTest 1
 MockPlayersTest 4
@@ -398,7 +401,7 @@ TowChainTest 3
 TowJobTest 35
 TowOutOfSightTest 10
 TowRescueHintTest 15
-TowTightBoreTest 93 # measured in batches #2803
+TowTightBoreTest 76 # measured in batches #2803 #2806 #2810
 TowingTest 40
 TownBayGuardTest 7
 TownPowerTest 4

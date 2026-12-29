@@ -212,7 +212,9 @@ public class ThemeLooksTest {
                                 Map.entry(OreType.NOBELIUM, 0xFFAC6CFF),
                                 Map.entry(OreType.LAWRENCIUM, 0xFFFF7444),
                                 Map.entry(OreType.EMERALD, 0xFF12B850),
-                                Map.entry(OreType.RUBY, 0xFFFF2A4A)),
+                                Map.entry(OreType.RUBY, 0xFFFF2A4A),
+                                Map.entry(OreType.RUTHERFORDIUM, 0xFFA6F6FF),
+                                Map.entry(OreType.DUBNIUM, 0xFFFF50F6)),
                         5,
                         10,
                         20,
@@ -926,6 +928,7 @@ public class ThemeLooksTest {
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"minGuiWidth\": 0 }")), "minGuiWidth");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"hullLowFraction\": 1.5 }")), "hullLowFraction");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"heatRisePerTick\": 0 }")), "heatRisePerTick");
+        rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"heatHotSlab\": 2 }")), "heatHotSlab");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"ribbonFuelSegments\": 0 }")), "ribbonFuelSegments");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"ribbonHullKind\": 2 }")), "ribbonHullKind");
         rejected(helper, () -> CockpitLook.of(area("cockpit", "{ \"cameraInstalled\": 2 }")), "cameraInstalled");

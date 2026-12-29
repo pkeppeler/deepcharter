@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/tinted_cube_column",
+  "textures": {
+    "side": "deepcharter:block/scoria_checkpoint_7",
+    "end": "deepcharter:block/scoria_checkpoint_end_3"
+  }
+}

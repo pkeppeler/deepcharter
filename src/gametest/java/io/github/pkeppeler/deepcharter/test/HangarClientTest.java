@@ -14,7 +14,9 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.hangar.LossTuning;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -127,6 +129,7 @@ public class HangarClientTest implements FabricClientGameTest {
                             .filter(charter -> charter.debt() == DEBT)
                             .isPresent());
             theWriteOffSaysItsTermsBeforeThePress(context);
+            aWreckUnderLayerFiveTakesTwoFuelCans(context);
             anAwaitedPressSaysHowLongItMayCome(context);
             aPodLostAboveGroundIsSaidToBe(context);
             onlyADeepWreckAsksForAFullCan(context);
@@ -246,6 +249,26 @@ public class HangarClientTest implements FabricClientGameTest {
                                     + pod.serial().orElseThrow());
                     context.clickScreenButton(">");
                 }
+            }
+        }
+    }
+
+    /** One full can fetches a wreck off layer 5's floor, and one under it takes two ({@code RescueTugTest}). */
+    private static void aWreckUnderLayerFiveTakesTwoFuelCans(ClientGameTestContext context) {
+        int floor = LayerTuning.DEFAULT.seaLevel() - CampaignBands.LAYER_5.minY();
+        for (int depth : new int[] {floor - 1, floor + 2}) {
+            HangarView.Lost mole =
+                    lost(Chassis.MOLE, "MOLE-0002", true, false, new HangarView.Lies(-1234, -1234, depth, false));
+            context.setScreen(
+                    () -> new HangarWriteOffScreen(view(HangarViews.losing(List.of(mole), Optional.empty()))));
+            HangarWriteOffScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, HangarWriteOffScreen.class));
+            for (int[] size : new int[][] {{427, 240}, {320, 240}}) {
+                context.runOnClient(client -> screen.resize(size[0], size[1]));
+                String cans = depth < floor ? "TAKE A FULL FUEL CAN" : "TAKE TWO FULL FUEL CANS";
+                ClientChecks.requireNone(
+                        "a wreck " + depth + " m down at " + size[0],
+                        context.computeOnClient(client -> termsProblem(screen, List.of(cans))));
             }
         }
     }

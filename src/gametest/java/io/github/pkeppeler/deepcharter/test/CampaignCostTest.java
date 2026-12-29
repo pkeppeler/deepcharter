@@ -99,17 +99,21 @@ public class CampaignCostTest {
             new Window(CampaignBands.LAYER_2, "campaign_layer_2", "campaign_layer_2_floor"),
             new Window(CampaignBands.LAYER_3, "campaign_layer_3", "campaign_layer_3_floor"),
             new Window(CampaignBands.LAYER_4, "campaign_layer_4", "campaign_layer_4_floor"),
-            new Window(CampaignBands.LAYER_5, "campaign_layer_5", "campaign_layer_5_floor"));
+            new Window(CampaignBands.LAYER_5, "campaign_layer_5", "campaign_layer_5_floor"),
+            new Window(CampaignBands.LAYER_6, "campaign_layer_6", "campaign_layer_6_floor"));
 
     /**
      * The bands still over the bar (ADR 0086), each at its measured ratio. Layer 1 had one until #1160 (ADR 0090) took it under.
-     * Layer 5 came in over it, at the figure ADR 0124 gives. No other band may have one ({@link #RATCHETED}).
+     * Layers 5 and 6 came in over it, at the figures ADR 0124 gives. No other band may have one ({@link #RATCHETED}).
      */
-    private static final List<Ratchet> RATCHETS =
-            List.of(new Ratchet(CampaignBands.LAYER_2, 1.597, 1132), new Ratchet(CampaignBands.LAYER_5, 2.356, 233));
+    private static final List<Ratchet> RATCHETS = List.of(
+            new Ratchet(CampaignBands.LAYER_2, 1.597, 1132),
+            new Ratchet(CampaignBands.LAYER_5, 2.356, 233),
+            new Ratchet(CampaignBands.LAYER_6, 1.993, 233));
 
     /** The only bands a ratchet may hold. */
-    private static final Set<CampaignBands.Band> RATCHETED = Set.of(CampaignBands.LAYER_2, CampaignBands.LAYER_5);
+    private static final Set<CampaignBands.Band> RATCHETED =
+            Set.of(CampaignBands.LAYER_2, CampaignBands.LAYER_5, CampaignBands.LAYER_6);
 
     /** The worlds the tracked ratios read. */
     private static final List<String> GATED = Stream.concat(
@@ -127,7 +131,8 @@ public class CampaignCostTest {
             "campaign_layer_2",
             "campaign_layer_3",
             "campaign_layer_4",
-            "campaign_layer_5");
+            "campaign_layer_5",
+            "campaign_layer_6");
 
     private static final List<String> WORLDS =
             REQUESTED_WORLD == null ? ALL_WORLDS : List.of(REQUESTED_WORLD.split(","));

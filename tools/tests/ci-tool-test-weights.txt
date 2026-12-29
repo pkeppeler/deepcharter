@@ -151,6 +151,7 @@ ci-tool-tests.test.sh 10
 client-lock.test.sh 46
 client-test-log.test.sh 1
 cost-comment.test.sh 7
+cost-long-list.test.sh 30
 cost-pair.test.sh 10
 cost-reach.test.sh 11
 cost-run.test.sh 8

@@ -150,6 +150,14 @@ class KitAgreesWithJavaTest(unittest.TestCase):
         tiles = re.search(r"static final int TILES = (\d+);", (JAVA / "KitSignBlock.java").read_text())
         self.assertEqual(int(tiles.group(1)), kit.SIGN_TILES)
 
+    def test_checkpoints_sign_is_the_tiles_its_hall_sets(self):
+        import signs
+        source = (JAVA.parent / "layer/gen/CheckpointFeature.java").read_text()
+        for name, row in (("checkpoint_have", "SIGN_TOP"), ("checkpoint_authorised", "SIGN_BOTTOM")):
+            first, tiles = (int(re.search(rf"int {row}{part} = (\d+);", source).group(1)) for part in ("", "_TILES"))
+            with self.subTest(name):
+                self.assertEqual(signs.SIGNS[name].rows, (tuple(range(first, first + tiles)),))
+
 
 class FounderSilhouetteTest(unittest.TestCase):
     def test_no_founder_concept_reads_as_a_cross_from_any_side(self):
@@ -236,6 +244,8 @@ class KitIsAllUsedTest(unittest.TestCase):
         import signs
         hung = {int(props["tile"]) for _, piece in placed() for name, props in piece.blocks.values() if name == "deepcharter:enamel_sign"}
         for name, sign in signs.SIGNS.items():
+            if name.startswith("checkpoint_"):
+                continue  # Layer 6's hall hangs them: test_checkpoints_sign_is_the_tiles_its_hall_sets.
             with self.subTest(sign=name):
                 self.assertTrue({t for row in sign.rows for t in row} <= hung,
                                 f"sign {name!r} hangs on no piece: hang it on a piece in tools/colony/town.py (parts.sign "

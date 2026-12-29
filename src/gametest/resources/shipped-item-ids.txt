@@ -237,8 +237,14 @@ deepcharter:crystal_thread
 deepcharter:emerald
 deepcharter:emerald_ore
 deepcharter:hornfels
+deepcharter:scoria
+deepcharter:artery
 deepcharter:lattice_crystal
 deepcharter:ruby
 deepcharter:ruby_ore
+deepcharter:rutherfordium
+deepcharter:rutherfordium_ore
+deepcharter:dubnium
+deepcharter:dubnium_ore
 deepcharter:lymphium
 deepcharter:nervium

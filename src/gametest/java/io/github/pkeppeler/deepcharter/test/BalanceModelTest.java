@@ -244,7 +244,7 @@ public class BalanceModelTest {
             Climb climb = ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING);
             for (Stage stage : Stage.values()) {
                 double begins = switch (stage) {
-                    case LAYER_2, LAYER_3, LAYER_4, LAYER_5 ->
+                    case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6 ->
                         Objects.requireNonNull(climb.wentTo().get(stage.layer()), "nobody went there") / 60;
                     case WRECK_FOUND -> climb.first("prospector restore").orElseThrow();
                     case LAYER_4_BOTTOM -> climb.first("hauler restore").orElseThrow();
@@ -934,6 +934,50 @@ public class BalanceModelTest {
                 hurt.share(),
                 hurt.hullLost());
         expect(helper, Math.abs(whole.share() - 0.25) < 1e-9, "%s of the dives are whole, not a quarter", whole);
+        helper.succeed();
+    }
+
+    /**
+     * A crew does not wait an hour for its last pod (#2717): a pod that is ready for layer 6 leaves the shared account
+     * to a crewmate who is still short of the radiator, so the last of four is ready within half an hour of the first.
+     */
+    @GameTest
+    public void aCrewIsReadyForLayerSixWithinHalfAnHour(GameTestHelper helper) {
+        List<Double> ready = ProgressionModel.climb(4, Pilot.TYPICAL, Shopper.EVERYTHING)
+                .ready()
+                .getOrDefault(6, List.of());
+        expect(helper, ready.size() == 4, "%s of 4 pods were ever ready for layer 6", ready.size());
+        double minutes = (Collections.max(ready) - Collections.min(ready)) / 60;
+        expect(helper, minutes <= 30, "the last of 4 is ready %s minutes after the first", Math.round(minutes));
+        helper.succeed();
+    }
+
+    /**
+     * The aim of layer 6's ore (#2717, ADR 0310): with a pod that has every part, a dive into each of its zones nets
+     * more a minute than one into the zone above it, from layer 5's floor on.
+     */
+    @GameTest
+    public void eachZoneOfLayerSixPaysBetterThanTheOneAboveIt(GameTestHelper helper) {
+        String above = "";
+        double before = 0;
+        Map<String, Double> pay = Dives.netWithEveryPart(5);
+        LOGGER.info("[balance] net a minute with every part: {}, {}", pay, Dives.netWithEveryPart(6));
+        for (Map.Entry<String, Double> zone : pay.entrySet()) {
+            above = zone.getKey();
+            before = zone.getValue();
+        }
+        for (Map.Entry<String, Double> zone : Dives.netWithEveryPart(6).entrySet()) {
+            expect(
+                    helper,
+                    zone.getValue() > before,
+                    "%s nets $%s a minute, and %s above it $%s",
+                    zone.getKey(),
+                    Math.round(zone.getValue()),
+                    above,
+                    Math.round(before));
+            above = zone.getKey();
+            before = zone.getValue();
+        }
         helper.succeed();
     }
 }
