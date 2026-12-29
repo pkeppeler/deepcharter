@@ -53,7 +53,7 @@ final class TestSiteTable {
         // Two rows of up to 24 crews' ways down, each with what a walk and a look reach round it.
         for (int layer = 2; layer <= LAST; layer++) {
             row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 59_888, 60_127);
-            row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 61_888, 62_127);
+            row("PlacedNotesExplorerTest", layer, 59_888, 60_127, 2_000, 24, 61_888, 62_127);
         }
         for (int layer = 2; layer <= LAST; layer++) {
             // The halls, in a row, and the one clearing that is looked for near the ninth.

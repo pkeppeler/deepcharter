@@ -25,7 +25,7 @@ The script gives layers 3 to 5 seven Notes with a zone each and no exact spot: N
 - **It is heard, too:** the pod's signal crackle, five times three seconds apart and louder the nearer they are, as somebody whose charter has not filed N18 comes within 40 blocks. While anybody stays there the five come again each minute, three rounds in one visit at most. Then, and after any visit, it is silent for 5 minutes. It waits while a transmission plays, and no text goes with it.
 - **One for each charter,** unless one lies within 192 blocks already, which then serves both. T27 plays as a crew enters Black Water, and the script says that his Mole lies nearby.
 
-One look every 5 ticks tries one place for one Note, reads at most 48 columns, and only chunks that are loaded. `PlacedNotesData` keeps where each lies; a record that cannot be read sets nothing.
+One look every 5 ticks tries one place for one Note, reads at most 48 columns, for MOLE-0117 96 and as many again round the crew, and only chunks that are loaded. Measured on 30 crews in a cloud container, as processor time: 0.02 to 0.24 ms a look on average for a crew. After the first hundred looks of each, 14 of some 28,900 took over 3 ms, 12 ms at most: the ones that set something, once a Note. `PlacedNotesData` keeps where each lies; a record that cannot be read sets nothing.
 
 ## Considered options
 

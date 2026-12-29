@@ -3663,7 +3663,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **MOLE-0117.** A Mole on the floor of the hall, worn by still water, nobody in it, one oil lamp still burning on its brow: the lamp he misses in T27. Its light is made out from some 30 blocks, past the fog. From T27 on a wreck locator points to it and calls it MOLE-0117, until the crew has his log. Its radio crackles as a crew comes within 40 blocks: five times, three seconds apart, faint at first and louder the nearer they are. While they stay the five come again each minute, up to three rounds, so that somebody who turns, drills and listens again still has something to go by; then it is silent for five minutes. Once N18 is filed it is silent for good. Using it opens the log. It is a grave: nothing takes or breaks it, and no other gauge, marker or line speaks of it.
 
-**How many a crew meets** (measured by `PlacedNotesCrewTest`, `DEEPCHARTER_NOTE_CREWS=5` three times, at beb8d0e94, 15 crews of each kind; met is within 16 blocks and in view; the hymn sheet is out of the count, as no crew there comes by the convoy):
+**How many a crew meets** (measured by `PlacedNotesCrewTest` and `PlacedNotesExplorerTest`, `DEEPCHARTER_NOTE_CREWS=5` three times, at beb8d0e94, 15 crews of each kind; met is within 16 blocks and in view; the hymn sheet is out of the count, as no crew there comes by the convoy):
 
 | | Bores straight down | Walks in each hall |
 |---|---|---|
