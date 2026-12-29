@@ -3744,7 +3744,7 @@ Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0
 
 **The burn.** Lava takes 140 hull a second here, 14 times what it takes higher up. A tier 5 Hauler has 24 s in it with no radiator, 61 with radiator 4 and 122 with radiator 5. A thin hull is spared: none goes from full to nothing in under 5 s. A heat shield's brick buys the seconds it always bought. **Knobs:** `LayerTuning.lavaTimes`, `lavaLeastSeconds`.
 
-**The rock (A).** Scoria is hard: a drill under tier 4 cuts it seven times as slowly. Hornfels asks for tier 5; the Crawler (#713), found down here, takes no more than tier 4. It is hot too: each slab a pod bores costs hull, by its radiator's tier. With the hull down to the slabs that warn, the bar's line on a weak drill keeps quiet, so the line that says to fly out stays up (#2804).
+**The rock (A).** Scoria is hard: a drill under tier 4 cuts it seven times as slowly. Hornfels asks for tier 5; the Crawler (#713), found down here, takes no more than tier 4. It is hot too: each slab a pod bores costs hull, by its radiator's tier. With the hull down to the slabs that warn, the bar says to fly out where it would say the drill is weak, from the first slab on (#2804).
 
 | Radiator | none | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
@@ -4892,7 +4892,7 @@ For the 10 s that it warns, all of it beats, bright and dark, once a second. Asl
 
 The pod goes straight down, so it is as far across from the floor as from where it came in. One with none went through both zones by wells and its own shaft.
 
-A clearing within 144 blocks across goes first, the 192 of a ping's answer less 48 for where the crew lands: one that nobody has explored, then one that somebody has only seen. A near one that is only in somebody's sight, or on its way in, is waited for 30 looks before one that was seen or a farther one is taken. Nothing less is asked of a clearing during that wait, and the wait starts anew when none of the clearings it was for is among those waited for (#2804). Only then comes a farther one, which takes a layer that others have explored ([ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md)).
+A clearing within 144 blocks across goes first, the 192 of a ping's answer less 48 for where the crew lands: one that nobody has explored, then one that somebody has only seen. A near one that is only in somebody's sight, or on its way in, is waited for 30 looks before one that was seen or a farther one is taken. Nothing less is asked of a clearing during that wait, and the wait starts anew when none of the clearings waited for at the last look is waited for now, so one that hands on to another clearing by clearing keeps its count (#2804). Only then comes a farther one, which takes a layer that others have explored ([ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md)).
 
 **What it leaves.** For a charter that has driven it off the Halls' chime stops for good, and no Listener in the Halls wakes to their pods, people, blasts or outposts. The Geode Fields and the wells are as they were. Where another charter's crew is as near a blast or a decoy, one wakes as ever. Everybody in the charter is told once, at the end or at their next login.
 

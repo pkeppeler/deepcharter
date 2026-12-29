@@ -219,20 +219,29 @@ public class HardRockTest {
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void theHardRockLineKeepsQuietWhileTheHullIsLowInHotRock(GameTestHelper helper) {
-        intoTheNextSlab(helper, 11, 3.5f, "deepcharter.pod.drill.hot_rock_low");
+        intoASlab(helper, 11, 3.5f, true, "deepcharter.pod.drill.hot_rock_low");
+    }
+
+    /**
+     * On the first slab of hot rock no slab has said the hull is low: it is said where the hard-rock line would be, so
+     * the pilot does not read nothing through the slowest slab (#2804).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aLowHullIsSaidOnTheFirstSlabOfHotRock(GameTestHelper helper) {
+        intoASlab(helper, 13, 3.5f, false, "deepcharter.pod.drill.hot_rock_low");
     }
 
     /** With hull to spare the hard-rock line comes as each slab begins. */
     @GameTest(maxTicks = MAX_TICKS)
     public void theHardRockLineStillComesWithHullToSpare(GameTestHelper helper) {
-        intoTheNextSlab(helper, 12, 10f, "deepcharter.pod.drill.hard_rock");
+        intoASlab(helper, 12, 10f, true, "deepcharter.pod.drill.hard_rock");
     }
 
     /**
-     * A pilot bores one slab of scoria with a drill a tier short and a hull of {@code slabs} slabs, and goes on into
-     * the next. The last line on the bar then is {@code key}.
+     * A pilot bores scoria with a drill a tier short and a hull of {@code slabs} slabs: into the first slab, or with
+     * {@code second} through it and on into the next. The last line on the bar then is {@code key}.
      */
-    private static void intoTheNextSlab(GameTestHelper helper, int room, float slabs, String key) {
+    private static void intoASlab(GameTestHelper helper, int room, float slabs, boolean second, String key) {
         ServerLevel level = TestLayers.level(helper, 1);
         BlockPos feet = new BlockPos(X + room * STEP, FLOOR, Z);
         MockPlayer pilot = MockPlayers.join(helper, "hot-rock-next-" + room);
@@ -258,7 +267,7 @@ public class HardRockTest {
             }
             pod[0].setFuel(100f);
             pilot.setInput(Inputs.SPRINT);
-            if (pod[0].hull() >= full[0] || ++into[0] < 20) {
+            if ((second && pod[0].hull() >= full[0]) || ++into[0] < (second ? 20 : 40)) {
                 return;
             }
             List<Component> lines = pilot.actionBarMessages();

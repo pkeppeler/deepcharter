@@ -101,7 +101,12 @@ public final class HardRock {
      * and the ways on in words.
      */
     static void grind(
-            PodEntity pod, ServerLevel level, Direction direction, int ticks, BlockState rock, boolean isLowInHotRock) {
+            PodEntity pod,
+            ServerLevel level,
+            Direction direction,
+            int ticks,
+            BlockState rock,
+            Optional<BlockState> lowIn) {
         if (pod.tickCount % SPARK_TICKS == 0) {
             level.sendParticles(
                     ParticleTypes.ELECTRIC_SPARK,
@@ -117,9 +122,11 @@ public final class HardRock {
         if (ticks != TOLD_AT) {
             return;
         }
-        // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab. Nor
-        // does the short one lie over the line that says to leave hot rock while the hull lasts (#2804).
-        if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot) && !isLowInHotRock) {
+        // The two lines would lie over each other, so a pilot who reads the long one has the short one next slab. With
+        // the hull low in hot rock the line that says to leave stands in its place, on the first slab too (#2804).
+        if (lowIn.isPresent()) {
+            HotRock.warn(pod, HotRock.hullPerSlab(pod, lowIn.get()));
+        } else if (pod.getControllingPassenger() instanceof ServerPlayer pilot && !isToBeTaught(pilot)) {
             // action-bar: deepcharter.pod.drill.hard_rock
             pilot.sendOverlayMessage(line("deepcharter.pod.drill.hard_rock", rock, pod));
         }

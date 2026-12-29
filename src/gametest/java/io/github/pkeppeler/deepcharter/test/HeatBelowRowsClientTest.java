@@ -3,8 +3,10 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.suit.HeatBelow;
 import io.github.pkeppeler.deepcharter.test.mixin.ChatComponentTestAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
@@ -29,9 +31,6 @@ import net.minecraft.server.level.ServerPlayer;
  * GUI, 320 x 240, whatever the pod and the suit lack. Every pair of their endings is put in chat and its rows counted.
  */
 public class HeatBelowRowsClientTest implements FabricClientGameTest {
-    /** How much faster lava burns below, the most digits it has. */
-    private static final int LAVA_TIMES = 14;
-
     @Override
     public void runTest(ClientGameTestContext context) {
         ClientTestLog.start(this);
@@ -55,7 +54,7 @@ public class HeatBelowRowsClientTest implements FabricClientGameTest {
             context.waitTicks(100); // tick-wait: what the boarding brings is said and gone before chat is counted
             context.runOnClient(HeatBelowRowsClientTest::everyPairFits);
             // The longest pair for a pod that lacks both parts, as it stands on screen.
-            context.runOnClient(client -> say(client, pod("needs_both", 5, 4), suit(0)));
+            context.runOnClient(client -> say(client, needsBoth(), suit(0)));
             context.waitTicks(5); // tick-wait: the lines are drawn on the next frames
             context.takeScreenshot("over-the-breach-320x240");
         }
@@ -79,19 +78,20 @@ public class HeatBelowRowsClientTest implements FabricClientGameTest {
     }
 
     private static void everyPairFits(Minecraft client) {
-        Component roomier = TierRefusal.chassisName(Chassis.smallestTaking(5).orElseThrow());
-        Component drill = line("drill");
-        Component radiator = line("radiator");
+        int radiator = ComponentTrack.RADIATOR.maxTier();
+        int drill = HardRockTuning.DEFAULT.scoriaTier();
+        Component roomier =
+                TierRefusal.chassisName(Chassis.smallestTaking(radiator).orElseThrow());
         Map<String, Component> pods = new LinkedHashMap<>();
-        pods.put("no pod", pod("no_pod", 5, 4));
-        pods.put("needs both", pod("needs_both", 5, 4));
-        pods.put("needs the drill", pod("needs", 4, drill));
-        pods.put("needs the radiator", pod("needs", 5, radiator));
+        pods.put("no pod", pod("no_pod", radiator, drill));
+        pods.put("needs both", needsBoth());
+        pods.put("needs the drill", pod("needs", drill, line("drill")));
+        pods.put("needs the radiator", pod("needs", radiator, line("radiator")));
         pods.put("fitted", pod("fitted"));
-        pods.put("too small", pod("too_small", 5, roomier));
-        pods.put("too small, no drill", pod("too_small_drill", 5, roomier, 4));
+        pods.put("too small", pod("too_small", radiator, roomier));
+        pods.put("too small, no drill", pod("too_small_drill", radiator, roomier, drill));
         Map<String, Component> suits = new LinkedHashMap<>();
-        suits.put("suit fitted", line("suit_fitted", 5));
+        suits.put("suit fitted", line("suit_fitted", HeatBelow.heat()));
         suits.put("suit short", suit(0));
         int page = client.gui.hud.getChat().getLinesPerPage();
         require(page == 10, "the closed chat shows ten rows, not " + page);
@@ -103,8 +103,6 @@ public class HeatBelowRowsClientTest implements FabricClientGameTest {
             }
         }));
         require(over.isEmpty(), "rows off the screen: " + over);
-        System.out.println("ROWS " + say(client, pod("needs_both", 5, 4), suit(0)) + " width "
-                + ((ChatComponentTestAccess) client.gui.hud.getChat()).deepcharter$width() + " page " + page);
     }
 
     /** Puts the two lines in an empty chat and answers how many rows they take. */
@@ -116,12 +114,16 @@ public class HeatBelowRowsClientTest implements FabricClientGameTest {
         return ((ChatComponentTestAccess) chat).deepcharter$trimmedMessages().size();
     }
 
+    private static Component needsBoth() {
+        return pod("needs_both", ComponentTrack.RADIATOR.maxTier(), HardRockTuning.DEFAULT.scoriaTier());
+    }
+
     private static Component pod(String ending, Object... with) {
-        return line("pod", LAVA_TIMES, line(ending, with));
+        return line("pod", HeatBelow.lavaTimes(), line(ending, with));
     }
 
     private static Component suit(int held) {
-        return line("suit", 5, held, Component.translatable("hud.deepcharter.suit.track.heat"));
+        return line("suit", HeatBelow.heat(), held, Component.translatable("hud.deepcharter.suit.track.heat"));
     }
 
     private static Component line(String name, Object... with) {

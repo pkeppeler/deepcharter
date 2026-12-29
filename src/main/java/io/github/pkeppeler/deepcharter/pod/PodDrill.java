@@ -172,9 +172,8 @@ public final class PodDrill {
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
         Optional<BlockState> hot = slab.hot();
-        boolean isLowInHotRock = hot.filter(rock -> HotRock.isLow(pod, rock)).isPresent();
-        slab.hardFor(drillTier)
-                .ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock, isLowInHotRock));
+        Optional<BlockState> lowIn = hot.filter(rock -> HotRock.isLow(pod, rock));
+        slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock, lowIn));
         hot.ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
         float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
         if (ticks

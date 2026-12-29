@@ -39,6 +39,18 @@ class JdkGuardTest(unittest.TestCase):
         self.assertIn("needs JDK 25 first on PATH", result.stderr)
         self.assertNotIn("Ran ", result.stderr)
 
+    def test_no_java_on_path_is_refused_with_the_same_message(self) -> None:
+        with tempfile.TemporaryDirectory() as made:
+            result = subprocess.run(
+                [sys.executable, "-I", str(GATE_CHECKS), "pod_door"],
+                capture_output=True,
+                text=True,
+                check=False,
+                env={**os.environ, "PATH": made},
+            )
+        self.assertEqual(2, result.returncode, result.stderr)
+        self.assertIn("needs JDK 25 first on PATH", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,8 +22,11 @@ PATH_JDK_CHECKS = frozenset({"testonly", "enum_switch", "constant_param", "pod_d
 
 
 def java_on_path() -> str:
-    """What `java -version` prints."""
-    return subprocess.run(["java", "-version"], capture_output=True, text=True, check=False).stderr
+    """What `java -version` prints; nothing when there is no `java` on PATH."""
+    try:
+        return subprocess.run(["java", "-version"], capture_output=True, text=True, check=False).stderr
+    except FileNotFoundError:
+        return ""
 
 
 def main(selected: list[str]) -> int:

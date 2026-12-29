@@ -406,6 +406,7 @@ public class UndertowTest {
     /** Two charters in one lair: a blow counts for each that is not done with it, and one that is done stays so. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aBlowCountsForEachCrewThatIsNotDoneWithIt(GameTestHelper helper) {
+        MockPlayer[] far = {null};
         MockPlayer[] crew = {null, null};
         CharterId[] charter = {null, null};
         int[] step = {0, 0};
@@ -430,11 +431,18 @@ public class UndertowTest {
                 },
                 pool -> {
                     expect(helper, pool.ticks() < LONGEST, "it should be over by now");
+                    if (pool.ticks() == 1) {
+                        // In the Basin, past its waters.
+                        far[0] = pool.person("UndertowFar", UndertowTuning.DEFAULT.lairBlocks() + 28, 0);
+                        far[0].player().setNoGravity(true);
+                        far[0].player().setPermanentlyInvulnerable(true);
+                    }
                     if (pool.ticks() == 5) {
                         expect(
                                 helper,
                                 BossFightFlag.on(crew[0].player()) && BossFightFlag.on(crew[1].player()),
                                 "everyone in its waters is in the fight (#2804)");
+                        expect(helper, !BossFightFlag.on(far[0].player()), "who is out of its waters is not");
                     }
                     if (step[1] > 0 && pool.ticks() == step[1] + 5) {
                         expect(

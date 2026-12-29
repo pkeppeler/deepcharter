@@ -108,7 +108,8 @@ public final class HotRock {
         }
     }
 
-    private static void warn(PodEntity pod, float cost) {
+    /** Tells the pilot how much hull is left against a slab of {@code cost}, and to fly out. */
+    static void warn(PodEntity pod, float cost) {
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable(
                     "deepcharter.pod.drill.hot_rock_low",

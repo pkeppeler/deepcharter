@@ -46,7 +46,7 @@ public final class HeatBelow {
                 ReadMarks.mark(player, TOLD_MARK);
                 player.sendSystemMessage(Component.translatable(
                         "deepcharter.suit.heat_below.pod",
-                        Math.round(LayerTuning.DEFAULT.lavaTimes(HotRock.LAYER, Float.MAX_VALUE)),
+                        lavaTimes(),
                         podLine(player.getVehicle() instanceof PodEntity pod ? Optional.of(pod) : Optional.empty())));
                 player.sendSystemMessage(suitLine(player));
             }
@@ -94,8 +94,15 @@ public final class HeatBelow {
         return Component.translatable("deepcharter.suit.heat_below." + name, with);
     }
 
+    /** How many times as fast as here lava burns a hull below, as the line says it. */
+    // test-seam: the client test lays out the lines with the figures a player reads
+    public static int lavaTimes() {
+        return Math.round(LayerTuning.DEFAULT.lavaTimes(HotRock.LAYER, Float.MAX_VALUE));
+    }
+
     /** What the ground of the hot layer asks of a suit. */
-    private static int heat() {
+    // test-seam: as above
+    public static int heat() {
         return DepthRatings.forLayer(HotRock.LAYER)
                 .map(row -> row.of(RatingAxis.HEAT))
                 .orElseThrow(() -> new IllegalStateException("layer " + HotRock.LAYER + " is built and asks nothing"));
