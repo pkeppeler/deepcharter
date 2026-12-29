@@ -667,6 +667,7 @@ public class PlacedNotesTest {
     /** Pods stand all over the one place there is; then they are gone. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void noneComesWhereAPodStands(GameTestHelper helper) {
+        Scene[] room = {null};
         Scene[] scene = {null};
         List<PodEntity> pods = new ArrayList<>();
         PlacedNote note = PlacedNote.MEMO;
@@ -685,6 +686,14 @@ public class PlacedNotesTest {
                     made.level().setBlock(at, rock, Block.UPDATE_CLIENTS);
                 }
             }
+            room[0] = made;
+        });
+        TestTicks.each(helper, () -> {
+            // Not before the first look: at this depth a parked pod does not last.
+            if (scene[0] != null || !Scene.isReady(room)) {
+                return;
+            }
+            Scene made = room[0];
             for (int dx = 5; dx <= 11; dx += 3) {
                 for (int dz = -3; dz <= 3; dz += 3) {
                     PodEntity pod = TestEntities.create(PodRegistry.POD, made.level());
