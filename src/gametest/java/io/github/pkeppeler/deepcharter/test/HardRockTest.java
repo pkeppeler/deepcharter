@@ -225,12 +225,7 @@ public class HardRockTest {
             room(level, feet, LayerBlocks.SCORIA);
             pod[0] = TestEntities.create(PodRegistry.HAULER, level);
             pod[0].setPos(Vec3.atLowerCornerOf(feet));
-            CharterId charter = new CharterId(new UUID(0, 2717));
-            PodComponents.register(pod[0], charter);
-            PodComponents.install(
-                    pod[0],
-                    ComponentItems.mint(
-                            level.getServer(), ComponentTrack.DRILL, HardRockTuning.DEFAULT.scoriaTier(), charter));
+            fitDrill(level, pod[0], HardRockTuning.DEFAULT.scoriaTier());
             pod[0].setHull(slabs * HotRock.hullPerSlab(pod[0], LayerBlocks.SCORIA.defaultBlockState()));
             level.addFreshEntity(pod[0]);
             expect(helper, pilot.player().startRiding(pod[0]), "the pilot could not board");
@@ -286,9 +281,7 @@ public class HardRockTest {
                 new Case(PodRegistry.BADGER, 4, ".never_fits", 0))) {
             MockPlayer pilot = MockPlayers.join(
                     helper, "hot-line-" + each.radiator() + each.key().length());
-            PodEntity pod = TestEntities.create(each.type(), level);
-            pod.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
-            level.addFreshEntity(pod);
+            PodEntity pod = parked(helper, each.type());
             if (each.radiator() > 0) {
                 ScannerPods.fit(level.getServer(), pilot.player(), pod, ComponentTrack.RADIATOR, each.radiator());
             }
@@ -327,9 +320,7 @@ public class HardRockTest {
         MinecraftServer server = level.getServer();
         MockPlayer rider = MockPlayers.join(helper, "hot-hazard");
         HandbookChaptersOneToFiveTest.foundCharter(helper, server, rider);
-        PodEntity pod = TestEntities.create(PodRegistry.HAULER, level);
-        pod.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
-        level.addFreshEntity(pod);
+        PodEntity pod = parked(helper, PodRegistry.HAULER);
         expect(helper, rider.player().startRiding(pod, true, false), "the rider could not board");
         Identifier met = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/met/hazard");
         HandbookTriggers.pollMet(server, rider.player());
@@ -359,6 +350,21 @@ public class HardRockTest {
         helper.succeed();
     }
 
+    /** A pod of {@code type} in the test's own space. */
+    private static PodEntity parked(GameTestHelper helper, EntityType<PodEntity> type) {
+        PodEntity pod = TestEntities.create(type, helper.getLevel());
+        pod.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
+        helper.getLevel().addFreshEntity(pod);
+        return pod;
+    }
+
+    /** A drill of {@code tier} in {@code pod}; a part counts only on a pod of its own charter. */
+    private static void fitDrill(ServerLevel level, PodEntity pod, int tier) {
+        CharterId charter = new CharterId(new UUID(0, 2717));
+        PodComponents.register(pod, charter);
+        PodComponents.install(pod, ComponentItems.mint(level.getServer(), ComponentTrack.DRILL, tier, charter));
+    }
+
     private static void boreAt(PodEntity pod, BlockState rock, int tick) {
         pod.tickCount = tick;
         pod.setHull(pod.maxHull());
@@ -372,9 +378,7 @@ public class HardRockTest {
         MockPlayer pilot = MockPlayers.join(helper, "hard-line");
         BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
         for (EntityType<PodEntity> type : List.of(PodRegistry.HAULER, PodRegistry.BADGER, PodRegistry.PROSPECTOR)) {
-            PodEntity pod = TestEntities.create(type, level);
-            pod.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
-            level.addFreshEntity(pod);
+            PodEntity pod = parked(helper, type);
             expect(helper, pilot.player().startRiding(pod, true, false), "the pilot could not board");
             Component hint = BlockReadouts.SHARED
                     .readout(LayerBlocks.SCORIA.defaultBlockState(), level, at, pilot.player())
@@ -409,11 +413,7 @@ public class HardRockTest {
             boolean evenBore = pod[0].chassis().boreWidth() % 2 == 0;
             pod[0].setPos(evenBore ? Vec3.atLowerCornerOf(feet) : Vec3.atBottomCenterOf(feet));
             if (drill > 0) {
-                // A part counts only on a pod of its own charter.
-                CharterId charter = new CharterId(new UUID(0, 2563));
-                PodComponents.register(pod[0], charter);
-                PodComponents.install(
-                        pod[0], ComponentItems.mint(level.getServer(), ComponentTrack.DRILL, drill, charter));
+                fitDrill(level, pod[0], drill);
             }
             pod[0].setHull(pod[0].maxHull());
             level.addFreshEntity(pod[0]);

@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -23,6 +24,9 @@ import net.minecraft.world.level.block.state.BlockState;
  * last of it. Nothing else in the layer heats a pod that stands still or flies.
  */
 public final class HotRock {
+    /** The layer whose rock it is. */
+    public static final int LAYER = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_6) + 1;
+
     public static final Identifier FIRST_CUT_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_hot_rock");
 
@@ -135,7 +139,7 @@ public final class HotRock {
     }
 
     /** The smallest pod that takes the best radiator. */
-    private static Component roomierPod() {
+    public static Component roomierPod() {
         return Chassis.smallestTaking(ComponentTrack.RADIATOR.maxTier())
                 .map(TierRefusal::chassisName)
                 .orElseThrow(() -> new IllegalStateException("no pod takes the best radiator"));

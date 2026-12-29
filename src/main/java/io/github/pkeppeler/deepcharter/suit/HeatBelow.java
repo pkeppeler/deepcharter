@@ -3,18 +3,16 @@ package io.github.pkeppeler.deepcharter.suit;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
-import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
-import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import java.util.Optional;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.network.chat.Component;
@@ -31,9 +29,6 @@ public final class HeatBelow {
     // test-seam: a test clears the mark to be told again
     public static final Identifier TOLD_MARK = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/heat_below");
 
-    /** The layer that is hot. */
-    private static final int LAYER = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_6) + 1;
-
     private static final int EVERY_TICKS = 20;
 
     private HeatBelow() {}
@@ -43,7 +38,7 @@ public final class HeatBelow {
     }
 
     private static void tick(ServerLevel level) {
-        if (level.getGameTime() % EVERY_TICKS != 0 || LayerChain.layerCount(level) < LAYER) {
+        if (level.getGameTime() % EVERY_TICKS != 0 || LayerChain.layerCount(level) < HotRock.LAYER) {
             return;
         }
         for (ServerPlayer player : level.players()) {
@@ -51,7 +46,7 @@ public final class HeatBelow {
                 ReadMarks.mark(player, TOLD_MARK);
                 player.sendSystemMessage(Component.translatable(
                         "deepcharter.suit.heat_below.pod",
-                        Math.round(LayerTuning.DEFAULT.lavaTimes(LAYER, Float.MAX_VALUE)),
+                        Math.round(LayerTuning.DEFAULT.lavaTimes(HotRock.LAYER, Float.MAX_VALUE)),
                         podLine(player.getVehicle() instanceof PodEntity pod ? Optional.of(pod) : Optional.empty())));
                 player.sendSystemMessage(suitLine(player));
             }
@@ -72,9 +67,7 @@ public final class HeatBelow {
         boolean cool = PodComponents.effectiveTier(pod.get(), ComponentTrack.RADIATOR) >= radiator;
         boolean sharp = PodComponents.effectiveTier(pod.get(), ComponentTrack.DRILL) >= drill;
         if (cap < radiator) {
-            Component roomier = Chassis.smallestTaking(radiator)
-                    .map(TierRefusal::chassisName)
-                    .orElseThrow(() -> new IllegalStateException("no pod takes the best radiator"));
+            Component roomier = HotRock.roomierPod();
             return sharp ? line("too_small", radiator, roomier) : line("too_small_drill", radiator, roomier, drill);
         }
         if (cool && sharp) {
@@ -108,13 +101,15 @@ public final class HeatBelow {
 
     /** What the ground of the hot layer asks of a suit. */
     private static int heat() {
-        return DepthRatings.forLayer(LAYER)
+        return DepthRatings.forLayer(HotRock.LAYER)
                 .map(row -> row.of(RatingAxis.HEAT))
-                .orElseThrow(() -> new IllegalStateException("layer " + LAYER + " is built and asks nothing"));
+                .orElseThrow(() -> new IllegalStateException("layer " + HotRock.LAYER + " is built and asks nothing"));
     }
 
     private static boolean isOverIt(ServerLevel level, ServerPlayer player) {
         Optional<Zones.Zone> zone = Zones.of(level, player.getBlockY());
-        return zone.isPresent() && zone.get().layer() == LAYER - 1 && zone.get().index() == Zones.count(LAYER - 1) - 1;
+        return zone.isPresent()
+                && zone.get().layer() == HotRock.LAYER - 1
+                && zone.get().index() == Zones.count(HotRock.LAYER - 1) - 1;
     }
 }

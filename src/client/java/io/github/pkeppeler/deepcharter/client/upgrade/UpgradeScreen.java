@@ -19,12 +19,12 @@ import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
-import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.pod.HotRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -80,9 +80,6 @@ import org.jspecify.annotations.Nullable;
  * <p>It asks the server for the parked pod when it opens, because the generic {@link TerminalView} carries none.
  */
 public final class UpgradeScreen extends TerminalViewScreen {
-    /** The layer of the hot rock, which the radiator's note names. */
-    private static final int HOT_LAYER = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_6) + 1;
-
     private static final int MARGIN = 16;
     /**
      * The rows are this far apart. The track list scrolls when the tracks do not fit under the header, so a part track added later never squeezes the rows: only the
@@ -897,6 +894,9 @@ public final class UpgradeScreen extends TerminalViewScreen {
         if (!offer.takes() || !Language.getInstance().has(key)) {
             return List.of();
         }
+        if (offer.track() == ComponentTrack.RADIATOR) {
+            return hotRockNote(key, offer);
+        }
         // A note may name the scanner's full view key, as bound (#1507), the cells a canister quenches (#1666), what a
         // full larger slag rack holds and weighs (#2311), the drill hard rock asks for and how much faster it is
         // (#2563, #2717), the key of the pod's screen, or the spoil a brick takes and the seconds of a batch (#2508);
@@ -911,9 +911,6 @@ public final class UpgradeScreen extends TerminalViewScreen {
                 .getTranslatedKeyMessage()
                 .getString()
                 .toUpperCase(Locale.ROOT);
-        if (offer.track() == ComponentTrack.RADIATOR) {
-            return hotRockNote(key, offer);
-        }
         return List.of(Component.translatable(
                         key,
                         viewKey,
@@ -944,7 +941,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
                         Mth.ceil(tuning.cost(now, most)),
                         Mth.ceil(tuning.cost(next, most)),
                         next,
-                        Math.round(LayerTuning.DEFAULT.lavaTimes(HOT_LAYER, Float.MAX_VALUE)))
+                        Math.round(LayerTuning.DEFAULT.lavaTimes(HotRock.LAYER, Float.MAX_VALUE)))
                 .getString()
                 .split("\n"));
     }
