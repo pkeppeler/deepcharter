@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits.Refusal;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
@@ -123,16 +125,33 @@ final class PodMark implements RecoveryMark {
         return PodHolds.isCut(pod);
     }
 
+    /** The locked slots of a strongbox are not among them. */
     @Override
     public int ores() {
-        return RecoveryUnits.ores(pod.cargo());
+        return pod.cargo().entries().stream()
+                .mapToInt(entry -> entry.stack().getCount())
+                .sum();
     }
 
     @Override
     public Optional<ItemStack> takeCheapest() {
         PodCargo cargo = pod.cargo();
-        int cheapest = RecoveryUnits.cheapest(cargo);
+        int cheapest = cheapest(cargo);
         return cheapest < 0 ? Optional.empty() : Optional.of(cargo.removeAt(pod, HoldReason.RECOVERED, cheapest, 1));
+    }
+
+    /** The hold's slot with its cheapest ore, the first of equals; -1 with none. */
+    private static int cheapest(PodCargo cargo) {
+        int found = -1;
+        int least = Integer.MAX_VALUE;
+        for (int slot = 0; slot < cargo.reach(); slot++) {
+            Optional<OreType> ore = OreRegistry.typeOf(cargo.stackAt(slot));
+            if (ore.isPresent() && ore.get().value() < least) {
+                least = ore.get().value();
+                found = slot;
+            }
+        }
+        return found;
     }
 
     @Override

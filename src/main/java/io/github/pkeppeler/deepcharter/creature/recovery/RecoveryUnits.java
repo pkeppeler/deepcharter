@@ -8,10 +8,7 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import io.github.pkeppeler.deepcharter.market.Money;
-import io.github.pkeppeler.deepcharter.ore.OreRegistry;
-import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
-import io.github.pkeppeler.deepcharter.pod.PodCargo;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -414,27 +411,6 @@ public final class RecoveryUnits {
 
     static boolean hasCrew(PodEntity pod) {
         return pod.hasPassenger(ServerPlayer.class::isInstance);
-    }
-
-    /** How many ores {@code cargo} holds. The locked slots of a strongbox are not among them. */
-    static int ores(PodCargo cargo) {
-        return cargo.entries().stream()
-                .mapToInt(entry -> entry.stack().getCount())
-                .sum();
-    }
-
-    /** The hold's slot with its cheapest ore, the first of equals; -1 with none. */
-    static int cheapest(PodCargo cargo) {
-        int found = -1;
-        int least = Integer.MAX_VALUE;
-        for (int slot = 0; slot < cargo.reach(); slot++) {
-            Optional<OreType> ore = OreRegistry.typeOf(cargo.stackAt(slot));
-            if (ore.isPresent() && ore.get().value() < least) {
-                least = ore.get().value();
-                found = slot;
-            }
-        }
-        return found;
     }
 
     static List<ServerPlayer> riders(PodEntity pod) {
