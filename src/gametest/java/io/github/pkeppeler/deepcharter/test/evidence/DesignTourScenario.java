@@ -460,7 +460,7 @@ public class DesignTourScenario extends EvidenceScenario {
                 boolean classified =
                         page instanceof HandbookPage.Chapter chapter && chapter.visibility() != HandbookVisibility.FULL;
                 String key = classified ? "chapter-classified" : kind;
-                if (!seen.add(key) || (page instanceof HandbookPage.Contents contents && contents.part() > 1)) {
+                if (!seen.add(key)) {
                     continue;
                 }
                 int target = index;

@@ -7,7 +7,6 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
-import io.github.pkeppeler.deepcharter.client.handbook.HandbookControls;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookKeys;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookNote;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
@@ -15,6 +14,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookPages;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.RedactionText;
+import io.github.pkeppeler.deepcharter.handbook.ControlSheet;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookItems;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.HandbookDrawn;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.ShippedNotes;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -59,8 +60,8 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "no_such_chapter");
     /** Chapters 1 to 4 of the synthetic handbook, each with two directives named {@code d<chapter>_<n>}. */
     private static final int CHAPTERS = 4;
-    /** Cover, slip, letter and two contents pages (four chapters at three entries a page). */
-    private static final int FRONT_PAGES = 5;
+    /** Cover, slip, letter and contents. */
+    private static final int FRONT_PAGES = 4;
 
     private static final Identifier SELL_ORE =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/every_sale_counts/sell_ore");
@@ -213,34 +214,24 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                 "Appendix A waits for the first sale");
         sold.add(SELL_ORE);
         List<HandbookPage> pages = HandbookPages.of(chapters(), sold);
-        long contract =
-                pages.stream().filter(HandbookPage.Contract.class::isInstance).count();
         require(
-                contract >= 1 && contract == keysFrom("deepcharter.handbook.appendix.page."),
-                "Appendix A has a page for each appendix.page.N key, and at least one: " + contract + " pages, "
-                        + keysFrom("deepcharter.handbook.appendix.page.") + " keys");
-        int controls = HandbookControls.bound(sold).size();
-        require(
-                pages.size() == FRONT_PAGES + CHAPTERS + controls + 1 + contract,
+                pages.size() == FRONT_PAGES + CHAPTERS + 3,
                 "the pages are the front pages, the chapters, the controls, the end page and Appendix A, got "
                         + pages.size());
         require(pages.get(0) instanceof HandbookPage.Cover, "the cover comes first");
         require(pages.get(1) instanceof HandbookPage.Slip, "the issue slip comes second");
         require(pages.get(2) instanceof HandbookPage.Letter, "the Founder's letter comes third");
         require(
-                pages.get(3) instanceof HandbookPage.Contents && pages.get(4) instanceof HandbookPage.Contents,
-                "the contents come next, over two pages");
+                pages.get(3).equals(new HandbookPage.Contents(CHAPTERS)),
+                "the contents come next, with every chapter listed: " + pages.get(3));
+        require(pages.get(FRONT_PAGES + CHAPTERS) instanceof HandbookPage.Controls, "the controls follow the chapters");
         require(
-                pages.subList(FRONT_PAGES + CHAPTERS, FRONT_PAGES + CHAPTERS + controls).stream()
-                        .allMatch(HandbookPage.Controls.class::isInstance),
-                "the controls pages follow the chapters");
-        require(
-                pages.get(FRONT_PAGES + CHAPTERS + controls) instanceof HandbookPage.Appendix,
+                pages.get(FRONT_PAGES + CHAPTERS + 1) instanceof HandbookPage.Appendix,
                 "the end page comes after the controls");
+        int printed = keysFrom("deepcharter.handbook.appendix.page.");
         require(
-                pages.subList(FRONT_PAGES + CHAPTERS + controls + 1, pages.size()).stream()
-                        .allMatch(HandbookPage.Contract.class::isInstance),
-                "Appendix A comes last");
+                printed >= 1 && pages.getLast().equals(new HandbookPage.Contract(printed)),
+                "Appendix A comes last, with each appendix.page.N key: " + pages.getLast());
         HandbookVisibility[] expected = {
             HandbookVisibility.FULL, HandbookVisibility.FULL, HandbookVisibility.PREVIEW, HandbookVisibility.CLASSIFIED
         };
@@ -287,20 +278,19 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A page of a chapter as a short word: {@code text:<id>:<part>}, {@code controls:<id>:<part>} or {@code
-     * chapter:<id>:<visibility>}; any other page is its class name.
+     * A page of a chapter as a short word: {@code text:<id>:<parts>} or {@code chapter:<id>:<visibility>}; any other
+     * page is its class name.
      */
     private static String describe(HandbookPage page) {
         return switch (page) {
-            case HandbookPage.ChapterText text ->
-                "text:" + text.id().getPath() + ":" + text.part() + "/" + text.parts();
+            case HandbookPage.ChapterText text -> "text:" + text.id().getPath() + ":" + text.parts();
             case HandbookPage.Chapter chapter -> "chapter:" + chapter.id().getPath() + ":" + chapter.visibility();
             default -> page.getClass().getSimpleName();
         };
     }
 
     /**
-     * With chapter 1 done, chapters 1 and 2 are full and 3 is a preview. Each full chapter has a page for each text key it has,
+     * With chapter 1 done, chapters 1 and 2 are full and 3 is a preview. Each full chapter has a page with each text key it has,
      * in order, before its own page; the preview and the classified chapters have none.
      */
     private static void textPagesComeBeforeTheirChapterAndOnlyForFullChapters() {
@@ -316,22 +306,13 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                 .map(HandbookScreenClientTest::describe)
                 .toList();
         List<String> expected = List.of(
-                "text:welcome:1/3",
-                "text:welcome:2/3",
-                "text:welcome:3/3",
+                "text:welcome:[1, 2, 3]",
                 "chapter:welcome:FULL",
-                "text:fuel_is_life:1/5",
-                "text:fuel_is_life:2/5",
-                "text:fuel_is_life:3/5",
-                "text:fuel_is_life:4/5",
-                "text:fuel_is_life:5/5",
+                "text:fuel_is_life:[1, 2, 3, 4, 5]",
                 "chapter:fuel_is_life:FULL",
                 "chapter:every_sale_counts:PREVIEW",
                 "chapter:seeing_below:CLASSIFIED");
         require(chapterPages.equals(expected), "the chapter pages should be " + expected + ", got " + chapterPages);
-        require(
-                pages.stream().filter(HandbookPage.Contents.class::isInstance).count() == 2,
-                "five chapters take two contents pages");
         List<HandbookPage> none = HandbookPages.of(realChapters(), Set.of());
         require(
                 none.stream()
@@ -341,31 +322,37 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                 "with nothing done only the first chapter has text pages");
     }
 
-    /** A new book holds one controls page; each other one arrives with the step it covers, behind the chapters. */
+    /** A new book holds one topic of the controls; each other one arrives with the step it covers, behind the chapters. */
     private static void controlsPagesFollowTheChaptersAndArriveWithTheirSteps() {
-        require(HandbookControls.bound(Set.of()).equals(List.of(1)), "a new book holds the page about itself");
+        require(bound(Set.of()).equals(List.of(ControlSheet.HANDBOOK)), "a new book holds the page about itself");
         Set<Identifier> joined =
                 Set.of(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/welcome/join_charter"));
-        require(
-                HandbookControls.bound(joined).size() > 1,
-                "signing on binds more, got " + HandbookControls.bound(joined));
+        require(bound(joined).size() > 1, "signing on binds more, got " + bound(joined));
         require(
                 HandbookPages.of(realChapters(), Set.of()).getLast() instanceof HandbookPage.Controls,
                 "the controls come after the chapters");
     }
 
-    /** Every contents entry opens the first page of its chapter: the first text page when it has one, else its page of directives. */
+    private static List<ControlSheet> bound(Set<Identifier> completed) {
+        return ((HandbookPage.Controls) HandbookPages.of(realChapters(), completed).stream()
+                        .filter(HandbookPage.Controls.class::isInstance)
+                        .findFirst()
+                        .orElseThrow())
+                .sheets();
+    }
+
+    /**
+     * Every contents entry opens the first page of its chapter, its text when it has any, else its page of directives;
+     * the last opens the controls.
+     */
     private static void contentsPointAtTheFirstPageOfAChapter(ClientGameTestContext context) {
         context.runOnClient(client -> {
             List<HandbookPage> pages = HandbookPages.of(realChapters(), done(1));
             HandbookScreen screen = new HandbookScreen(pages, id -> false, id -> {}, List.of());
             screen.init(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
-            List<Integer> opened = new ArrayList<>();
-            for (HandbookPage page : pages) {
-                if (page instanceof HandbookPage.Contents contents) {
-                    screen.contentsEntries(contents).forEach(entry -> opened.add(entry.page()));
-                }
-            }
+            List<Integer> opened = contentsRows(screen, pages).stream()
+                    .map(HandbookScreen.ContentsEntry::page)
+                    .toList();
             List<Integer> expected = new ArrayList<>();
             for (int number = 1; number <= 4; number++) {
                 for (int index = 0; index < pages.size(); index++) {
@@ -380,12 +367,12 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                     }
                 }
             }
+            expected.add(pages.size() - 1);
             require(opened.equals(expected), "the contents should open the pages " + expected + ", opened " + opened);
             require(
                     pages.get(opened.get(1)) instanceof HandbookPage.ChapterText text
-                            && text.id().equals(real("fuel_is_life"))
-                            && text.part() == 1,
-                    "fuel_is_life opens on its first text page");
+                            && text.id().equals(real("fuel_is_life")),
+                    "fuel_is_life opens on its text");
             require(
                     pages.get(opened.get(2)) instanceof HandbookPage.Chapter,
                     "a previewed chapter opens on its page of directives");
@@ -396,26 +383,15 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
     private static void viewingATextPageReportsItsChapterOnce(ClientGameTestContext context) {
         context.runOnClient(client -> {
             List<HandbookPage> pages = HandbookPages.of(realChapters(), done(1));
-            int firstText = -1;
-            int secondText = -1;
-            for (int index = 0; index < pages.size(); index++) {
-                if (pages.get(index) instanceof HandbookPage.ChapterText text
-                        && text.id().equals(real("fuel_is_life"))) {
-                    if (text.part() == 1) {
-                        firstText = index;
-                    } else if (text.part() == 2) {
-                        secondText = index;
-                    }
-                }
-            }
-            require(firstText >= 0 && secondText == firstText + 1, "fuel_is_life has two text pages in a row");
+            int text = pages.indexOf(pages.stream()
+                    .filter(page -> page instanceof HandbookPage.ChapterText found
+                            && found.id().equals(real("fuel_is_life")))
+                    .findFirst()
+                    .orElseThrow());
             List<Identifier> viewed = new ArrayList<>();
             HandbookScreen screen = new HandbookScreen(pages, id -> false, viewed::add, List.of());
-            screen.goTo(firstText);
-            require(
-                    viewed.equals(List.of(real("fuel_is_life"))),
-                    "its first text page reports the chapter, got " + viewed);
-            screen.goTo(secondText);
+            screen.goTo(text);
+            require(viewed.equals(List.of(real("fuel_is_life"))), "its text page reports the chapter, got " + viewed);
             screen.goTo(pages.stream()
                     .filter(page -> page instanceof HandbookPage.Chapter chapter
                             && chapter.id().equals(real("fuel_is_life")))
@@ -424,9 +400,9 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                     .orElseThrow());
             require(
                     viewed.equals(List.of(real("fuel_is_life"))),
-                    "the chapter is reported once for its text pages and its own page, got " + viewed);
+                    "the chapter is reported once for its text page and its own page, got " + viewed);
             List<Identifier> again = new ArrayList<>();
-            new HandbookScreen(pages, id -> true, again::add, List.of()).goTo(firstText);
+            new HandbookScreen(pages, id -> true, again::add, List.of()).goTo(text);
             require(again.isEmpty(), "a text page of a chapter already read reports nothing");
         });
     }
@@ -709,27 +685,18 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
             List<HandbookPage> pages = HandbookPages.of(spec(SPEC_CHAPTERS), done(1, 2, 3, 4, 5, 6, 7, 8));
             HandbookScreen screen = new HandbookScreen(pages, id -> false, id -> {}, List.of());
             screen.init(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT);
+            int contents = contentsPage(pages);
             List<Integer> seen = new ArrayList<>();
-            for (int index = 0; index < pages.size(); index++) {
-                if (!(pages.get(index) instanceof HandbookPage.Contents contents)) {
-                    continue;
-                }
-                screen.goTo(index);
-                for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
-                    screen.tick();
-                }
-                List<HandbookScreen.ContentsEntry> entries = screen.contentsEntries(contents);
-                require(
-                        entries.size() == contents.count(),
-                        "a contents page lists its " + contents.count() + " chapters, got " + entries.size());
-                for (HandbookScreen.ContentsEntry entry : entries) {
+            HandbookSheets.open(screen, contents);
+            for (int sheet = 0; screen.page() == contents; sheet++) {
+                for (HandbookScreen.ContentsEntry entry :
+                        screen.contentsEntries((HandbookPage.Contents) pages.get(contents), sheet)) {
                     require(
                             entry.bottom() <= nextButton(screen).getY(),
                             "entry for page " + entry.page() + " ends at " + entry.bottom()
                                     + ", over the Back and Next buttons at "
                                     + nextButton(screen).getY());
-                    seen.add(((HandbookPage.Chapter) pages.get(entry.page())).number());
-                    screen.goTo(index);
+                    seen.add(HandbookPage.chapterNumber(pages.get(entry.page())));
                     double x = entry.left() + 2;
                     double y = (entry.top() + entry.bottom()) / 2.0;
                     MouseButtonEvent click = new MouseButtonEvent(x, y, new MouseButtonInfo(LEFT_MOUSE, 0));
@@ -739,19 +706,35 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
                     require(
                             screen.page() == entry.page(),
                             "clicking the entry goes to page " + entry.page() + ", was " + screen.page());
-                    for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
-                        screen.tick();
-                    }
-                    screen.goTo(index);
-                    for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
-                        screen.tick();
+                    HandbookSheets.settle(screen);
+                    HandbookSheets.open(screen, contents);
+                    for (int turn = 0; turn < sheet; turn++) {
+                        HandbookSheets.next(screen);
                     }
                 }
+                HandbookSheets.next(screen);
             }
             require(
-                    seen.equals(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9)),
-                    "every chapter has exactly one entry, in order, got " + seen);
+                    seen.equals(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 0)),
+                    "every chapter has exactly one entry, in order, then the controls, got " + seen);
         });
+    }
+
+    private static int contentsPage(List<HandbookPage> pages) {
+        return pages.indexOf(pages.stream()
+                .filter(HandbookPage.Contents.class::isInstance)
+                .findFirst()
+                .orElseThrow());
+    }
+
+    /** The rows of every sheet of the contents, in order. */
+    private static List<HandbookScreen.ContentsEntry> contentsRows(HandbookScreen screen, List<HandbookPage> pages) {
+        HandbookPage.Contents contents = (HandbookPage.Contents) pages.get(contentsPage(pages));
+        List<HandbookScreen.ContentsEntry> rows = new ArrayList<>();
+        for (int sheet = 0; !screen.contentsEntries(contents, sheet).isEmpty(); sheet++) {
+            rows.addAll(screen.contentsEntries(contents, sheet));
+        }
+        return rows;
     }
 
     private static void readMarksRoundTripThroughTheSavedFormat() {
@@ -850,7 +833,10 @@ public class HandbookScreenClientTest implements FabricClientGameTest {
 
             // The viewed chapter stays marked for the owner.
             require(
-                    context.computeOnClient(client -> ClientReadMarks.read().equals(Set.of(SAMPLE_CHAPTER))),
+                    context.computeOnClient(client -> ClientReadMarks.read().stream()
+                            .filter(mark -> !mark.getPath().contains("/"))
+                            .toList()
+                            .equals(List.of(SAMPLE_CHAPTER))),
                     "the client sees exactly one chapter read");
             context.setScreen(() -> null);
         }

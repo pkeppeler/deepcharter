@@ -1297,7 +1297,10 @@ public final class HandbookScreen extends Screen {
                 mapWidth(),
                 stamp));
         for (Component row : HandbookControls.lines(topic, Minecraft.getInstance().options)) {
-            for (SheetFlow.Line line : spaced(inked(row, color, mapWidth(), null), tuning().controlsGap())) {
+            if (lines.size() > 1) {
+                lines = spaced(lines, tuning().controlsGap());
+            }
+            for (SheetFlow.Line line : inked(row, color, mapWidth(), null)) {
                 boolean opens = line.opensParagraph() && lines.size() > 1;
                 lines.add(new SheetFlow.Line(line.pitch(), line.draw(), opens));
             }
@@ -1325,9 +1328,17 @@ public final class HandbookScreen extends Screen {
     /** A sheet of a page that runs on: its heading, the lines that fall on it, and the margin notes beside them. */
     private void drawRun(GuiGraphicsExtractor graphics, int index, int onSheet) {
         Run run = Objects.requireNonNull(run(index), "only a page that runs on is drawn as one");
-        SheetFlow.draw(graphics, run.heading(), paperTop + tuning().topMargin());
         List<RunOn.Sheet> sheets = sheets(run);
         RunOn.Sheet shown = sheets.get(Math.min(onSheet, sheets.size() - 1));
+        List<SheetFlow.Line> heading = run.heading();
+        if (pages.get(index) instanceof HandbookPage.Controls controls
+                && shown.lines().getFirst().index() > 0) {
+            // The sheet opens inside a topic, so its heading names it: "Controls: Scanner".
+            ControlSheet topic = controls.sheets().get(shown.lines().getFirst().part());
+            Component label = tr("controls.label").copy().append(": ").append(Component.translatable(topic.titleKey()));
+            heading = heading(label, null, mapWidth());
+        }
+        SheetFlow.draw(graphics, heading, paperTop + tuning().topMargin());
         shown.lines().forEach(line -> line.line().draw().at(graphics, line.y()));
         shown.notes()
                 .forEach(note -> drawMargin(
@@ -1712,13 +1723,16 @@ public final class HandbookScreen extends Screen {
      */
     private List<SheetFlow.Line> contractLines(String key, @Nullable Component stamp) {
         int color = tuning().inkColor();
-        int pitch = PaperDraw.redactedPitch(font);
         List<SheetFlow.Line> lines = new ArrayList<>();
         for (String clause : I18n.get(RevisedText.key(key, revision)).lines().toList()) {
             List<List<PaperDraw.Piece>> rows =
                     PaperDraw.redactedLines(font, clause, textWidth, color, lines.isEmpty() ? stamp : null);
             for (int row = 0; row < rows.size(); row++) {
                 List<PaperDraw.Piece> pieces = rows.get(row);
+                // A bar stands a pixel above and below the letters, so only a line with one needs the room.
+                int pitch = pieces.stream().anyMatch(PaperDraw.Bar.class::isInstance)
+                        ? PaperDraw.redactedPitch(font)
+                        : font.lineHeight + 1;
                 int gap = row == rows.size() - 1 ? tuning().paragraphGap() : 0;
                 lines.add(new SheetFlow.Line(
                         pitch + gap,

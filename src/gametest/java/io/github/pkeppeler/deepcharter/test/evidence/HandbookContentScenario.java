@@ -76,13 +76,13 @@ public class HandbookContentScenario extends EvidenceScenario {
             case HandbookPage.Cover cover -> "cover";
             case HandbookPage.Slip slip -> "issue-slip";
             case HandbookPage.Letter letter -> "founders-letter";
-            case HandbookPage.Contents contents -> "contents-" + contents.part();
-            case HandbookPage.Controls controls -> "controls-" + controls.part();
-            case HandbookPage.ChapterText text -> "chapter-" + text.number() + "-text-" + text.part();
+            case HandbookPage.Contents contents -> "contents";
+            case HandbookPage.Controls controls -> "controls";
+            case HandbookPage.ChapterText text -> "chapter-" + text.number() + "-text";
             case HandbookPage.Chapter chapter -> "chapter-" + chapter.number() + "-directives";
             case HandbookPage.Pencil pencil -> "pencil-" + pencil.part();
             case HandbookPage.Appendix appendix -> "end-of-chapters";
-            case HandbookPage.Contract contract -> "appendix-a-" + contract.part();
+            case HandbookPage.Contract contract -> "appendix-a";
         };
     }
 }

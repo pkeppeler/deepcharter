@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.CatalogueScene;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -192,9 +193,10 @@ public class HandDrillUiScenario extends EvidenceScenario {
         int index = context.computeOnClient(client -> IntStream.range(0, pages.size())
                 .filter(i -> pages.get(i) instanceof HandbookPage.ChapterText text
                         && text.id().getPath().equals(CHAPTER)
-                        && words.stream()
-                                .allMatch(I18n.get(HandbookScreen.textKey(text.id(), text.part()))
-                                        .toLowerCase(Locale.ROOT)::contains))
+                        && text.parts().stream()
+                                .anyMatch(part -> words.stream()
+                                        .allMatch(I18n.get(HandbookScreen.textKey(text.id(), part))
+                                                .toLowerCase(Locale.ROOT)::contains)))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no text page of " + CHAPTER + " has all of " + words)));
         context.setScreen(() -> new HandbookScreen(pages, id -> true, id -> {}, List.of()));
@@ -203,7 +205,7 @@ public class HandDrillUiScenario extends EvidenceScenario {
         layOut(context, width);
         HandbookScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
         int target = index;
-        context.runOnClient(client -> screen.goTo(target));
+        context.runOnClient(client -> HandbookSheets.turnTo(screen, target, words));
         context.waitTicks(HandbookScreenTuning.current().flipTicks());
         hold(context);
         screenshot(context, still);

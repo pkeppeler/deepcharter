@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientPencil;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
@@ -33,11 +34,29 @@ public final class ShippedHandbook {
      * pencil sheet is bound: those come from the Notes a charter has found, not from the chapters.
      */
     public static List<HandbookPage> everyChapterFull(Minecraft client) {
-        Map<Identifier, HandbookChapter> chapters = chapters(client);
-        Set<Identifier> done = chapters.values().stream()
+        return HandbookPages.of(chapters(client), everything(client));
+    }
+
+    /** Every shipped step, and everything that can be met that binds a page. */
+    public static Set<Identifier> everything(Minecraft client) {
+        return chapters(client).values().stream()
                 .flatMap(chapter -> Stream.concat(
                         chapter.directives().stream().map(HandbookChapter.Entry::id), chapter.pages().stream()))
                 .collect(Collectors.toSet());
+    }
+
+    /**
+     * The pages at the end of the opening, about 20 minutes in: chapters 1 to 3 are done (a sale, a scanner bought, a
+     * full tank), the scanner is fitted and the first hazard has hurt.
+     */
+    public static List<HandbookPage> afterTheOpening(Minecraft client) {
+        Map<Identifier, HandbookChapter> chapters = chapters(client);
+        Set<Identifier> done = chapters.values().stream()
+                .limit(3)
+                .flatMap(chapter -> chapter.directives().stream().map(HandbookChapter.Entry::id))
+                .collect(Collectors.toSet());
+        done.add(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/seeing_below/install_scanner"));
+        done.add(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/met/hazard"));
         return HandbookPages.of(chapters, done);
     }
 
