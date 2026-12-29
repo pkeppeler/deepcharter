@@ -324,7 +324,8 @@ public class TowTightBoreTest {
 
     /**
      * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
-     * flies, and none leaps up a straight shaft. A tug's pilot with a Hauler behind them is at no time told that it is stuck.
+     * flies, and none leaps up a straight shaft. A tug's pilot with a Hauler behind them is at no time told that it is
+     * stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
     public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
