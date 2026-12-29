@@ -8,8 +8,10 @@ import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
+import io.github.pkeppeler.deepcharter.handbook.ControlSheet;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookParts;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
@@ -32,8 +34,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -43,6 +47,7 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import org.jspecify.annotations.Nullable;
@@ -101,7 +106,7 @@ public final class HandbookScreen extends Screen {
     /** A one-line row of the sheet: the line drawn, and how many pixels its uncut form runs past the row. */
     private record Row(String line, int over) {}
 
-    /** One line of a contents page: the box it fills, and the page a click on it goes to. */
+    /** One row of the contents: the box it fills, and the page a click on it goes to. */
     public record ContentsEntry(int page, int left, int top, int right, int bottom) {
         boolean contains(double x, double y) {
             return x >= left && x < right && y >= top && y < bottom;
@@ -118,6 +123,7 @@ public final class HandbookScreen extends Screen {
     private final Consumer<Identifier> onViewed;
     private final List<HandbookNote> notes;
     private final Set<Identifier> reported = new HashSet<>();
+    private final PartMarks marks;
     private final HandbookMemory memory;
     /** The page index of each chapter's quest map, by chapter number. */
     private final Map<Integer, Integer> mapPages;
@@ -130,22 +136,24 @@ public final class HandbookScreen extends Screen {
     private int previousPage;
     /**
      * The sheet of the page in view, from 0: a page whose text does not fit one sheet runs on to the next ({@link
-     * SheetFlow}).
+     * RunOn}).
      */
     private int sheet;
 
     private int previousSheet;
+    /** A page that runs on, as this window lays it out: the heading every sheet repeats, and its sheets. */
+    private record Laid(List<SheetFlow.Line> heading, List<RunOn.Sheet> sheets) {
+        private static final Laid NONE = new Laid(List.of(), List.of());
+    }
+
     /**
-     * The first line of each sheet of each page, by page index, as {@link #init} last laid them out; before that, every
-     * page has one sheet.
+     * Each page as {@link #layOutSheets} last laid it out, by page index: what is drawn, turned and marked read. No
+     * sheets for a page that does not run on, and before {@link #init}.
      */
-    private List<List<Integer>> sheetStarts;
+    private List<Laid> runs;
 
     /** The revision the book opened at, which it keeps: one that changed under it would move its sheets. */
     private final int revision = ClientHandbook.revision();
-
-    /** The changed passages of each page, by page index: their read marks. */
-    private final List<List<Identifier>> passages;
 
     private int flipTicks;
     private boolean notesTab;
@@ -208,10 +216,8 @@ public final class HandbookScreen extends Screen {
             throw new IllegalArgumentException("the handbook needs at least one page");
         }
         this.pages = List.copyOf(pages);
-        this.passages = this.pages.stream()
-                .map(content -> RevisedText.passages(content, revision))
-                .toList();
-        this.sheetStarts = Collections.nCopies(this.pages.size(), List.of(0));
+        this.marks = new PartMarks(this.pages, revision, isRead, onViewed);
+        this.runs = Collections.nCopies(this.pages.size(), Laid.NONE);
         Map<Integer, Integer> firstPages = new HashMap<>();
         Map<Integer, HandbookPage.Chapter> byNumber = new HashMap<>();
         Map<Integer, Integer> maps = new HashMap<>();
@@ -305,12 +311,12 @@ public final class HandbookScreen extends Screen {
      * {@code /} of the path turned into a dot, so that two namespaces never share a note.
      */
     public static String marginKey(Identifier chapter) {
-        return chapterKey(chapter) + ".margin";
+        return HandbookParts.chapterKey(chapter) + ".margin";
     }
 
     /** The lang key of page {@code part} (from 1) of the text of a chapter: the chapter's key, then {@code .text.<part>}. */
     public static String textKey(Identifier chapter, int part) {
-        return chapterKey(chapter) + ".text." + part;
+        return HandbookParts.textKey(chapter, part);
     }
 
     /**
@@ -368,21 +374,6 @@ public final class HandbookScreen extends Screen {
         return Component.translatable(key);
     }
 
-    /** The lang key of the margin note beside page {@code part} of the text of a chapter. */
-    public static String textMarginKey(Identifier chapter, int part) {
-        return textKey(chapter, part) + ".margin";
-    }
-
-    /** The lang key of page {@code part} (from 1) of Appendix A. Its clauses are separated by a newline. */
-    public static String contractKey(int part) {
-        return "deepcharter.handbook.appendix.page." + part;
-    }
-
-    private static String chapterKey(Identifier chapter) {
-        return "deepcharter.handbook.chapter." + chapter.getNamespace() + "."
-                + chapter.getPath().replace('/', '.');
-    }
-
     // test-seam: the page in view is navigation state that reaches the player only as a flipping sheet (the counter
     // shows the page being left until the flip ends), and goTo's clamping at the cover and the end is what tests pin
     public int page() {
@@ -413,8 +404,8 @@ public final class HandbookScreen extends Screen {
     }
 
     /**
-     * Flips to sheet {@code toSheet} of page {@code index}, both clamped to the book. A new page is remembered and
-     * reported.
+     * Flips to sheet {@code toSheet} of page {@code index}, both clamped to the book. Where the book is open is
+     * remembered, and what the sheet shows is reported.
      */
     private void flipTo(int index, int toSheet) {
         int target = Mth.clamp(index, 0, pages.size() - 1);
@@ -422,16 +413,13 @@ public final class HandbookScreen extends Screen {
         if (target == page && targetSheet == sheet) {
             return;
         }
-        boolean newPage = target != page;
         previousPage = page;
         previousSheet = sheet;
         page = target;
         sheet = targetSheet;
         flipTicks = tuning().flipTicks();
-        if (newPage) {
-            memory.remember(pages.get(page));
-            reportViewed();
-        }
+        remember();
+        reportViewed();
         updateButtons();
     }
 
@@ -445,26 +433,31 @@ public final class HandbookScreen extends Screen {
         if (viewed != null && !isRead.test(viewed) && reported.add(viewed)) {
             onViewed.accept(viewed);
         }
-        reportPassages();
+        reportParts();
     }
 
-    /** Reports each changed passage of the page in view, once, if it is not read yet. */
-    private void reportPassages() {
-        for (Identifier passage : passages.get(page)) {
-            if (!isRead.test(passage) && reported.add(passage)) {
-                onViewed.accept(passage);
-            }
+    /** Reports each part that ends on the sheet in view, once, if it is not read yet. */
+    private void reportParts() {
+        if (!sheets(page).isEmpty()) {
+            sheets(page).get(sheet).ended().forEach(part -> marks.view(page, part));
         }
     }
 
-    /** Whether a page that {@code wanted} holds for has a changed passage the player has not opened. */
-    private boolean revisionUnread(Predicate<HandbookPage> wanted) {
-        for (int index = 0; index < pages.size(); index++) {
-            if (wanted.test(pages.get(index)) && !passages.get(index).stream().allMatch(isRead)) {
-                return true;
-            }
+    /** Remembers the page in view, and on a page that runs on the line at the top of the sheet. */
+    private void remember() {
+        List<RunOn.Sheet> run = sheets(page);
+        if (run.isEmpty() || run.get(sheet).lines().isEmpty()) {
+            memory.remember(pages.get(page), "", 0);
+            return;
         }
-        return false;
+        RunOn.PlacedLine top = run.get(sheet).lines().getFirst();
+        memory.remember(pages.get(page), PartMarks.keys(pages.get(page)).get(top.part()), top.index());
+    }
+
+    /** Opens page {@code index} on the sheet with the first part the player has not read, or its first sheet. */
+    private void goToNew(int index) {
+        int part = marks.firstUnread(index);
+        flipTo(index, part < 0 ? 0 : RunOn.sheetOf(sheets(index), part, 0));
     }
 
     public void showNotes() {
@@ -475,6 +468,8 @@ public final class HandbookScreen extends Screen {
 
     public void showHandbook() {
         notesTab = false;
+        // A resize on the Notes tab may have moved the book to a sheet nobody has seen yet.
+        reportParts();
         updateButtons();
     }
 
@@ -604,7 +599,7 @@ public final class HandbookScreen extends Screen {
         buttons = new Buttons(back, next, handbookTab, notesButton, noteBack, chapterTabs());
         // The page the book opens on is read by opening it.
         if (!notesTab) {
-            reportPassages();
+            reportParts();
         }
         // A resize can change how many sheets a Note takes, so the sheet that was on screen may be gone.
         if (openNote != null) {
@@ -783,9 +778,9 @@ public final class HandbookScreen extends Screen {
         }
         if (flipTicks == 0 && !notesTab) {
             if (pages.get(page) instanceof HandbookPage.Contents contents) {
-                for (ContentsEntry entry : contentsEntries(contents)) {
+                for (ContentsEntry entry : contentsEntries(contents, sheet)) {
                     if (entry.contains(event.x(), event.y())) {
-                        goTo(entry.page());
+                        goToNew(entry.page());
                         return true;
                     }
                 }
@@ -894,13 +889,13 @@ public final class HandbookScreen extends Screen {
             case HandbookPage.Cover cover -> drawCover(graphics);
             case HandbookPage.Slip slip -> drawSlip(graphics);
             case HandbookPage.Letter letter -> drawLetter(graphics);
-            case HandbookPage.Contents contents -> drawContents(graphics, contents);
-            case HandbookPage.Controls controls -> drawFlowing(graphics, controlsFlow(controls), index, onSheet);
-            case HandbookPage.ChapterText text -> drawFlowing(graphics, chapterTextFlow(text), index, onSheet);
+            case HandbookPage.Contents contents -> drawContents(graphics, contents, onSheet);
+            case HandbookPage.Controls controls -> drawRun(graphics, index, onSheet);
+            case HandbookPage.ChapterText text -> drawRun(graphics, index, onSheet);
             case HandbookPage.Chapter chapter -> drawChapter(graphics, chapter, hoveredStep, hoveredItem);
             case HandbookPage.Pencil pencil -> drawPencil(graphics, pencil);
             case HandbookPage.Appendix appendix -> drawAppendix(graphics);
-            case HandbookPage.Contract contract -> drawFlowing(graphics, contractFlow(contract), index, onSheet);
+            case HandbookPage.Contract contract -> drawRun(graphics, index, onSheet);
         }
     }
 
@@ -1007,18 +1002,47 @@ public final class HandbookScreen extends Screen {
         margin(graphics, "deepcharter.handbook.letter.margin");
     }
 
+    /** The page each row of the contents opens: the chapters', then the controls and Appendix A once they are bound. */
+    private List<Integer> contentsPages(HandbookPage.Contents contents) {
+        List<Integer> opens = new ArrayList<>();
+        for (int number = 1; number <= contents.chapters(); number++) {
+            opens.add(firstPageOf(chapterPage(number)));
+        }
+        for (int index = 0; index < pages.size(); index++) {
+            if (pages.get(index) instanceof HandbookPage.Controls
+                    || pages.get(index) instanceof HandbookPage.Contract) {
+                opens.add(index);
+            }
+        }
+        return opens;
+    }
+
+    /** How many rows of the contents fit one sheet, the last ending above Back and Next. */
+    private int contentsPerSheet() {
+        int room = paperTop + paperHeight - tuning().buttonHeight() - 4 - (contentsTop() - 1);
+        return Math.max(1, (room - contentsGap()) / (font.lineHeight + 4));
+    }
+
+    /** The space above the rows under the chapters, so that they do not read as two more chapters. */
+    private int contentsGap() {
+        return (font.lineHeight + 4) / 2;
+    }
+
     /**
-     * The entries of one contents page, top to bottom, every one on one line. Needs the screen to be initialised. The same boxes
-     * are drawn and are the click targets.
+     * The rows of sheet {@code onSheet} (from 0) of the contents, top to bottom, every one on one line. Needs the
+     * screen to be initialised. The same boxes are drawn and are the click targets.
      */
-    public List<ContentsEntry> contentsEntries(HandbookPage.Contents contents) {
+    public List<ContentsEntry> contentsEntries(HandbookPage.Contents contents, int onSheet) {
         List<ContentsEntry> entries = new ArrayList<>();
         int y = contentsTop();
-        for (int number = contents.firstChapter(); number < contents.firstChapter() + contents.count(); number++) {
-            int chapterNumber = number;
-            int pageIndex = Objects.requireNonNull(
-                    chapterPages.get(chapterNumber), () -> "chapter " + chapterNumber + " has no page in the handbook");
-            entries.add(new ContentsEntry(pageIndex, textLeft, y - 1, textLeft + textWidth, y + font.lineHeight + 2));
+        for (int index : contentsPages(contents).stream()
+                .skip((long) onSheet * contentsPerSheet())
+                .limit(contentsPerSheet())
+                .toList()) {
+            if (pages.get(index) instanceof HandbookPage.Controls && !entries.isEmpty()) {
+                y += contentsGap();
+            }
+            entries.add(new ContentsEntry(index, textLeft, y - 1, textLeft + mapWidth(), y + font.lineHeight + 2));
             y += font.lineHeight + 4;
         }
         return entries;
@@ -1033,57 +1057,72 @@ public final class HandbookScreen extends Screen {
         return paperTop + tuning().topMargin() + Math.round(font.lineHeight * 1.25f) + 2 + tuning().paragraphGap();
     }
 
-    private void drawContents(GuiGraphicsExtractor graphics, HandbookPage.Contents contents) {
-        Component heading = contents.parts() > 1
-                ? tr("contents.heading.part", contents.part(), contents.parts())
-                : tr("contents.heading");
+    private void drawContents(GuiGraphicsExtractor graphics, HandbookPage.Contents contents, int onSheet) {
+        int sheets = Math.ceilDiv(contentsPages(contents).size(), contentsPerSheet());
+        Component heading = sheets > 1 ? tr("contents.heading.part", onSheet + 1, sheets) : tr("contents.heading");
         PaperDraw.centered(
                 graphics, font, heading, centerX(), paperTop + tuning().topMargin(), 1.25f, tuning().inkColor());
-        for (ContentsEntry box : contentsEntries(contents)) {
-            int chapterNumber = chapterNumberAt(box.page());
-            HandbookPage.Chapter chapter = Objects.requireNonNull(
-                    chapters.get(chapterNumber), () -> "chapter " + chapterNumber + " has no chapter page");
+        for (ContentsEntry box : contentsEntries(contents, onSheet)) {
             int y = box.top() + 1;
-            if (chapter.visibility() == HandbookVisibility.CLASSIFIED) {
+            HandbookPage.Chapter chapter = chapters.get(HandbookPage.chapterNumber(pages.get(box.page())));
+            Component status = contentsStatus(box.page(), chapter);
+            if (chapter != null && chapter.visibility() == HandbookVisibility.CLASSIFIED) {
                 PaperDraw.redacted(
                         graphics,
                         font,
                         I18n.get("deepcharter.handbook.contents.entry.classified", chapter.number()),
                         textLeft,
                         y,
-                        textWidth,
+                        mapWidth() - stampWidth(status),
                         tuning().inkColor());
-                continue;
+            } else {
+                // lang-fit: contents_row
+                String line = chapter != null
+                        ? contentsRow(chapter.number(), chapter.chapter().title(), status)
+                                .line()
+                        : cut(
+                                (pages.get(box.page()) instanceof HandbookPage.Controls
+                                                ? tr("controls.label")
+                                                : tr("contents.appendix"))
+                                        .getString(),
+                                mapWidth() - stampWidth(status));
+                graphics.text(
+                        font,
+                        PaperDraw.ink(Component.literal(line), tuning().inkColor()),
+                        textLeft,
+                        y,
+                        Colors.opaque(tuning().inkColor()),
+                        false);
             }
-            boolean changed = revisionUnread(
-                    content -> content instanceof HandbookPage.ChapterText text && text.number() == chapterNumber);
-            Component status = changed
-                    ? tr("contents.new")
-                    : chapter.isComplete()
-                            ? tr("contents.done")
-                            : chapter.visibility() == HandbookVisibility.FULL && !isRead.test(chapter.id())
-                                    ? tr("contents.new")
-                                    : null;
-            // lang-fit: contents_row
-            String line = contentsRow(chapter.number(), chapter.chapter().title(), status)
-                    .line();
-            graphics.text(
-                    font,
-                    PaperDraw.ink(Component.literal(line), tuning().inkColor()),
-                    textLeft,
-                    y,
-                    Colors.opaque(tuning().inkColor()),
-                    false);
             if (status != null) {
                 graphics.text(
                         font,
                         PaperDraw.ink(status, tuning().stampColor()),
-                        textLeft + textWidth - stampWidth(status) + STAMP_GAP,
+                        textLeft + mapWidth() - stampWidth(status) + STAMP_GAP,
                         y,
                         Colors.opaque(tuning().stampColor()),
                         false);
             }
         }
+    }
+
+    /**
+     * The stamp of the contents row that opens page {@code index}, of {@code chapter} if it is a chapter's: NEW while
+     * the page has a part the player has not opened, or the chapter they are on has not been opened at all.
+     */
+    private @Nullable Component contentsStatus(int index, HandbookPage.@Nullable Chapter chapter) {
+        if (marks.unread(index)) {
+            return tr("contents.new");
+        }
+        if (chapter == null || chapter.visibility() == HandbookVisibility.CLASSIFIED) {
+            return null;
+        }
+        if (chapter.isComplete()) {
+            return tr("contents.done");
+        }
+        return chapter.visibility() == HandbookVisibility.FULL && !isRead.test(chapter.id())
+                ? tr("contents.new")
+                : null;
     }
 
     /** The room a row's stamp (DONE, NEW) takes at its right, with the gap before it; none without one. */
@@ -1105,7 +1144,7 @@ public final class HandbookScreen extends Screen {
      * narrow for that drops the number before it cuts the title, since the chapter's tab carries the number.
      */
     private Row contentsRow(int number, Component title, @Nullable Component stamp) {
-        int room = textWidth - stampWidth(stamp);
+        int room = mapWidth() - stampWidth(stamp);
         String whole = tr("contents.entry", number, title).getString();
         if (inkWidth(whole) <= room) {
             return new Row(whole, inkWidth(whole) - room);
@@ -1128,7 +1167,7 @@ public final class HandbookScreen extends Screen {
                 .mapToInt(stamp -> contentsRow(number, title, stamp).over())
                 .max()
                 .orElseThrow();
-        return new TextFit(over, "a contents row " + textWidth + " px wide, less its DONE or NEW");
+        return new TextFit(over, "a contents row " + mapWidth() + " px wide, less its DONE or NEW");
     }
 
     /** How Note {@code note}'s row, titled {@code title}, fits beside its NEW stamp. */
@@ -1139,16 +1178,23 @@ public final class HandbookScreen extends Screen {
                 "a Notes row " + textWidth + " px wide, less its NEW");
     }
 
-    /** How margin note {@code note} fits the margin column, above Back and Next. */
+    /**
+     * How margin note {@code note} fits the margin column, above Back and Next, on the page of this book whose text
+     * starts lowest.
+     */
     // test-seam: the lang-fit gate (#1559) measures every margin note against the column the screen lays out
     public TextFit marginFit(Component note) {
         if (marginWidth <= 0) {
             return TextFit.NOT_DRAWN;
         }
         int depth = PaperDraw.wrappedHeight(font, note, marginLineWidth()) - 1;
+        int top = marginTop();
+        for (Laid laid : runs) {
+            top = Math.max(top, bodyTop(laid.heading()));
+        }
         return new TextFit(
-                marginTop() + depth - marginBottom(),
-                "a margin column " + marginLineWidth() + " px wide and " + (marginBottom() - marginTop()) + " px deep");
+                top + depth - marginBottom(),
+                "a margin column " + marginLineWidth() + " px wide and " + (marginBottom() - top) + " px deep");
     }
 
     /** How directive {@code text} fits a clickable step box of the quest map, open or done. */
@@ -1189,85 +1235,184 @@ public final class HandbookScreen extends Screen {
                         + ", its Step label clear of its page link");
     }
 
-    private int chapterNumberAt(int pageIndex) {
-        return switch (pages.get(pageIndex)) {
-            case HandbookPage.ChapterText text -> text.number();
-            case HandbookPage.Chapter chapter -> chapter.number();
-            default -> throw new IllegalArgumentException("page " + pageIndex + " is not a chapter page");
+    /** Page {@code index} laid out, with the keys the player has bound now; {@link Laid#NONE} if it does not run on. */
+    private Laid layOut(int index) {
+        List<String> keys = PartMarks.keys(pages.get(index));
+        return switch (pages.get(index)) {
+            case HandbookPage.ChapterText text -> {
+                List<RunOn.Part> parts = new ArrayList<>();
+                for (int at = 0; at < keys.size(); at++) {
+                    Component words =
+                            RevisedText.of(printedText(text.id(), text.parts().get(at)), revision);
+                    parts.add(part(
+                            keys.get(at),
+                            spaced(
+                                    inked(words, tuning().inkColor(), textWidth, stamp(index, at)),
+                                    tuning().paragraphGap())));
+                }
+                yield laid(
+                        heading(
+                                tr("chapter.label", text.number()),
+                                text.chapter().title(),
+                                textWidth),
+                        parts);
+            }
+            case HandbookPage.Controls controls -> {
+                List<SheetFlow.Line> heading = heading(tr("controls.label"), null, mapWidth());
+                int room = bottom() - bodyTop(heading);
+                List<RunOn.Part> parts = new ArrayList<>();
+                for (int at = 0; at < keys.size(); at++) {
+                    ControlSheet topic = controls.sheets().get(at);
+                    parts.add(new RunOn.Part(
+                            controlsLines(topic, stamp(index, at), room),
+                            List.of(),
+                            topicTitle(
+                                    Component.translatable(topic.titleKey())
+                                            .append(" ")
+                                            .append(tr("continued")),
+                                    null)));
+                }
+                yield laid(heading, parts);
+            }
+            case HandbookPage.Contract contract -> {
+                List<RunOn.Part> parts = new ArrayList<>();
+                for (int at = 0; at < keys.size(); at++) {
+                    parts.add(part(keys.get(at), contractLines(keys.get(at), stamp(index, at))));
+                }
+                yield laid(heading(tr("appendix.title"), null, textWidth), parts);
+            }
+            default -> Laid.NONE;
         };
     }
 
-    /**
-     * What a page that flows is made of: the heading every sheet repeats, the body that runs over the sheets, and the
-     * key of the margin note beside its first sheet.
-     */
-    private record Flow(List<SheetFlow.Line> heading, List<SheetFlow.Line> body, String marginKey) {}
-
-    /** A page of the controls: its label and title, then each line, with the keys the player has bound now. */
-    private Flow controlsFlow(HandbookPage.Controls controls) {
-        List<SheetFlow.Line> body = new ArrayList<>();
-        for (Component line : HandbookControls.lines(controls.sheet(), Minecraft.getInstance().options)) {
-            List<SheetFlow.Line> inked = inked(line, tuning().inkColor());
-            body.addAll(inked.subList(0, inked.size() - 1));
-            SheetFlow.Line last = inked.getLast();
-            body.add(new SheetFlow.Line(last.pitch() + tuning().paragraphGap(), last.draw()));
-        }
-        return new Flow(
-                heading(
-                        tr("controls.label", controls.part(), controls.parts()),
-                        Component.translatable(HandbookControls.titleKey(controls.sheet()))),
-                body,
-                HandbookControls.titleKey(controls.sheet()) + ".margin");
+    /** The NEW a part carries where it stands ({@link PartMarks#isMarked}), or null. */
+    private @Nullable Component stamp(int index, int part) {
+        return marks.isMarked(index, part) ? PaperDraw.ink(tr("contents.new"), tuning().stampColor()) : null;
     }
 
-    /** A chapter's text page: the chapter's label and title, then the text. */
-    private Flow chapterTextFlow(HandbookPage.ChapterText text) {
-        return new Flow(
-                heading(tr("chapter.label", text.number()), text.chapter().title()),
-                inked(RevisedText.of(printedText(text.id(), text.part()), revision), tuning().inkColor()),
-                textMarginKey(text.id(), text.part()));
+    /** The part at {@code key}: its {@code lines}, with its margin note if it has one. */
+    private RunOn.Part part(String key, List<SheetFlow.Line> lines) {
+        String note = key + ".margin";
+        return new RunOn.Part(
+                lines,
+                marginWidth <= 0 || !Language.getInstance().has(note) ? List.of() : marginLines(note),
+                List.of());
+    }
+
+    /** {@code lines} as one paragraph with {@code gap} more below it. */
+    private static List<SheetFlow.Line> spaced(List<SheetFlow.Line> lines, int gap) {
+        List<SheetFlow.Line> spaced = new ArrayList<>(lines);
+        SheetFlow.Line last = spaced.removeLast();
+        spaced.add(new SheetFlow.Line(last.pitch() + gap, last.draw(), last.opensParagraph()));
+        return spaced;
     }
 
     /**
-     * A sheet of a page that flows: its heading, the lines of its body that fall on this sheet, and on the first sheet
-     * the margin note beside it if the language file has one.
+     * A topic of the controls: its title, then its lines across the whole sheet, since no margin note stands beside
+     * them. A topic taller than {@code room}, what a sheet holds, runs on between its lines, its title never alone at
+     * the foot of a sheet; any other is one paragraph, so it stays whole.
      */
-    private void drawFlowing(GuiGraphicsExtractor graphics, Flow flow, int index, int onSheet) {
-        int top = SheetFlow.draw(graphics, flow.heading(), paperTop + tuning().topMargin());
-        SheetFlow.draw(graphics, SheetFlow.sheet(flow.body(), sheetStarts.get(index), onSheet), top);
-        if (onSheet == 0) {
-            margin(graphics, flow.marginKey());
+    private List<SheetFlow.Line> controlsLines(ControlSheet topic, @Nullable Component stamp, int room) {
+        int color = tuning().inkColor();
+        List<SheetFlow.Line> lines = new ArrayList<>(topicTitle(Component.translatable(topic.titleKey()), stamp));
+        for (Component row : HandbookControls.lines(topic, Minecraft.getInstance().options)) {
+            if (lines.size() > 1) {
+                lines = spaced(lines, tuning().controlsGap());
+            }
+            for (SheetFlow.Line line : inked(row, color, mapWidth(), null)) {
+                boolean opens = line.opensParagraph() && lines.size() > 1;
+                lines.add(new SheetFlow.Line(line.pitch(), line.draw(), opens));
+            }
         }
+        if (SheetFlow.height(lines) <= room) {
+            SheetFlow.Line title = lines.getFirst();
+            lines = new ArrayList<>(lines.stream()
+                    .map(line -> new SheetFlow.Line(line.pitch(), line.draw(), line == title))
+                    .toList());
+        }
+        return spaced(lines, tuning().paragraphGap());
+    }
+
+    private List<SheetFlow.Line> topicTitle(Component title, @Nullable Component stamp) {
+        return inked(title.copy().withStyle(ChatFormatting.UNDERLINE), tuning().inkColor(), mapWidth(), stamp);
+    }
+
+    /** Where the parts of a page start, under the {@code heading} every sheet repeats. */
+    private int bodyTop(List<SheetFlow.Line> heading) {
+        return paperTop + tuning().topMargin() + SheetFlow.height(heading);
+    }
+
+    /** The sheets of page {@code index} if it runs on. */
+    private List<RunOn.Sheet> sheets(int index) {
+        return runs.get(index).sheets();
+    }
+
+    /** {@code parts} cut into the sheets this window holds under {@code heading}. */
+    private Laid laid(List<SheetFlow.Line> heading, List<RunOn.Part> parts) {
+        RunOn.Area area = new RunOn.Area(
+                bodyTop(heading),
+                bottom(),
+                font.lineHeight + 1,
+                marginBottom(),
+                font.lineHeight + 1,
+                tuning().paragraphGap());
+        return new Laid(heading, RunOn.sheets(parts, area));
+    }
+
+    /** A sheet of a page that runs on: its heading, the lines that fall on it, and the margin notes beside them. */
+    private void drawRun(GuiGraphicsExtractor graphics, int index, int onSheet) {
+        List<SheetFlow.Line> heading = runs.get(index).heading();
+        RunOn.Sheet shown = sheets(index).get(onSheet);
+        SheetFlow.draw(graphics, heading, paperTop + tuning().topMargin());
+        SheetFlow.draw(graphics, shown.continued(), bodyTop(heading));
+        shown.lines().forEach(line -> line.line().draw().at(graphics, line.y()));
+        shown.notes()
+                .forEach(note -> drawMargin(
+                        graphics,
+                        note.lines(),
+                        note.y(),
+                        note.y() + note.lines().size() * (font.lineHeight + 1)));
     }
 
     /**
      * A page's heading as lines, laid out once both to draw it and to find where the text under it starts:
-     * {@code label} in faint ink, then {@code title} in ink if there is one, then a rule across the text column.
+     * {@code label} in faint ink, then {@code title} in ink if there is one, then a rule {@code width} wide.
      */
-    private List<SheetFlow.Line> heading(Component label, @Nullable Component title) {
-        List<SheetFlow.Line> lines = new ArrayList<>(inked(label, tuning().faintInkColor()));
+    private List<SheetFlow.Line> heading(Component label, @Nullable Component title, int width) {
+        List<SheetFlow.Line> lines = new ArrayList<>(inked(label, tuning().faintInkColor(), width, null));
         if (title != null) {
-            if (!lines.isEmpty()) {
-                SheetFlow.Line last = lines.removeLast();
-                lines.add(new SheetFlow.Line(
-                        last.pitch() + QuestMapTuning.current().headingGap(), last.draw()));
-            }
-            lines.addAll(inked(title, tuning().inkColor()));
+            SheetFlow.Line last = lines.removeLast();
+            lines.add(new SheetFlow.Line(last.pitch() + QuestMapTuning.current().headingGap(), last.draw()));
+            lines.addAll(inked(title, tuning().inkColor(), width, null));
         }
         lines.add(new SheetFlow.Line(
                 tuning().paragraphGap() + 2,
-                (graphics, y) -> graphics.fill(
-                        textLeft, y + 1, textLeft + textWidth, y + 2, Colors.opaque(tuning().inkColor()))));
+                (graphics, y) ->
+                        graphics.fill(textLeft, y + 1, textLeft + width, y + 2, Colors.opaque(tuning().inkColor()))));
         return lines;
     }
 
-    /** {@code text} in {@code color} ink, wrapped to the text column, a line each. */
-    private List<SheetFlow.Line> inked(Component text, int color) {
-        return font.split(PaperDraw.ink(text, color), textWidth).stream()
-                .map(line -> new SheetFlow.Line(
-                        font.lineHeight + 1,
-                        (graphics, y) -> graphics.text(font, line, textLeft, y, Colors.opaque(color), false)))
-                .toList();
+    /** {@code text} in {@code color} ink, one paragraph {@code width} wide, a line each, after {@code stamp} if any. */
+    private List<SheetFlow.Line> inked(Component text, int color, int width, @Nullable Component stamp) {
+        Component ink = PaperDraw.ink(text, color);
+        List<FormattedCharSequence> split = font.split(
+                stamp == null
+                        ? ink
+                        : Component.empty().append(stamp).append(" ").append(ink),
+                width);
+        List<SheetFlow.Line> lines = new ArrayList<>();
+        for (FormattedCharSequence line : split) {
+            lines.add(new SheetFlow.Line(
+                    font.lineHeight + 1,
+                    (graphics, y) -> graphics.text(font, line, textLeft, y, Colors.opaque(color), false),
+                    lines.isEmpty()));
+        }
+        return lines.isEmpty() ? blank() : lines;
+    }
+
+    /** An empty line, so that a text or clauses translated to nothing still make a part. */
+    private List<SheetFlow.Line> blank() {
+        return List.of(new SheetFlow.Line(font.lineHeight + 1, (graphics, y) -> {}, true));
     }
 
     private void drawChapter(
@@ -1595,66 +1740,27 @@ public final class HandbookScreen extends Screen {
                         1.25f,
                         tuning().inkColor())
                 + tuning().paragraphGap();
-        int end = PaperDraw.wrapped(
-                graphics, font, tr("appendix.restricted"), textLeft, y, textWidth, tuning().inkColor());
-        // Appendix A has no contents row to carry its NEW, so the page before it does.
-        if (revisionUnread(content -> content instanceof HandbookPage.Contract)) {
-            // Set off from the restricted line, with NEW at the right of the title's last line, as on a contents row.
-            Component stamp = tr("contents.new");
-            int titleEnd = PaperDraw.wrapped(
-                    graphics,
-                    font,
-                    tr("appendix.title"),
-                    textLeft,
-                    end + tuning().paragraphGap() * 3,
-                    textWidth - stampWidth(stamp),
-                    tuning().inkColor());
-            graphics.text(
-                    font,
-                    PaperDraw.ink(stamp, tuning().stampColor()),
-                    textLeft + textWidth - stampWidth(stamp) + STAMP_GAP,
-                    titleEnd - (font.lineHeight + 1),
-                    Colors.opaque(tuning().stampColor()),
-                    false);
-        }
+        PaperDraw.wrapped(graphics, font, tr("appendix.restricted"), textLeft, y, textWidth, tuning().inkColor());
         margin(graphics, "deepcharter.handbook.appendix.margin");
         PaperDraw.stamp(graphics, font, tr("appendix.stamp"), centerX(), bottom() - 28, -9, tuning().stampColor());
     }
 
     /**
-     * A page of Appendix A: its title, then its clauses, one clause a paragraph, with a black bar over each redacted
-     * word.
+     * The lines of the clauses at {@code key} of Appendix A, after {@code stamp} if any: one clause a paragraph, a
+     * paragraph gap after each, with a black bar over each redacted word.
      */
-    private Flow contractFlow(HandbookPage.Contract contract) {
-        return new Flow(
-                heading(contractHeading(contract), null),
-                contractLines(contract),
-                contractKey(contract.part()) + ".margin");
-    }
-
-    private Component contractHeading(HandbookPage.Contract contract) {
-        return contract.parts() > 1
-                ? tr(
-                        "appendix.title.part",
-                        Component.translatable("deepcharter.handbook.appendix.title"),
-                        contract.part(),
-                        contract.parts())
-                : tr("appendix.title");
-    }
-
-    /** The lines of the clauses of a page of Appendix A, a paragraph gap after each clause. */
-    private List<SheetFlow.Line> contractLines(HandbookPage.Contract contract) {
+    private List<SheetFlow.Line> contractLines(String key, @Nullable Component stamp) {
         int color = tuning().inkColor();
-        int pitch = PaperDraw.redactedPitch(font);
         List<SheetFlow.Line> lines = new ArrayList<>();
-        String clauses = RevisedText.key(contractKey(contract.part()), revision);
-        for (String clause : I18n.get(clauses).lines().toList()) {
-            List<List<PaperDraw.Piece>> rows = PaperDraw.redactedLines(font, clause, textWidth, color);
-            if (rows.isEmpty()) {
-                lines.add(new SheetFlow.Line(pitch + tuning().paragraphGap(), (graphics, y) -> {}));
-            }
+        for (String clause : I18n.get(RevisedText.key(key, revision)).lines().toList()) {
+            List<List<PaperDraw.Piece>> rows =
+                    PaperDraw.redactedLines(font, clause, textWidth, color, lines.isEmpty() ? stamp : null);
             for (int row = 0; row < rows.size(); row++) {
                 List<PaperDraw.Piece> pieces = rows.get(row);
+                // A bar stands a pixel above and below the letters, so only a line with one needs the room.
+                int pitch = pieces.stream().anyMatch(PaperDraw.Bar.class::isInstance)
+                        ? PaperDraw.redactedPitch(font)
+                        : font.lineHeight + 1;
                 int gap = row == rows.size() - 1 ? tuning().paragraphGap() : 0;
                 lines.add(new SheetFlow.Line(
                         pitch + gap,
@@ -1662,33 +1768,26 @@ public final class HandbookScreen extends Screen {
                         row == 0));
             }
         }
-        return lines;
+        return lines.isEmpty() ? blank() : lines;
     }
 
     /**
-     * Splits each page's body into the sheets this window holds, and keeps the screen on a sheet that is still there.
+     * Splits each page that runs on into the sheets this window holds, and opens the sheet with the line the book was
+     * left at: a resize, or a part bound since, does not move the reader. A resource reload comes here too, since the
+     * game initialises the open screen again after one.
      */
     private void layOutSheets() {
-        sheetStarts = pages.stream()
-                .map(content -> switch (content) {
-                    case HandbookPage.ChapterText text -> flowStarts(chapterTextFlow(text));
-                    case HandbookPage.Contract contract -> flowStarts(contractFlow(contract));
-                    case HandbookPage.Controls controls -> flowStarts(controlsFlow(controls));
-                    default -> List.of(0);
-                })
-                .toList();
-        sheet = Mth.clamp(sheet, 0, sheetsOf(page) - 1);
+        runs = IntStream.range(0, pages.size()).mapToObj(this::layOut).toList();
+        int part = PartMarks.keys(pages.get(page)).indexOf(memory.part());
+        sheet = part >= 0 ? RunOn.sheetOf(sheets(page), part, memory.line()) : Mth.clamp(sheet, 0, sheetsOf(page) - 1);
         previousSheet = Mth.clamp(previousSheet, 0, sheetsOf(previousPage) - 1);
     }
 
-    /** The first line of each sheet of a page that flows, under the heading every sheet repeats. */
-    private List<Integer> flowStarts(Flow flow) {
-        int bodyTop = paperTop + tuning().topMargin() + SheetFlow.height(flow.heading());
-        return SheetFlow.starts(flow.body(), bodyTop, bodyTop, bottom(), font.lineHeight + 1);
-    }
-
     private int sheetsOf(int index) {
-        return sheetStarts.get(index).size();
+        if (pages.get(index) instanceof HandbookPage.Contents contents) {
+            return Math.ceilDiv(contentsPages(contents).size(), contentsPerSheet());
+        }
+        return Math.max(1, sheets(index).size());
     }
 
     /**
@@ -1781,11 +1880,11 @@ public final class HandbookScreen extends Screen {
     }
 
     private List<SheetFlow.Line> noteHeading(HandbookNote note) {
-        return heading(tr("notes.label", label(note)), note.title());
+        return heading(tr("notes.label", label(note)), note.title(), textWidth);
     }
 
     private List<SheetFlow.Line> noteBody(HandbookNote note) {
-        return inked(note.text(), tuning().marginInkColor());
+        return inked(note.text(), tuning().marginInkColor(), textWidth, null);
     }
 
     /**
@@ -1808,22 +1907,28 @@ public final class HandbookScreen extends Screen {
         if (marginWidth <= 0 || !Language.getInstance().has(key)) {
             return;
         }
-        int y = marginTop();
+        drawMargin(graphics, marginLines(key), marginTop(), marginBottom());
+    }
+
+    private List<FormattedCharSequence> marginLines(String key) {
+        Component note = Component.translatable(RevisedText.key(key, revision));
+        return font.split(PaperDraw.ink(note, tuning().marginInkColor()), marginLineWidth());
+    }
+
+    /** The lines of a margin note from {@code y} down, beside a pencil rule that ends at {@code ruleEnd}. */
+    private void drawMargin(GuiGraphicsExtractor graphics, List<FormattedCharSequence> lines, int y, int ruleEnd) {
         graphics.fill(
                 marginLeft - 2,
                 y - 2,
                 marginLeft - 1,
-                marginBottom(),
+                ruleEnd,
                 Colors.withAlpha(tuning().marginInkColor(), tuning().marginRuleAlpha()));
+        int lineY = y;
         // lang-fit: margin_note
-        PaperDraw.wrapped(
-                graphics,
-                font,
-                Component.translatable(RevisedText.key(key, revision)),
-                marginLeft + 2,
-                y,
-                marginLineWidth(),
-                tuning().marginInkColor());
+        for (FormattedCharSequence line : lines) {
+            graphics.text(font, line, marginLeft + 2, lineY, Colors.opaque(tuning().marginInkColor()), false);
+            lineY += font.lineHeight + 1;
+        }
     }
 
     /** Where a margin note's first line is drawn. */
