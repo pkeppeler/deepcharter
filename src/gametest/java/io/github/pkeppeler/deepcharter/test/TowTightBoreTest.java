@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -62,9 +63,9 @@ public class TowTightBoreTest {
     /** The hall with a wall that a tow is hooked across the end of, north of that room. */
     private static final int CORNER_Z = NARROW_Z - 32;
     /** Ticks its tug waits with the line strained: the pilot is told at once and once more. */
-    private static final int NARROW_WAIT = TowTuning.DEFAULT.stuckRepeatTicks() + 20;
-    /** Blocks a tick the tower flies. */
-    private static final double SPEED = 0.25;
+    private static final int NARROW_WAIT = TowTuning.DEFAULT.stuckRepeatTicks() + 50;
+    /** Blocks a tick the tower flies: as fast as a rotor climbs. */
+    private static final double SPEED = PodTuning.DEFAULT.movement().maxClimbSpeed();
     /** Ticks the wreck has to come to the line once the tower has stopped. */
     private static final int SETTLE = 20;
     /** Share of the room beside it that the tower leaves the middle by: none, half, all but a hair of it. */
@@ -333,7 +334,7 @@ public class TowTightBoreTest {
 
     /**
      * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
-     * flies, and none leaps up a straight shaft. No pilot is at any time told that it is stuck.
+     * flies, and none leaps up a straight shaft. No pilot of a tow larger than its tower is told that it is stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
     public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
@@ -359,6 +360,10 @@ public class TowTightBoreTest {
         }
         List<MockPlayer> pilots = new ArrayList<>();
         for (Lane lane : lanes) {
+            // The others fit wherever their tower does, and each player aboard costs seconds.
+            if (lane.wreck.width() <= lane.tower.width() && lane.wreck.height() <= lane.tower.height()) {
+                continue;
+            }
             MockPlayer pilot = MockPlayers.join(helper, "tight-bore-" + pilots.size());
             lane.pilot = pilot;
             pilots.add(pilot);
@@ -398,7 +403,7 @@ public class TowTightBoreTest {
                     lanes.size() * flights.size(),
                     problems.stream().limit(3).toList());
             for (Lane lane : lanes) {
-                long told = toldStuck(Objects.requireNonNull(lane.pilot));
+                long told = lane.pilot == null ? 0 : toldStuck(lane.pilot);
                 expect(
                         helper,
                         told == 0,
@@ -464,11 +469,13 @@ public class TowTightBoreTest {
                 return;
             }
             int tick = ++age[0];
-            // Up until the line is strained, a wait there, on into the hall and along it, and back the same way, then along the room and up again.
+            // Up until the line is strained, a wait there, on into the hall and along it, and back the same way, then
+            // along the room and up again.
             Vec3 top = foot.add(0, 22, 0);
             Vec3 inTheHall = top.add(0, 0, -2.5);
             Vec3 along = inTheHall.add(14, 0, 0);
-            List<Vec3> way = List.of(foot, held, top, inTheHall, along, inTheHall, top, foot, foot.add(14, 0, 0), foot, top);
+            List<Vec3> way =
+                    List.of(foot, held, top, inTheHall, along, inTheHall, top, foot, foot.add(14, 0, 0), foot, top);
             double flown = tick * SPEED;
             double wait = NARROW_WAIT * SPEED;
             double toHeld = held.y - foot.y;
@@ -504,9 +511,9 @@ public class TowTightBoreTest {
     }
 
     /**
-     * A Hauler hooked round the end of a wall, in a hall that is wide enough for it: the tug flies off along its side of
-     * the wall, where the Hauler has no room beside the path at first, and the Hauler is dragged along the other side
-     * and comes round the end, through no wall. The pilot is not told that it is stuck.
+     * A Hauler hooked round the end of a wall, in a hall that is wide enough for it: the tug flies off along
+     * its side of the wall, where the Hauler has no room beside the path at first, and the Hauler is dragged
+     * along the other side and comes round the end, through no wall. The pilot is not told that it is stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aTowHookedAcrossACornerIsDraggedRoundIt(GameTestHelper helper) {

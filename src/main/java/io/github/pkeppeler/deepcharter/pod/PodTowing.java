@@ -1044,19 +1044,21 @@ public final class PodTowing {
                 || (line.stuckTicks < TowTuning.DEFAULT.stuckTicks() && !lastCall)) {
             return;
         }
-        line.sayStuckAt = now + TowTuning.DEFAULT.stuckRepeatTicks();
+        boolean chime = !line.chimed;
         for (Entity rider : tower.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
                 crew.sendOverlayMessage(Component.translatable(
                         "message.deepcharter.towing.stuck",
                         towed.chassis().boreWidth(),
                         towed.chassis().boreHeight()));
-                if (!line.chimed) {
+                if (chime) {
                     SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
                 }
+                // Only once somebody has read it: an empty tower owes both to whoever boards it.
+                line.sayStuckAt = now + TowTuning.DEFAULT.stuckRepeatTicks();
+                line.chimed = true;
             }
         }
-        line.chimed = true;
     }
 
     /**
@@ -1137,9 +1139,9 @@ public final class PodTowing {
     }
 
     /**
-     * Where the towed pod comes to when the line pulls it from {@code held} toward {@code swung} with a wall in the way:
-     * it slides along the wall, as in a fall. It is swept there, so no rock is between the two places, and by {@link
-     * #SLIDE_REACH} at most, so that a tower far off makes no large search.
+     * Where the towed pod comes to when the line pulls it from {@code held} toward {@code swung} with a wall in the
+     * way: it slides along the wall, as in a fall. It is swept there, so no rock is between the two places, and by
+     * {@link #SLIDE_REACH} at most, so that a tower far off makes no large search.
      */
     private static Vec3 alongTheWall(PodEntity towed, Vec3 held, Vec3 swung) {
         Vec3 pull = clamp(swung, held, SLIDE_REACH).subtract(held);
