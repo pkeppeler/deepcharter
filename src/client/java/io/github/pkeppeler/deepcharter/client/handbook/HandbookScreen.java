@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
+import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
@@ -140,11 +141,19 @@ public final class HandbookScreen extends Screen {
     private int sheet;
 
     private int previousSheet;
+    /** A page that runs on, as this window lays it out: the heading every sheet repeats, and its sheets. */
+    private record Laid(List<SheetFlow.Line> heading, List<RunOn.Sheet> sheets) {
+        private static final Laid NONE = new Laid(List.of(), List.of());
+    }
+
     /**
-     * The sheets of each page that runs on, by page index, as {@link #init} last laid them out; empty for any other
-     * page, and before that.
+     * Each page as {@link #layOutSheets} last laid it out, by page index: what is drawn, turned and marked read. No
+     * sheets for a page that does not run on, and before {@link #init}.
      */
-    private List<List<RunOn.Sheet>> runs;
+    private List<Laid> runs;
+
+    /** The look the pages were laid out in: a resource reload swaps it, and they are laid out again. */
+    private @Nullable UiTheme laidIn;
 
     /** The revision the book opened at, which it keeps: one that changed under it would move its sheets. */
     private final int revision = ClientHandbook.revision();
@@ -211,7 +220,7 @@ public final class HandbookScreen extends Screen {
         }
         this.pages = List.copyOf(pages);
         this.marks = new PartMarks(this.pages, revision, isRead, onViewed);
-        this.runs = Collections.nCopies(this.pages.size(), List.of());
+        this.runs = Collections.nCopies(this.pages.size(), Laid.NONE);
         Map<Integer, Integer> firstPages = new HashMap<>();
         Map<Integer, HandbookPage.Chapter> byNumber = new HashMap<>();
         Map<Integer, Integer> maps = new HashMap<>();
@@ -430,16 +439,16 @@ public final class HandbookScreen extends Screen {
         reportParts();
     }
 
-    /** Reports each part that stands on the sheet in view, whole or in part, once, if it is not read yet. */
+    /** Reports each part that ends on the sheet in view, once, if it is not read yet. */
     private void reportParts() {
-        if (!runs.get(page).isEmpty()) {
-            runs.get(page).get(sheet).parts().forEach(part -> marks.view(page, part));
+        if (!sheets(page).isEmpty()) {
+            sheets(page).get(sheet).ended().forEach(part -> marks.view(page, part));
         }
     }
 
     /** Remembers the page in view, and on a page that runs on the line at the top of the sheet. */
     private void remember() {
-        List<RunOn.Sheet> run = runs.get(page);
+        List<RunOn.Sheet> run = sheets(page);
         if (run.isEmpty() || run.get(sheet).lines().isEmpty()) {
             memory.remember(pages.get(page), "", 0);
             return;
@@ -451,7 +460,7 @@ public final class HandbookScreen extends Screen {
     /** Opens page {@code index} on the sheet with the first part the player has not read, or its first sheet. */
     private void goToNew(int index) {
         int part = marks.firstUnread(index);
-        flipTo(index, part < 0 ? 0 : RunOn.sheetOf(runs.get(index), part, 0));
+        flipTo(index, part < 0 ? 0 : RunOn.sheetOf(sheets(index), part, 0));
     }
 
     public void showNotes() {
@@ -462,6 +471,8 @@ public final class HandbookScreen extends Screen {
 
     public void showHandbook() {
         notesTab = false;
+        // A resize on the Notes tab may have moved the book to a sheet nobody has seen yet.
+        reportParts();
         updateButtons();
     }
 
@@ -1012,7 +1023,12 @@ public final class HandbookScreen extends Screen {
     /** How many rows of the contents fit one sheet, the last ending above Back and Next. */
     private int contentsPerSheet() {
         int room = paperTop + paperHeight - tuning().buttonHeight() - 4 - (contentsTop() - 1);
-        return Math.max(1, room / (font.lineHeight + 4));
+        return Math.max(1, (room - contentsGap()) / (font.lineHeight + 4));
+    }
+
+    /** The space above the rows under the chapters, so that they do not read as two more chapters. */
+    private int contentsGap() {
+        return (font.lineHeight + 4) / 2;
     }
 
     /**
@@ -1026,7 +1042,10 @@ public final class HandbookScreen extends Screen {
                 .skip((long) onSheet * contentsPerSheet())
                 .limit(contentsPerSheet())
                 .toList()) {
-            entries.add(new ContentsEntry(index, textLeft, y - 1, textLeft + textWidth, y + font.lineHeight + 2));
+            if (pages.get(index) instanceof HandbookPage.Controls && !entries.isEmpty()) {
+                y += contentsGap();
+            }
+            entries.add(new ContentsEntry(index, textLeft, y - 1, textLeft + mapWidth(), y + font.lineHeight + 2));
             y += font.lineHeight + 4;
         }
         return entries;
@@ -1049,6 +1068,7 @@ public final class HandbookScreen extends Screen {
         for (ContentsEntry box : contentsEntries(contents, onSheet)) {
             int y = box.top() + 1;
             HandbookPage.Chapter chapter = chapters.get(HandbookPage.chapterNumber(pages.get(box.page())));
+            Component status = contentsStatus(box.page(), chapter);
             if (chapter != null && chapter.visibility() == HandbookVisibility.CLASSIFIED) {
                 PaperDraw.redacted(
                         graphics,
@@ -1056,11 +1076,11 @@ public final class HandbookScreen extends Screen {
                         I18n.get("deepcharter.handbook.contents.entry.classified", chapter.number()),
                         textLeft,
                         y,
-                        textWidth,
+                        mapWidth() - stampWidth(status),
                         tuning().inkColor());
+                drawStatus(graphics, status, y);
                 continue;
             }
-            Component status = contentsStatus(box.page(), chapter);
             // lang-fit: contents_row
             String line = chapter != null
                     ? contentsRow(chapter.number(), chapter.chapter().title(), status)
@@ -1070,7 +1090,7 @@ public final class HandbookScreen extends Screen {
                                             ? tr("controls.label")
                                             : tr("contents.appendix"))
                                     .getString(),
-                            textWidth - stampWidth(status));
+                            mapWidth() - stampWidth(status));
             graphics.text(
                     font,
                     PaperDraw.ink(Component.literal(line), tuning().inkColor()),
@@ -1078,15 +1098,20 @@ public final class HandbookScreen extends Screen {
                     y,
                     Colors.opaque(tuning().inkColor()),
                     false);
-            if (status != null) {
-                graphics.text(
-                        font,
-                        PaperDraw.ink(status, tuning().stampColor()),
-                        textLeft + textWidth - stampWidth(status) + STAMP_GAP,
-                        y,
-                        Colors.opaque(tuning().stampColor()),
-                        false);
-            }
+            drawStatus(graphics, status, y);
+        }
+    }
+
+    /** {@code status}, if any, at the right end of the contents row whose letters start at {@code y}. */
+    private void drawStatus(GuiGraphicsExtractor graphics, @Nullable Component status, int y) {
+        if (status != null) {
+            graphics.text(
+                    font,
+                    PaperDraw.ink(status, tuning().stampColor()),
+                    textLeft + mapWidth() - stampWidth(status) + STAMP_GAP,
+                    y,
+                    Colors.opaque(tuning().stampColor()),
+                    false);
         }
     }
 
@@ -1098,7 +1123,7 @@ public final class HandbookScreen extends Screen {
         if (marks.unread(index)) {
             return tr("contents.new");
         }
-        if (chapter == null) {
+        if (chapter == null || chapter.visibility() == HandbookVisibility.CLASSIFIED) {
             return null;
         }
         if (chapter.isComplete()) {
@@ -1128,7 +1153,7 @@ public final class HandbookScreen extends Screen {
      * narrow for that drops the number before it cuts the title, since the chapter's tab carries the number.
      */
     private Row contentsRow(int number, Component title, @Nullable Component stamp) {
-        int room = textWidth - stampWidth(stamp);
+        int room = mapWidth() - stampWidth(stamp);
         String whole = tr("contents.entry", number, title).getString();
         if (inkWidth(whole) <= room) {
             return new Row(whole, inkWidth(whole) - room);
@@ -1151,7 +1176,7 @@ public final class HandbookScreen extends Screen {
                 .mapToInt(stamp -> contentsRow(number, title, stamp).over())
                 .max()
                 .orElseThrow();
-        return new TextFit(over, "a contents row " + textWidth + " px wide, less its DONE or NEW");
+        return new TextFit(over, "a contents row " + mapWidth() + " px wide, less its DONE or NEW");
     }
 
     /** How Note {@code note}'s row, titled {@code title}, fits beside its NEW stamp. */
@@ -1173,9 +1198,8 @@ public final class HandbookScreen extends Screen {
         }
         int depth = PaperDraw.wrappedHeight(font, note, marginLineWidth()) - 1;
         int top = marginTop();
-        for (int index = 0; index < pages.size(); index++) {
-            Run run = run(index);
-            top = run == null ? top : Math.max(top, bodyTop(run));
+        for (Laid laid : runs) {
+            top = Math.max(top, bodyTop(laid.heading()));
         }
         return new TextFit(
                 top + depth - marginBottom(),
@@ -1232,7 +1256,11 @@ public final class HandbookScreen extends Screen {
                 for (int at = 0; at < keys.size(); at++) {
                     Component words =
                             RevisedText.of(printedText(text.id(), text.parts().get(at)), revision);
-                    parts.add(part(keys.get(at), inked(words, tuning().inkColor(), textWidth, stamp(index, at))));
+                    parts.add(part(
+                            keys.get(at),
+                            spaced(
+                                    inked(words, tuning().inkColor(), textWidth, stamp(index, at)),
+                                    tuning().paragraphGap())));
                 }
                 yield new Run(
                         heading(
@@ -1243,11 +1271,18 @@ public final class HandbookScreen extends Screen {
             }
             case HandbookPage.Controls controls -> {
                 Run run = new Run(heading(tr("controls.label"), null, mapWidth()), new ArrayList<>());
-                int room = bottom() - bodyTop(run);
+                int room = bottom() - bodyTop(run.heading());
                 for (int at = 0; at < keys.size(); at++) {
+                    ControlSheet topic = controls.sheets().get(at);
                     run.parts()
                             .add(new RunOn.Part(
-                                    controlsLines(controls.sheets().get(at), stamp(index, at), room), List.of()));
+                                    controlsLines(topic, stamp(index, at), room),
+                                    List.of(),
+                                    topicTitle(
+                                            Component.translatable(topic.titleKey())
+                                                    .append(" ")
+                                                    .append(tr("continued")),
+                                            null)));
                 }
                 yield run;
             }
@@ -1267,12 +1302,13 @@ public final class HandbookScreen extends Screen {
         return marks.isMarked(index, part) ? PaperDraw.ink(tr("contents.new"), tuning().stampColor()) : null;
     }
 
-    /** The part at {@code key}, a paragraph gap below its {@code lines}, with its margin note if it has one. */
+    /** The part at {@code key}: its {@code lines}, with its margin note if it has one. */
     private RunOn.Part part(String key, List<SheetFlow.Line> lines) {
         String note = key + ".margin";
         return new RunOn.Part(
-                spaced(lines, tuning().paragraphGap()),
-                marginWidth <= 0 || !Language.getInstance().has(note) ? List.of() : marginLines(note));
+                lines,
+                marginWidth <= 0 || !Language.getInstance().has(note) ? List.of() : marginLines(note),
+                List.of());
     }
 
     /** {@code lines} as one paragraph with {@code gap} more below it. */
@@ -1290,11 +1326,7 @@ public final class HandbookScreen extends Screen {
      */
     private List<SheetFlow.Line> controlsLines(ControlSheet topic, @Nullable Component stamp, int room) {
         int color = tuning().inkColor();
-        List<SheetFlow.Line> lines = new ArrayList<>(inked(
-                Component.translatable(topic.titleKey()).withStyle(ChatFormatting.UNDERLINE),
-                color,
-                mapWidth(),
-                stamp));
+        List<SheetFlow.Line> lines = new ArrayList<>(topicTitle(Component.translatable(topic.titleKey()), stamp));
         for (Component row : HandbookControls.lines(topic, Minecraft.getInstance().options)) {
             if (lines.size() > 1) {
                 lines = spaced(lines, tuning().controlsGap());
@@ -1313,16 +1345,25 @@ public final class HandbookScreen extends Screen {
         return spaced(lines, tuning().paragraphGap());
     }
 
-    /** Where the parts of {@code run} start, under the heading every sheet repeats. */
-    private int bodyTop(Run run) {
-        return paperTop + tuning().topMargin() + SheetFlow.height(run.heading());
+    private List<SheetFlow.Line> topicTitle(Component title, @Nullable Component stamp) {
+        return inked(title.copy().withStyle(ChatFormatting.UNDERLINE), tuning().inkColor(), mapWidth(), stamp);
     }
 
-    private List<RunOn.Sheet> sheets(Run run) {
+    /** Where the parts of a page start, under the {@code heading} every sheet repeats. */
+    private int bodyTop(List<SheetFlow.Line> heading) {
+        return paperTop + tuning().topMargin() + SheetFlow.height(heading);
+    }
+
+    /** The sheets of page {@code index} if it runs on. */
+    private List<RunOn.Sheet> sheets(int index) {
+        return runs.get(index).sheets();
+    }
+
+    private List<RunOn.Sheet> cut(Run run) {
         return RunOn.sheets(
                 run.parts(),
                 new RunOn.Area(
-                        bodyTop(run),
+                        bodyTop(run.heading()),
                         bottom(),
                         font.lineHeight + 1,
                         marginBottom(),
@@ -1332,18 +1373,14 @@ public final class HandbookScreen extends Screen {
 
     /** A sheet of a page that runs on: its heading, the lines that fall on it, and the margin notes beside them. */
     private void drawRun(GuiGraphicsExtractor graphics, int index, int onSheet) {
-        Run run = Objects.requireNonNull(run(index), "only a page that runs on is drawn as one");
-        List<RunOn.Sheet> sheets = sheets(run);
-        RunOn.Sheet shown = sheets.get(Math.min(onSheet, sheets.size() - 1));
-        List<SheetFlow.Line> heading = run.heading();
-        if (pages.get(index) instanceof HandbookPage.Controls controls
-                && shown.lines().getFirst().index() > 0) {
-            // The sheet opens inside a topic, so its heading names it: "Controls: Scanner".
-            ControlSheet topic = controls.sheets().get(shown.lines().getFirst().part());
-            Component label = tr("controls.label").copy().append(": ").append(Component.translatable(topic.titleKey()));
-            heading = heading(label, null, mapWidth());
+        if (laidIn != UiTheme.current()) {
+            layOutSheets();
         }
+        List<SheetFlow.Line> heading = runs.get(index).heading();
+        List<RunOn.Sheet> sheets = sheets(index);
+        RunOn.Sheet shown = sheets.get(Math.min(onSheet, sheets.size() - 1));
         SheetFlow.draw(graphics, heading, paperTop + tuning().topMargin());
+        SheetFlow.draw(graphics, shown.continued(), bodyTop(heading));
         shown.lines().forEach(line -> line.line().draw().at(graphics, line.y()));
         shown.notes()
                 .forEach(note -> drawMargin(
@@ -1389,7 +1426,12 @@ public final class HandbookScreen extends Screen {
                     (graphics, y) -> graphics.text(font, line, textLeft, y, Colors.opaque(color), false),
                     lines.isEmpty()));
         }
-        return lines;
+        return lines.isEmpty() ? blank() : lines;
+    }
+
+    /** An empty line, so that a text or clauses translated to nothing still make a part. */
+    private List<SheetFlow.Line> blank() {
+        return List.of(new SheetFlow.Line(font.lineHeight + 1, (graphics, y) -> {}, true));
     }
 
     private void drawChapter(
@@ -1745,7 +1787,7 @@ public final class HandbookScreen extends Screen {
                         row == 0));
             }
         }
-        return lines;
+        return lines.isEmpty() ? blank() : lines;
     }
 
     /**
@@ -1753,16 +1795,15 @@ public final class HandbookScreen extends Screen {
      * left at: a resize, or a part bound since, does not move the reader.
      */
     private void layOutSheets() {
-        List<List<RunOn.Sheet>> laid = new ArrayList<>();
+        List<Laid> laid = new ArrayList<>();
         for (int index = 0; index < pages.size(); index++) {
             Run run = run(index);
-            laid.add(run == null ? List.of() : sheets(run));
+            laid.add(run == null ? Laid.NONE : new Laid(run.heading(), cut(run)));
         }
         runs = List.copyOf(laid);
+        laidIn = UiTheme.current();
         int part = PartMarks.keys(pages.get(page)).indexOf(memory.part());
-        sheet = part >= 0
-                ? RunOn.sheetOf(runs.get(page), part, memory.line())
-                : Mth.clamp(sheet, 0, sheetsOf(page) - 1);
+        sheet = part >= 0 ? RunOn.sheetOf(sheets(page), part, memory.line()) : Mth.clamp(sheet, 0, sheetsOf(page) - 1);
         previousSheet = Mth.clamp(previousSheet, 0, sheetsOf(previousPage) - 1);
     }
 
@@ -1770,7 +1811,7 @@ public final class HandbookScreen extends Screen {
         if (pages.get(index) instanceof HandbookPage.Contents contents) {
             return Math.ceilDiv(contentsPages(contents).size(), contentsPerSheet());
         }
-        return Math.max(1, runs.get(index).size());
+        return Math.max(1, sheets(index).size());
     }
 
     /**

@@ -13,19 +13,26 @@ import net.minecraft.util.FormattedCharSequence;
 final class RunOn {
     private RunOn() {}
 
-    /** One part: its lines, and the lines of its margin note, if it has one. */
-    record Part(List<SheetFlow.Line> lines, List<FormattedCharSequence> note) {}
+    /**
+     * One part: its lines, at least one, the lines of its margin note, if it has one, and what stands over the rest of
+     * it on a sheet that opens inside it, if anything.
+     */
+    record Part(List<SheetFlow.Line> lines, List<FormattedCharSequence> note, List<SheetFlow.Line> continued) {}
 
-    /** Line {@code index} of part {@code part}, both from 0, with the top of its letters at {@code y}. */
-    record PlacedLine(SheetFlow.Line line, int y, int part, int index) {}
+    /**
+     * Line {@code index} of part {@code part}, both from 0, with the top of its letters at {@code y}; {@code last} says
+     * the part ends with it.
+     */
+    record PlacedLine(SheetFlow.Line line, int y, int part, int index, boolean last) {}
 
     /** A margin note with its first line at {@code y}. */
     record PlacedNote(List<FormattedCharSequence> lines, int y) {}
 
-    record Sheet(List<PlacedLine> lines, List<PlacedNote> notes) {
-        /** The parts that stand on the sheet, whole or in part. */
-        List<Integer> parts() {
-            return lines.stream().map(PlacedLine::part).distinct().toList();
+    /** The {@code continued} lines stand at the top, over the first of {@code lines}. */
+    record Sheet(List<SheetFlow.Line> continued, List<PlacedLine> lines, List<PlacedNote> notes) {
+        /** The parts that end on the sheet: who has it open has seen them whole. */
+        List<Integer> ended() {
+            return lines.stream().filter(PlacedLine::last).map(PlacedLine::part).toList();
         }
     }
 
@@ -52,12 +59,16 @@ final class RunOn {
                 boolean noteLeaves = index == 0 && noteHeight > 0 && noteY + noteHeight > area.noteBottom();
                 if (!sheets.getLast().lines().isEmpty()
                         && (at + reach(part.lines(), index, area) > area.bottom() || noteLeaves)) {
-                    sheets.add(empty());
-                    at = area.top();
+                    List<SheetFlow.Line> continued = index == 0 ? List.of() : part.continued();
+                    sheets.add(new Sheet(continued, new ArrayList<>(), new ArrayList<>()));
+                    at = area.top() + SheetFlow.height(continued);
                     noteTop = area.top();
                     noteY = area.top();
                 }
-                sheets.getLast().lines().add(new PlacedLine(line, at, number, index));
+                sheets.getLast()
+                        .lines()
+                        .add(new PlacedLine(
+                                line, at, number, index, index == part.lines().size() - 1));
                 if (index == 0 && noteHeight > 0) {
                     sheets.getLast().notes().add(new PlacedNote(part.note(), noteY));
                     noteTop = noteY + noteHeight + area.noteGap();
@@ -80,7 +91,7 @@ final class RunOn {
     }
 
     private static Sheet empty() {
-        return new Sheet(new ArrayList<>(), new ArrayList<>());
+        return new Sheet(List.of(), new ArrayList<>(), new ArrayList<>());
     }
 
     /** How far below its first line a part's last line starts. */

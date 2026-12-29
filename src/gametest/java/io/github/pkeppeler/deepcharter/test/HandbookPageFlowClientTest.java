@@ -361,9 +361,8 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
             // The wider column breaks lines elsewhere, so the words are looked for without the breaks.
             String shown = normal(String.join(" ", bodyOf(text, wide, DEFAULT)));
             String line = before.getFirst();
-            String word = line.contains(" ") ? line.substring(0, line.indexOf(' ')) : line;
             require(
-                    screen.page() == stop.page() && shown.contains(word),
+                    screen.page() == stop.page() && shown.contains(normal(line)),
                     "after a resize from " + describe(pages, stop) + " the sheet shows '" + line + "': " + shown);
             screen.init(SMALLEST.width(), SMALLEST.height());
             settle(screen);

@@ -14,7 +14,8 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Which parts of an open book the player has read (#2767). Each part has a read mark, and a margin note that a revision
- * changed has one too. Opening a sheet reads the parts that stand on it.
+ * changed has one too. The sheet a part ends on reads it, so a part that runs over
+ * two sheets is read once the second is open.
  */
 final class PartMarks {
     /** The read marks of each part of each page, by page index and place on the page. */
@@ -23,7 +24,10 @@ final class PartMarks {
     private final Predicate<Identifier> isRead;
     private final Consumer<Identifier> onViewed;
     private final Set<Identifier> reported = new HashSet<>();
-    /** The marks not read when the book opened, on a page with something read: what the book marks as it stood then. */
+    /**
+     * The marks not read when the book opened that show where their part stands: on a page with something read, or on
+     * one that has no row in the contents to say NEW.
+     */
     private final Set<Identifier> fresh = new HashSet<>();
 
     PartMarks(List<HandbookPage> pages, int revision, Predicate<Identifier> isRead, Consumer<Identifier> onViewed) {
@@ -34,12 +38,21 @@ final class PartMarks {
                         .map(key -> recorded(page) ? marksOf(key, revision) : List.<Identifier>of())
                         .toList())
                 .toList();
-        for (List<List<Identifier>> page : marks) {
-            List<Identifier> all = page.stream().flatMap(List::stream).toList();
-            if (all.stream().anyMatch(isRead)) {
+        for (int page = 0; page < pages.size(); page++) {
+            List<Identifier> all =
+                    marks.get(page).stream().flatMap(List::stream).toList();
+            if (all.stream().anyMatch(isRead) || !hasRow(pages.get(page), pages)) {
                 all.stream().filter(isRead.negate()).forEach(fresh::add);
             }
         }
+    }
+
+    /** Whether the contents list {@code page}: a chapter further on than the next has texts but no row yet. */
+    private static boolean hasRow(HandbookPage page, List<HandbookPage> pages) {
+        return !(page instanceof HandbookPage.ChapterText text)
+                || pages.stream()
+                        .anyMatch(other -> other instanceof HandbookPage.Contents contents
+                                && text.number() <= contents.chapters());
     }
 
     /** The lang keys of the parts of {@code page}, in order: none on a page that does not run on. */
@@ -93,7 +106,8 @@ final class PartMarks {
 
     /**
      * Whether part {@code part} of page {@code page} is marked NEW where it stands: it was unread when the book opened,
-     * and its page was not. A page nobody has opened is NEW as a whole, which its contents row says.
+     * and its page was not. A page nobody has opened is NEW as a whole, which its contents row says; without a row its
+     * parts say it.
      */
     boolean isMarked(int page, int part) {
         return marks.get(page).get(part).stream().anyMatch(fresh::contains);

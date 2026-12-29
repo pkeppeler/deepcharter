@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +25,6 @@ import net.minecraft.resources.Identifier;
 public class HandbookContentScenario extends EvidenceScenario {
     private static final int GUI_SCALE = 2;
     private static final int HOLD_FRAMES = 3;
-    private static final int FLIP_FRAME_TICKS = 2;
     private static final int CHAPTERS_DONE = 4;
 
     @Override
@@ -54,19 +54,15 @@ public class HandbookContentScenario extends EvidenceScenario {
             context.waitTicks(2);
             HandbookScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
-            for (int page = 0; page < pages.size(); page++) {
-                int target = page;
-                if (page > 0) {
-                    context.runOnClient(client -> screen.goTo(target));
-                    context.waitTicks(FLIP_FRAME_TICKS);
-                    frame(context);
-                }
+            int sheet = 1;
+            do {
                 context.waitTicks(HandbookScreenTuning.current().flipTicks());
                 for (int frame = 0; frame < HOLD_FRAMES; frame++) {
                     frame(context);
                 }
-                screenshot(context, String.format("page-%02d-%s", page + 1, label(pages.get(page))));
-            }
+                int page = context.computeOnClient(client -> screen.page());
+                screenshot(context, String.format("sheet-%02d-%s", sheet++, label(pages.get(page))));
+            } while (context.computeOnClient(client -> HandbookSheets.next(screen)));
             context.setScreen(() -> null);
         }
     }

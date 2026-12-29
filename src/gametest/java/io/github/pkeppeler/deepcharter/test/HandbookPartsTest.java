@@ -129,6 +129,14 @@ public class HandbookPartsTest {
         });
     }
 
+    /** Joining is what brings a player's marks to one a part: without it nothing else in the game would. */
+    @GameTest
+    public void joiningBringsThePlayersMarksToOneAPart(GameTestHelper helper) {
+        MockPlayer player = MockPlayers.join(helper, "Joiner");
+        expectRead(helper, player, id("hint/read_by_part"));
+        helper.succeed();
+    }
+
     @GameTest
     public void aNewPlayersFirstPagesAreUnread(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();

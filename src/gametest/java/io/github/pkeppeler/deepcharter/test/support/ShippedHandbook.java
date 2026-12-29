@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPages;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.PencilPaths;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,15 @@ public final class ShippedHandbook {
      */
     public static List<HandbookPage> everyChapterFull(Minecraft client) {
         return HandbookPages.of(chapters(client), everything(client));
+    }
+
+    /** The whole book of a crew that has done, met and found everything: the pencil sheets of every Note too. */
+    public static List<HandbookPage> everythingFound(Minecraft client) {
+        return HandbookPages.withPencil(
+                everyChapterFull(client),
+                PencilPaths.ALL.stream()
+                        .map(path -> new HandbookPage.PencilEntry(path, true))
+                        .toList());
     }
 
     /** Every shipped step, and everything that can be met that binds a page. */

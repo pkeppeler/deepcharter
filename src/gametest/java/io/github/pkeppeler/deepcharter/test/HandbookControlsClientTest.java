@@ -328,7 +328,7 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
             if (stop.page() instanceof HandbookPage.Controls) {
                 stop.drawn().stream()
                         .map(Drawn::text)
-                        .filter(text -> !COUNTER.matcher(text).matches() && !text.startsWith(label))
+                        .filter(text -> !COUNTER.matcher(text).matches() && !text.equals(label))
                         .forEach(texts::add);
             }
         }

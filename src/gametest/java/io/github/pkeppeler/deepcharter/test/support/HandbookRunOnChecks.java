@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
@@ -41,13 +42,17 @@ import org.slf4j.LoggerFactory;
 public final class HandbookRunOnChecks {
     private static final Logger LOGGER = LoggerFactory.getLogger(HandbookRunOnChecks.class);
     private static final int HEIGHT = 240;
+    private static final int SHORT = 140;
     private static final int WIDE = 427;
     private static final int NARROW = 320;
     private static final int LEFT_MOUSE = 1;
-    /** A GUI width and the most sheets the book may take there, 240 high. They may only go down. */
+    /**
+     * A GUI width and the most sheets the book may take there, 240 high. When the parts first ran on (#2767) it took 33
+     * and 24 at 427, 35 and 26 at 320. The room above that is for texts to come, not for setting them looser.
+     */
     private record Limit(int width, int everything, int afterTheOpening) {}
 
-    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 30, 24), new Limit(NARROW, 32, 25));
+    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 34, 26), new Limit(NARROW, 36, 27));
 
     private static final int SAFETY = 5;
 
@@ -67,7 +72,10 @@ public final class HandbookRunOnChecks {
         aSheetThatOpensInsideATopicNamesIt(client, NARROW);
         aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(client);
         aBookNobodyOpenedMarksNoSinglePart(client);
-        aSheetReadsOnlyThePartsOnIt(client);
+        aNewPartOfAClassifiedChapterIsNewOnItsRow(client);
+        aNewPartWithoutARowIsMarkedWhereItStands(client);
+        aSheetReadsOnlyThePartsThatEndOnIt(client);
+        aPartOverTwoSheetsIsReadOnTheSecond(client);
         theBookOpensAgainAtThePartItWasLeftAt(client);
     }
 
@@ -80,7 +88,7 @@ public final class HandbookRunOnChecks {
                     || id.getPath().endsWith("controls.handbook.title")
                     || id.getPath().endsWith("appendix.page.1");
             for (Predicate<Identifier> isRead : List.<Predicate<Identifier>>of(id -> true, mostlyUnread)) {
-                int all = HandbookSheets.total(screen(ShippedHandbook.everyChapterFull(client), width, isRead));
+                int all = HandbookSheets.total(screen(ShippedHandbook.everythingFound(client), width, isRead));
                 int opening = HandbookSheets.total(screen(ShippedHandbook.afterTheOpening(client), width, isRead));
                 LOGGER.info(
                         "handbook sheets at {} x {}, Rev. {}, {}: {} with everything found, {} after the opening",
@@ -232,13 +240,21 @@ public final class HandbookRunOnChecks {
                 require(screen.page() == pageOf(pages, kind), "its row opens the " + kind.getSimpleName());
             }
             HandbookScreen read = screen(pages, width, id -> true);
+            require(rows.contains("7. Recovering Company Property"), "each chapter keeps its number: " + rows);
+            List<HandbookScreen.ContentsEntry> boxes =
+                    screen.contentsEntries((HandbookPage.Contents) pages.get(contents), 0);
+            int step = boxes.get(1).top() - boxes.get(0).top();
+            require(
+                    boxes.get(7).top() - boxes.get(6).top() > step
+                            && boxes.get(8).top() - boxes.get(7).top() == step,
+                    "a space sets the controls and Appendix A off from the chapters: " + boxes);
             HandbookSheets.open(read, contents);
             require(!HandbookSheets.text(read).contains("NEW"), "a book that is read has no NEW");
         }
     }
 
     /**
-     * Each sheet of the controls starts with a topic's title, or its heading names the topic it runs on with: only the
+     * Each sheet of the controls starts with a topic's title, or with the title of the topic it continues: only the
      * scanner's, the one topic too tall for a sheet.
      */
     private static void aSheetThatOpensInsideATopicNamesIt(Minecraft client, int width) {
@@ -253,11 +269,10 @@ public final class HandbookRunOnChecks {
         int inside = 0;
         do {
             List<String> lines = DrawnText.of(screen).stream().map(Drawn::text).toList();
-            if (titles.contains(lines.get(1))) {
-                require(lines.getFirst().equals("Controls"), "a sheet that starts a topic: " + lines);
-            } else {
+            require(lines.getFirst().equals("Controls"), "each sheet is headed Controls: " + lines);
+            if (!titles.contains(lines.get(1))) {
                 inside++;
-                require(lines.getFirst().equals("Controls: " + topic), "a sheet inside " + topic + ": " + lines);
+                require(lines.get(1).equals(topic + " (continued)"), "a sheet inside " + topic + ": " + lines);
             }
             topic = lines.stream().filter(titles::contains).reduce(topic, (first, second) -> second);
             HandbookSheets.next(screen);
@@ -301,7 +316,46 @@ public final class HandbookRunOnChecks {
         } while (HandbookSheets.next(screen));
     }
 
-    private static void aSheetReadsOnlyThePartsOnIt(Minecraft client) {
+    /** Signing on binds a text of chapter 3, which is still classified: its row says NEW and opens it. */
+    private static void aNewPartOfAClassifiedChapterIsNewOnItsRow(Minecraft client) {
+        List<HandbookPage> pages =
+                HandbookPages.of(ShippedHandbook.chapters(client), Set.of(step("welcome/join_charter")));
+        int contents = pageOf(pages, HandbookPage.Contents.class);
+        for (int width : List.of(WIDE, NARROW)) {
+            HandbookScreen screen = screen(pages, width, id -> false);
+            HandbookSheets.open(screen, contents);
+            String rows = HandbookSheets.text(screen);
+            require(rows.contains("CLASSIFIED NEW"), "chapter 3's classified row says NEW: " + rows);
+            clickRow(screen, pages, contents, chapter(pages, 3));
+            String sheet = HandbookSheets.text(screen);
+            require(
+                    screen.page() == chapter(pages, 3) && !sheet.contains("NEW"),
+                    "its row opens the text, which says nothing more: " + sheet);
+            HandbookScreen read = screen(pages, width, id -> true);
+            HandbookSheets.open(read, contents);
+            require(!HandbookSheets.text(read).contains("NEW"), "and nothing once it is read");
+        }
+    }
+
+    /** The first hazard binds a text of chapter 5 long before the chapter has a row: the text itself says NEW. */
+    private static void aNewPartWithoutARowIsMarkedWhereItStands(Minecraft client) {
+        List<HandbookPage> pages = HandbookPages.of(
+                ShippedHandbook.chapters(client), Set.of(step("welcome/join_charter"), step("met/hazard")));
+        require(
+                ((HandbookPage.Contents) pages.get(pageOf(pages, HandbookPage.Contents.class))).chapters() < SAFETY,
+                "setup: chapter 5 has no row");
+        HandbookScreen screen = screen(pages, WIDE, id -> false);
+        HandbookSheets.open(screen, chapter(pages, SAFETY));
+        require(
+                HandbookSheets.text(screen).contains("NEW Watch for hard landings"),
+                "the text is marked: " + HandbookSheets.text(screen));
+    }
+
+    private static Identifier step(String path) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/" + path);
+    }
+
+    private static void aSheetReadsOnlyThePartsThatEndOnIt(Minecraft client) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         int page = chapter(pages, SAFETY);
         HandbookPage.ChapterText text = (HandbookPage.ChapterText) pages.get(page);
@@ -327,11 +381,33 @@ public final class HandbookRunOnChecks {
             viewed.clear();
             require(
                     !expected.isEmpty() && marked.equals(expected),
-                    "sheet " + sheets + " marks the parts on it and only those: " + expected + ", marked " + marked);
+                    "sheet " + sheets + " marks the parts that end on it and only those: " + expected + ", marked "
+                            + marked);
             all.addAll(marked);
             HandbookSheets.next(screen);
         } while (screen.page() == page);
         require(sheets > 1 && all.size() == text.parts().size(), "setup: chapter 5 has several sheets, " + sheets);
+    }
+
+    /** On a short sheet the revised clauses of Appendix A run over two: the first alone does not read them. */
+    private static void aPartOverTwoSheetsIsReadOnTheSecond(Minecraft client) {
+        int synced = ClientHandbook.revision();
+        ClientHandbook.setRevision(2);
+        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
+        Identifier clauses = Revisions.passage(HandbookParts.contractKey(2) + ".rev2");
+        List<Identifier> viewed = new ArrayList<>();
+        HandbookScreen screen = screen(pages, WIDE, SHORT, id -> false, viewed::add, new HandbookMemory());
+        ClientHandbook.setRevision(synced);
+        HandbookSheets.turnTo(screen, pageOf(pages, HandbookPage.Contract.class), List.of("Sec. 9 Retirement"));
+        require(
+                !HandbookSheets.text(screen).contains("training purposes"),
+                "setup: the clauses run over two sheets: " + HandbookSheets.text(screen));
+        require(!viewed.contains(clauses), "the first sheet alone does not read them");
+        while (!HandbookSheets.text(screen).contains("training purposes")) {
+            require(!viewed.contains(clauses), "nor does any before the last line");
+            require(HandbookSheets.next(screen), "setup: the clauses end on a later sheet");
+        }
+        require(viewed.contains(clauses), "the sheet with their last line reads them");
     }
 
     /**
@@ -360,12 +436,16 @@ public final class HandbookRunOnChecks {
                     .filter(sheet::contains)
                     .findFirst()
                     .orElseThrow();
+            Set<Identifier> synced = ClientHandbook.completed();
+            ClientHandbook.set(all);
+            open.init(width, HEIGHT);
+            require(HandbookSheets.text(open).equals(sheet), "the book that was open shows what it showed");
+            ClientHandbook.set(synced);
             HandbookScreen again = screen(full, width, HEIGHT, id -> true, id -> {}, memory);
             require(
                     again.page() == chapter(full, SAFETY)
                             && HandbookSheets.text(again).contains(top),
                     "at " + width + " the book opens at '" + top + "': " + HandbookSheets.text(again));
-            require(HandbookSheets.text(open).equals(sheet), "the book that was open shows what it showed");
         }
     }
 

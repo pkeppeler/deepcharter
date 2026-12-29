@@ -1,11 +1,11 @@
 package io.github.pkeppeler.deepcharter.handbook;
 
+import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Holder;
@@ -38,7 +38,8 @@ public record HandbookReadPayload(Identifier entry) implements CustomPacketPaylo
     private record Sent(int second, int count) {}
 
     /** The last second each player sent anything in. Server thread. */
-    private static final Map<ServerPlayer, Sent> SENT = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Sent> SENT =
+            new MapMaker().weakKeys().makeMap();
 
     /** Counts a request of {@code player}, and says whether it is within what they may send in a second. */
     private static boolean withinRate(MinecraftServer server, ServerPlayer player) {
