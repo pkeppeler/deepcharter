@@ -59,6 +59,8 @@ public class TowTightBoreTest {
     private static final int AIR = 14;
     /** The room with a shaft too narrow for the tow, north of the lanes. */
     private static final int NARROW_Z = Z - 16;
+    /** The hall with a wall that a tow is hooked across the end of, north of that room. */
+    private static final int CORNER_Z = NARROW_Z - 32;
     /** Ticks its tug waits with the line strained: the pilot is told at once and once more. */
     private static final int NARROW_WAIT = TowTuning.DEFAULT.stuckRepeatTicks() + 20;
     /** Blocks a tick the tower flies. */
@@ -87,11 +89,11 @@ public class TowTightBoreTest {
                 for (double b : SHARES) {
                     switch (this) {
                         // Both signs, without the mirror images.
-                        case SHAFT -> all.add(new Offset(-a, 0, b));
+                        case SHAFT -> all.add(new Offset(0.0 - a, 0, b));
                         case TUNNEL -> all.add(new Offset(0, a, b));
                         case BEND -> {
                             all.add(new Offset(a, b, a));
-                            all.add(new Offset(-a, b, a));
+                            all.add(new Offset(0.0 - a, b, a));
                         }
                     }
                 }
@@ -311,6 +313,13 @@ public class TowTightBoreTest {
                 .count();
     }
 
+    private static long chimes(MockPlayer pilot) {
+        pilot.readSent();
+        return pilot.soundsHeard().stream()
+                .filter(DeepSound.UI_REFUSED.event().location()::equals)
+                .count();
+    }
+
     /** One chassis for each size of pod there is, the test mod's odd ones too. */
     private static List<Chassis> sizes() {
         Map<List<Float>, Chassis> sizes = new LinkedHashMap<>();
@@ -324,8 +333,7 @@ public class TowTightBoreTest {
 
     /**
      * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
-     * flies, and none leaps up a straight shaft. A tug's pilot with a Hauler behind them is at no time told that it is
-     * stuck.
+     * flies, and none leaps up a straight shaft. No pilot is at any time told that it is stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
     public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
@@ -349,10 +357,12 @@ public class TowTightBoreTest {
                         Mth.clamp((z << 4) + 8, Z, Z + lanes.size() * LANE)));
             }
         }
-        MockPlayer pilot = MockPlayers.join(helper, "tight-bore-pilot");
-        lanes.stream()
-                .filter(lane -> lane.tower.isTug() && lane.wreck.equals(Chassis.HAULER))
-                .forEach(lane -> lane.pilot = pilot);
+        List<MockPlayer> pilots = new ArrayList<>();
+        for (Lane lane : lanes) {
+            MockPlayer pilot = MockPlayers.join(helper, "tight-bore-" + pilots.size());
+            lane.pilot = pilot;
+            pilots.add(pilot);
+        }
         int[] ready = {0};
         int[] cut = {0};
         FarChunks.awaitEntityTicking(helper, level, chunks, index -> ready[0]++);
@@ -387,12 +397,17 @@ public class TowTightBoreTest {
                     problems.size(),
                     lanes.size() * flights.size(),
                     problems.stream().limit(3).toList());
-            expect(
-                    helper,
-                    toldStuck(pilot) == 0,
-                    "the pilot read %s times of a stuck tow that followed",
-                    toldStuck(pilot));
-            pilot.leave();
+            for (Lane lane : lanes) {
+                long told = toldStuck(Objects.requireNonNull(lane.pilot));
+                expect(
+                        helper,
+                        told == 0,
+                        "%s tows %s: the pilot read %s times of a stuck tow that followed",
+                        lane.tower.id(),
+                        lane.wreck.id(),
+                        told);
+            }
+            pilots.forEach(MockPlayer::leave);
             helper.succeed();
         });
     }
@@ -401,9 +416,10 @@ public class TowTightBoreTest {
      * A tug climbs out of a room by a shaft that only it fits, beside a wide shaft with no way in from the room, and
      * comes out by the wall of a hall. The Hauler it tows stays in the room: it comes neither into the wide shaft, one
      * block of rock from the tug's, nor up into the hall. The pilot is told with a chime while the cable still reaches,
-     * and again while it stays stuck there; once the tug goes back down, as the line says, the Hauler follows it.
+     * and again while it stays stuck there. Back down, as the line says, the Hauler follows the tug along the room; and
+     * when it is stuck once more below a tug that climbs straight on, the pilot is told anew before the cable is out.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 700)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1200)
     public void aTowThatDoesNotFitStaysOutOfTheNextShaftAndThePilotIsToldWhileTheCableHolds(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         double middle = NARROW_Z + 4;
@@ -411,7 +427,8 @@ public class TowTightBoreTest {
         // however far it is, and whether this one is on it hangs on which of the two pods ticks first.
         Vec3 foot = new Vec3(X + 3.5, FLOOR + 0.5, middle);
         Vec3 lies = new Vec3(foot.x + 7.5, FLOOR, middle);
-        double strained = TowTuning.DEFAULT.trailDistance(Chassis.TUG, Chassis.HAULER) + 1;
+        // The Hauler lies below the shaft by then, a block out of its line and still well within the cable's reach.
+        Vec3 held = foot.add(0, Math.ceil(TowTuning.DEFAULT.trailDistance(Chassis.TUG, Chassis.HAULER)), 0);
         MockPlayer pilot = MockPlayers.join(helper, "narrow-shaft-pilot");
         PodEntity[] pods = {null, null};
         List<BlockPos> chunks = List.of(
@@ -438,7 +455,8 @@ public class TowTightBoreTest {
             board(pilot, pods[0]);
         });
         int[] age = {0};
-        double[] stuckAt = {0};
+        double[] stuckAt = {Double.NaN};
+        double[] farthest = {0};
         TestTicks.each(helper, () -> {
             PodEntity tug = pods[0];
             PodEntity wreck = pods[1];
@@ -446,15 +464,11 @@ public class TowTightBoreTest {
                 return;
             }
             int tick = ++age[0];
-            // Up until the line is strained, a wait there, on into the hall and along it, and back the same way.
-            Vec3 held = foot;
-            while (held.distanceTo(lies) < strained) {
-                held = held.add(0, SPEED, 0);
-            }
+            // Up until the line is strained, a wait there, on into the hall and along it, and back the same way, then along the room and up again.
             Vec3 top = foot.add(0, 22, 0);
             Vec3 inTheHall = top.add(0, 0, -2.5);
             Vec3 along = inTheHall.add(14, 0, 0);
-            List<Vec3> way = List.of(foot, held, top, inTheHall, along, inTheHall, top, foot, foot.add(-1.5, 0, 0));
+            List<Vec3> way = List.of(foot, held, top, inTheHall, along, inTheHall, top, foot, foot.add(14, 0, 0), foot, top);
             double flown = tick * SPEED;
             double wait = NARROW_WAIT * SPEED;
             double toHeld = held.y - foot.y;
@@ -470,20 +484,82 @@ public class TowTightBoreTest {
                 expect(helper, PodTowing.towed(tug).contains(wreck), "the cable does not reach the Hauler any more");
                 long told = toldStuck(pilot);
                 expect(helper, told == 2, "the pilot was told %s times in %s ticks", told, NARROW_WAIT);
-                long chimes = pilot.soundsHeard().stream()
-                        .filter(DeepSound.UI_REFUSED.event().location()::equals)
-                        .count();
-                expect(helper, chimes == 1, "the pilot heard %s chimes", chimes);
+                expect(helper, chimes(pilot) == 1, "the pilot heard %s chimes", chimes(pilot));
                 stuckAt[0] = wreck.getX();
             }
+            farthest[0] = Math.max(farthest[0], wreck.getX());
             if (arrived) {
-                expect(helper, toldStuck(pilot) <= 4, "the pilot was told %s times", toldStuck(pilot));
                 expect(
                         helper,
-                        wreck.getX() < stuckAt[0] - 0.5,
-                        "the Hauler did not follow the tug back, from %s to %s",
+                        farthest[0] > stuckAt[0] + 5,
+                        "the Hauler did not follow the tug back along the room from %s, it came to %s",
                         stuckAt[0],
-                        wreck.getX());
+                        farthest[0]);
+                expect(helper, chimes(pilot) == 2, "stuck twice, the pilot heard %s chimes", chimes(pilot));
+                expect(helper, toldStuck(pilot) == 3, "stuck twice, the pilot was told %s times", toldStuck(pilot));
+                pilot.leave();
+                helper.succeed();
+            }
+        });
+    }
+
+    /**
+     * A Hauler hooked round the end of a wall, in a hall that is wide enough for it: the tug flies off along its side of
+     * the wall, where the Hauler has no room beside the path at first, and the Hauler is dragged along the other side
+     * and comes round the end, through no wall. The pilot is not told that it is stuck.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTowHookedAcrossACornerIsDraggedRoundIt(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int wall = X + 8;
+        double close = Chassis.TUG.width() / 2.0 + 0.02;
+        Vec3 start = new Vec3(wall + 2 + close, FLOOR, CORNER_Z + 3);
+        Vec3 lies = new Vec3(wall - 2, FLOOR, CORNER_Z + 3.5);
+        MockPlayer pilot = MockPlayers.join(helper, "corner-pilot");
+        PodEntity[] pods = {null, null};
+        List<BlockPos> chunks = List.of(
+                BlockPos.containing(start),
+                BlockPos.containing(lies).north(2),
+                BlockPos.containing(lies).south(14),
+                BlockPos.containing(start).south(14),
+                BlockPos.containing(start).east(12),
+                BlockPos.containing(start).east(12).south(14));
+        int[] ready = {0};
+        FarChunks.awaitEntityTicking(helper, level, chunks, index -> {
+            if (++ready[0] < chunks.size()) {
+                return;
+            }
+            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, CORNER_Z, CORNER_Z + 20, Blocks.STONE);
+            RoomCarver.carve(level, X + 1, X + 23, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 19, Blocks.AIR);
+            RoomCarver.carve(level, wall, wall + 1, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 9, Blocks.STONE);
+            pods[0] = spawn(level, Chassis.TUG, start);
+            pods[1] = spawn(level, Chassis.HAULER, lies);
+            TestCleanups.onFinish(helper, pods[0]::discard);
+            TestCleanups.onFinish(helper, pods[1]::discard);
+            pods[1].damageHull(pods[1].maxHull());
+            PodTowing.attach(pods[0], pods[1]);
+            board(pilot, pods[0]);
+        });
+        int[] age = {0};
+        TestTicks.each(helper, () -> {
+            PodEntity tug = pods[0];
+            PodEntity wreck = pods[1];
+            if (tug == null) {
+                return;
+            }
+            Vec3 end = start.add(0, 0, 14);
+            boolean arrived = flyAlong(tug, List.of(start, end, end.add(11, 0, 0)), ++age[0] * SPEED);
+            expect(helper, level.noBlockCollision(wreck, wreck.getBoundingBox()), "in the wall, %s", wreck.position());
+            boolean beforeTheEnd = wreck.getBoundingBox().minZ < CORNER_Z + 10;
+            expect(
+                    helper,
+                    !beforeTheEnd || wreck.getX() < wall,
+                    "the Hauler came through the wall to %s, the tug at %s",
+                    wreck.position(),
+                    tug.position());
+            expect(helper, toldStuck(pilot) == 0, "the pilot was told of a stuck tow, at %s", wreck.position());
+            if (arrived) {
+                expect(helper, wreck.getX() > wall + 2, "the Hauler did not come round, it is at %s", wreck.position());
                 pilot.leave();
                 helper.succeed();
             }

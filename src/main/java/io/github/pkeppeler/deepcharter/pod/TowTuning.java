@@ -16,6 +16,7 @@ package io.github.pkeppeler.deepcharter.pod;
  * @param groundFriction share of its speed a towed pod keeps each tick that it rests on a floor
  * @param pickTicks      ticks a person's first click with the cable stays picked before it slips off the pod; the
  *                       second click must come within it
+ * @param stuckTicks     ticks in a row that a tow is stuck before its tower's crew is told: under it, it is a snag
  * @param stuckRepeatTicks ticks between two lines that tell a tower's crew that its tow is stuck where it does not fit
  */
 public record TowTuning(
@@ -27,8 +28,9 @@ public record TowTuning(
         double drag,
         double groundFriction,
         int pickTicks,
+        int stuckTicks,
         int stuckRepeatTicks) {
-    public static final TowTuning DEFAULT = new TowTuning(8.0, 5.0, 0.5, 25f, 0.08, 0.97, 0.6, 600, 100);
+    public static final TowTuning DEFAULT = new TowTuning(8.0, 5.0, 0.5, 25f, 0.08, 0.97, 0.6, 600, 10, 100);
 
     public TowTuning {
         if (!(lineLength > 0)) {
@@ -55,6 +57,9 @@ public record TowTuning(
         }
         if (pickTicks < 1) {
             throw new IllegalArgumentException("the pick must last at least a tick, got " + pickTicks);
+        }
+        if (stuckTicks < 1) {
+            throw new IllegalArgumentException("a tow is stuck for a tick at least, not " + stuckTicks);
         }
         if (stuckRepeatTicks < 1) {
             throw new IllegalArgumentException(

@@ -147,6 +147,12 @@ public final class PodTowing {
      * it. More, and something other than that wall holds the pod.
      */
     private static final double SLIDE_SLACK = 0.25;
+    /** Blocks a pod slides along a wall in one tick at most: more than a tower flies. */
+    private static final double SLIDE_REACH = 1.0;
+    /** Blocks a pod out of its line must come nearer in a tick, along the wall, to count as dragged and not stuck. */
+    private static final double DRAG_LEAST = 0.01;
+    /** Ticks a tow must follow for the next time it is stuck to be a new case, with its own line and chime. */
+    private static final int FREE_TICKS = 20;
     /** Blocks of open space around a pod for the line to drape over a lip for it: in a shaft or a tunnel the pod follows the path instead. */
     private static final double DRAPE_ROOM = 0.5;
     /** Share of a block's half diagonal that a lip the line drapes over stands off the block, so that the line clears it. */
@@ -173,8 +179,12 @@ public final class PodTowing {
     private static final class Line {
         Vec3 velocity = Vec3.ZERO;
         boolean resting;
-        /** Whether the pod was stuck in the last tick, out of the line and with no place to follow to. */
-        boolean stuck;
+        /** Ticks in a row that the pod has been stuck, out of the line and with no place to follow to. */
+        int stuckTicks;
+        /** Ticks in a row that it has not been. */
+        int freeTicks;
+        /** Whether the tower's crew has heard the chime for this case. */
+        boolean chimed;
         /** The game time from which the tower's crew may be told of it again. */
         long sayStuckAt;
         /** The lip the line is draped over while the tower does not see the pod, in the middle-of-the-hull space the line is measured in. */
@@ -953,22 +963,7 @@ public final class PodTowing {
             } else {
                 bend = Optional.empty();
                 pivot = anchor;
-                Vec3 swung = next;
-                // Less than a block from the hull where it was, so that no wall is between it and a place in there.
-                AABB near = box.inflate(1 - EPSILON);
-                List<Vec3> path = line.pathPoints(anchor, rope);
-                Optional<Vec3> place = path.stream()
-                        .filter(point -> openAt(towed.level(), towed, point))
-                        .findFirst()
-                        // A path shorter than the line ends at the tower's heels, a leap ahead: the slide comes first.
-                        .or(() -> path.size() > 1 ? besideThePath(tower, towed, path, near) : Optional.empty())
-                        .or(() -> alongTheWall(towed, held, box, swung)
-                                .filter(at ->
-                                        anchor.distanceTo(at) <= rope + SLIDE_SLACK && fits(towed, eye, at, true)))
-                        .or(() -> besideThePath(tower, towed, path, near))
-                        .or(() -> held.distanceToSqr(anchor) > rope * rope
-                                ? nearestOpenOnLine(towed, anchor, held, rope, near)
-                                : Optional.empty());
+                Optional<Vec3> place = placeFor(tower, towed, line.pathPoints(anchor, rope), held, next, rope);
                 carried = place.orElse(held);
                 stuck = place.isEmpty() && held.distanceTo(anchor) > rope + LINE_SLACK;
                 next = carried;
@@ -986,26 +981,82 @@ public final class PodTowing {
     }
 
     /**
-     * Says to those aboard {@code tower} that its tow is stuck where it does not fit, with a chime the first time, and
-     * again every {@link TowTuning#stuckRepeatTicks} while it is. Only within the cable's reach: past it the objective
-     * line says where the tow is ({@link #farTow}).
+     * Where a pod goes that does not fit at {@code swung}, where its line would swing it from {@code held}: the first
+     * open point of the {@code path}, else beside one, along the wall, or on the straight line to its tower. A pod out
+     * of its line with none of these is dragged along the wall as far as it goes. Empty if it does not move.
+     */
+    private static Optional<Vec3> placeFor(
+            PodEntity tower, PodEntity towed, List<Vec3> path, Vec3 held, Vec3 swung, double rope) {
+        for (Vec3 point : path) {
+            if (openAt(towed.level(), towed, point)) {
+                return Optional.of(point);
+            }
+        }
+        Vec3 anchor = tower.position();
+        // Less than a block from the hull where it was, so that no wall is between it and a place in there.
+        AABB near = hullAt(towed, held).inflate(1 - EPSILON);
+        // A path shorter than the line ends at the tower's heels, a leap ahead: the slide comes before it.
+        boolean whole = path.size() > 1;
+        Optional<Vec3> beside = whole ? besideThePath(tower, towed, path, near) : Optional.empty();
+        if (beside.isPresent()) {
+            return beside;
+        }
+        Vec3 slid = alongTheWall(towed, held, swung);
+        if (anchor.distanceTo(slid) <= rope + SLIDE_SLACK
+                && fits(towed, tower.getBoundingBox().getCenter(), slid, true)) {
+            return Optional.of(slid);
+        }
+        if (!whole) {
+            beside = besideThePath(tower, towed, path, near);
+            if (beside.isPresent()) {
+                return beside;
+            }
+        }
+        if (held.distanceToSqr(anchor) <= rope * rope) {
+            return Optional.empty();
+        }
+        return nearestOpenOnLine(towed, anchor, held, rope, near)
+                .or(() -> slid.distanceTo(held) > DRAG_LEAST ? Optional.of(slid) : Optional.empty());
+    }
+
+    /**
+     * Says to those aboard {@code tower} that its tow is stuck, and what way it needs, once it has been for {@link
+     * TowTuning#stuckTicks}, or sooner if the cable is about to run out; again every {@link
+     * TowTuning#stuckRepeatTicks} while it is; and with a chime the first time. A tow that has followed for {@link
+     * #FREE_TICKS} is a new case. Only within the cable's reach: past it the objective line says where the tow is
+     * ({@link #farTow}).
      */
     private static void tellStuck(PodEntity tower, PodEntity towed, Line line, boolean stuck) {
-        boolean first = !line.stuck;
-        line.stuck = stuck;
+        if (!stuck) {
+            line.stuckTicks = 0;
+            if (++line.freeTicks >= FREE_TICKS) {
+                line.sayStuckAt = 0;
+                line.chimed = false;
+            }
+            return;
+        }
+        line.freeTicks = 0;
+        line.stuckTicks++;
         long now = tower.level().getGameTime();
-        if (!stuck || now < line.sayStuckAt || !withinReach(tower, towed)) {
+        boolean lastCall = tower.distanceTo(towed) >= reach() - TowTuning.DEFAULT.reachSpare();
+        if (now < line.sayStuckAt
+                || !withinReach(tower, towed)
+                || (line.stuckTicks < TowTuning.DEFAULT.stuckTicks() && !lastCall)) {
             return;
         }
         line.sayStuckAt = now + TowTuning.DEFAULT.stuckRepeatTicks();
         for (Entity rider : tower.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
-                crew.sendOverlayMessage(Component.translatable("message.deepcharter.towing.stuck"));
-                if (first) {
+                crew.sendOverlayMessage(Component.translatable(
+                        "message.deepcharter.towing.stuck",
+                        towed.chassis().boreWidth(),
+                        towed.chassis().boreHeight()));
+                if (!line.chimed) {
                     SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
                 }
             }
         }
+        line.chimed = true;
     }
 
     /**
@@ -1086,14 +1137,16 @@ public final class PodTowing {
     }
 
     /**
-     * Where the towed pod, its hull at {@code held}, comes to when the line pulls it to {@code swung} with a wall in
-     * the way: it slides along the wall, as in a fall. It is swept there, so no rock is between the two places.
+     * Where the towed pod comes to when the line pulls it from {@code held} toward {@code swung} with a wall in the way:
+     * it slides along the wall, as in a fall. It is swept there, so no rock is between the two places, and by {@link
+     * #SLIDE_REACH} at most, so that a tower far off makes no large search.
      */
-    private static Optional<Vec3> alongTheWall(PodEntity towed, Vec3 from, AABB held, Vec3 swung) {
-        Vec3 pull = swung.subtract(from);
+    private static Vec3 alongTheWall(PodEntity towed, Vec3 held, Vec3 swung) {
+        Vec3 pull = clamp(swung, held, SLIDE_REACH).subtract(held);
+        AABB box = hullAt(towed, held);
         List<VoxelShape> blocks = new ArrayList<>();
-        towed.level().getBlockCollisions(towed, held.expandTowards(pull)).forEach(blocks::add);
-        return Optional.of(from.add(collide(pull, held, blocks)));
+        towed.level().getBlockCollisions(towed, box.expandTowards(pull)).forEach(blocks::add);
+        return held.add(collide(pull, box, blocks));
     }
 
     /** The first open place {@link #beside} a point of the path that meets {@code near}. */

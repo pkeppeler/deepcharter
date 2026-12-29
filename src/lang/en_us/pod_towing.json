@@ -26,6 +26,6 @@
   "message.deepcharter.towing.refused.tower_is_towed": "That pod is on a cable, so it cannot tow. Pick a free pod",
   "message.deepcharter.towing.refused.tower_is_wreck": "A wreck cannot tow. Click the working pod first",
   "message.deepcharter.towing.refused.unreadable": "A pod here has data from another version of the mod",
-  "message.deepcharter.towing.stuck": "Tow stuck, too tight for it: go back and take a wider way",
+  "message.deepcharter.towing.stuck": "Tow stuck: it needs a way %s wide, %s tall. Go back for one",
   "message.deepcharter.towing.towing_now": "Your pod is towing another pod now"
 }
