@@ -20,7 +20,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -181,6 +180,19 @@ public final class PodTowing {
     private static final double DRAW_IN = 0.25;
     /** Blocks that a pod out of its line must come nearer to it, over the ticks that make it stuck, not to be. */
     private static final double NEARER_LEAST = 0.1;
+    /**
+     * Blocks that a tow goes at once through stone that lava and water left: a line's length and what its tower flew
+     * while the tow waited.
+     */
+    private static final double LEAP_REACH = 10.0;
+    /** Every order in which a hull can go along the three axes, one after another. */
+    private static final List<List<Direction.Axis>> AXIS_ORDERS = List.of(
+            List.of(Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z),
+            List.of(Direction.Axis.Y, Direction.Axis.Z, Direction.Axis.X),
+            List.of(Direction.Axis.X, Direction.Axis.Y, Direction.Axis.Z),
+            List.of(Direction.Axis.Z, Direction.Axis.Y, Direction.Axis.X),
+            List.of(Direction.Axis.X, Direction.Axis.Z, Direction.Axis.Y),
+            List.of(Direction.Axis.Z, Direction.Axis.X, Direction.Axis.Y));
     /** Ticks a tow must follow for the next time it is stuck to be a new case, with its own line and chime. */
     private static final int FREE_TICKS = 20;
     /** Blocks of open space around a pod for the line to drape over a lip for it: in a shaft or a tunnel the pod follows the path instead. */
@@ -1090,10 +1102,11 @@ public final class PodTowing {
                 line.resting &= !carried;
             }
         }
-        if (swept && next.distanceTo(held) > most) {
-            // The line ran out by more than a step: the pod is drawn there, and no rock is on the way.
-            next = drawn(towed, held, next, most);
-            carried = true;
+        if (swept && next.distanceTo(held) > STEP_REACH) {
+            // Far enough to pass a floor, behind a tower that falls, or further than a step: the pod is swept there.
+            Vec3 reached = drawn(towed, held, next, most);
+            carried |= reached.distanceToSqr(next) > EPSILON;
+            next = reached;
         }
         if (swept && !laid.isEmpty() && !leavesOnItsSide(box, next.subtract(held), laid)) {
             next = held;
@@ -1268,15 +1281,14 @@ public final class PodTowing {
                 return new Place(at, at.distanceTo(held) >= Math.min(due, NEARER_LEAST) - EPSILON);
             }
         }
-        Optional<Vec3> beyond = beyondFormedStone(tower, towed, line, held, path);
-        if (beyond.isPresent()) {
-            line.round.clear();
-            return new Place(beyond.get(), true, true);
-        }
         if (line.edgeWait > 0) {
             line.edgeWait--;
-        } else if (goal.isPresent()) {
-            if (!roundTheEdge(towed, held, goal.get(), line.round)) {
+        } else {
+            Optional<Vec3> beyond = beyondFormedStone(tower, towed, held, path);
+            if (beyond.isPresent()) {
+                return new Place(beyond.get(), true, true);
+            }
+            if (goal.isEmpty() || !roundTheEdge(towed, held, goal.get(), line.round)) {
                 line.edgeWait = EDGE_WAIT;
             }
         }
@@ -1299,27 +1311,43 @@ public final class PodTowing {
 
     /**
      * The open place on or beside the {@code path} that a pod held by nothing but {@link #isFormedStone} goes to at
-     * once, through that stone: the one exception to a tow that passes no block. In layer 4 lava and water close a
-     * fresh shaft behind every pod and keep closing it, so no crew could clear it. Goes with #2799, when a climbing
-     * pod pushes through.
+     * once, {@link #LEAP_REACH} at most, through that stone: the one exception to a tow that passes no block. In layer
+     * 4 lava and water close a fresh shaft behind every pod and keep closing it, so no crew could clear it. Goes with
+     * #2799, when a climbing pod pushes through.
      */
-    private static Optional<Vec3> beyondFormedStone(
-            PodEntity tower, PodEntity towed, Line line, Vec3 held, List<Vec3> path) {
+    private static Optional<Vec3> beyondFormedStone(PodEntity tower, PodEntity towed, Vec3 held, List<Vec3> path) {
         // One look for such stone at the hull first, for the way is dear to look over.
         if (solid(towed, hullAt(towed, held).inflate(1)).values().stream().noneMatch(PodTowing::isFormedStone)) {
             return Optional.empty();
         }
-        Optional<Vec3> open = path.stream()
+        return path.stream()
                 .flatMap(point -> besideOrOn(tower, towed, point).stream())
+                .filter(point -> onlyFormedStoneTo(towed, held, point))
                 .findFirst();
-        List<Vec3> flown = new ArrayList<>(line.path);
-        if (flown.get(nearest(flown, held)).distanceTo(held) > LOOK_REACH) {
-            return Optional.empty();
+    }
+
+    /**
+     * Whether formed stone, and nothing else, stands in the way of the hull from {@code held} to {@code to}: along the
+     * three axes one after another, in any order, which takes it round a bend from a tunnel into a shaft.
+     */
+    private static boolean onlyFormedStoneTo(PodEntity towed, Vec3 held, Vec3 to) {
+        Vec3 way = to.subtract(held);
+        if (way.length() > LEAP_REACH) {
+            return false;
         }
-        return open.filter(point -> {
-            Map<BlockPos, Block> met = inTheWay(tower, towed, line, point);
-            return !met.isEmpty() && met.values().stream().allMatch(PodTowing::isFormedStone);
-        });
+        for (List<Direction.Axis> order : AXIS_ORDERS) {
+            AABB box = hullAt(towed, held);
+            Map<BlockPos, Block> met = new HashMap<>();
+            for (Direction.Axis axis : order) {
+                Vec3 leg = Vec3.ZERO.with(axis, way.get(axis));
+                met.putAll(solid(towed, box.expandTowards(leg)));
+                box = box.move(leg);
+            }
+            if (!met.isEmpty() && met.values().stream().allMatch(PodTowing::isFormedStone)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What the crew of a tower reads whose tow, a pod of {@code chassis}, is in too narrow a way: the one it needs. */
@@ -1413,32 +1441,6 @@ public final class PodTowing {
                 kinds.size() == 1
                         ? kinds.iterator().next().getName()
                         : Component.translatable("message.deepcharter.towing.rubble"));
-    }
-
-    /** As below, from the pod on to {@code to}, a place on or beside the path. */
-    private static Map<BlockPos, Block> inTheWay(PodEntity tower, PodEntity towed, Line line, Vec3 to) {
-        List<Vec3> path = new ArrayList<>(line.path);
-        int at = nearest(path, startOfTick(towed));
-        double stretch = 0;
-        for (int i = at; i > nearest(path, to); i--) {
-            stretch += path.get(i).distanceTo(path.get(i - 1));
-        }
-        Map<BlockPos, Block> met = inTheWay(tower, towed, line, stretch + PATH_STEP);
-        // And between the pod and the path, where it lies off it: the hull goes over to it wherever it meets the least.
-        Vec3 from = startOfTick(towed);
-        Vec3 off = path.get(at).subtract(from);
-        for (double share = 0; share <= 1; share += PATH_STEP / Math.max(PATH_STEP, off.length())) {
-            Vec3 spot = from.add(off.scale(share));
-            Map<BlockPos, Block> fewest = null;
-            for (double x : new double[] {spot.x, from.x}) {
-                for (double z : new double[] {spot.z, from.z}) {
-                    Map<BlockPos, Block> there = solid(towed, hullAt(towed, new Vec3(x, spot.y, z)));
-                    fewest = fewest == null || weight(there) < weight(fewest) ? there : fewest;
-                }
-            }
-            met.putAll(Objects.requireNonNull(fewest));
-        }
-        return met;
     }
 
     /** The index of the point of {@code path} nearest to {@code to}. */

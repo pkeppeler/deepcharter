@@ -874,6 +874,10 @@ final class TestSiteTable {
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowingTest", 2, 2297, 2303, 2297, 2303);
         claim("TowNeverJumpsTest", 1, 16399, 16441, 14335, 14869);
+        claim("TowNeverJumpsTest", 1, 16399, 16441, 14175, 14325);
+        // From the one a teleporter takes a tower, a kilometre off, to the other.
+        claim("TowNeverJumpsTest", 1, 16463, 16505, 14335, 14357);
+        claim("TowNeverJumpsTest", 1, 17463, 17505, 14335, 14357);
         claim("TowThroughRealRockTest", 4, 17599, 17649, 19899, 19925);
         claim("TowThroughRealRockTest", 1, 17584, 17839, 20048, 20111);
         // A lane of 6 for each pair of pod sizes, room for eight sizes.

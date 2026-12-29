@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
+import io.github.pkeppeler.deepcharter.repair.Teleports;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -357,6 +358,197 @@ public class TowNeverJumpsTest {
                     return true;
                 },
                 true);
+    }
+
+    /**
+     * A wall of the layer's own rock holds a tow with lava's stone near it, on either side of the wall: that stone lets
+     * a tow through itself, not through what stands beside it.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aWallHoldsATowThatLiesOnLavasStone(GameTestHelper helper) {
+        wallBesideStone(helper, -1, 1);
+    }
+
+    /** As above with a wall two blocks thick. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aThickWallHoldsATowThatLiesOnLavasStone(GameTestHelper helper) {
+        wallBesideStone(helper, -2, 2);
+    }
+
+    private static void wallBesideStone(GameTestHelper helper, int hall, int thick) {
+        Dig dig = (level, at) -> {
+            hall().in(level, at);
+            RoomCarver.carve(
+                    level, X + 9, X + 8 + thick, FLOOR, FLOOR + 6, at + 1, at + WIDTH - 1, LayerBlocks.PACKED_SHALE);
+            // One under the tow, and one in the way its hull would take on the tower's side.
+            RoomCarver.carve(level, X + 5, X + 5, FLOOR - 1, FLOOR - 1, at + 10, at + 10, Blocks.COBBLESTONE);
+            RoomCarver.carve(level, X + 14, X + 14, FLOOR, FLOOR, at + 10, at + 10, Blocks.COBBLESTONE);
+        };
+        Vec3 lies = new Vec3(X + 5, FLOOR, middle(hall));
+        Vec3 start = lies.add(8, 0, 0);
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                age -> start.add(Math.min(20, age * SPEED), 0, 0),
+                (tower, towed, age) -> {
+                    expect(
+                            helper,
+                            towed.getBoundingBox().maxX < X + 9.01,
+                            "the tow came through a wall of rock %s thick to %s, the tower at %s",
+                            thick,
+                            towed.position(),
+                            tower.position());
+                    return age > 100;
+                },
+                true);
+    }
+
+    /** A plug of lava's stone lets a tow through, and one with a single block of the layer's rock in it does not. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aPlugOfLavasStoneLetsATowThrough(GameTestHelper helper) {
+        plug(helper, -3, Blocks.COBBLESTONE, true);
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aPlugWithOneBlockOfRockInItHoldsATow(GameTestHelper helper) {
+        plug(helper, -4, LayerBlocks.PACKED_SHALE, false);
+    }
+
+    private static void plug(GameTestHelper helper, int hall, Block one, boolean passes) {
+        Dig dig = (level, at) -> {
+            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 5, at, at + 9, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
+            RoomCarver.carve(level, X + 12, X + 13, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.COBBLESTONE);
+            RoomCarver.carve(level, X + 13, X + 13, FLOOR + 1, FLOOR + 1, at + 4, at + 4, one);
+        };
+        Vec3 lies = new Vec3(X + 4, FLOOR, Z + hall * STEP + 5);
+        Vec3 start = lies.add(6, 0, 0);
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                age -> start.add(Math.min(24, age * SPEED), 0, 0),
+                (tower, towed, age) -> {
+                    if (age < 120) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            passes ? towed.getX() > X + 20 : towed.getBoundingBox().maxX < X + 12.01,
+                            "a tow behind a plug with a block of %s in it is at %s",
+                            one,
+                            towed.position());
+                    return true;
+                },
+                true);
+    }
+
+    /** A tower that falls almost four blocks in a tick under its tow's floor pulls the tow through no floor. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTowComesThroughNoFloorAfterAFallingTower(GameTestHelper helper) {
+        int hall = -5;
+        Dig dig = (level, at) -> {
+            RoomCarver.carve(level, X, X + 20, FLOOR - 14, FLOOR + 5, at, at + 12, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 1, X + 19, FLOOR, FLOOR + 4, at + 1, at + 11, Blocks.AIR);
+            RoomCarver.carve(level, X + 1, X + 19, FLOOR - 13, FLOOR - 2, at + 1, at + 11, Blocks.AIR);
+        };
+        Vec3 lies = new Vec3(X + 10, FLOOR, Z + hall * STEP + 6);
+        // A Mole is lower than such a step less the floor, and hangs its whole line over the tower.
+        Vec3 start = lies.add(0, -TowTuning.DEFAULT.trailDistance(Chassis.TUG, Chassis.MOLE), 0);
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                Chassis.MOLE,
+                age -> start.add(0, -3.95 * Math.clamp(age - 10, 0, 1), 0),
+                (tower, towed, age) -> {
+                    expect(
+                            helper,
+                            towed.getY() > FLOOR - 0.01,
+                            "the tow went through its floor to %s, the tower at %s",
+                            towed.position(),
+                            tower.position());
+                    return age > 60;
+                },
+                true);
+    }
+
+    /**
+     * A teleporter takes a tower a kilometre off in its own level. The chunks round the tow tick on until the pilot's
+     * client has answered, a tick at least, and in that tick the tow comes along.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTeleporterThatTakesATowerFarOffBringsItsTowAlong(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int near = X + 64;
+        int far = near + 1000;
+        Vec3 lies = new Vec3(near + 5, FLOOR, Z + 10);
+        Vec3 landing = new Vec3(far + 20, FLOOR, Z + 10);
+        List<BlockPos> chunks = new ArrayList<>();
+        for (int room : new int[] {near, far}) {
+            for (int x = room; x <= room + LENGTH + 8; x += 16) {
+                for (int dz : new int[] {0, WIDTH}) {
+                    chunks.add(new BlockPos(Math.min(x, room + LENGTH), FLOOR, Z + dz));
+                }
+            }
+        }
+        PodEntity[] pods = {null, null};
+        int[] ready = {0};
+        FarChunks.awaitEntityTicking(helper, level, chunks, index -> {
+            if (++ready[0] < chunks.size()) {
+                return;
+            }
+            for (int room : new int[] {near, far}) {
+                RoomCarver.carve(
+                        level, room, room + LENGTH, FLOOR - 1, FLOOR + 7, Z, Z + WIDTH, LayerBlocks.PACKED_SHALE);
+                RoomCarver.carve(
+                        level, room + 1, room + LENGTH - 1, FLOOR, FLOOR + 6, Z + 1, Z + WIDTH - 1, Blocks.AIR);
+            }
+            pods[0] = spawn(level, Chassis.TUG, lies.add(7, 0, 0));
+            pods[1] = spawn(level, Chassis.HAULER, lies);
+            for (PodEntity pod : pods) {
+                TestCleanups.onFinish(helper, pod::discard);
+            }
+            PodTowing.attach(pods[0], pods[1]);
+        });
+        int[] age = {0};
+        TestTicks.each(helper, () -> {
+            if (ready[0] < chunks.size()) {
+                return;
+            }
+            int tick = ++age[0];
+            if (tick == 5) {
+                expect(
+                        helper,
+                        Teleports.arrive(pods[0], level, landing)
+                                .filter(pods[0]::equals)
+                                .isPresent(),
+                        "the tower did not arrive");
+            }
+            if (tick == 6) {
+                expect(
+                        helper,
+                        pods[1].position().distanceTo(landing) < PodTowing.reach(),
+                        "the tow should be with its tower at %s one tick later, it is at %s",
+                        landing,
+                        pods[1].position());
+            }
+            if (tick == 30) {
+                expect(
+                        helper,
+                        PodTowing.towed(pods[0]).contains(pods[1]) && !pods[1].isRemoved(),
+                        "the tow should still be on its cable, it is at %s",
+                        pods[1].position());
+                helper.succeed();
+            }
+        });
     }
 
     /**
@@ -739,6 +931,19 @@ public class TowNeverJumpsTest {
             @Nullable Pilot pilot,
             Watch watch,
             boolean staged) {
+        stage(helper, hall, dig, start, lies, Chassis.HAULER, pilot, watch, staged);
+    }
+
+    private static void stage(
+            GameTestHelper helper,
+            int hall,
+            Dig dig,
+            Vec3 start,
+            Vec3 lies,
+            Chassis wreck,
+            @Nullable Pilot pilot,
+            Watch watch,
+            boolean staged) {
         ServerLevel level = TestLayers.level(helper, 1);
         int z = Z + hall * STEP;
         PodEntity[] pods = {null, null};
@@ -757,7 +962,7 @@ public class TowNeverJumpsTest {
             dig.in(level, z);
             // Either may tick first: the wreck of every second hall is the older of the two.
             for (int i : hall % 2 == 0 ? new int[] {0, 1} : new int[] {1, 0}) {
-                pods[i] = spawn(level, i == 0 ? Chassis.TUG : Chassis.HAULER, i == 0 ? start : lies);
+                pods[i] = spawn(level, i == 0 ? Chassis.TUG : wreck, i == 0 ? start : lies);
                 TestCleanups.onFinish(helper, pods[i]::discard);
             }
             pods[1].damageHull(pods[1].maxHull());
