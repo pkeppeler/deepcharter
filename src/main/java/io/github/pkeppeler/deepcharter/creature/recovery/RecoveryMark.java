@@ -42,6 +42,11 @@ interface RecoveryMark {
 
     Vec3 seat();
 
+    /** The way it faces there, from {@code seat}. */
+    default Vec3 front(Vec3 seat) {
+        return body().position().subtract(seat);
+    }
+
     /** Whether somebody is there to be robbed: the siphon runs only then. */
     boolean isMinded();
 

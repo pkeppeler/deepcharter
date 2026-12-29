@@ -149,19 +149,22 @@ public final class RecoveryUnit extends PathfinderMob {
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 1).add(Attributes.KNOCKBACK_RESISTANCE, 1.0);
     }
 
-    /** Ticks for which a client has seen it hold. */
-    private int seenHolding;
+    /** How far a client has seen it settle on what it holds, or come off it again, from 0 to 1; and a tick before. */
+    private float settled;
 
-    /** How far it has let its mouth down onto what it holds, 0 to 1. A client's. */
-    public float hang(float partialTick) {
-        return seenHolding == 0 ? 0 : Math.min(1, (seenHolding - 1 + partialTick) / SETTLES);
+    private float settledBefore;
+
+    /** How far it has settled on what it holds, 0 to 1: over a second, and half of one to come off. A client's. */
+    public float settled(float partialTick) {
+        return Mth.lerp(partialTick, settledBefore, settled);
     }
 
     @Override
     public void tick() {
         super.tick();
         if (level().isClientSide()) {
-            seenHolding = held() == null ? 0 : Math.min(seenHolding + 1, SETTLES + 1);
+            settledBefore = settled;
+            settled = Mth.clamp(settled + (held() == null ? -2f : 1f) / SETTLES, 0, 1);
         }
     }
 
@@ -395,7 +398,7 @@ public final class RecoveryUnit extends PathfinderMob {
         RecoveryTuning.Siphon tuning = target.siphon();
         target.people().forEach(person -> robbed.add(person.getUUID()));
         setPos(target.seat());
-        face(target.body().position().subtract(position()));
+        face(target.front(position()));
         // With nobody aboard the siphon stands still and its time runs on: to hop out and in again gains nothing.
         siphoned += target.isMinded() ? 1 : 0;
         int ores = target.ores();
@@ -454,6 +457,10 @@ public final class RecoveryUnit extends PathfinderMob {
         hose = 0;
         way = new ArrayList<>(trail);
         Collections.reverse(way);
+        if (level() instanceof ServerLevel level && mark != null && mark.body() instanceof ServerPlayer person) {
+            // Not through their eyes.
+            way = RecoveryWay.roundABody(level, person, blockPosition(), way);
+        }
         step = 0;
     }
 

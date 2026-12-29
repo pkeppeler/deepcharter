@@ -47,6 +47,8 @@ import net.minecraft.world.phys.Vec3;
 public class CompanyMachinesClientTest implements FabricClientGameTest {
     /** Ticks for which the client may still draw what the server has just left. */
     private static final int LAG = 4;
+    /** Ticks for which it is seen to get up from a hull it has let go. */
+    private static final int GETS_UP = 12;
     /** The longest a visit takes. */
     private static final int LONGEST = 1400;
     /** Ticks into an act at which its picture is taken. */
@@ -103,7 +105,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         int id = server.computeOnServer(minecraftServer -> {
             ServerPlayer player = first(minecraftServer.getPlayerList().getPlayers());
             Vec3 at = player.position().add(0, 0, 8);
-            Wardens.place(player.level(), List.of(new Wardens.Post(at, 90)));
+            Wardens.place(player.level(), List.of(new Wardens.Post(at, 90, false)));
             return first(player.level().getEntities(CreatureRegistry.WARDEN, Warden::isAlive))
                     .getId();
         });
@@ -175,7 +177,8 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
             since = now == last ? since + 1 : 0;
             last = now;
             seen.add(now);
-            boolean right = context.computeOnClient(client -> isDrawnAs(client, id, now));
+            int into = since;
+            boolean right = context.computeOnClient(client -> isDrawnAs(client, id, now, into));
             behind = right ? 0 : behind + 1;
             require(behind <= LAG, where + ": it is not drawn as one that " + now + " for " + behind + " ticks");
             if (since == PICTURE) {
@@ -192,7 +195,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                 : Optional.empty();
     }
 
-    private static boolean isDrawnAs(Minecraft client, int id, Act act) {
+    private static boolean isDrawnAs(Minecraft client, int id, Act act, int since) {
         Optional<RecoveryUnit> there = unit(client, id);
         if (there.isEmpty()) {
             return false;
@@ -214,7 +217,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                         .map(pose -> RawAnimation.begin().thenLoop(MachineAssets.RECOVERY_UNIT.animation(pose)))
                         .anyMatch(loop -> Objects.equals(loop, state.pose))
                 && state.alert == holds
-                && (state.up != null) == flat;
+                && (flat ? state.up != null : state.up == null || since <= GETS_UP);
     }
 
     private static void baked(MachineAssets assets, String pose) {

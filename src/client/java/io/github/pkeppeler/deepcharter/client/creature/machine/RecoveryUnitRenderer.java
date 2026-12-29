@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.creature.machine;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.RenderPassInfo;
+import com.google.common.collect.MapMaker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryGrip;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
@@ -55,6 +56,21 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
     private static final RawAnimation SHACKLE = MachineAssets.RECOVERY_UNIT.loop("shackle");
     private static final RawAnimation CARRY = MachineAssets.RECOVERY_UNIT.loop("carry");
 
+    private static final Vec3 UP = new Vec3(0, 1, 0);
+
+    /**
+     * Where one lies on a hull.
+     *
+     * @param up    the way its back points
+     * @param front the way its front does
+     * @param down  pixels that its mouth hangs down there; 0 where it hangs before no windscreen
+     * @param ahead pixels that it hangs ahead
+     */
+    private record Laid(Vec3 at, Vec3 up, Vec3 front, float down, float ahead) {}
+
+    /** How each lies, or lay last: it is seen to get up after the clamp has ended. */
+    private final Map<RecoveryUnit, Laid> laid = new MapMaker().weakKeys().makeMap();
+
     public RecoveryUnitRenderer(EntityRendererProvider.Context context) {
         super(context, MachineAssets.RECOVERY_UNIT);
         withRenderLayer(new MachineGlowLayer<>(this, MachineAssets.RECOVERY_UNIT));
@@ -85,29 +101,47 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
         float struck = Math.max(0, unit.hurtTime - partialTick);
         state.reel = REEL * struck / Math.max(1, unit.hurtDuration) * Mth.sin(struck * SWING);
         if (unit.held() instanceof PodEntity pod) {
-            RecoveryGrip.of(pod).ifPresent(grip -> lay(unit, state, pod, grip.spot(), partialTick));
+            RecoveryGrip.of(pod).ifPresent(grip -> laid.put(unit, on(pod, grip.spot(), partialTick)));
+        }
+        float settled = unit.settled(partialTick);
+        Laid on = laid.get(unit);
+        if (on != null && settled > 0) {
+            lay(state, on, settled * settled * (3 - 2 * settled), unit.getYRot(partialTick));
         }
     }
 
-    /** Flat on the plate at {@code spot}, which can stand inside the box that the server holds it at. */
-    private static void lay(
-            RecoveryUnit unit, MachineRenderState state, PodEntity pod, HullSpot spot, float partialTick) {
+    /**
+     * How it lies on a hull: flat on the plate at {@code spot}, which can stand inside the box that the server holds it
+     * at.
+     */
+    private static Laid on(PodEntity pod, HullSpot spot, float partialTick) {
         float yaw = pod.getYRot(partialTick);
         Vec3 out = spot.outward(yaw);
         Vec3 at =
                 pod.getPosition(partialTick).add(spot.plate(pod.chassis(), yaw)).add(out.scale(OVER / 16));
+        Double glass = WINDSCREEN.get(pod.chassis());
+        if (spot != HullSpot.TOP || glass == null) {
+            return new Laid(at, out, spot == HullSpot.TOP ? Vec3.directionFromRotation(0, yaw) : UP, 0, 0);
+        }
+        Vec3 plate = spot.plate(pod.chassis(), 0);
+        return new Laid(
+                at, out, Vec3.directionFromRotation(0, yaw), (float) (plate.y * 16 + OVER + MOUTH_UP - EYES), (float)
+                        (glass + GAP - plate.z * 16 - MOUTH_AHEAD));
+    }
+
+    /** {@code share} of the way from where it walks to where it lies: it comes down onto a hull and gets up again. */
+    private static void lay(MachineRenderState state, Laid on, float share, float yaw) {
+        Vec3 at = new Vec3(state.x, state.y, state.z).lerp(on.at(), share);
         state.x = at.x;
         state.y = at.y;
         state.z = at.z;
-        state.up = out;
-        state.front = spot == HullSpot.TOP ? Vec3.directionFromRotation(0, yaw) : new Vec3(0, 1, 0);
-        Double glass = WINDSCREEN.get(pod.chassis());
-        if (spot == HullSpot.TOP && glass != null) {
-            Vec3 plate = spot.plate(pod.chassis(), 0);
-            state.hang = unit.hang(partialTick);
-            state.hangDown = (float) (plate.y * 16 + OVER + MOUTH_UP - EYES);
-            state.hangAhead = (float) (glass + GAP - plate.z * 16 - MOUTH_AHEAD);
-        }
+        Vec3 up = UP.lerp(on.up(), share).normalize();
+        Vec3 front = Vec3.directionFromRotation(0, yaw).lerp(on.front(), share);
+        state.up = up;
+        state.front = front.subtract(up.scale(front.dot(up))).normalize();
+        state.hang = on.down() == 0 ? 0 : share;
+        state.hangDown = on.down();
+        state.hangAhead = on.ahead();
     }
 
     /**

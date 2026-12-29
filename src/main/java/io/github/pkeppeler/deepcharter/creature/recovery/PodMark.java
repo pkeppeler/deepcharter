@@ -107,6 +107,13 @@ final class PodMark implements RecoveryMark {
     }
 
     @Override
+    public Vec3 front(Vec3 seat) {
+        return spot == HullSpot.TOP
+                ? Vec3.directionFromRotation(0, pod.getYRot())
+                : spot.outward(pod.getYRot()).reverse();
+    }
+
+    @Override
     public boolean isMinded() {
         return RecoveryUnits.hasCrew(pod);
     }

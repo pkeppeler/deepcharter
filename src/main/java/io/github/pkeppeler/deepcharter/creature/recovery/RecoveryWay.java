@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature.recovery;
 
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
@@ -8,7 +9,9 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Queue;
@@ -31,6 +34,10 @@ import net.minecraft.world.phys.Vec3;
 final class RecoveryWay {
     private static final long NONE = Long.MIN_VALUE;
     private static final Direction[] SIDES = Direction.values();
+    /** Cells it looks at for a way round somebody. */
+    private static final int ROUND_CELLS = 400;
+    /** Blocks from somebody's middle to a unit's that leave one between them. */
+    private static final double BESIDE = 1.45;
 
     /** A cell to look at, {@code steps} from the hull; where there is an order the lowest {@code rank} goes first. */
     private record Next(long cell, int steps, int rank) {}
@@ -104,6 +111,55 @@ final class RecoveryWay {
                 2 * RecoveryTuning.DEFAULT.way().mostCells(),
                 (at, steps) -> steps + at.distManhattan(cell),
                 (at, steps) -> at.equals(cell));
+    }
+
+    /**
+     * {@code home} from {@code cell}, but round {@code body} and not through it: with a block between, where there is
+     * room for that within a few steps.
+     */
+    static List<BlockPos> roundABody(ServerLevel level, Entity body, BlockPos cell, List<BlockPos> home) {
+        int clear = 0;
+        for (int i = 0; i < home.size(); i++) {
+            clear = isBeside(body, home.get(i)) ? i + 1 : clear;
+        }
+        Map<BlockPos, Integer> goals = new HashMap<>();
+        for (int i = clear; i < home.size(); i++) {
+            goals.put(home.get(i), i);
+        }
+        Map<BlockPos, BlockPos> cameFrom = new HashMap<>(Map.of(cell, cell));
+        Queue<BlockPos> next = new ArrayDeque<>(List.of(cell));
+        while (!next.isEmpty() && cameFrom.size() < ROUND_CELLS) {
+            BlockPos at = next.remove();
+            if (goals.containsKey(at)) {
+                List<BlockPos> way = new ArrayList<>(home.subList(goals.get(at), home.size()));
+                for (BlockPos back = cameFrom.getOrDefault(at, cell);
+                        !back.equals(cell);
+                        back = cameFrom.getOrDefault(back, cell)) {
+                    way.addFirst(back);
+                }
+                return way;
+            }
+            for (Direction side : SIDES) {
+                BlockPos to = at.relative(side);
+                // It begins before them, so the first steps are nearer than it would have them.
+                boolean goes = !isBeside(body, to) || offAcross(body, to) > offAcross(body, at);
+                if (goes && !cameFrom.containsKey(to) && isOpen(level, to)) {
+                    cameFrom.put(to, at);
+                    next.add(to);
+                }
+            }
+        }
+        return home;
+    }
+
+    /** Whether a unit in {@code cell} would be less than a block beside {@code body}, or just over or under it. */
+    private static boolean isBeside(Entity body, BlockPos cell) {
+        AABB box = body.getBoundingBox();
+        return offAcross(body, cell) < BESIDE && cell.getY() + 1 > box.minY - 1 && cell.getY() < box.maxY + 1;
+    }
+
+    private static double offAcross(Entity body, BlockPos cell) {
+        return Math.max(Math.abs(cell.getX() + 0.5 - body.getX()), Math.abs(cell.getZ() + 0.5 - body.getZ()));
     }
 
     /** Of equal rank the cell with more steps behind it goes first: it is on its way already. */
@@ -180,6 +236,7 @@ final class RecoveryWay {
         BlockState state = blocks.getBlockState(cell);
         return state.getFluidState().isEmpty()
                 && state.getCollisionShape(blocks, cell).isEmpty()
-                && !DrawSources.inTowerLight(level, Vec3.atCenterOf(cell));
+                && !DrawSources.inTowerLight(level, Vec3.atCenterOf(cell))
+                && !CheckpointPresence.isIn(level, cell);
     }
 }

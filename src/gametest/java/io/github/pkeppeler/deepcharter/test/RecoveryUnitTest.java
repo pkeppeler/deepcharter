@@ -46,6 +46,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
+import io.github.pkeppeler.deepcharter.test.mixin.CheckpointSitesAccess;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
@@ -55,12 +56,14 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -75,6 +78,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
@@ -95,6 +99,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -587,6 +592,12 @@ public class RecoveryUnitTest {
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void theDrillBreaksItOverRockBeyondItsGrade(GameTestHelper helper) {
         theDrillBreaksIt(helper, 4, SPRINT, LayerBlocks.HORNFELS, shaft -> shaft.load(OreType.IRONIUM, 2));
+    }
+
+    /** Layer 6's hot rock, of which each slab costs hull: the cut is of the clamp and takes no slab. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void theDrillBreaksItOverHotRock(GameTestHelper helper) {
+        theDrillBreaksIt(helper, 86, SPRINT, LayerBlocks.SCORIA, shaft -> shaft.load(OreType.IRONIUM, 2));
     }
 
     /** The key that drills ahead, in a hollow with nothing ahead. */
@@ -2596,6 +2607,56 @@ public class RecoveryUnitTest {
             }
             expect(helper, false, "it let go after %s ticks", shaft.freeAt - shaft.clampedAt);
             return true;
+        });
+    }
+
+    /** None comes in Checkpoint's hall, and one that holds there lets go with nothing. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void checkpointsHallKeepsItOut(GameTestHelper helper) {
+        Map<ResourceKey<Level>, BlockPos> middles = CheckpointSitesAccess.deepcharter$middles();
+        ResourceKey<Level> here = helper.getLevel().dimension();
+        BlockPos settled = middles.get(here);
+        TestCleanups.onFinish(helper, () -> {
+            if (settled == null) {
+                middles.remove(here);
+            } else {
+                middles.put(here, settled);
+            }
+        });
+        run(helper, 84, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.held() == 20) {
+                middles.put(here, shaft.pod.blockPosition());
+                expect(
+                        helper,
+                        RecoveryUnits.refusal(shaft.level, shaft.pod)
+                                .equals(Optional.of(RecoveryUnits.Refusal.CHECKPOINT)),
+                        "a pod in the hall draws none");
+            }
+            if (shaft.freeAt < 0) {
+                expect(helper, shaft.held() <= 20 + 20 + SLACK, "it holds on in the hall");
+                return false;
+            }
+            return shaft.ore(OreType.IRONIUM) == 2;
+        });
+    }
+
+    /** It leaves past the person it held, and not through their eyes. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itLeavesAPersonOnTheSide(GameTestHelper helper) {
+        onFoot(helper, 85, walker -> walker.carry(OreType.IRONIUM, 1), walker -> {
+            if (walker.freeAt < 0) {
+                return false;
+            }
+            RecoveryUnit unit = walker.sent();
+            Vec3 eyes = walker.person.player().getEyePosition();
+            Vec3 off = unit.position().subtract(eyes);
+            boolean level = off.y > -1.5 && off.y < 1;
+            double across = Math.max(Math.abs(off.x), Math.abs(off.z));
+            // It begins at the person, so it has a second to get clear.
+            if (level && walker.shaft.age() > walker.freeAt + 20) {
+                expect(helper, across > 1.3, "it passes %s beside their eyes", across);
+            }
+            return off.y > 6;
         });
     }
 }
