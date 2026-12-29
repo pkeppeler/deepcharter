@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
@@ -19,20 +20,32 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for the names over a pod's riders (#713), read from the state that the game's renderer draws by: from
  * a seat the player sees no name over who shares their pod and still the one over another pod's rider; from the chase
- * camera, and on foot, both.
+ * camera, and on foot, both. In a shaft of the pod's own width the chase view of a Crawler's front row stands at the
+ * eyes, not against the hull's back, and there the crew's names are gone too.
  */
 public class CrewNamesClientTest implements FabricClientGameTest {
     private static final String MATE = "MockMate";
     private static final String STRANGER = "MockStranger";
+    /** Blocks from which a name shows, with some to spare. */
+    private static final double NEAR = 32;
+    /** Where the player's pod stands from the player. */
+    private static final BlockPos ASIDE = new BlockPos(4, 0, 0);
+    /** Rows of shaft over the pod's feet. */
+    private static final int WALL_ROWS = 6;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -42,8 +55,8 @@ public class CrewNamesClientTest implements FabricClientGameTest {
             OpenGround.prepare(context, singleplayer.getServer());
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                PodEntity own = pod(player, new Vec3(3, 0, 0));
-                PodEntity other = pod(player, new Vec3(3, 0, 8));
+                PodEntity own = pod(player, PodRegistry.typeOf(Chassis.CRAWLER), ASIDE);
+                PodEntity other = pod(player, PodRegistry.PROSPECTOR, ASIDE.offset(0, 0, 8));
                 mocks.add(board(server, MATE, own));
                 mocks.add(board(server, STRANGER, other));
                 require(player.startRiding(own), "the player could not board");
@@ -53,7 +66,9 @@ public class CrewNamesClientTest implements FabricClientGameTest {
                     "the player beside the mate, and the stranger aboard",
                     client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
                             && pod.getPassengers().size() == 2
-                            && find(client, STRANGER).isPassenger());
+                            && find(client, STRANGER).isPassenger()
+                            // The camera follows a frame later; a name is drawn from near alone.
+                            && drawn(client, STRANGER).distanceToCameraSq < NEAR * NEAR);
             context.runOnClient(client -> {
                 expectNames(client, "from the seat", false, true);
                 client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -61,6 +76,14 @@ public class CrewNamesClientTest implements FabricClientGameTest {
             context.waitTick();
             context.runOnClient(client -> {
                 expectNames(client, "from the chase camera", true, true);
+            });
+            singleplayer.getServer().runOnServer(CrewNamesClientTest::wallIn);
+            ClientWait.until(
+                    context,
+                    "the chase view at the eyes in the pod's own shaft",
+                    client -> !client.gameRenderer.mainCamera().isDetached());
+            context.runOnClient(client -> {
+                require(!named(client, MATE), "from the eyes in a shaft the mate's name shows");
                 client.options.setCameraType(CameraType.FIRST_PERSON);
             });
             singleplayer
@@ -78,9 +101,28 @@ public class CrewNamesClientTest implements FabricClientGameTest {
         }
     }
 
-    private static PodEntity pod(ServerPlayer player, Vec3 away) {
-        PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, player.level());
-        pod.setPos(player.position().add(away));
+    /** Stands stone round the player's pod as a shaft of its own bore does. */
+    private static void wallIn(MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+        Entity pod = TestEntities.vehicle(player);
+        BlockPos middle = BlockPos.containing(pod.position());
+        int half = Mth.ceil(pod.getBbWidth()) / 2;
+        for (BlockPos at :
+                BlockPos.betweenClosed(middle.offset(-half - 1, 0, -half - 1), middle.offset(half, WALL_ROWS, half))) {
+            boolean inside = at.getX() >= middle.getX() - half
+                    && at.getX() < middle.getX() + half
+                    && at.getZ() >= middle.getZ() - half
+                    && at.getZ() < middle.getZ() + half;
+            if (!inside) {
+                player.level().setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+            }
+        }
+    }
+
+    /** A pod {@code away} from the player's block, on a corner of four blocks, as the drill centres one 4 wide. */
+    private static PodEntity pod(ServerPlayer player, EntityType<PodEntity> type, BlockPos away) {
+        PodEntity pod = TestEntities.create(type, player.level());
+        pod.setPos(Vec3.atLowerCornerOf(player.blockPosition().offset(away)));
         player.level().addFreshEntity(pod); // arrived-ok: the player stands on the pad, whose chunks are forced
         return pod;
     }
@@ -104,7 +146,10 @@ public class CrewNamesClientTest implements FabricClientGameTest {
     }
 
     private static boolean named(Minecraft client, String name) {
-        EntityRenderState state = client.getEntityRenderDispatcher().extractEntity(find(client, name), 1f);
-        return state.nameTag != null;
+        return drawn(client, name).nameTag != null;
+    }
+
+    private static EntityRenderState drawn(Minecraft client, String name) {
+        return client.getEntityRenderDispatcher().extractEntity(find(client, name), 1f);
     }
 }

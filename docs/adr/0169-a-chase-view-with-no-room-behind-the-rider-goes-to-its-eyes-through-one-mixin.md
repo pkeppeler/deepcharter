@@ -8,6 +8,8 @@ Issue #1972, found while fixing #1956 (PR #1965, its "Not covered" list). Every 
 
 Amended 2026-12-25 ([#923](https://github.com/pkeppeler/deepcharter/issues/923)): the operator's chase view moves back from a place over the pod and not from their eyes. The last bullet of the decision says so.
 
+Amended 2026-12-29 ([#713](https://github.com/pkeppeler/deepcharter/issues/713)): the two thresholds are 1.7 and 2.2 blocks, not 1.5 and 2. The Crawler's front row sits only 0.31 blocks behind the pod's middle, so in a shaft of its own bore, four wide, the camera found 1.59 blocks of room and stayed out, right behind the hull, whose back plate filled the view for the whole dig. The Badger's pilot has 1.02 there and the Hauler's 1.40. The figures below are the first ones.
+
 ## Decision
 
 - **No room behind, the camera goes to the rider's eyes.** In the chase view (`THIRD_PERSON_BACK`) of a pod's rider, when vanilla's camera stands under 1.5 blocks behind the eyes, it stands at the eyes instead and is no longer detached, so the level does not draw the rider and the view is the bore ahead, as first person shows it. Once the room is over 2 blocks again the chase view comes back. The room is measured along the view, so it is the same whether the pod is backed against a wall or the view is turned toward a side wall a block from the rider in a two-wide bore: either way the camera would sit a hand's width from the rider's head. The two thresholds differ so a pod sitting at the edge never flickers between the two. Under 1.5 blocks the rider's head and the pod's tail fill most of the view.

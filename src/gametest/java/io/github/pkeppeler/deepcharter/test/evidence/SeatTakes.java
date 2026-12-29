@@ -40,10 +40,10 @@ record SeatTakes(
     private static final Input DRIVE = new Input(true, false, false, false, false, false, false);
     private static final Input DRILL = new Input(false, false, false, false, false, false, true);
     private static final int LINE_TICKS = 80;
-    /** Blocks along the pad between two seats' takes, so that each drives on whole ground. */
     /** How far down a rider looks for the ground ahead, in degrees. */
     private static final float DOWN = 30f;
 
+    /** Blocks along the pad between two seats' takes, so that each drives on whole ground. */
     static final int APART = 20;
 
     static List<MockPlayer> crew(MinecraftServer server, String... names) {

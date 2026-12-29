@@ -6,8 +6,8 @@ Usage: tools/py tools/pod_sight.py [pod...]     print both for every pod of tool
 `flickers` lists each two faces that lie in one plane, overlap and can both be seen there: they look the same way, or one is a clear
 pane's and the other shows through it. The game cannot tell which is in front, so they shimmer in stripes as the camera moves. `cover`
 casts rays from the pilot's eye through the middle of the picture and counts those that end on the pod, at the angle of the cutter that
-hides the most. `crowd` asks how much of where a rider in a second row aims is behind the heads before them. All read the model of the generator, whatever pod it is; tools/tests/test_pod_sight.py holds every pod of
-pod_concepts.PODS to them.
+hides the most. `crowd` asks how much of where a rider in a second row aims is behind the heads before them. All read the model of the
+generator, whatever pod it is; tools/tests/test_pod_sight.py holds every pod of pod_concepts.PODS to them.
 """
 import argparse
 import itertools
