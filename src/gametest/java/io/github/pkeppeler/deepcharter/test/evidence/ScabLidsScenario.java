@@ -43,6 +43,9 @@ import net.minecraft.world.level.block.Blocks;
  * crew too; and the handbook's sheet. The stills with {@code -320} are of a 320 x 240 GUI, the others of 427 x 240.
  */
 public class ScabLidsScenario extends EvidenceScenario {
+    /** Rows of the shaft's wall that are made whole again: a scene before left lava in it. */
+    private static final int DRY = 30;
+
     @Override
     protected String name() {
         return "scab-lids";
@@ -307,6 +310,11 @@ public class ScabLidsScenario extends EvidenceScenario {
         world.getServer().runOnServer(server -> {
             ScabHall.fill(
                     server,
+                    ScabHall.shaft().offset(-3, -DRY, -1),
+                    ScabHall.shaft().offset(-1, -1, 4),
+                    LayerBlocks.SCORIA.defaultBlockState());
+            ScabHall.fill(
+                    server,
                     ScabHall.shaft().below(20),
                     ScabHall.shaft().offset(3, -1, 3),
                     Blocks.AIR.defaultBlockState());
@@ -320,6 +328,9 @@ public class ScabLidsScenario extends EvidenceScenario {
         context.getInput().pressKey(LiningKeys.LINE);
         ClientWait.until(context, "LINING MOUTH", client -> ScabHall.hasLine(client, "lining_mouth"));
         ClientWait.until(context, "the mouth lined", client -> !ScabHall.hasLine(client, "lining_mouth"));
+        if (world.getServer().computeOnServer(server -> below.player().getVehicle() != deep)) {
+            throw new AssertionError("the crew below should still be aboard");
+        }
         ScabHall.clean(this, context, "8-mouth-over-a-crew", false);
         ScabHall.leave(context, world);
         world.getServer().runOnServer(server -> {
