@@ -189,7 +189,7 @@ public final class LinedDig {
         Map<String, Integer> fluids = new TreeMap<>();
         bored.forEach((at, dugOn) -> {
             BlockState state = level.getBlockState(at);
-            if (state.is(Blocks.STONE) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.OBSIDIAN)) {
+            if (state.is(LayerBlocks.LAVA_STONE)) {
                 stones.add(BoreWalls.idOf(state) + " " + at.toShortString());
                 legs.merge(dugOn, 1, Integer::sum);
             }

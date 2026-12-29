@@ -88,6 +88,15 @@ public class DrownedShaftTest {
             return new BlockPos(x + dx, FLOOR + dy, Z + dz);
         }
 
+        /** The pod's bore runs from {@code low} to {@code high}, both ways across. */
+        int low() {
+            return -(pod.chassis().boreWidth() / 2);
+        }
+
+        int high() {
+            return low() + pod.chassis().boreWidth() - 1;
+        }
+
         void cut(int x1, int x2, int y1, int y2, int z1, int z2) {
             BlockPos.betweenClosed(at(x1, y1, z1), at(x2, y2, z2))
                     .forEach(cell -> level.setBlock(cell, Blocks.AIR.defaultBlockState(), STILL));
@@ -108,6 +117,15 @@ public class DrownedShaftTest {
         boolean lavaIn(BlockPos from, BlockPos to) {
             return BlockPos.betweenClosedStream(from, to)
                     .anyMatch(cell -> level.getFluidState(cell).is(FluidTags.LAVA));
+        }
+
+        /** The bricks in the box of {@link DrownedShaftTest#tunnel}. */
+        int tunnelBricks() {
+            return bricksIn(at(-8, 0, -1), at(8, 2, 0));
+        }
+
+        boolean lavaInTunnel() {
+            return lavaIn(at(-8, 0, -1), at(8, 2, 0));
         }
 
         /** Presses the lining key until it finds nothing more, as often as {@code presses}; true once it is through. */
@@ -151,8 +169,8 @@ public class DrownedShaftTest {
             double middle = pod.chassis().boreWidth() % 2 == 0 ? 0 : 0.5;
             pod.setPos(x + middle, FLOOR, Z + middle);
             scene[0] = new Case(level, x, pilot, pod);
-            int low = -(pod.chassis().boreWidth() / 2);
-            int high = low + pod.chassis().boreWidth() - 1;
+            int low = scene[0].low();
+            int high = scene[0].high();
             scene[0].cut(low, high, 0, pod.chassis().boreHeight() - 1, low, high);
             level.addFreshEntity(pod);
             PodLining.modify(pod, state -> LiningStocks.state(0, BRICKS, 0, false, false));
@@ -184,6 +202,17 @@ public class DrownedShaftTest {
         scene.cut(-8, 8, 0, 2, -1, 0);
     }
 
+    /** The tunnel a row up, so that the pod stands in a pit under it. */
+    private static void tunnelOverAPit(Case scene) {
+        scene.cut(-8, 8, 1, 3, -1, 0);
+    }
+
+    /** Still lava over the whole of the pod's roof row and two rows on: as wide as its bore, a way up. */
+    private static void lavaOverThePod(Case scene) {
+        BlockPos.betweenClosed(scene.at(-1, 3, -1), scene.at(0, 5, 0))
+                .forEach(cell -> scene.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), STILL));
+    }
+
     /** A still source over a tunnel takes a brick by hand, and nothing runs into the tunnel after. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS + LAVA_RUNS)
     public void theLiningKeyBricksLavaInATunnelsRoof(GameTestHelper helper) {
@@ -203,10 +232,7 @@ public class DrownedShaftTest {
                         return false;
                     }
                     expect(helper, scene.isBrick(scene.at(0, 3, 0)), "the lava in the roof is not bricked over");
-                    expect(
-                            helper,
-                            !scene.lavaIn(scene.at(-8, 0, -1), scene.at(8, 2, 0)),
-                            "lava ran into a lined tunnel");
+                    expect(helper, !scene.lavaInTunnel(), "lava ran into a lined tunnel");
                     return scene.ticks > linedAt[0] + LAVA_RUNS;
                 });
     }
@@ -258,7 +284,7 @@ public class DrownedShaftTest {
                         return false;
                     }
                     expect(helper, scene.isBrick(scene.at(0, 1, 1)), "the pocket in the wall is not bricked");
-                    int walled = scene.bricksIn(scene.at(-8, 0, -1), scene.at(8, 2, 0));
+                    int walled = scene.tunnelBricks();
                     expect(helper, walled == 0, "%s bricks wall the tunnel up", walled);
                     return true;
                 });
@@ -284,7 +310,7 @@ public class DrownedShaftTest {
                     if (!scene.lined(presses)) {
                         return false;
                     }
-                    int walled = scene.bricksIn(scene.at(-8, 0, -1), scene.at(8, 2, 0));
+                    int walled = scene.tunnelBricks();
                     if (first[0] < 0) {
                         first[0] = walled;
                         expect(helper, walled > 0 && walled < 6, "the first press laid %s bricks", walled);
@@ -313,7 +339,7 @@ public class DrownedShaftTest {
                 },
                 scene -> {
                     if (first[0] < 0) {
-                        int laid = scene.bricksIn(scene.at(-8, 0, -1), scene.at(8, 2, 0));
+                        int laid = scene.tunnelBricks();
                         expect(helper, scene.ticks < 100, "the liner laid nothing");
                         if (laid > 0) {
                             first[0] = laid;
@@ -324,7 +350,7 @@ public class DrownedShaftTest {
                     if (!scene.lined(presses)) {
                         return false;
                     }
-                    int walled = scene.bricksIn(scene.at(-8, 0, -1), scene.at(8, 2, 0));
+                    int walled = scene.tunnelBricks();
                     expect(
                             helper,
                             walled < 6,
@@ -403,8 +429,8 @@ public class DrownedShaftTest {
                 place,
                 type,
                 scene -> {
-                    int low = -(scene.pod.chassis().boreWidth() / 2);
-                    int high = low + scene.pod.chassis().boreWidth() - 1;
+                    int low = scene.low();
+                    int high = scene.high();
                     int height = scene.pod.chassis().boreHeight();
                     scene.cut(low, high, 0, deep + height - 1, low, high);
                     scene.cut(low, ROCK - 2, deep, deep + height - 1, low, high);
@@ -414,8 +440,8 @@ public class DrownedShaftTest {
                     }
                 },
                 scene -> {
-                    int low = -(scene.pod.chassis().boreWidth() / 2);
-                    int high = low + scene.pod.chassis().boreWidth() - 1;
+                    int low = scene.low();
+                    int high = scene.high();
                     int height = scene.pod.chassis().boreHeight();
                     int over = scene.bricksIn(scene.at(low, height, low), scene.at(high, deep + height - 1, high));
                     expect(helper, over == 0, "%s bricks lie over the pod in its pit", over);
@@ -442,7 +468,7 @@ public class DrownedShaftTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
     public void theRingLeavesTheTunnelOverAPitOpen(GameTestHelper helper) {
         int[] presses = {2};
-        run(helper, 28, PodRegistry.POD, scene -> scene.cut(-8, 8, 1, 3, -1, 0), scene -> {
+        run(helper, 28, PodRegistry.POD, scene -> tunnelOverAPit(scene), scene -> {
             if (!scene.lined(presses)) {
                 return false;
             }
@@ -480,8 +506,8 @@ public class DrownedShaftTest {
                 place,
                 type,
                 scene -> {
-                    int low = -(scene.pod.chassis().boreWidth() / 2);
-                    int high = low + scene.pod.chassis().boreWidth() - 1;
+                    int low = scene.low();
+                    int high = scene.high();
                     scene.cut(-8, 8, 1, scene.pod.chassis().boreHeight(), low, high);
                     scene.cut(low, high, 0, TALL - 4, low, high);
                     scene.level.setBlock(scene.at(high + 3, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
@@ -494,8 +520,7 @@ public class DrownedShaftTest {
                     if ((liner && scene.ticks < 40) || !scene.lined(presses)) {
                         return false;
                     }
-                    int mouth = -(scene.pod.chassis().boreWidth() / 2)
-                            + scene.pod.chassis().boreWidth();
+                    int mouth = scene.high() + 1;
                     expect(helper, scene.isBrick(scene.at(mouth, 1, 0)), "lava runs in by the drift's open mouth");
                     return true;
                 });
@@ -505,7 +530,7 @@ public class DrownedShaftTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
     public void inAPitUnderATunnelThePilotReadsWhenToPress(GameTestHelper helper) {
         says(helper, 32, "deepcharter.pod.lining.lava_off", 0, scene -> {
-            scene.cut(-8, 8, 1, 3, -1, 0);
+            tunnelOverAPit(scene);
             scene.level.setBlock(scene.at(3, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
         });
     }
@@ -519,7 +544,7 @@ public class DrownedShaftTest {
                 33,
                 PodRegistry.POD,
                 scene -> {
-                    scene.cut(-8, 8, 1, 3, -1, 0);
+                    tunnelOverAPit(scene);
                     scene.level.setBlock(scene.at(1, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
                     expect(
                             helper,
@@ -572,13 +597,7 @@ public class DrownedShaftTest {
     /** A pocket of lava over a tunnel as wide and tall as the bore is left, and the pilot reads that it is. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
     public void lavaThatStandsInAWayUpIsNamed(GameTestHelper helper) {
-        says(
-                helper,
-                24,
-                "deepcharter.pod.lining.shuts_you_in",
-                0,
-                scene -> BlockPos.betweenClosed(scene.at(-1, 3, -1), scene.at(0, 5, 0))
-                        .forEach(cell -> scene.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), STILL)));
+        says(helper, 24, "deepcharter.pod.lining.shuts_you_in", 0, DrownedShaftTest::lavaOverThePod);
     }
 
     /** A dry tunnel, open at both ends, has nothing to line, and the pilot reads why. */
@@ -609,7 +628,7 @@ public class DrownedShaftTest {
                     scene.level.setBlock(scene.at(0, 3, 0), Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL);
                 },
                 scene -> {
-                    boolean ran = scene.lavaIn(scene.at(-8, 0, -1), scene.at(8, 2, 0));
+                    boolean ran = scene.lavaInTunnel();
                     if (presses[0] == 1 && !ran) {
                         return false;
                     }
@@ -639,8 +658,7 @@ public class DrownedShaftTest {
     public void aCoverUnderLavaInTheWayUpSaysToFlyPastIt(GameTestHelper helper) {
         says(helper, 36, "deepcharter.pod.lining.covered_below", 1, scene -> {
             scene.level.setBlock(scene.at(1, 0, 0), Blocks.LAVA.defaultBlockState(), STILL);
-            BlockPos.betweenClosed(scene.at(-1, 3, -1), scene.at(0, 5, 0))
-                    .forEach(cell -> scene.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), STILL));
+            lavaOverThePod(scene);
         });
     }
 
@@ -650,8 +668,7 @@ public class DrownedShaftTest {
         says(helper, 38, "deepcharter.pod.lining.covered_below", 1, scene -> {
             scene.level.setBlock(scene.at(1, 0, 0), Blocks.LAVA.defaultBlockState(), STILL);
             scene.cut(-2, -2, 1, 1, 0, 0);
-            BlockPos.betweenClosed(scene.at(-1, 3, -1), scene.at(0, 5, 0))
-                    .forEach(cell -> scene.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), STILL));
+            lavaOverThePod(scene);
         });
     }
 
@@ -659,7 +676,7 @@ public class DrownedShaftTest {
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
     public void aCoverInAPitSaysWhenToPressNext(GameTestHelper helper) {
         says(helper, 39, "deepcharter.pod.lining.lava_off", 1, scene -> {
-            scene.cut(-8, 8, 1, 3, -1, 0);
+            tunnelOverAPit(scene);
             scene.level.setBlock(scene.at(1, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
             scene.level.setBlock(scene.at(4, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
         });
@@ -810,8 +827,8 @@ public class DrownedShaftTest {
 
     /** Water falls through every cell of the pod's shaft, from a row of sources at its top. */
     private static void fall(Case scene) {
-        int low = -(scene.pod.chassis().boreWidth() / 2);
-        int high = low + scene.pod.chassis().boreWidth() - 1;
+        int low = scene.low();
+        int high = scene.high();
         BlockPos.betweenClosed(scene.at(low, 0, low), scene.at(high, TALL - 4, high))
                 .forEach(cell -> scene.level.setBlock(cell, FALLING_WATER, STILL));
         BlockPos.betweenClosed(scene.at(low, TALL - 3, low), scene.at(high, TALL - 3, high))

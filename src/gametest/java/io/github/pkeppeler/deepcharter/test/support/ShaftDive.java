@@ -175,6 +175,7 @@ public final class ShaftDive {
     private int shutOnTurn;
     private double leastHull;
     private boolean everShut;
+    private boolean madeStone;
 
     public ShaftDive(GameTestHelper helper, ServerLevel level, MockPlayer pilot, Rig rig, String name, BlockPos room) {
         this.level = level;
@@ -564,6 +565,7 @@ public final class ShaftDive {
             if (solid && !cell.solid) {
                 BlockState state = level.getBlockState(at);
                 kinds.merge(BoreWalls.idOf(state), 1, Integer::sum);
+                madeStone |= state.is(LayerBlocks.LAVA_STONE);
                 if (cell.shut < 0) {
                     cell.shut = ticks;
                     delays.add(ticks - cell.last);
@@ -626,7 +628,7 @@ public final class ShaftDive {
     }
 
     public boolean madeStone() {
-        return kinds.keySet().stream().anyMatch(Set.of("stone", "cobblestone", "obsidian")::contains);
+        return madeStone;
     }
 
     /** Ticks from the pod's leaving a cell to the first stone in it. */
