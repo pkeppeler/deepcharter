@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
 import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
 import io.github.pkeppeler.deepcharter.handbook.NotesData;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesData;
 import io.github.pkeppeler.deepcharter.handbook.PencilPathsData;
 import io.github.pkeppeler.deepcharter.handbook.PersonalHandbookData;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -68,6 +69,7 @@ public final class WorldDataGuard implements ModInitializer {
             ColonySite.TYPE,
             HandbookProgressData.TYPE,
             NotesData.TYPE,
+            PlacedNotesData.TYPE,
             KnownRecipesData.TYPE,
             PencilPathsData.TYPE,
             PersonalHandbookData.TYPE,

@@ -50,6 +50,11 @@ final class TestSiteTable {
         // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
+        // Two rows of up to 24 crews' ways down, each with what a walk and a look reach round it.
+        for (int layer = 2; layer <= LAST; layer++) {
+            row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 59_888, 60_127);
+            row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 61_888, 62_127);
+        }
         exempt("HaulerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
         claim("HushTest", 3, 17008, 17055, 17008, 18079);

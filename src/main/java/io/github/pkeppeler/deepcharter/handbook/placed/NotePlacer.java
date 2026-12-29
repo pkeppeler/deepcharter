@@ -1,0 +1,590 @@
+package io.github.pkeppeler.deepcharter.handbook.placed;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
+import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
+import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
+import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote.By;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesData.Place;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesData.Sheet;
+import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LightSync;
+import io.github.pkeppeler.deepcharter.layer.MinersLampBlock;
+import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
+import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Sets the Notes of layers 3 to 5 while people play (#2760, ADR 0326), each once for a charter, as its crew comes near
+ * the Note's zone: beside the way they are going, on ground nobody has explored and nobody can see now. So a world that
+ * exists gets them too, in what is left of it. A look every few ticks tries one place for one Note, reads only chunks
+ * that are loaded, and loads none.
+ */
+public final class NotePlacer {
+    /** Where the Note may be wherever its fight is, the Undertow keeps to this far from the Lymphium, and a bit. */
+    private static final int LAIR_MARGIN = 16;
+
+    /** Where a crew has been lately: a place every second, for ten of them. */
+    private static final int TRAIL_TICKS = 20;
+
+    private static final int TRAIL_LENGTH = 10;
+
+    /** A crew that went this far across the ground in that time goes sideways. */
+    private static final double SIDEWAYS = 8;
+
+    /** Rows a floor lies under a crew, at least, for them to come down to it. */
+    private static final int BELOW = 12;
+
+    /** Turns off a crew's way, in degrees, tried one after another. */
+    private static final int[] TURNS = {0, 25, -25, 50, -50, 80, -80};
+
+    /** Places on the ground that one look judges in full. */
+    private static final int JUDGED = 6;
+
+    /** Blocks from a convoy pod's middle to a sheet beside it: one clear of its side. */
+    private static final int BESIDE_POD = 2;
+
+    /** Pods are looked for when a crew is this near the line. */
+    private static final int CONVOY_NEAR = 128;
+
+    private static final int LAID = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    /** The placer of each level, server thread only. */
+    private static final Map<ServerLevel, NotePlacer> PLACERS = new HashMap<>();
+
+    /** One Note that one charter has yet to find. */
+    private record Due(Charter charter, PlacedNote note, List<ServerPlayer> crew) {}
+
+    private record Key(CharterId charter, PlacedNote note) {}
+
+    /** A crew's way past a place: the column, and the floor it comes down to there, if there is one. */
+    private record Way(BlockPos column, Optional<Integer> floor, boolean down, int top) {}
+
+    private final ServerLevel level;
+    private final PlacedNotesTuning tuning = PlacedNotesTuning.DEFAULT;
+    private final NoteGround ground;
+    private final Explorers explorers;
+    private final RandomSource random = RandomSource.create();
+    private final List<BlockPos> ring = new ArrayList<>();
+    private final Map<UUID, Deque<Vec3>> trails = new HashMap<>();
+    /** Looks in vain, by what they were for. */
+    private final Map<Key, Integer> looks = new HashMap<>();
+    /** When the radio in a charter's MOLE-0117 was last heard, and whether somebody has been near it since. */
+    private final Map<CharterId, Long> heard = new HashMap<>();
+
+    private final Map<CharterId, Boolean> near = new HashMap<>();
+    private int turn;
+
+    // test-seam: a test runs one of its own in the level all tests share
+    public NotePlacer(ServerLevel level) {
+        this.level = level;
+        this.ground = new NoteGround(level);
+        this.explorers = new Explorers(level);
+        for (int dx = -tuning.farthest(); dx <= tuning.farthest(); dx++) {
+            for (int dz = -tuning.farthest(); dz <= tuning.farthest(); dz++) {
+                double off = Math.hypot(dx, dz);
+                if (off >= tuning.nearest() && off <= tuning.farthest()) {
+                    ring.add(new BlockPos(dx, 0, dz));
+                }
+            }
+        }
+    }
+
+    public static void init() {
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> PLACERS.clear());
+        ServerPlayerEvents.LEAVE.register(
+                player -> PLACERS.values().forEach(placer -> placer.explorers.left(player.getUUID())));
+        ServerTickEvents.END_LEVEL_TICK.register(level -> {
+            // The world itself: a campaign is its overworld, and any other level of that type is a test's.
+            if (level.dimension() == Level.OVERWORLD
+                    && LayerChain.isCampaign(level)
+                    && level.getServer().getTickCount() % PlacedNotesTuning.DEFAULT.lookTicks() == 0
+                    && !level.players().isEmpty()) {
+                PLACERS.computeIfAbsent(level, NotePlacer::new).look(level.players());
+            }
+        });
+    }
+
+    /** One look, for the charters of {@code players}. A tick callback, so it never throws. */
+    // test-seam: a test's players are in a level that the tick leaves alone
+    public void look(List<ServerPlayer> players) {
+        try {
+            MinecraftServer server = level.getServer();
+            Optional<PlacedNotesData> data = PlacedNotesData.readable(server);
+            List<ServerPlayer> crew = players.stream()
+                    .filter(player -> !player.isSpectator() && !player.isCreative())
+                    .toList();
+            if (data.isEmpty() || crew.isEmpty()) {
+                return;
+            }
+            crew.forEach(this::follow);
+            List<Due> due = new ArrayList<>();
+            byCharter(server, crew).forEach((charter, members) -> tend(data.get(), charter, members, due));
+            if (!due.isEmpty() && explorers.isReady()) {
+                search(data.get(), due.get(Math.floorMod(turn++, due.size())));
+            }
+        } catch (RuntimeException e) {
+            DeepCharter.LOGGER.error(
+                    "The Notes of {} could not be looked after",
+                    level.dimension().identifier(),
+                    e);
+        }
+    }
+
+    private void follow(ServerPlayer player) {
+        if (level.getServer().getTickCount() % TRAIL_TICKS < tuning.lookTicks()) {
+            Deque<Vec3> trail = trails.computeIfAbsent(player.getUUID(), id -> new ArrayDeque<>());
+            trail.addFirst(player.position());
+            if (trail.size() > TRAIL_LENGTH) {
+                trail.removeLast();
+            }
+        }
+    }
+
+    private static Map<Charter, List<ServerPlayer>> byCharter(MinecraftServer server, List<ServerPlayer> crew) {
+        Map<Charter, List<ServerPlayer>> charters = new LinkedHashMap<>();
+        for (ServerPlayer player : crew) {
+            Charters.readableCharterOf(server, player.getUUID())
+                    .ifPresent(charter -> charters.computeIfAbsent(charter, any -> new ArrayList<>())
+                            .add(player));
+        }
+        return charters;
+    }
+
+    /** Looks after what is set for {@code charter}, and adds what is due to it now to {@code due}. */
+    private void tend(PlacedNotesData data, Charter charter, List<ServerPlayer> crew, List<Due> due) {
+        Set<Identifier> found =
+                Set.copyOf(Notes.foundFor(level.getServer(), crew.getFirst().getUUID()));
+        for (PlacedNote note : PlacedNote.values()) {
+            Optional<Place> place = data.place(charter.id(), note);
+            place.ifPresent(known -> known.old().forEach(old -> clearAway(data, charter.id(), note, old)));
+            if (found.contains(note.id())) {
+                continue;
+            }
+            if (place.isPresent()
+                    && !place.get().met()
+                    && isMet(note, place.get().sheet())) {
+                data.put(
+                        charter.id(),
+                        note,
+                        data.place(charter.id(), note).orElseThrow().meet());
+                continue;
+            }
+            if (note.by() == By.MOLE) {
+                place.ifPresent(known -> sound(charter.id(), known.sheet(), crew));
+            }
+            List<ServerPlayer> there =
+                    crew.stream().filter(player -> isNearRows(note, player)).toList();
+            if (!there.isEmpty() && (place.isEmpty() || isWanted(note, place.get()))) {
+                due.add(new Due(charter, note, there));
+            }
+        }
+    }
+
+    private boolean isNearRows(PlacedNote note, ServerPlayer player) {
+        Zones.Span rows = rows(note);
+        return player.getBlockY() >= rows.low() && player.getBlockY() <= rows.high() + tuning.approachRows();
+    }
+
+    private Zones.Span rows(PlacedNote note) {
+        return note.rows(LayerChain.campaignLayers(level).get(note.layer() - 1));
+    }
+
+    /** Whether somebody, of whatever charter, is by the sheet and could see it. */
+    private boolean isMet(PlacedNote note, Sheet sheet) {
+        Vec3 at = middle(note, sheet.at().pos());
+        return level.players().stream()
+                .anyMatch(player -> !player.isSpectator()
+                        && player.getEyePosition().closerThan(at, tuning.metBlocks())
+                        && ground.isInView(player.getEyePosition(), at));
+    }
+
+    private static Vec3 middle(PlacedNote note, BlockPos at) {
+        return note.by() == By.MOLE
+                ? Vec3.atLowerCornerWithOffset(at, Mole0117Block.SIDE / 2.0, Mole0117Block.HEIGHT + 0.1, 1)
+                : Vec3.atBottomCenterOf(at).add(0, 0.2, 0);
+    }
+
+    /**
+     * Whether a Note that was set is to be set again: it is gone, by a command or a hand in creative, or nobody met it
+     * and the crews have gone another way. MOLE-0117 never wanders.
+     */
+    private boolean isWanted(PlacedNote note, Place place) {
+        BlockPos at = place.sheet().at().pos();
+        if (ground.isLoaded(at, 1) && !isStill(note, place.sheet())) {
+            return true;
+        }
+        return note.by() != By.MOLE
+                && !place.met()
+                && place.moves() < tuning.mostMoves()
+                && !(note.by() == By.CONVOY && place.sheet().lamp().isEmpty())
+                && level.players().stream()
+                        .noneMatch(player -> player.position().closerThan(Vec3.atCenterOf(at), tuning.awayBlocks()));
+    }
+
+    /** Whether the sheet lies there as it was set. Its chunk is loaded. */
+    private boolean isStill(PlacedNote note, Sheet sheet) {
+        BlockState state = ground.state(sheet.at().pos());
+        return note.by() == By.MOLE
+                ? state.is(LayerBlocks.MOLE_0117)
+                : state.is(HandbookRegistry.NOTE) && state.getValue(NoteBlock.NOTE) == note.number();
+    }
+
+    /** Takes a sheet that nobody met, and its lamp, once nobody is near: only both, and only as they were set. */
+    private void clearAway(PlacedNotesData data, CharterId charter, PlacedNote note, Sheet old) {
+        BlockPos at = old.at().pos();
+        if (!ground.isLoaded(at, 2)
+                || level.players().stream()
+                        .anyMatch(player -> player.position().closerThan(Vec3.atCenterOf(at), tuning.awayBlocks()))) {
+            return;
+        }
+        Optional<BlockPos> lamp = old.lamp().filter(by -> ground.state(by).is(LayerBlocks.MINERS_LAMP));
+        if (isStill(note, old) && lamp.isPresent()) {
+            for (BlockPos one : List.of(at, lamp.get())) {
+                boolean water = !ground.state(one).getFluidState().isEmpty();
+                level.setBlock(one, (water ? Blocks.WATER : Blocks.AIR).defaultBlockState(), LAID);
+            }
+        }
+        data.place(charter, note).ifPresent(place -> data.put(charter, note, place.without(old)));
+    }
+
+    /** The radio in MOLE-0117: a crackle as somebody of a crew that has not found its log comes near, now and then. */
+    private void sound(CharterId charter, Sheet mole, List<ServerPlayer> crew) {
+        Vec3 at = middle(PlacedNote.MOLE, mole.at().pos());
+        boolean here = crew.stream().anyMatch(player -> player.position().closerThan(at, tuning.hearBlocks()));
+        boolean came = here && !near.getOrDefault(charter, false);
+        near.put(charter, here);
+        long now = level.getGameTime();
+        Long last = heard.get(charter);
+        if (came && (last == null || now - last >= tuning.hearAgain())) {
+            heard.put(charter, now);
+            level.playSound(
+                    null,
+                    at.x,
+                    at.y,
+                    at.z,
+                    DeepSound.POD_SIGNAL_CRACKLE.event(),
+                    SoundSource.NEUTRAL,
+                    PlacedNotesTuning.DEFAULT.hearVolume(),
+                    1f);
+        }
+    }
+
+    /** One look for a place, and the Note set there if it has one. */
+    private void search(PlacedNotesData data, Due due) {
+        PlacedNote note = due.note();
+        CharterId charter = due.charter().id();
+        if (explorers.isAnyUnreadable(due.charter().roster())) {
+            return;
+        }
+        ServerPlayer member = due.crew().get(random.nextInt(due.crew().size()));
+        Optional<Sheet> sheet = switch (note.by()) {
+            case MOLE -> shared(data, member).or(() -> mole(note, due, look(due, member)));
+            case CONVOY -> besideConvoy(note, due, member);
+            case LAMP -> sheet(note, due, look(due, member));
+        };
+        if (sheet.isEmpty()) {
+            looks.merge(new Key(charter, note), 1, Integer::sum);
+            return;
+        }
+        looks.remove(new Key(charter, note));
+        data.put(
+                charter,
+                note,
+                data.place(charter, note)
+                        .map(place -> place.moveTo(sheet.get()))
+                        .orElseGet(() -> Place.first(sheet.get())));
+        DeepCharter.LOGGER.info(
+                "Note N{} lies at {} for charter {}",
+                note.number(),
+                sheet.get().at().pos().toShortString(),
+                due.charter().name());
+    }
+
+    private int tried(Due due) {
+        return looks.getOrDefault(new Key(due.charter().id(), due.note()), 0);
+    }
+
+    /** Where {@code member} is going, as this look has it: the next of several guesses. */
+    private Optional<Way> look(Due due, ServerPlayer member) {
+        Zones.Span rows = rows(due.note());
+        int tried = tried(due);
+        Vec3 from = member.position();
+        Vec3 gone = Optional.ofNullable(trails.get(member.getUUID()))
+                .map(trail -> from.subtract(trail.getLast()))
+                .orElse(Vec3.ZERO);
+        double across = Math.hypot(gone.x, gone.z);
+        int top = Math.min(member.getBlockY(), rows.high());
+        boolean sideways = across > SIDEWAYS;
+        if ((!sideways && tried % 2 == 0) || member.getBlockY() > rows.high()) {
+            BlockPos column = member.blockPosition();
+            Optional<Integer> floor = hallFloor(column, top, rows.low());
+            return Optional.of(new Way(column, floor, true, top)).filter(way -> isBelow(way, member));
+        }
+        double angle = sideways
+                ? Math.atan2(gone.z, gone.x) + Math.toRadians(TURNS[tried % TURNS.length])
+                : random.nextDouble() * 2 * Math.PI;
+        // Nearer first; past what can be seen where nothing hides a place that is near.
+        int out = tried / TURNS.length % 2 == 0 ? tuning.ahead() : due.note().sight() + tuning.farthest();
+        BlockPos column = BlockPos.containing(from.add(out * Math.cos(angle), 0, out * Math.sin(angle)));
+        Optional<Integer> floor = hallFloor(column.above(tuning.wayRows()), top + tuning.wayRows(), rows.low())
+                .filter(y -> Math.abs(y - member.getBlockY()) <= tuning.wayRows());
+        return floor.map(y -> new Way(column, floor, false, y + tuning.wayRows()));
+    }
+
+    /** Whether a crew that comes straight down has all of {@code way} before it yet. */
+    private static boolean isBelow(Way way, ServerPlayer member) {
+        return way.floor().isEmpty() || way.floor().get() < member.getBlockY() - BELOW;
+    }
+
+    /** The first floor of a hall going down the column of {@code at} from {@code top}; its chunk must be loaded. */
+    private Optional<Integer> hallFloor(BlockPos at, int top, int low) {
+        if (!ground.isLoaded(at, tuning.farthest() + tuning.untouched())) {
+            return Optional.empty();
+        }
+        int open = 0;
+        for (int y = top; y >= low; y--) {
+            if (ground.isOpen(at.atY(y))) {
+                open++;
+            } else {
+                if (open >= tuning.hallRows()) {
+                    return Optional.of(y + 1);
+                }
+                open = 0;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The floors beside {@code way} from which it is seen, those nearest its own floor first. */
+    private List<BlockPos> beside(PlacedNote note, Way way) {
+        if (!ground.isLoaded(way.column(), tuning.farthest() + tuning.untouched())) {
+            return List.of();
+        }
+        Zones.Span rows = rows(note);
+        int low = way.down() ? rows.low() : Math.max(rows.low(), way.top() - 2 * tuning.wayRows());
+        List<BlockPos> floors = new ArrayList<>();
+        for (int column = 0; column < tuning.columns(); column++) {
+            BlockPos off = ring.get(random.nextInt(ring.size()));
+            BlockPos at = way.column().offset(off.getX(), 0, off.getZ());
+            int open = 0;
+            for (int y = Math.min(way.top(), rows.high()); y >= low; y--) {
+                if (ground.isOpen(at.atY(y))) {
+                    open++;
+                    continue;
+                }
+                if (open >= tuning.hallRows() || (!way.down() && open >= 3)) {
+                    floors.add(at.atY(y + 1));
+                }
+                open = 0;
+            }
+        }
+        int wanted = way.floor().orElse(way.top());
+        floors.sort(Comparator.comparingInt(at -> Math.abs(at.getY() - wanted)));
+        return floors;
+    }
+
+    /** Where a crew's eyes are as they come by {@code at}. */
+    private Optional<Vec3> eyeOn(Way way, BlockPos at) {
+        BlockPos eye = way.column().atY(at.getY() + 2);
+        return ground.isOpen(eye) ? Optional.of(Vec3.atCenterOf(eye)) : Optional.empty();
+    }
+
+    /** A sheet with its lamp beside {@code way}, set. */
+    private Optional<Sheet> sheet(PlacedNote note, Due due, Optional<Way> way) {
+        boolean seenWillDo = tried(due) >= tuning.patientLooks();
+        return way.stream()
+                .flatMap(one -> beside(note, one).stream()
+                        .filter(ground::holdsSheet)
+                        .limit(JUDGED)
+                        .filter(at -> eyeOn(one, at)
+                                .filter(eye -> ground.isInView(eye, middle(note, at)))
+                                .isPresent()))
+                .filter(at -> isFree(note, at, seenWillDo))
+                .flatMap(at -> ground.lampBeside(at, way.orElseThrow().column().atY(at.getY())).stream()
+                        .map(lamp -> lay(note, at, Optional.of(lamp))))
+                .findFirst();
+    }
+
+    /** Whether a Note may come at {@code at} now: on the world's own ground, that nobody knows and nobody can see. */
+    private boolean isFree(PlacedNote note, BlockPos at, boolean seenWillDo) {
+        return !isInLair(note, at)
+                && ground.isUntouched(at, tuning.untouched())
+                && !isKnown(at, seenWillDo)
+                && !isInSight(note, middle(note, at));
+    }
+
+    /** Whether a creature has its place there, or may get it: the Great Listener only ever lies in a clearing. */
+    private boolean isInLair(PlacedNote note, BlockPos at) {
+        return switch (note) {
+            case HALLS ->
+                ChunkPos.rangeClosed(ChunkPos.containing(at), 1)
+                        .anyMatch(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk));
+            case BASIN -> {
+                BlockPos node = ConvoyNine.head(level, at.getY());
+                double clear = UndertowTuning.DEFAULT.lairBlocks() + LAIR_MARGIN;
+                yield node.closerThan(at, clear);
+            }
+            case MEMO, SPORES, HYMN, MOLE, PRINTOUT -> false;
+        };
+    }
+
+    /**
+     * Whether somebody has explored {@code at}. The best scanner shows all of the ground round its pod, so for its crew
+     * nothing is new: after looks enough it will do that nobody has been near.
+     */
+    private boolean isKnown(BlockPos at, boolean seenWillDo) {
+        return seenWillDo ? explorers.haveBeenNear(at, tuning.walked()) : explorers.haveSeen(at);
+    }
+
+    private boolean isInSight(PlacedNote note, Vec3 at) {
+        return level.players().stream()
+                .anyMatch(player -> player.getEyePosition().closerThan(at, note.sight())
+                        && ground.isInView(player.getEyePosition(), at));
+    }
+
+    /** Sets the Note, and its lamp, in the look that judged the ground. */
+    private Sheet lay(PlacedNote note, BlockPos at, Optional<BlockPos> lamp) {
+        level.setBlock(at, NoteBlock.stateOf(note.number()).setValue(NoteBlock.WATERLOGGED, isWet(at)), LAID);
+        lamp.ifPresent(by -> level.setBlock(
+                by,
+                LayerBlocks.MINERS_LAMP.defaultBlockState().setValue(MinersLampBlock.WATERLOGGED, isWet(by)),
+                LAID));
+        LightSync.holdSendUntilLit(level, ChunkPos.containing(at));
+        lamp.ifPresent(by -> LightSync.holdSendUntilLit(level, ChunkPos.containing(by)));
+        return new Sheet(GlobalPos.of(level.dimension(), at), lamp);
+    }
+
+    private boolean isWet(BlockPos at) {
+        return !ground.state(at).getFluidState().isEmpty();
+    }
+
+    /**
+     * The hymn sheet, beside the first pod behind the head whose ground nobody has explored. By the common rule where
+     * no pod is, in a world whose road was made before the convoy, or all of them have been seen.
+     */
+    private Optional<Sheet> besideConvoy(PlacedNote note, Due due, ServerPlayer member) {
+        ConvoyNine.Line line = ConvoyNine.line(level);
+        BlockPos from = member.blockPosition().atY(0);
+        if (!line.stops().stream()
+                .map(stop -> new BlockPos(stop.x(), 0, stop.z()))
+                .anyMatch(stop -> stop.closerThan(from, CONVOY_NEAR))) {
+            return Optional.empty();
+        }
+        Zones.Span rows = rows(note);
+        List<ConvoyNine.Stop> followers = line.stops().subList(1, line.stops().size());
+        for (ConvoyNine.Stop stop : followers) {
+            BlockPos column = new BlockPos(stop.x(), rows.low(), stop.z());
+            if (!ground.isLoaded(column, tuning.untouched())) {
+                // It may be the one, once it is there.
+                return Optional.empty();
+            }
+            Optional<BlockPos> pod = BlockPos.betweenClosedStream(column, column.atY(rows.high()))
+                    .filter(at -> ground.state(at).is(LayerBlocks.DROWNED_POD))
+                    .map(BlockPos::immutable)
+                    .findFirst();
+            if (pod.isEmpty()) {
+                continue;
+            }
+            List<BlockPos> sides = List.of(
+                    pod.get().relative(stop.facing().getClockWise(), BESIDE_POD),
+                    pod.get().relative(stop.facing().getCounterClockWise(), BESIDE_POD));
+            List<BlockPos> fresh = sides.stream()
+                    .flatMap(side -> BlockPos.betweenClosedStream(side.below(2), side.above(2))
+                            .map(BlockPos::immutable))
+                    .filter(at -> ground.holdsSheet(at) && !explorers.haveSeen(at))
+                    .toList();
+            if (!fresh.isEmpty()) {
+                // One that somebody looks at now waits.
+                return fresh.stream()
+                        .filter(at -> !isInSight(note, middle(note, at)))
+                        .map(at -> lay(note, at, Optional.empty()))
+                        .findFirst();
+            }
+        }
+        return sheet(note, due, look(due, member));
+    }
+
+    /** MOLE-0117 of another charter that lies near enough to {@code member}. */
+    private Optional<Sheet> shared(PlacedNotesData data, ServerPlayer member) {
+        return data.places(PlacedNote.MOLE).stream()
+                .map(Place::sheet)
+                .filter(mole -> mole.at().dimension().equals(level.dimension())
+                        && mole.at()
+                                .pos()
+                                .atY(member.getBlockY())
+                                .closerThan(member.blockPosition(), tuning.moleShared())
+                        && (!ground.isLoaded(mole.at().pos(), 1) || isStill(PlacedNote.MOLE, mole)))
+                .findFirst();
+    }
+
+    /** MOLE-0117 beside {@code way}, set. */
+    private Optional<Sheet> mole(PlacedNote note, Due due, Optional<Way> way) {
+        boolean seenWillDo = tried(due) >= tuning.patientLooks();
+        return way.stream()
+                .flatMap(one -> beside(note, one).stream()
+                        .filter(ground::holdsMole)
+                        .limit(JUDGED)
+                        .filter(at -> eyeOn(one, at)
+                                .filter(eye -> ground.isInView(eye, middle(note, at)))
+                                .isPresent()))
+                .filter(at -> isFree(note, at, seenWillDo) && !explorers.haveBeenIn(under(at)))
+                .findFirst()
+                .map(this::layMole);
+    }
+
+    /** The cells under a Mole at {@code corner} and one block round it, down to the layer's floor. */
+    private List<BlockPos> under(BlockPos corner) {
+        int floor = LayerChain.campaignLayers(level)
+                .get(PlacedNote.MOLE.layer() - 1)
+                .minY();
+        return BlockPos.betweenClosedStream(
+                        corner.offset(-1, 0, -1).atY(floor), corner.offset(Mole0117Block.SIDE, -1, Mole0117Block.SIDE))
+                .map(BlockPos::immutable)
+                .toList();
+    }
+
+    private Sheet layMole(BlockPos corner) {
+        Direction facing = Direction.Plane.HORIZONTAL.getRandomDirection(random);
+        Mole0117Block.cells(corner, facing, isWet(corner)).forEach((at, state) -> level.setBlock(at, state, LAID));
+        LightSync.holdSendUntilLit(
+                level, corner, corner.offset(Mole0117Block.SIDE - 1, Mole0117Block.HEIGHT, Mole0117Block.SIDE - 1));
+        return new Sheet(GlobalPos.of(level.dimension(), corner), Optional.empty());
+    }
+}
