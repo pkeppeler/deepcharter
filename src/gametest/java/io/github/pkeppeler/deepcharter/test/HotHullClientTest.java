@@ -2,13 +2,17 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoAnimatable;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderState;
 import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.client.pod.PodHotLayer;
 import io.github.pkeppeler.deepcharter.client.pod.PodLook;
+import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.TestHotRock;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -110,7 +114,27 @@ public class HotHullClientTest implements FabricClientGameTest {
                         "the hot-hull layer has no render type once the hull is cool");
                 requireHotMaskOptional(client, pod);
             });
+            aSlabOfHotRockJumpsTheGauge(context, singleplayer);
         }
+    }
+
+    /** #2717: a slab of hot rock sends the heat gauge up at once, and it falls back, with the hull never burning. */
+    private static void aSlabOfHotRockJumpsTheGauge(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        ClientWait.until(context, "the heat gauge at rest", client -> CockpitHud.heat() == 0);
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            TestHotRock.bored(TestEntities.vehicle(player, PodEntity.class), LayerBlocks.SCORIA.defaultBlockState());
+        });
+        double jump = context.computeOnClient(client -> CockpitLook.current().heatHotSlab());
+        ClientWait.until(context, "the heat gauge at its jump", client -> {
+            require(
+                    ClientSession.player(client).getVehicle() instanceof PodEntity pod && !pod.hullBurning(),
+                    "a slab of hot rock counts as lava on the hull");
+            // A frame late it has begun to fall.
+            return CockpitHud.heat() > jump * 0.8 && CockpitHud.heat() <= jump;
+        });
+        ClientWait.until(context, "the heat gauge at rest again", client -> CockpitHud.heat() == 0);
     }
 
     /** The hot-hull layer the pod's own renderer holds: a renderer that dropped the layer fails here. */

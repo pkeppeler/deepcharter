@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Fault;
 import io.github.pkeppeler.deepcharter.pod.SignalDecay.Instrument;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -227,6 +228,10 @@ public final class CockpitHud {
             "deepcharter.fuel.short.mix");
 
     private static double heat;
+    /** The pod whose slabs of hot rock {@link #hotSlabs} counts. */
+    private static WeakReference<@Nullable PodEntity> hotPod = new WeakReference<>(null);
+
+    private static int hotSlabs;
     /** Client ticks the SINK plate stays up: reset while the pod sinks past its show share, counted down after. */
     private static int sinkHold;
 
@@ -359,7 +364,7 @@ public final class CockpitHud {
         return new HudKeepClear.Rect(what, decal.left(guiWidth), decal.top(guiHeight), decal.width(), decal.height());
     }
 
-    /** The heat gauge's reading, 0 to 1: the burning of the hull, eased. */
+    /** The heat gauge's reading, 0 to 1: the burning of the hull, eased, and the jump at each slab of hot rock. */
     public static double heat() {
         return heat;
     }
@@ -374,6 +379,11 @@ public final class CockpitHud {
         heat = pod.hullBurning()
                 ? Math.min(1.0, heat + look.heatRisePerTick())
                 : Math.max(0.0, heat - look.heatFallPerTick());
+        if (pod == hotPod.get() && pod.hotSlabs() != hotSlabs) {
+            heat = Math.max(heat, look.heatHotSlab());
+        }
+        hotPod = new WeakReference<>(pod);
+        hotSlabs = pod.hotSlabs();
         if (pod.onGround()) {
             sinkHold = 0;
         } else if (CockpitReading.of(pod, heat).sink() >= look.sink().showShare()) {

@@ -188,6 +188,7 @@ public class SoundRangeTest {
                 DeepSound.TOOL_THROW,
                 DeepSound.LIGHT_FLARE,
                 DeepSound.POD_HULL_BURNING,
+                DeepSound.POD_HOT_ROCK,
                 DeepSound.POD_LINING_PLACE,
                 DeepSound.POD_BRICK_PRESS,
                 DeepSound.POD_LINING_TICK,

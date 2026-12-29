@@ -38,6 +38,8 @@ import net.minecraft.sounds.SoundEvent;
  *   <li>an engine's soot scraped out, {@code repair.scrape}: the file of {@code repair.nanobots}, and the wreck
  *       locator's find, {@code scanner.locator}: the file of {@code scanner.ping}, each with its own subtitle (#1700)
  *   <li>the brick press, {@code pod.brick_press} (#2508)
+ *   <li>a slab of hot rock on the hull, {@code pod.hot_rock}: the file of {@code pod.hull_burning}, quieter and with
+ *       its own subtitle (#2717)
  *   <li>the limpets, {@code creature.limpet_*}, and the operator's arm, {@code pod.arm_reach} (#921)
  *   <li>the grained crust, {@code grain.*}, and the drill skating on it, {@code drill.skate} (#2448)
  *   <li>the tools in the hand, {@code tool.*}, and a stalk bursting, {@code stalk.collapse} (#2448)
@@ -63,6 +65,8 @@ public enum DeepSound {
     POD_CRASH("pod.crash"),
     POD_EXPLOSION("pod.explosion"),
     POD_HULL_BURNING("pod.hull_burning"),
+    /** A slab of hot rock takes its hull (#2717). */
+    POD_HOT_ROCK("pod.hot_rock"),
     POD_LINING_PLACE("pod.lining_place"),
     /** The brick press closing on a brick (#2508). */
     POD_BRICK_PRESS("pod.brick_press"),

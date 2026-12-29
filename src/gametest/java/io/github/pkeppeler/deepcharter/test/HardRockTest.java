@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.TestHotRock;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -262,7 +263,8 @@ public class HardRockTest {
 
     /**
      * The line on what hot rock costs says what cuts it: a better radiator, now and then; the pod that takes one, for a
-     * pod whose chassis does not; and nothing for one that has the best. The last two read it once a dive.
+     * pod whose chassis does not; and nothing for one that has the best. The last two read it once a dive. The first
+     * slab of all has the long line in chat, and the bar does not say it again.
      */
     @GameTest
     public void theHotRockLineSaysOnlyWhatThePilotCanDo(GameTestHelper helper) {
@@ -271,11 +273,11 @@ public class HardRockTest {
         BlockState scoria = LayerBlocks.SCORIA.defaultBlockState();
         ServerLevel level = helper.getLevel();
         for (Case each : List.of(
-                new Case(PodRegistry.HAULER, 0, "", 3),
-                new Case(PodRegistry.HAULER, 4, "", 3),
-                new Case(PodRegistry.HAULER, 5, ".best", 1),
-                new Case(PodRegistry.BADGER, 3, "", 3),
-                new Case(PodRegistry.BADGER, 4, ".never_fits", 1))) {
+                new Case(PodRegistry.HAULER, 0, "", 2),
+                new Case(PodRegistry.HAULER, 4, "", 2),
+                new Case(PodRegistry.HAULER, 5, ".best", 0),
+                new Case(PodRegistry.BADGER, 3, "", 2),
+                new Case(PodRegistry.BADGER, 4, ".never_fits", 0))) {
             MockPlayer pilot = MockPlayers.join(
                     helper, "hot-line-" + each.radiator() + each.key().length());
             PodEntity pod = TestEntities.create(each.type(), level);
@@ -408,7 +410,17 @@ public class HardRockTest {
             float lost = pod[0].maxHull() - pod[0].hull();
             float due = 2 * HotRock.hullPerSlab(pod[0], rock.defaultBlockState());
             expect(helper, Math.abs(lost - due) < 0.01f, "two slabs of %s cost %s hull, not %s", rock, lost, due);
+            // Each slab that took hull is seen on the gauge and heard, and no other is.
+            int cues = hot ? 2 : 0;
+            expect(helper, pod[0].hotSlabs() == cues, "the gauge jumped %s times in %s", pod[0].hotSlabs(), rock);
             for (MockPlayer player : List.of(pilot, mate)) {
+                Vec3 at = pod[0].position();
+                long seared = player.soundsHeardAtPlaces().stream()
+                        .filter(sound ->
+                                sound.id().equals(DeepSound.POD_HOT_ROCK.event().location())
+                                        && sound.at().distanceTo(at) < STEP / 2.0)
+                        .count();
+                expect(helper, seared == cues, "one of the crew heard %s of %s slabs of %s", seared, cues, rock);
                 long why = player.chatMessages().stream()
                         .filter(line -> is(line, "deepcharter.pod.drill.hot_rock_first"))
                         .count();

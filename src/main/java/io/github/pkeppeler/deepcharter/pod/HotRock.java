@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.pod;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.TierRefusal;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.WeakHashMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -61,11 +63,17 @@ public final class HotRock {
     static void bored(PodEntity pod, BlockState state) {
         float cost = hullPerSlab(pod, state);
         HullLosses.take(pod, HullCause.HOT_ROCK, cost);
+        pod.feelHotSlab();
+        pod.level()
+                .playSound(
+                        null, pod.getX(), pod.getY(), pod.getZ(), DeepSound.POD_HOT_ROCK.event(), SoundSource.NEUTRAL);
+        boolean explained = false;
         for (Entity rider : pod.getPassengers()) {
             if (rider instanceof ServerPlayer player
                     && ReadMarks.isReadable(player)
                     && !ReadMarks.isRead(player, FIRST_CUT_MARK)) {
                 ReadMarks.mark(player, FIRST_CUT_MARK);
+                explained |= player == pod.getControllingPassenger();
                 player.sendSystemMessage(Component.translatable(
                         "deepcharter.pod.drill.hot_rock_first" + wayOut(pod),
                         state.getBlock().getName(),
@@ -79,7 +87,8 @@ public final class HotRock {
             warn(pod, cost);
             return;
         }
-        if (isToBeTold(pod) && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
+        // The line in chat says it all at the first slab: the bar would say it again beside it.
+        if (isToBeTold(pod) && !explained && pod.getControllingPassenger() instanceof ServerPlayer pilot) {
             // action-bar: deepcharter.pod.drill.hot_rock deepcharter.pod.drill.hot_rock.best
             // action-bar: deepcharter.pod.drill.hot_rock.never_fits
             pilot.sendOverlayMessage(Component.translatable(
@@ -89,8 +98,11 @@ public final class HotRock {
 
     private static void warn(PodEntity pod, float cost) {
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
-            pilot.sendOverlayMessage(
-                    Component.translatable("deepcharter.pod.drill.hot_rock_low", Mth.ceil(cost), Mth.ceil(pod.hull())));
+            pilot.sendOverlayMessage(Component.translatable(
+                    "deepcharter.pod.drill.hot_rock_low",
+                    Mth.ceil(cost),
+                    Mth.ceil(pod.hull()),
+                    Component.keybind("key.jump")));
         }
     }
 

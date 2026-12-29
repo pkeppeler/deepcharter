@@ -122,7 +122,7 @@
   "screen.deepcharter.hangar.job.clearing": "JOB: THE SHAFT IS BEING CLEARED. STAY OUT OF IT.",
   "deepcharter.hangar.write_off_armed": "Write-off armed: press again within %s s",
   "deepcharter.hangar.written_off": "Written off: $%s on the debt",
-  "screen.deepcharter.hangar.about.buy_tug": "Tows a dry or wrecked pod. Take a full fuel can below layer 1, two below 5. Can be owed.",
+  "screen.deepcharter.hangar.about.buy_tug": "Tows a dry or wrecked pod. Take a full fuel can below layer 1, two below 5. On debt if short.",
   "screen.deepcharter.hangar.about.catalyst.einsteinium": "Einsteinium for a Prospector restore; her bay's locker holds one free.",
   "screen.deepcharter.hangar.about.catalyst.fermium": "Fermium for a Badger restore, dug in layer 3. Her shrine holds one for the first crew.",
   "screen.deepcharter.hangar.about.move_parts": "Moves better parts to your bigger parked pod; old ones swap back.",

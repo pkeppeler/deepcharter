@@ -145,7 +145,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     }
                     if (track == ComponentTrack.RADIATOR) {
                         require(
-                                context.computeOnClient(client -> says(client, "HOT TO BORE")),
+                                context.computeOnClient(client -> says(client, "HOT ROCK:")),
                                 "a Prospector, a tier short of the drill for scoria, is not told that it is hot");
                     }
                 }
@@ -208,11 +208,20 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context, "the radiator track", client -> UpgradeShown.isChosen(screen, ComponentTrack.RADIATOR));
             context.runOnClient(client -> checkLayout(screen, ComponentTrack.RADIATOR));
             require(
-                    context.computeOnClient(client -> says(client, "HOT TO BORE")),
-                    "the radiator page of a pod with cap " + cap + " does not say that layer 6 is hot, " + width
-                            + " wide");
+                    context.computeOnClient(client -> says(client, "HOT ROCK: 80 HULL"))
+                            // A Badger takes no better radiator than it has, so nothing is said of the next.
+                            && context.computeOnClient(client -> says(client, "20 AT TIER 5")) == (cap == 5)
+                            && context.computeOnClient(client -> says(client, "14X AS FAST")),
+                    "the radiator page of a pod with cap " + cap + " does not say what hot rock costs it, " + width
+                            + " wide: " + context.computeOnClient(client -> drawn(client)));
         }
         return id;
+    }
+
+    private static List<String> drawn(Minecraft client) {
+        return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
+                .map(DrawnText.Drawn::text)
+                .toList();
     }
 
     private static boolean says(Minecraft client, String word) {

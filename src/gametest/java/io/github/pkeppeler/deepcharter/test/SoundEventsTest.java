@@ -77,6 +77,7 @@ public class SoundEventsTest {
             "pod.sonar_burst",
             "pod.arm_reach",
             "pod.brick_press",
+            "pod.hot_rock",
             "pod.lining_tick",
             "pod.lining_creak",
             "pod.lining_spit",
@@ -310,6 +311,7 @@ public class SoundEventsTest {
                 || path.equals("pod.sonar_burst")
                 || path.equals("pod.arm_reach")
                 || path.equals("pod.brick_press")
+                || path.equals("pod.hot_rock")
                 || path.equals("pod.lining_tick")
                 || path.equals("pod.lining_creak")
                 || path.equals("pod.lining_spit")

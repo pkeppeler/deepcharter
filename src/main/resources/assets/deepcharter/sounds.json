@@ -8,6 +8,7 @@
 	"pod.crash": { "sounds": [{ "name": "deepcharter:pod/crash" }], "subtitle": "subtitles.deepcharter.pod.crash" },
 	"pod.explosion": { "sounds": [{ "name": "deepcharter:layer/cave_in", "pitch": 0.8 }] },
 	"pod.hull_burning": { "sounds": [{ "name": "deepcharter:pod/hull_burning" }], "subtitle": "subtitles.deepcharter.pod.hull_burning" },
+	"pod.hot_rock": { "sounds": [{ "name": "deepcharter:pod/hull_burning", "volume": 0.6 }], "subtitle": "subtitles.deepcharter.pod.hot_rock" },
 	"pod.lining_place": { "sounds": [{ "name": "deepcharter:pod/lining_place" }], "subtitle": "subtitles.deepcharter.pod.lining_place" },
 	"pod.lining_tick": { "sounds": [{ "name": "deepcharter:pod/lining_tick" }], "subtitle": "subtitles.deepcharter.pod.lining_tick" },
 	"pod.lining_creak": { "sounds": [{ "name": "deepcharter:pod/lining_creak" }], "subtitle": "subtitles.deepcharter.pod.lining_creak" },
