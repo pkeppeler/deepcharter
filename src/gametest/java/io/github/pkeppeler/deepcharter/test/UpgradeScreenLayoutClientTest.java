@@ -238,7 +238,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
         return id;
     }
 
-    /** What a slab of hot rock costs {@code hull} with the best radiator, on a chassis that takes {@code share} of it. */
+    /** What a slab of hot rock costs {@code hull} behind the best radiator, where the chassis takes {@code share}. */
     private static int slab(float hull, float share) {
         return Mth.ceil(HotRockTuning.DEFAULT.cost(5, hull) * share);
     }
