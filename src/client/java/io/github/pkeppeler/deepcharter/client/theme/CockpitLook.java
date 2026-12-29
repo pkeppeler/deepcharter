@@ -47,6 +47,7 @@ import net.minecraft.resources.Identifier;
  * @param camera the front camera's feed (#448)
  * @param decay what the signal decay (#502) does to the instruments
  * @param sink the SINK readout (#1432)
+ * @param beat how the beat of layer 7 is shown and felt (#2813)
  * @param digits the altimeter's pixel digits (#1539)
  */
 public record CockpitLook(
@@ -81,6 +82,7 @@ public record CockpitLook(
         CameraLook camera,
         DecayLook decay,
         SinkLook sink,
+        BeatLook beat,
         Digits digits) {
     /** How a bar fills: segments lit from its start across, or up. */
     public enum Kind {
@@ -448,6 +450,40 @@ public record CockpitLook(
     }
 
     /**
+     * The beat of layer 7 (#2813): four bars over the crosshair that fill as it swells, and what a jar does to the cab.
+     *
+     * @param barsWidth  the bars' whole width
+     * @param barsHeight how tall they are
+     * @param barsAbove  the space between them and the middle of the screen
+     * @param backColor  the plate behind them
+     * @param joltBlocks how far a jar of half the hull throws the cab
+     * @param joltTicks  how long it takes to come to rest
+     * @param flashShare the least share of the hull that turns the HULL gauge red
+     * @param flashTicks for how long
+     */
+    public record BeatLook(
+            int barsWidth,
+            int barsHeight,
+            int barsAbove,
+            int backColor,
+            double joltBlocks,
+            int joltTicks,
+            double flashShare,
+            int flashTicks) {
+        static BeatLook of(ThemeData d) {
+            return new BeatLook(
+                    d.integer("beatBarsW", 4, 256),
+                    d.integer("beatBarsH", 1, 32),
+                    d.integer("beatBarsAbove", 0, 120),
+                    d.color("beatBackColor"),
+                    d.decimal("beatJoltBlocks", 0, 0.3),
+                    d.integer("beatJoltTicks", 1, 40),
+                    d.decimal("beatFlashShare", 0, 1),
+                    d.integer("beatFlashTicks", 0, 200));
+        }
+    }
+
+    /**
      * The altimeter's pixel digits (#1539): a sheet of white glyphs under {@code textures/gui/cockpit/digits.png}, drawn a GUI pixel to a texel so they never smooth-scale. The
      * sheet holds the wide glyphs, then the narrow ones ({@code PixelDigits} names them); the generator, {@code tools/cockpit_ribbon.py}, writes the sheet and these keys together.
      *
@@ -508,6 +544,7 @@ public record CockpitLook(
                 CameraLook.of(d),
                 DecayLook.of(d),
                 SinkLook.of(d),
+                BeatLook.of(d),
                 Digits.of(d));
     }
 }

@@ -15,11 +15,11 @@ import java.util.List;
 public record BeatTuning(List<Integer> periods, int stroke, int forgiven, int swell, int grace, List<Float> jar) {
     /**
      * (A) A beat every 12 s in the vaults and every 4 on the Floor of Bones. A pilot who hears it lets go for a second
-     * and pays nothing, whatever the brace. With no brace two misses end a whole pod, and one never does; the first
-     * brace halves that, brace 2 makes a miss one to feel and live with, and brace 3 digs through.
+     * and pays nothing, whatever the brace. Two misses end a whole pod and one never does, and the first brace, which
+     * is for the crusts, changes nothing. Brace 2 makes a miss one to feel and live with, and brace 3 digs through.
      */
     public static final BeatTuning DEFAULT =
-            new BeatTuning(List.of(240, 200, 108, 80), 14, 4, 40, 50, List.of(0.5f, 0.26f, 0.032f, 0.008f));
+            new BeatTuning(List.of(240, 200, 108, 80), 14, 4, 40, 50, List.of(0.5f, 0.5f, 0.032f, 0.008f));
 
     public BeatTuning {
         periods = List.copyOf(periods);

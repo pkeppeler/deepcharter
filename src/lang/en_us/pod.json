@@ -25,7 +25,7 @@
   "deepcharter.pod.drill.hard_rock": "%3$s: %4$s tier %1$s drill %2$sx as fast. Charge: 1 slab",
   "deepcharter.pod.drill.hard_rock_first": "%3$s: your drill is too weak. A %4$s's tier %1$s drill cuts it %2$s times as fast. A charge opens one slab.",
   "deepcharter.pod.beat": "The beat: -%1$s hull. Let go as BEAT fills",
-  "deepcharter.pod.beat_first": "The bone beats, and a drill that turns on the beat jars the hull. Let go as the BEAT bar fills: the slab keeps its cut. A better breach brace takes most of a jar.",
+  "deepcharter.pod.beat_first": "The bone beats, and a drill that turns on the beat jars the hull. Let go as the BEAT bar fills: the slab keeps its cut. A tier 2 breach brace takes most of it.",
   "deepcharter.pod.drill.hot_rock": "Hot rock: %1$s hull a slab. A better radiator cuts it",
   "deepcharter.pod.drill.hot_rock.best": "Hot rock: %1$s hull a slab, the least a radiator allows",
   "deepcharter.pod.drill.hot_rock.never_fits": "Hot rock: %1$s hull a slab. A %2$s's radiator cuts it",

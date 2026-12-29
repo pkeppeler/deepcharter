@@ -209,6 +209,9 @@ public final class CockpitHud {
     /** The widest sink the SINK plate shows, in metres a second, which it is sized for. */
     public static final String SINK_WIDEST = "00m/s";
 
+    /** As many as the knocks of the beat's sound. */
+    private static final int BEAT_BARS = 4;
+
     /** Client ticks in a second: the sink is kept in blocks a tick, and read in metres a second. */
     private static final int TICKS_PER_SECOND = 20;
 
@@ -332,9 +335,12 @@ public final class CockpitHud {
                             .rect("cockpit " + gauge.name().toLowerCase(Locale.ROOT) + " title"));
                 }
             }
-            if (beat(pod).isPresent()) {
+            beat(pod).ifPresent(beat -> {
                 into.add(beatBox(client.font, layout, look, guiWidth, guiHeight).rect("cockpit beat"));
-            }
+                if (beat.swell() > 0) {
+                    into.add(beatBarsBox(look, guiWidth, guiHeight).rect("cockpit beat bars"));
+                }
+            });
             if (sinkShown(pod)) {
                 into.add(sinkBox(client.font, layout, look, guiWidth, guiHeight).rect("cockpit sink"));
             }
@@ -442,7 +448,7 @@ public final class CockpitHud {
         CockpitReading reading = CockpitReading.of(pod, heat());
         List<Line> lines = PodStatusHud.readout(player, pod);
         boolean fuelLow = PodFuel.isLow(pod.fuel());
-        boolean hullLow = reading.hull() <= look.hullLowFraction();
+        boolean hullLow = reading.hull() <= look.hullLowFraction() || BeatFeel.flashes(pod);
         bar(graphics, decay, layout, Meter.FUEL, reading.fuel(), fuelLow, look);
         if (decay.fault(Part.FUEL) != Fault.DROP) {
             ReturnGauge.mark(pod).ifPresent(mark -> returnMark(graphics, layout, mark, look));
@@ -458,7 +464,10 @@ public final class CockpitHud {
         bar(graphics, decay, layout, Meter.HEAT, reading.heat(), false, look);
         titles(graphics, client.font, layout, look, pod, reading, decay);
         // The beat takes hull, so the signal's decay never hides it, as it never hides the hull's lamp.
-        beat(pod).ifPresent(beat -> beatReadout(graphics, client.font, layout, look, beat));
+        beat(pod).ifPresent(beat -> {
+            beatReadout(graphics, client.font, layout, look, beat);
+            beatBars(graphics, look, beat);
+        });
         if (sinkShown(pod) && decay.fault(Part.DEPTH) != Fault.DROP) {
             double bar = Math.min(
                     1.0, reading.sink() * look.sink().limit() / look.sink().segments());
@@ -802,7 +811,7 @@ public final class CockpitHud {
     private static boolean low(Meter gauge, PodEntity pod, CockpitReading reading, CockpitLook look) {
         return switch (gauge) {
             case FUEL -> PodFuel.isLow(pod.fuel());
-            case HULL -> reading.hull() <= look.hullLowFraction();
+            case HULL -> reading.hull() <= look.hullLowFraction() || BeatFeel.flashes(pod);
             case CARGO -> reading.overloaded();
             case DEPTH, HEAT -> false;
         };
@@ -896,6 +905,37 @@ public final class CockpitHud {
     /** The ticks to the next beat in seconds, to a tenth: {@code 3.4s}. */
     public static String beatValue(Beat beat) {
         return beat.strikes() ? "0.0s" : String.format(Locale.ROOT, "%.1fs", beat.until() / (double) TICKS_PER_SECOND);
+    }
+
+    /** Where the beat's four bars are: over the crosshair, where a pilot who drills looks. */
+    public static Box beatBarsBox(CockpitLook look, int guiWidth, int guiHeight) {
+        CockpitLook.BeatLook beat = look.beat();
+        return new Box(
+                (guiWidth - beat.barsWidth()) / 2 - 1,
+                guiHeight / 2 - beat.barsAbove() - beat.barsHeight() - 1,
+                beat.barsWidth() + 1,
+                beat.barsHeight() + 2);
+    }
+
+    /** The four bars: one more each half second of the swell, as the knocks fall, and all of them red on the stroke. */
+    private static void beatBars(GuiGraphicsExtractor graphics, CockpitLook look, Beat beat) {
+        if (beat.swell() <= 0) {
+            return;
+        }
+        Box box = beatBarsBox(look, graphics.guiWidth(), graphics.guiHeight());
+        graphics.fill(
+                box.left(),
+                box.top(),
+                box.left() + box.width(),
+                box.top() + box.height(),
+                look.beat().backColor());
+        int color = beat.strikes() ? look.lowColor() : look.sink().warnColor();
+        int lit = (int) Math.ceil(beat.swell() * BEAT_BARS - 1e-9);
+        for (int i = 0; i < BEAT_BARS; i++) {
+            int from = box.left() + 1 + i * look.beat().barsWidth() / BEAT_BARS;
+            int to = box.left() + (i + 1) * look.beat().barsWidth() / BEAT_BARS;
+            graphics.fill(from, box.top() + 1, to, box.top() + box.height() - 1, i < lit ? color : look.offColor());
+        }
     }
 
     /** The BEAT plate: its bar fills as the beat swells, and all of it is in the warning colour while it is on. */

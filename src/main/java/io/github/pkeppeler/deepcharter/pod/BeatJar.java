@@ -79,7 +79,7 @@ public final class BeatJar {
                 shown -> Component.translatable("deepcharter.pod.beat", shown),
                 PodCues.HitSound.CRASH,
                 ParticleTypes.POOF,
-                8);
+                Math.round(4 + cost(pod) / pod.maxHull() * 90));
         for (Entity rider : riders) {
             if (rider instanceof ServerPlayer player
                     && ReadMarks.isReadable(player)

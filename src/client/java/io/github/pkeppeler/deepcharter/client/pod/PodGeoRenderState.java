@@ -33,6 +33,8 @@ public class PodGeoRenderState extends EntityRenderState {
      * the camera is at the eyes of a rider in this pod (#2257).
      */
     public float shake;
+    /** How far a jar of the beat throws the hull now, in blocks ({@link BeatFeel}). */
+    public float jolt;
     /** The lamps are on: the pod has a pilot and power. */
     public boolean lit;
     /** Lava is burning the pod's hull ({@code PodEntity.hullBurning()}), so the hot-hull glow is drawn (#634). */
