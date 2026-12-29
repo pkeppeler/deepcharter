@@ -20,17 +20,20 @@ FILE = "# a header\nAlphaTest 3\nDeltaTest 5\n"
 
 class LinesTest(unittest.TestCase):
     def test_a_line_goes_in_its_place_and_every_other_byte_stays(self):
-        text = landing_weights.with_lines(FILE, {"ZetaTest": 9, "BetaTest": 4, "AaTest": 1}, 7)
+        text = landing_weights.with_lines(FILE, {"ZetaTest": (9, [7]), "BetaTest": (4, [7, 8]), "AaTest": (1, [7]), "DeltaTest": (6, [])})
         self.assertEqual(
             text,
-            "# a header\nAaTest 1 # one run: batch #7\nAlphaTest 3\nBetaTest 4 # one run: batch #7\nDeltaTest 5\nZetaTest 9 # one run: batch #7\n",
+            "# a header\nAaTest 1 # measured in batches #7\nAlphaTest 3\nBetaTest 4 # measured in batches #7 #8\nDeltaTest 6\n"
+            "ZetaTest 9 # measured in batches #7\n",
         )
 
-    def test_the_parser_reads_the_added_line(self):
+    def test_the_parser_reads_a_marked_line_and_the_budget_test_leaves_it_out(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "weights.txt"
-            path.write_text(landing_weights.with_lines(FILE, {"BetaTest": 4}, 7))
+            path.write_text("# X 1 # measured in batches #1\n" + landing_weights.with_lines(FILE, {"BetaTest": (4, [7, 8])}))
             self.assertEqual(ci_shards.parse_weights(path), {"AlphaTest": 3, "BetaTest": 4, "DeltaTest": 5})
+            self.assertEqual(ci_shards.settled_weights(path), {"AlphaTest": 3, "DeltaTest": 5})
+            self.assertEqual(ci_shards.provisional(path), {"BetaTest": [7, 8]})
 
     def test_a_scenario_and_a_class_listed_under_either_name_miss_no_line(self):
         weights = {"AlphaTest": 3, "b.BetaTest": 4}
@@ -75,6 +78,7 @@ class LogsTest(unittest.TestCase):
         self.runs += [
             {"id": 9, "name": "build-shard 1", "conclusion": "success"},
             {"id": 11, "name": "build-shard 1", "conclusion": "cancelled"},
+            {"id": 3, "name": "build-shard 1", "conclusion": "failure"},
         ]
         self.assertEqual(self.read(1), {"build-shard 1": f"{landing_weights.API}/actions/jobs/9/logs"})
 
@@ -108,8 +112,8 @@ class LogsTest(unittest.TestCase):
 
 
 class TreeTest(unittest.TestCase):
-    def tree(self, client: dict[str, int | None], shards: int, spare: int = 3) -> landing_weights.Tree:
-        """A tree of these client classes (class to its line, None for no line) and no server class, in `shards` client shards."""
+    def tree(self, client: dict[str, int | str | None], shards: int, spare: int = 3) -> landing_weights.Tree:
+        """A tree of these client classes (class to what its line says, None for no line) and no server class, in `shards` client shards."""
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
@@ -155,7 +159,7 @@ class TreeTest(unittest.TestCase):
     def test_a_class_the_batch_did_not_run_gets_no_line_and_is_named(self):
         tree = self.tree({"AClientTest": 60, "NewClientTest": None}, 2)
         with self.run_of({"AClientTest": 60}):
-            self.assertEqual(self.add(tree), ["test weights (warning): no seconds in batch #7 for NewClientTest: each still counts 60 s"])
+            self.assertEqual(self.add(tree), ["test weights (warning): no seconds in batch #7 for NewClientTest"])
         self.assertNotIn("NewClientTest", (tree.root / CLIENT.weights_file).read_text())
 
     def test_of_two_classes_with_one_name_the_line_has_the_full_name(self):
@@ -163,14 +167,52 @@ class TreeTest(unittest.TestCase):
         with self.run_of({"a.NewClientTest": 30}):
             self.assertIn("a.NewClientTest 30", self.add(tree)[0])
 
+    def text(self, tree: landing_weights.Tree) -> str:
+        return (tree.root / CLIENT.weights_file).read_text()
+
+    def test_a_marked_line_takes_the_mean_and_the_batch(self):
+        tree = self.tree({"AClientTest": 60, "NewClientTest": "90 # measured in batches #5"}, 2)
+        with self.run_of({"NewClientTest": 61}):
+            self.assertEqual(self.add(tree), [f"test weights: measured again in {CLIENT.weights_file}: NewClientTest 76"])
+        self.assertEqual(self.text(tree), "AClientTest 60\nNewClientTest 76 # measured in batches #5 #7\n")
+
+    def test_the_third_batch_takes_the_mark_away(self):
+        tree = self.tree({"AClientTest": 60, "NewClientTest": "90 # measured in batches #5 #6"}, 2)
+        with self.run_of({"NewClientTest": 60}):
+            self.add(tree)
+        self.assertEqual(self.text(tree), "AClientTest 60\nNewClientTest 80\n")
+
+    def test_the_mark_stays_while_the_budget_test_would_fail_and_goes_with_enough_shards(self):
+        for shards, line in ((2, "NewClientTest 80 # measured in batches #5 #6 #7\n"), (3, "NewClientTest 80\n")):
+            with self.subTest(shards):
+                tree = self.tree({"AClientTest": 60, "BClientTest": 60, "NewClientTest": "80 # measured in batches #5 #6"}, shards)
+                with self.run_of({"NewClientTest": 80}):
+                    said = self.add(tree)
+                self.assertTrue(self.text(tree).endswith(line), self.text(tree))
+                self.assertEqual(len(said), 2 if shards == 2 else 1)
+
+    def test_a_marked_class_over_a_shard_is_named_to_be_split_at_each_landing(self):
+        tree = self.tree({"NewClientTest": "111 # measured in batches #4 #5 #6"}, 1)
+        with self.run_of({"NewClientTest": 111}):
+            self.assertIn("NewClientTest (111 s) is over the 100 s a client shard holds: split it", self.add(tree)[1])
+        self.assertIn("# measured in batches #4 #5 #6 #7", self.text(tree))
+
+    def test_a_marked_line_whose_class_is_gone_stays_and_reads_nothing(self):
+        tree = self.tree({"AClientTest": 60}, 1)
+        path = tree.root / CLIENT.weights_file
+        path.write_text("AClientTest 60\nGoneClientTest 9 # measured in batches #5\n")
+        with mock.patch.object(landing_weights.Tree, "measured", side_effect=AssertionError("read")):
+            self.assertEqual(self.add(landing_weights.Tree(tree.root)), [])
+        self.assertIn("GoneClientTest 9 # measured in batches #5\n", path.read_text())
+
     def test_no_missing_line_reads_nothing(self):
         with mock.patch.object(landing_weights.Tree, "measured", side_effect=AssertionError("read")):
             self.assertEqual(self.add(self.tree({"AClientTest": 60}, 1)), [])
 
     def test_a_line_is_far_below_only_past_both_figures(self):
         times, over = landing_weights.FAR_BELOW["client"]
-        tree = self.tree({"LongClientTest": 80, "ShortClientTest": 4, "LowClientTest": 40, "NewClientTest": None}, 2)
-        ran = {"LongClientTest": 80 * times - 1, "ShortClientTest": 4 + over - 1, "LowClientTest": 40 + max(over, 40 * (times - 1)), "NewClientTest": 500}
+        tree = self.tree({"LongClientTest": 80, "ShortClientTest": 4, "LowClientTest": 40, "NewClientTest": None, "MarkedClientTest": "9 # measured in batches #5"}, 2)
+        ran = {"LongClientTest": 80 * times - 1, "ShortClientTest": 4 + over - 1, "LowClientTest": 40 + max(over, 40 * (times - 1)), "NewClientTest": 500, "MarkedClientTest": 500}
         with self.run_of(ran):
             said = landing_weights.drift(tree, CLIENT, self.LOGS, 7)
         self.assertEqual(len(said), 1)

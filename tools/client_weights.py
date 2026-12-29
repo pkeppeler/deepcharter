@@ -48,7 +48,8 @@ HEADER = """\
 # A name is simple, or fully qualified when two classes share a simple name (the full name wins). A class not listed counts as 60 s, and a name ending in Scenario as 1 s, until the next refresh, so a new class needs no entry here and the shards still cover every
 # class; an entry for a class that no longer exists is ignored. Stale numbers only unbalance the shards, never
 # drop a test. Refresh from green client job logs when the shard wall times drift apart, with at least three runs, so one loaded runner does not skew a class.
-# A line that ends in `# one run: batch #<n>` was added when that batch landed (tools/landing_weights.py), from its run alone.
+# A line that ends in `# measured in batches #<n>...` is the mean of the landings of those batches (tools/landing_weights.py): the
+# shards are cut by it, and tools/tests/test_ci_budget.py counts the class as unlisted until the mark goes.
 """
 
 OVERHEAD_HEADER = """\

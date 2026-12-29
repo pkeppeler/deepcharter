@@ -31,6 +31,25 @@ def parse_weights(path: Path) -> dict[str, int]:
     return weights
 
 
+# What ends a line that a landing measured from too few runs (tools/landing_weights.py), and the batches that went in.
+_MEASURED_IN = re.compile(r"# measured in batches((?: #\d+)+)\s*$")
+
+
+def provisional(path: Path) -> dict[str, list[int]]:
+    """The classes whose line a landing measured and no full count of runs bears out yet, with the batches that went in."""
+    return {
+        line.split()[0]: [int(n) for n in mark[1].replace("#", "").split()]
+        for line in path.read_text().splitlines()
+        if (mark := _MEASURED_IN.search(line)) and not line.startswith("#")
+    }
+
+
+def settled_weights(path: Path) -> dict[str, int]:
+    """The weights without the provisional lines, whose classes count as the default as they did before the line."""
+    marked = provisional(path)
+    return {name: seconds for name, seconds in parse_weights(path).items() if name not in marked}
+
+
 SCENARIO_CLIENT_WEIGHT = 1
 
 

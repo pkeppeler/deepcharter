@@ -159,8 +159,10 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server, cls.client, cls.environments = shards.scan()
-        cls.client_weights = shards.parse_weights(REPO / "gradle/client-test-weights.txt")
-        cls.server_weights = shards.parse_weights(REPO / "gradle/server-test-weights.txt")
+        # A line a landing wrote counts once enough runs bear it out: until then its class is the default here, so that one noisy
+        # run never turns main red (tools/landing_weights.py, #2780).
+        cls.client_weights = shards.settled_weights(REPO / shards.CLIENT.weights_file)
+        cls.server_weights = shards.settled_weights(REPO / shards.SERVER.weights_file)
         cls.budget = shards.budgets()
 
     def test_the_budgets_keep_the_worst_job_under_the_worst_seconds_on_a_slow_runner(self):

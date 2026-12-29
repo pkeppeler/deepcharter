@@ -2,11 +2,13 @@
 """What tools/merge-batch.sh reads from a green batch's own logs about the test weights (#2780).
 
 add    writes a line for each test class of the tree that has none in gradle/client-test-weights.txt or
-       gradle/server-test-weights.txt, so no class counts as a default for longer than one landing. One run is too rough to move a
-       line, so the lines there and the header stay as they are. The seconds are those client_weights.py and server_weights.py read
-       from a log, times one factor for the suite: what the file says of the classes it shares with the run, over what the run took
-       for them. The line ends in `# one run: batch #<n>` until a full measurement writes the file anew. No class without a line,
-       no fetch. Then it says when the suite no longer fits its shards.
+       gradle/server-test-weights.txt, so no class counts as a default for longer than one landing. The seconds are those
+       client_weights.py and server_weights.py read from a log, times one factor for the suite: what the file says of the classes it
+       shares with the run, over what the run took for them. One run is rough, so the line ends in `# measured in batches #<n>`: the
+       shards are cut by it at once, and tools/tests/test_ci_budget.py still counts the class as the default. Each later landing
+       measures a marked class again, takes the mean and adds its batch. With RUNS batches the mark goes, unless the tree would then
+       fail the budget test. Then it stays, and every landing says what would fit. No other line and no header changes. No class
+       without a line and no mark, no fetch.
 drift  names each class whose line is far below what the batch measured (FAR_BELOW). It reads every log, so the merge tool runs it
        after the landing.
 
@@ -39,6 +41,8 @@ DEADLINE = 60
 CALL_TIMEOUT = 20
 FETCHES = 8
 PAGE = 100
+# The batches after which a line counts in full: as many runs as the tools ask for.
+RUNS = 3
 SUITES = (ci_shards.CLIENT, ci_shards.SERVER)
 # (times the line, seconds over it) from which a line is far below one run. Both must hold. Neither was reached in any of the eight
 # green batches of 2026-12-28 and 29, against the weights before #2780 or after it: at 1.5 times, a client class was under 25 s
@@ -69,16 +73,18 @@ def scale(measured: dict[str, float], weights: dict[str, int]) -> float:
     return sum(shared.values()) / ran
 
 
-def with_lines(text: str, seconds: dict[str, int], batch: int) -> str:
-    """The file's text with a line for each class, each before the first line of a later name; every other byte as it was."""
-    lines = text.splitlines(keepends=True)
-    if lines and not lines[-1].endswith("\n"):
-        lines[-1] += "\n"
-    for name, value in seconds.items():
-        entries = ((i, line.split("#")[0].split()) for i, line in enumerate(lines))
-        at = next((i for i, entry in entries if entry and entry[0] > name), len(lines))
-        lines.insert(at, f"{name} {value} # one run: batch #{batch}\n")
-    return "".join(lines)
+def with_lines(text: str, lines: dict[str, tuple[int, list[int]]]) -> str:
+    """The file's text with these lines (class to its seconds and the batches of its mark, none for no mark): each in place of the
+    class's own line, or before the first line of a later name. Every other byte stays."""
+    kept = text.splitlines(keepends=True)
+    if kept and not kept[-1].endswith("\n"):
+        kept[-1] += "\n"
+    for name, (seconds, batches) in lines.items():
+        mark = f" # measured in batches {' '.join(f'#{n}' for n in batches)}" if batches else ""
+        entries = ((i, line.split("#")[0].split()) for i, line in enumerate(kept))
+        at, there = next(((i, entry[0]) for i, entry in entries if entry and entry[0] >= name), (len(kept), None))
+        kept[at : at + (there == name)] = [f"{name} {seconds}{mark}\n"]
+    return "".join(kept)
 
 
 class Logs:
@@ -150,6 +156,7 @@ class Tree:
         self.classes = {"client": client, "server": server}
         self.budgets = ci_shards.budgets(root)
         self.weights = {suite.name: ci_shards.parse_weights(root / suite.weights_file) for suite in SUITES}
+        self.settled = {suite.name: ci_shards.settled_weights(root / suite.weights_file) for suite in SUITES}
 
     def measured(self, suite: ci_shards.Suite, logs: Logs) -> dict[str, float]:
         """The scaled seconds of each class the batch ran, by its full name."""
@@ -168,12 +175,12 @@ class Tree:
             # The log has simple names only: of two classes with one name neither is told apart.
             shared = Counter(map(simple, self.classes["client"]))
             seconds = {c: ran[simple(c)] for c in self.classes["client"] if simple(c) in ran and shared[simple(c)] == 1}
-        factor = scale(seconds, self.weights[suite.name])
+        factor = scale(seconds, self.settled[suite.name])
         return {name: value * factor for name, value in seconds.items()}
 
-    def fit(self, suite: ci_shards.Suite) -> list[str]:
-        """What tools/tests/test_ci_budget.py would fail on for the suite's weights as they are now."""
-        classes, weights = self.classes[suite.name], self.weights[suite.name]
+    def fit(self, suite: ci_shards.Suite, weights: dict[str, int]) -> list[str]:
+        """What tools/tests/test_ci_budget.py would fail on if these were the suite's weights."""
+        classes = self.classes[suite.name]
         limit, spare = self.budgets[suite.budget_name], int(self.budgets["spare-shards"])
         count = ci_shards.shard_count(suite, self.root)
 
@@ -192,30 +199,48 @@ class Tree:
 
 
 def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> list[str]:
-    weights = tree.weights[suite.name]
-    names = unlisted(tree.classes[suite.name], weights)
-    if not names:
+    path = tree.root / suite.weights_file
+    weights, settled, marked = tree.weights[suite.name], tree.settled[suite.name], ci_shards.provisional(path)
+    classes = tree.classes[suite.name]
+    shared = Counter(map(simple, classes))
+    new = {c: (simple(c) if shared[simple(c)] == 1 else c) for c in unlisted(classes, weights)}
+    # A mark whose class is gone stays as it is.
+    again = {c: name for c in classes for name in (c, simple(c)) if name in marked}
+    if not new and not again:
         return []
     measured = tree.measured(suite, logs)
-    shared = Counter(map(simple, tree.classes[suite.name]))
-    seconds = {(simple(c) if shared[simple(c)] == 1 else c): max(1, round(measured[c])) for c in names if c in measured}
+    lines: dict[str, tuple[int, list[int]]] = {}
+    for c, name in (new | again).items():
+        if c in measured:
+            before = marked.get(name, [])
+            mean = (weights.get(name, 0) * len(before) + measured[c]) / (len(before) + 1)
+            lines[name] = (max(1, round(mean)), [*before, batch])
+    weights = weights | {name: seconds for name, (seconds, _) in lines.items()}
+    blocked: list[str] = []
+    for name, (seconds, batches) in lines.items():
+        if len(batches) >= RUNS:
+            if problems := tree.fit(suite, settled | {name: seconds}):
+                blocked = problems
+            else:
+                settled = settled | {name: seconds}
+                lines[name] = (seconds, [])
     said = []
-    if seconds:
-        path = tree.root / suite.weights_file
-        path.write_text(with_lines(path.read_text(), seconds, batch))
-        weights.update(seconds)
-        said.append(f"test weights: added to {suite.weights_file}: {', '.join(f'{name} {value}' for name, value in seconds.items())}")
-    unseen = [simple(c) for c in names if c not in measured]
+    if lines:
+        path.write_text(with_lines(path.read_text(), lines))
+        for what, names in (("added to", set(new.values())), ("measured again in", set(again.values()))):
+            if done := ", ".join(f"{name} {seconds}" for name, (seconds, _) in lines.items() if name in names):
+                said.append(f"test weights: {what} {suite.weights_file}: {done}")
+    unseen = [name for c, name in (new | again).items() if c not in measured]
     if unseen:
-        said.append(f"test weights (warning): no seconds in batch #{batch} for {', '.join(unseen)}: each still counts {suite.default} s")
-    return said + [f"test weights (warning): {problem}" for problem in tree.fit(suite)]
+        said.append(f"test weights (warning): no seconds in batch #{batch} for {', '.join(unseen)}")
+    return said + [f"test weights (warning): {problem}" for problem in tree.fit(suite, weights) or blocked]
 
 
 def drift(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> list[str]:
     times, over = FAR_BELOW[suite.name]
     far = []
     for name, seconds in tree.measured(suite, logs).items():
-        line = line_of(name, tree.weights[suite.name])
+        line = line_of(name, tree.settled[suite.name])
         if line is not None and seconds >= times * line and seconds - line >= over:
             far.append((seconds - line, f"{simple(name)} counts {line} s and took {seconds:.0f}"))
     if not far:

@@ -82,7 +82,7 @@ all_passed
 run_b 1 2
 exited "missing line: the batch lands" 0
 holds "missing line: written in its place, the others and the header as they were" "$client_file" \
-  $'# a header\nAlphaClientTest 30\nBetaClientTest 45 # one run: batch #100\nGammaClientTest 40\n'
+  $'# a header\nAlphaClientTest 30\nBetaClientTest 45 # measured in batches #100\nGammaClientTest 40\n'
 holds "missing line: a suite with none missing keeps its file" "$server_file" "$old_server"
 if [[ $(head_files) == "docs/ROADMAP.md $client_file " ]]; then pass "missing line: one landing commit, of the roadmap and the file"; else fail "missing line: the landing commit holds $(head_files)"; fi
 if [[ $(git --git-dir="$ORIGIN" log -1 --format=%s refs/heads/main) == "Regenerate roadmap after batch #100" ]]; then pass "missing line: the commit keeps the subject other tools look for"; else fail "missing line: subject"; fi
@@ -131,6 +131,22 @@ run_b --solo "a test batch of one" 1
 printed "far below: the summary names the class with both numbers" "$client_file is far below batch #100: AlphaClientTest counts 30 s and took 58."
 printed "far below: and the command that measures anew" "tools/py tools/client_weights.py --run"
 silent "far below: the class beside it is not named" "GammaClientTest"
+
+# --- a line an earlier landing measured is measured again, and with three batches it loses its mark ---
+reset
+weighed 1 BetaClientTest
+sed -i.bak 's/^GammaClientTest 40$/BetaClientTest 60 # measured in batches #90 #95\n&/' "$work/dev/$client_file" && rm "$work/dev/$client_file.bak"
+git -C "$work/dev" commit -q -am "a marked line"
+git -C "$work/dev" push -q -f origin "1-slug:refs/heads/1-slug" "1-slug:refs/pull/1/head" 2>/dev/null
+git -C "$work/dev" rev-parse HEAD >"$ST/sha.1"
+client_log 11 AlphaClientTest 30 BetaClientTest 90
+client_log 12 GammaClientTest 40
+server_log 13 10
+all_passed
+run_b --solo "a test batch of one" 1
+exited "marked line: the batch lands" 0
+holds "marked line: the mean of its three runs, without the mark" "$client_file" $'# a header\nAlphaClientTest 30\nBetaClientTest 70\nGammaClientTest 40\n'
+printed "marked line: the summary says it" "test weights: measured again in $client_file: BetaClientTest 70"
 
 # --- logs that cannot be read are one warning, and the batch lands without the lines ---
 reset
