@@ -70,6 +70,11 @@ public enum ObjectiveState {
      */
     EMPTY_BAY,
     /**
+     * In layer 6 and has read Roz's chalk: the way to her Crawler (#713). As the empty bay's, it is told where they
+     * are, before the lines that send a sound player elsewhere.
+     */
+    CRAWLER_BELOW,
+    /**
      * On foot out of the colony near a crew's pod bigger than a Mole, with their own Mole away or gone: that pod has
      * the line (#2736). In town the hangar, the fuses and the open steps keep it.
      */
@@ -84,6 +89,8 @@ public enum ObjectiveState {
     OPEN_STEP,
     /** With no step open, and the crew's last Prospector scrapped: the way to another (#2648). */
     NEXT_PROSPECTOR,
+    /** Out of layer 6, with no step open, having read Roz's chalk there: the way to her Crawler (#713). */
+    NEXT_CRAWLER,
     /** With no step open, in a world started late: what its stage was started for (#2345). */
     LATE_START,
     NOTHING

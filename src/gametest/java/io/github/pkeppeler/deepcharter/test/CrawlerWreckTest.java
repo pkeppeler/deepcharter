@@ -17,13 +17,19 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
 import io.github.pkeppeler.deepcharter.wreck.CrawlerWreck;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -34,6 +40,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -101,8 +108,28 @@ public class CrawlerWreckTest {
                     first.teleportTo(level, gate, -90f, 0f);
                 }
                 case 1 -> {
+                    if (level.getServer().getTickCount() % WreckTuning.DEFAULT.convoyTicks() != 0) {
+                        return;
+                    }
                     expect(helper, there.isEmpty(), "none comes while somebody looks at the bay from the gate");
                     first.teleportTo(level, outside, 180f, 0f);
+                    UnreadableChecks.assertSavedDataNoThrow(
+                            helper,
+                            "the Crawler's wreck",
+                            level.getServer(),
+                            CrawlerData.TYPE,
+                            Map.of(
+                                    "tick", () -> ServerTickEvents.END_LEVEL_TICK
+                                            .invoker()
+                                            .onEndTick(level),
+                                    "registration", () -> PodComponents.register(
+                                            TestEntities.create(PodRegistry.CRAWLER, level), firstCharter),
+                                    "locator", () -> expect(
+                                            helper, !isRead(level, finder), "a locator reads an unreadable record")));
+                    expect(
+                            helper,
+                            crawlers(level, place).isEmpty(),
+                            "a wreck is set by a record that cannot be read");
                 }
                 case 2 -> {
                     PodEntity wreck = only(helper, there);
@@ -130,7 +157,14 @@ public class CrawlerWreckTest {
                             there.isEmpty() && !isRead(level, finder),
                             "a crew that has had its Crawler finds no other, nor does its locator");
                     // The road dug out, as a crew's drill or charge leaves it.
-                    fill(level, place.offset(-3, -4, -3), place.offset(2, -1, 2), Blocks.AIR);
+                    BlockPos low = place.offset(-3, -4, -3);
+                    BlockPos high = place.offset(2, -1, 2);
+                    Map<BlockPos, BlockState> road = new HashMap<>();
+                    BlockPos.betweenClosed(low, high)
+                            .forEach(at -> road.put(at.immutable(), level.getBlockState(at)));
+                    TestCleanups.onFinish(
+                            helper, () -> road.forEach((at, was) -> level.setBlock(at, was, Block.UPDATE_ALL)));
+                    fill(level, low, high, Blocks.AIR);
                     second.teleportTo(level, outside, 180f, 0f);
                 }
                 case 4 -> {

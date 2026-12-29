@@ -728,6 +728,10 @@ public final class HangarTerminal {
         if (unowned && wreck.chassis().equals(Chassis.BADGER) && ShrineWreck.hasHadItsBadger(server, charter.id())) {
             return refuse("badger_had");
         }
+        // Too dear to give a crew two of while nobody can tell.
+        if (unowned && wreck.chassis().equals(Chassis.CRAWLER) && !CrawlerWreck.isReadable(server)) {
+            return refuse("unreadable");
+        }
         if (unowned && wreck.chassis().equals(Chassis.CRAWLER) && CrawlerWreck.hasHadItsCrawler(server, charter.id())) {
             return refuse("crawler_had");
         }

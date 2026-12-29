@@ -3,14 +3,15 @@ package io.github.pkeppeler.deepcharter.wreck;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.gen.StillRiversFeature;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.sound.SoundPackets;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -34,9 +35,10 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The way to Roz's Crawler (#713, ADR 0315): she chalked it on the Company's siphon pipes in the Arteries on her way.
- * Whoever sees a pipe from near reads the rough way from it on the action bar, for as long as their charter is due a
- * Crawler and one lies at Checkpoint, or will once they come. A pipe speaks to each player once, and the next that does
- * stands some way on. What each has read is not saved: a player who comes back reads it again.
+ * Whoever sees a pipe from near reads the rough way from it on the action bar, and from then on their objective line
+ * keeps it ({@link #way}), for as long as their charter is due a Crawler and no crew has the wreck. The next pipe that
+ * speaks stands some way on, and the last one speaks again to whoever comes back to it. What each has read is not
+ * saved: after a restart the next pipe says it.
  */
 public final class SiphonChalk {
     /** The distance is told in steps of this many blocks, as the way to another Prospector is. */
@@ -45,8 +47,8 @@ public final class SiphonChalk {
     private static final ResourceKey<Feature> RIVERS =
             ResourceKey.create(Registries.FEATURE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "still_rivers"));
 
-    /** What a player has read: every pipe, and the last. */
-    private record Read(Set<BlockPos> pipes, BlockPos last) {}
+    /** The last pipe a player has read, and the server's tick when they were last beside it. */
+    private record Read(BlockPos pipe, int beside) {}
 
     private static final Map<UUID, Read> READ = new HashMap<>();
 
@@ -72,7 +74,7 @@ public final class SiphonChalk {
             List<StillRiversFeature.River> rivers = rivers(level);
             for (ServerPlayer player : level.players()) {
                 pipeNear(level, player, rivers)
-                        .filter(pipe -> isNews(player, pipe) && !PlayerHolds.any(player))
+                        .filter(pipe -> isNews(level, player, pipe) && !PlayerHolds.any(player))
                         .filter(pipe -> CrawlerWreck.isDue(level, player) && sees(level, player, pipe))
                         .ifPresent(pipe -> read(player, pipe, wreck.get()));
             }
@@ -134,10 +136,35 @@ public final class SiphonChalk {
         return state.is(pipe.getBlock()) && state.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y;
     }
 
-    private static boolean isNews(ServerPlayer player, BlockPos pipe) {
+    /** Whether {@code pipe} has something to say to {@code player}. Notes that they are beside the last one they read. */
+    private static boolean isNews(ServerLevel level, ServerPlayer player, BlockPos pipe) {
         Read read = READ.get(player.getUUID());
-        return read == null
-                || (!read.pipes().contains(pipe) && across(read.last(), pipe) >= ChalkTuning.DEFAULT.apart());
+        if (read == null) {
+            return true;
+        }
+        if (!read.pipe().equals(pipe)) {
+            return across(read.pipe(), pipe) >= ChalkTuning.DEFAULT.apart();
+        }
+        int now = level.getServer().getTickCount();
+        if (now - read.beside() >= ChalkTuning.DEFAULT.again()) {
+            return true;
+        }
+        READ.put(player.getUUID(), new Read(pipe, now));
+        return false;
+    }
+
+    /**
+     * The way from where {@code player} is to Roz's Crawler, once they have read a pipe and for as long as it is there
+     * for them; roughly, as the chalk has it. Never throws and loads nothing.
+     */
+    public static Optional<ProspectorTrail.Way> way(ServerPlayer player) {
+        ServerLevel level = player.level();
+        return CrawlerWreck.place(level)
+                .filter(place -> READ.containsKey(player.getUUID()) && CrawlerWreck.isDue(level, player))
+                .map(place -> ProspectorTrail.way(
+                        level,
+                        player.blockPosition(),
+                        new ProspectorTrail.Place(level.dimension(), place, Checkpoint.HEIGHT)));
     }
 
     /** Whether nothing stands between {@code player}'s eyes and the pipe, at their height or its foot. */
@@ -156,12 +183,12 @@ public final class SiphonChalk {
     }
 
     private static void read(ServerPlayer player, BlockPos pipe, BlockPos wreck) {
-        Read before = READ.get(player.getUUID());
-        Set<BlockPos> pipes = before == null ? new HashSet<>() : before.pipes();
-        pipes.add(pipe);
-        READ.put(player.getUUID(), new Read(pipes, pipe));
+        READ.put(
+                player.getUUID(),
+                new Read(pipe, player.level().getServer().getTickCount()));
         // action-bar: message.deepcharter.chalk.close message.deepcharter.chalk.way message.deepcharter.chalk.far
         player.sendOverlayMessage(line(pipe, wreck));
+        SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
     }
 
     /** What the chalk on {@code pipe} says of a wreck at {@code wreck}, which lies under every river. */
@@ -172,9 +199,11 @@ public final class SiphonChalk {
         if (away < tuning.close()) {
             return Component.translatable("message.deepcharter.chalk.close");
         }
+        // By the figure it shows, so that the two agree.
+        long metres = Math.round(away / STEP) * STEP;
         return Component.translatable(
-                away <= tuning.tow() ? "message.deepcharter.chalk.way" : "message.deepcharter.chalk.far",
-                Math.round(away / STEP) * STEP,
+                metres <= tuning.tow() ? "message.deepcharter.chalk.way" : "message.deepcharter.chalk.far",
+                metres,
                 Component.translatable("deepcharter.compass."
                         + WreckLocator.Reading.compassPoint(wreck.getX() - pipe.getX(), wreck.getZ() - pipe.getZ())));
     }

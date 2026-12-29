@@ -36,6 +36,11 @@ public final class CrawlerWreck {
         return BAY.hasHad(server, charter);
     }
 
+    /** False while nobody can tell which charters have had theirs: the file is of another version of the mod. */
+    public static boolean isReadable(MinecraftServer server) {
+        return CrawlerData.readable(server).isPresent();
+    }
+
     /** {@link LastingWreck#awaited} for a Crawler. */
     static Optional<BlockPos> awaited(ServerLevel level, Optional<CharterId> charter, BlockPos from, int range) {
         return BAY.awaited(level, charter, from, range);

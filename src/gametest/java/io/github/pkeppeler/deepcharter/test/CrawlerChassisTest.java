@@ -20,6 +20,10 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
+import net.minecraft.nbt.NbtOps;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -212,6 +216,16 @@ public class CrawlerChassisTest {
                             "a refused restore spends nothing and leaves the wreck: balance %s",
                             FoundingMoleHangarTest.balance(helper, owner));
                     FoundingMoleHangarTest.deposit(helper, owner, 1);
+                    WorldData.with(
+                            helper.getLevel().getServer(),
+                            CrawlerData.TYPE,
+                            CrawlerData.CODEC
+                                    .parse(NbtOps.INSTANCE, UnreadableChecks.futureData())
+                                    .getOrThrow(),
+                            () -> expectRefused(
+                                    helper,
+                                    FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                                    "restoring a Crawler while nobody can tell who has had one"));
                     expectDone(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),

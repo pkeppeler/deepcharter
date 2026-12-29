@@ -1,26 +1,42 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
+import io.github.pkeppeler.deepcharter.handbook.HandbookChapters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgressData;
+import io.github.pkeppeler.deepcharter.handbook.ObjectiveMemory;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.CrawlerWreck;
 import io.github.pkeppeler.deepcharter.wreck.SiphonChalk;
+import java.util.function.DoublePredicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -28,14 +44,15 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Evidence scenario "crawler-lead" for #713: Roz's chalk as it is read beside a siphon pipe that the world stood in the
- * Arteries, and her Crawler past Checkpoint's gate, from the gate and from the bay's end. The Crawler's model is a
- * stand-in until its look is picked.
+ * Evidence scenario "crawler-lead" for #713: Roz's chalk as it is read beside the siphon pipes that the world stood in
+ * the Arteries, from the cockpit at both GUI sizes, at each distance it words by itself, and the objective line that
+ * keeps it; then her Crawler past Checkpoint's gate by the light of its own lamp, a locator that reads it, and the
+ * wreck on a Hauler's cable. The Crawler's model is a stand-in until its look is picked.
  */
 public class CrawlerLeadScenario extends EvidenceScenario {
     private static final double EYE = 1.62;
-    /** Chunks each way from the origin that are searched for a pipe. */
-    private static final int SEARCHED = 16;
+    /** Chunks each way from the wreck that are searched for a pipe. */
+    private static final int SEARCHED = 48;
 
     @Override
     protected String name() {
@@ -46,83 +63,202 @@ public class CrawlerLeadScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             awaitWorld(context);
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                player.setGameMode(GameType.CREATIVE);
-                player.setPermanentlyInvulnerable(true);
-                player.getAbilities().flying = true;
-                player.onUpdateAbilities();
-            });
-            BlockPos pipe =
-                    world.getServer().computeOnServer(server -> pipe(TestLayers.level(server, Checkpoint.LAYER)));
-            // From past its reach first: the line fades before a cold world is drawn.
-            look(context, world, Vec3.atCenterOf(pipe.offset(-21, 5, 3)), Vec3.atCenterOf(pipe.above(4)));
-            settled(context);
-            clear(context);
-            look(context, world, Vec3.atCenterOf(pipe.offset(-9, 5, 3)), Vec3.atCenterOf(pipe.above(4)));
-            ClientWait.until(context, "the chalk on the action bar", client -> isSaid(client.gui.hud, "Chalk"));
-            ClientWait.until(context, "the pipe drawn", ClientWait::isWorldDrawn);
-            screenshot(context, "chalk-on-a-pipe");
+            CharterId charter = world.getServer().computeOnServer(CrawlerLeadScenario::ready);
             Vec3 place = world.getServer()
-                    .computeOnServer(server ->
-                            Vec3.atLowerCornerOf(CrawlerWreck.place(TestLayers.level(server, Checkpoint.LAYER))
+                    .computeOnServer(server -> Vec3.atLowerCornerOf(
+                            CrawlerWreck.place(TestLayers.level(server, Checkpoint.LAYER))
                                     .orElseThrow()));
-            // Behind the hall's rock, so that the wreck can come unseen.
-            look(context, world, place.add(0, 3, -40), place.add(0, 3, -60));
-            ClientWait.until(
-                    context,
-                    "the wreck in the bay",
-                    client -> !ClientSession.player(client)
-                            .level()
-                            .getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(place)).inflate(4))
-                            .isEmpty());
-            clear(context);
-            look(context, world, place.add(-8.5, 4, 4.5), place.add(0, 1.2, 0));
-            // The bay has no lamp of its own: a crew brings its own light, here a Hauler's come to tow.
-            world.getServer().runOnServer(server -> {
-                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-                PodEntity hauler = TestEntities.create(PodRegistry.HAULER, player.level());
-                hauler.setPos(place.add(-13, 0, 0));
-                hauler.setYRot(Direction.EAST.toYRot());
-                player.level().addFreshEntity(hauler); // arrived-ok: the player has arrived beside it
-                ScannerPods.fit(server, player, hauler, ComponentTrack.LIGHTS, 4);
-                hauler.setFuel(100f);
-            });
-            ClientChecks.withHudHidden(context, () -> {
-                settled(context);
-                screenshot(context, "crawler-from-the-gate");
-                frame(context);
-                look(context, world, place.add(-4, 3.5, -8), place.add(0.5, 1.2, 0));
-                settled(context);
-                screenshot(context, "crawler-from-the-bay");
-            });
+            fromTheCockpit(context, world, charter, pipe(world, place, away -> away > 150 && away < 400));
+            atAPipe(context, world, pipe(world, place, away -> away > 560), "chalk-far");
+            atAPipe(context, world, pipe(world, place, away -> away < 90), "chalk-close");
+            theWreck(context, world, charter, place);
         }
     }
 
-    /** The foot of the pipe nearest the origin in the top river. */
-    private static BlockPos pipe(ServerLevel level) {
-        int row = SiphonChalk.rivers(level).getFirst().surface() + 1;
-        for (int ring = 0; ring <= SEARCHED; ring++) {
-            for (int x = -ring; x <= ring; x++) {
-                for (int z = -ring; z <= ring; z++) {
-                    if (Math.max(Math.abs(x), Math.abs(z)) != ring) {
-                        continue;
-                    }
-                    level.getChunk(x, z);
-                    for (BlockPos at : BlockPos.betweenClosed(x * 16, row, z * 16, x * 16 + 15, row, z * 16 + 15)) {
-                        if (level.getBlockState(at).is(ColonyKit.PIPE_BRASS)) {
-                            return at.immutable();
+    /** A crew with nothing else to do, so that the objective line is the Crawler's. */
+    private static CharterId ready(MinecraftServer server) {
+        ServerPlayer player = player(server);
+        player.setGameMode(GameType.CREATIVE);
+        player.setPermanentlyInvulnerable(true);
+        player.getAbilities().flying = true;
+        player.onUpdateAbilities();
+        Charters.found(server, player.getUUID(), "Lamp and Chalk");
+        CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                .orElseThrow()
+                .id();
+        HandbookChapters.all(server).stream()
+                .flatMap(chapter -> chapter.value().directives().stream())
+                .forEach(entry -> HandbookProgressData.get(server).complete(charter, entry.id()));
+        ObjectiveMemory.change(player, memory -> memory.withFlown().withDrilled());
+        TransmissionCatalog.all()
+                .forEach(sent -> TransmissionData.get(server).fire(charter, sent));
+        return charter;
+    }
+
+    private void fromTheCockpit(
+            ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, BlockPos pipe) {
+        Vec3 beside = Vec3.atBottomCenterOf(pipe.offset(-9, 3, 2));
+        look(context, world, beside.add(-14, 4, 0), Vec3.atCenterOf(pipe.above(4)));
+        settled(context);
+        clear(context);
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            PodEntity pod = pod(server, TestEntities.create(PodRegistry.PROSPECTOR, player.level()), charter, beside, -90f);
+            pod.setNoGravity(true);
+            player.startRiding(pod, true, false);
+        });
+        said(context);
+        context.runOnClient(client -> {
+            client.options.setCameraType(CameraType.FIRST_PERSON);
+            ClientSession.player(client).setYRot(-90f);
+        });
+        context.waitTicks(3); // tick-wait: the view turns
+        screenshot(context, "chalk-cockpit-427");
+        context.getInput().resizeWindow(640, 480);
+        context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
+        screenshot(context, "chalk-cockpit-320");
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(90); // tick-wait: the line fades, and the objective line keeps it
+        clear(context);
+        context.waitTick();
+        screenshot(context, "objective-line");
+        world.getServer().runOnServer(server -> {
+            PodEntity pod = TestEntities.vehicle(player(server), PodEntity.class);
+            player(server).stopRiding();
+            pod.discard();
+        });
+        ClientChecks.withHudHidden(context, () -> {
+            look(context, world, Vec3.atCenterOf(pipe.offset(-3, 3, 2)), Vec3.atCenterOf(pipe.above(1)));
+            settled(context);
+            screenshot(context, "pipe-close-up");
+        });
+    }
+
+    private void atAPipe(ClientGameTestContext context, TestSingleplayerContext world, BlockPos pipe, String still) {
+        // From past its reach first: the line fades before a cold world is drawn.
+        look(context, world, Vec3.atCenterOf(pipe.offset(-21, 5, 3)), Vec3.atCenterOf(pipe.above(4)));
+        settled(context);
+        clear(context);
+        look(context, world, Vec3.atCenterOf(pipe.offset(-9, 5, 3)), Vec3.atCenterOf(pipe.above(4)));
+        said(context);
+        screenshot(context, still);
+    }
+
+    private void theWreck(
+            ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, Vec3 place) {
+        // Behind the hall's rock, so that the wreck can come unseen.
+        look(context, world, place.add(0, 3, -40), place.add(0, 3, -60));
+        ClientWait.until(
+                context,
+                "the wreck in the bay",
+                client -> !ClientSession.player(client)
+                        .level()
+                        .getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(place)).inflate(4))
+                        .isEmpty());
+        ClientChecks.withHudHidden(context, () -> {
+            look(context, world, place.add(-30, 3, 1.5), place.add(0, 2, 0));
+            settled(context);
+            screenshot(context, "crawler-from-30-blocks");
+            look(context, world, place.add(-11, 3, 1.5), place.add(0, 1.6, 0));
+            settled(context);
+            screenshot(context, "crawler-from-the-gate");
+        });
+        frame(context);
+        world.getServer().runOnServer(server -> {
+            ServerPlayer player = player(server);
+            PodEntity pod = pod(
+                    server,
+                    TestEntities.create(PodRegistry.PROSPECTOR, player.level()),
+                    charter,
+                    place.add(-30, 0, 0),
+                    Direction.EAST.toYRot());
+            ScannerPods.fit(server, player, pod, ComponentTrack.LOCATOR, 2);
+            player.startRiding(pod, true, false);
+        });
+        context.waitTicks(60); // tick-wait: the locator takes its reading, and the panel shows it
+        context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+        clear(context);
+        context.waitTicks(3); // tick-wait: the view changes
+        screenshot(context, "locator-reads-crawler");
+        world.getServer().runOnServer(server -> {
+            PodEntity pod = TestEntities.vehicle(player(server), PodEntity.class);
+            player(server).stopRiding();
+            pod.discard();
+        });
+        look(context, world, place.add(-19, 4, 6), place.add(-9, 1.5, 0));
+        MockPlayer[] pilot = {null};
+        world.getServer().runOnServer(server -> {
+            ServerLevel level = TestLayers.level(server, Checkpoint.LAYER);
+            PodEntity wreck = level
+                    .getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(place)).inflate(4))
+                    .getFirst();
+            PodEntity hauler = pod(
+                    server,
+                    TestEntities.create(PodRegistry.HAULER, level),
+                    charter,
+                    place.add(-6, 0, 0),
+                    Direction.WEST.toYRot());
+            pilot[0] = MockPlayers.join(server, "MockTow", level, hauler.position());
+            pilot[0].player().startRiding(hauler, true, false);
+            PodTowing.attach(hauler, wreck);
+            pilot[0].setInput(Inputs.FORWARD);
+        });
+        ClientChecks.withHudHidden(context, () -> {
+            for (int i = 0; i < 20; i++) {
+                context.waitTicks(2); // tick-wait: the recording's pace
+                frame(context);
+            }
+            screenshot(context, "crawler-on-the-cable");
+        });
+        world.getServer().runOnServer(server -> pilot[0].leave());
+    }
+
+    private static PodEntity pod(MinecraftServer server, PodEntity pod, CharterId charter, Vec3 at, float yaw) {
+        ServerPlayer player = player(server);
+        pod.setPos(at);
+        pod.setYRot(yaw);
+        player.level().addFreshEntity(pod); // arrived-ok: the player has arrived beside it
+        PodComponents.register(pod, charter);
+        ScannerPods.fit(server, player, pod, ComponentTrack.LIGHTS, 4);
+        ScannerPods.fit(server, player, pod, ComponentTrack.SCANNER, 2);
+        PodFuel.fillTank(pod);
+        return pod;
+    }
+
+    /** The foot of the pipe nearest the wreck that lies as far from it as {@code far} asks. */
+    private static BlockPos pipe(TestSingleplayerContext world, Vec3 place, DoublePredicate far) {
+        return world.getServer().computeOnServer(server -> {
+            ServerLevel level = TestLayers.level(server, Checkpoint.LAYER);
+            int row = SiphonChalk.rivers(level).getFirst().surface() + 1;
+            BlockPos from = BlockPos.containing(place);
+            for (int ring = 0; ring <= SEARCHED; ring++) {
+                for (int x = -ring; x <= ring; x++) {
+                    for (int z = -ring; z <= ring; z++) {
+                        if (Math.max(Math.abs(x), Math.abs(z)) != ring || !far.test(Math.hypot(x, z) * 16)) {
+                            continue;
+                        }
+                        int chunkX = (from.getX() >> 4) + x;
+                        int chunkZ = (from.getZ() >> 4) + z;
+                        level.getChunk(chunkX, chunkZ);
+                        for (BlockPos at : BlockPos.betweenClosed(
+                                chunkX * 16, row, chunkZ * 16, chunkX * 16 + 15, row, chunkZ * 16 + 15)) {
+                            if (level.getBlockState(at).is(ColonyKit.PIPE_BRASS)) {
+                                return at.immutable();
+                            }
                         }
                     }
                 }
             }
-        }
-        throw new AssertionError("no pipe within " + SEARCHED + " chunks of the origin");
+            throw new AssertionError("no such pipe within " + SEARCHED + " chunks of the wreck");
+        });
     }
 
-    private static boolean isSaid(Object hud, String start) {
-        Component line = ((HudOverlayAccess) hud).deepcharter$overlayMessage();
-        return line != null && line.getString().startsWith(start);
+    private static void said(ClientGameTestContext context) {
+        ClientWait.until(context, "the chalk on the action bar", client -> {
+            Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+            return line != null && line.getString().startsWith("Chalk");
+        });
+        ClientWait.until(context, "the pipe drawn", ClientWait::isWorldDrawn);
     }
 
     /** Clears the screen of what is no part of the picture. */
@@ -131,9 +267,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
             TransmissionOverlay.reset();
             client.gui.hud.getChat().clearMessages(false);
             client.gui.toastManager().clear();
-            if (ObjectiveHud.shown(client).isPresent()) {
-                ObjectiveHud.toggle();
-            }
+            StepToast.dismissShown();
         });
     }
 
@@ -147,5 +281,9 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         // tick-wait: a light resend redraws sections that already count as drawn
         context.waitTicks(20);
         ClientWait.until(context, "the world drawn again", ClientWait::isWorldDrawn);
+    }
+
+    private static ServerPlayer player(MinecraftServer server) {
+        return SeatTakes.player(server);
     }
 }
