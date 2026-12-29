@@ -226,7 +226,7 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
         // A block of rock for each case.
-        row("DrownedShaftTest", 4, 48976, 49024, 64, 29, 55976, 56024);
+        row("DrownedShaftTest", 4, 48976, 49024, 64, 38, 55976, 56024);
         // A dive's room in each row, and the shaft under it.
         row("StoneInShaftTest", 2, 51984, 52031, 64, 48, 51984, 52031);
         row("StoneInShaftTest", 3, 51984, 52031, 64, 48, 51984, 52031);

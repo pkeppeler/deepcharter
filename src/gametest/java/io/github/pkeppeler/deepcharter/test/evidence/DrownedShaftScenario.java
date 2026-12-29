@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.layer.LavaHazard;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
@@ -40,10 +42,11 @@ import net.minecraft.world.level.block.state.BlockState;
 public class DrownedShaftScenario extends EvidenceScenario {
     private static final int LAYER = 4;
     private static final int Z = 4500;
-    /** The middles of the three sites. A Badger stands on the two columns below each and its own two. */
+    /** The middles of the four sites. A Badger stands on the two columns below each and its own two. */
     private static final int TUNNEL_X = 4500;
 
     private static final int WET_X = 4564;
+    private static final int PIT_X = 4692;
     private static final int LAVA_X = 4628;
     private static final int FLOOR_Y = TestLayers.worldY(LAYER, 100);
     private static final int TALL = 22;
@@ -53,6 +56,9 @@ public class DrownedShaftScenario extends EvidenceScenario {
 
     private static final int BRICKS = 48;
     private static final int TICKS_PER_FRAME = 4;
+    /** Three seconds of each state, so that a viewer can read it. */
+    private static final int HOLD = 15;
+
     private static final int MOST_TICKS = 1200;
     private static final float FACING_EAST = -90f;
     private static final int SMALL_WIDTH = 320;
@@ -68,6 +74,7 @@ public class DrownedShaftScenario extends EvidenceScenario {
         try (TestSingleplayerContext game = context.worldBuilder().create()) {
             awaitWorld(context);
             roof(context, game);
+            pit(context, game);
             water(context, game);
             lid(context, game);
         }
@@ -87,9 +94,14 @@ public class DrownedShaftScenario extends EvidenceScenario {
                 .runOnServer(server -> TestLayers.level(server, LAYER)
                         .setBlockAndUpdate(at(TUNNEL_X, ROOF, 0), Blocks.LAVA.defaultBlockState()));
         record(context, game, "the hull to burn", LavaHazard::touchesLava);
+        context.waitTicks(3);
+        // The world stands still meanwhile, or the lava runs down the tunnel while the viewer reads.
+        game.getServer().runOnServer(server -> server.tickRateManager().setFrozen(true));
         frames(context, 2);
         screenshot(context, "drowned-shaft-press-r");
         small(context, "drowned-shaft-press-r-320");
+        frames(context, HOLD);
+        game.getServer().runOnServer(server -> server.tickRateManager().setFrozen(false));
         context.getInput().pressKey(LiningKeys.LINE);
         record(context, game, "the lining to start", PodLining::working);
         screenshot(context, "drowned-shaft-lining-roof");
@@ -97,9 +109,11 @@ public class DrownedShaftScenario extends EvidenceScenario {
         frames(context, 6);
         screenshot(context, "drowned-shaft-roof-bricked");
         small(context, "drowned-shaft-roof-bricked-320");
+        frames(context, HOLD);
         context.getInput().pressKey(LiningKeys.LINE);
         frames(context, 3);
         screenshot(context, "drowned-shaft-second-press");
+        frames(context, HOLD);
         String wrong = game.getServer().computeOnServer(server -> {
             ServerLevel level = TestLayers.level(server, LAYER);
             if (!level.getBlockState(at(TUNNEL_X, ROOF, 0)).is(SlagBrick.BLOCK)) {
@@ -119,9 +133,29 @@ public class DrownedShaftScenario extends EvidenceScenario {
             player.teleportTo(player.level(), TUNNEL_X - 5, FLOOR_Y - 0.6, Z, Set.of(), FACING_EAST, -14f, true);
         });
         setHudHidden(context, true);
-        frames(context, 12);
+        frames(context, HOLD);
         screenshot(context, "drowned-shaft-way-back-open");
         setHudHidden(context, false);
+    }
+
+    // ---- a pit in the floor of a tunnel ----
+
+    /** Lava comes along the tunnel over the pod: the key says when to press, and then bricks it at the pod. */
+    private void pit(ClientGameTestContext context, TestSingleplayerContext game) {
+        board(context, game, PIT_X, level -> {
+            cut(level, PIT_X - 9, PIT_X + 9, 1, ROOF);
+            lamp(level, PIT_X, 1);
+            lamp(level, PIT_X + 4, 1);
+        });
+        game.getServer()
+                .runOnServer(server -> TestLayers.level(server, LAYER)
+                        .setBlockAndUpdate(at(PIT_X + 5, 1, 0), Blocks.LAVA.defaultBlockState()));
+        context.getInput().pressKey(LiningKeys.LINE);
+        context.waitTicks(4);
+        screenshot(context, "drowned-shaft-pit");
+        small(context, "drowned-shaft-pit-320");
+        frames(context, HOLD);
+        leave(game);
     }
 
     // ---- falling water ----
@@ -145,6 +179,7 @@ public class DrownedShaftScenario extends EvidenceScenario {
         });
         frames(context, 4);
         screenshot(context, "drowned-shaft-laden");
+        frames(context, HOLD);
         context.getInput().holdKey(options -> options.keyJump);
         record(context, game, "the laden pod to climb 12 blocks", pod -> pod.getY() > FLOOR_Y + 12);
         screenshot(context, "drowned-shaft-climbs");
@@ -168,9 +203,20 @@ public class DrownedShaftScenario extends EvidenceScenario {
                 pod -> PodLavaWatch.reading(pod)
                         .filter(PodLavaWatch.State::above)
                         .isPresent());
+        // A pocket in the wall beside the pod, which the key does cover.
+        game.getServer()
+                .runOnServer(server -> TestLayers.level(server, LAYER)
+                        .setBlockAndUpdate(at(LAVA_X + 2, 0, 0), Blocks.LAVA.defaultBlockState()));
+        context.getInput().pressKey(LiningKeys.LINE);
+        record(context, game, "the lining to start", PodLining::working);
+        record(context, game, "the lining to end", pod -> !PodLining.working(pod));
+        context.waitTicks(2);
+        screenshot(context, "drowned-shaft-lava-above");
+        frames(context, HOLD);
         context.getInput().pressKey(LiningKeys.LINE);
         frames(context, 3);
         screenshot(context, "drowned-shaft-no-lid");
+        frames(context, HOLD);
         context.getInput().resizeWindow(SMALL_WIDTH, SMALL_HEIGHT);
         context.waitTicks(2);
         context.getInput().pressKey(LiningKeys.LINE);
@@ -242,6 +288,9 @@ public class DrownedShaftScenario extends EvidenceScenario {
             ClientSession.player(client).setXRot(0f);
         });
         ClientWait.worldDrawn(context);
+        // What the join said is no part of this: the chat holds only what the lava makes the game say.
+        context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+        clear(context);
         game.getServer().runOnServer(server -> cut.in(TestLayers.level(server, LAYER)));
         frames(context, 6);
     }
@@ -276,9 +325,21 @@ public class DrownedShaftScenario extends EvidenceScenario {
 
     private void frames(ClientGameTestContext context, int count) {
         for (int i = 0; i < count; i++) {
+            clear(context);
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }
+    }
+
+    /** Puts away the crew's messages, the step cards and the objective line, which a new world shows over the scene. */
+    private static void clear(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            client.gui.toastManager().clear();
+            if (ObjectiveHud.shown(client).isPresent()) {
+                ObjectiveHud.toggle();
+            }
+        });
     }
 
     /** Records until {@code done} holds of the pod on the server. */
@@ -290,6 +351,7 @@ public class DrownedShaftScenario extends EvidenceScenario {
                             done.test(pod(server.getPlayerList().getPlayers().getFirst())))) {
                 return;
             }
+            clear(context);
             context.waitTicks(TICKS_PER_FRAME);
             frame(context);
         }

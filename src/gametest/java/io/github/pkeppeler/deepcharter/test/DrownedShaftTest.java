@@ -452,6 +452,89 @@ public class DrownedShaftTest {
         });
     }
 
+    // ---- a drift the pod's own shaft passes ----
+
+    @GameTest(maxTicks = PIT_TICKS)
+    public void aMolesLinerShutsADriftItsShaftPasses(GameTestHelper helper) {
+        drift(helper, 29, PodRegistry.POD, true);
+    }
+
+    @GameTest(maxTicks = PIT_TICKS)
+    public void theLiningKeyShutsADriftTheShaftPasses(GameTestHelper helper) {
+        drift(helper, 30, PodRegistry.POD, false);
+    }
+
+    @GameTest(maxTicks = PIT_TICKS)
+    public void aBadgersLinerShutsADriftItsShaftPasses(GameTestHelper helper) {
+        drift(helper, 31, PodRegistry.BADGER, true);
+    }
+
+    /**
+     * A pod a row under the floor of a drift, its own shaft open over it, with lava a few cells into the drift: that is
+     * no pit, for it flies up its shaft, and the ring keeps the lava out of the drift's mouth.
+     */
+    private static void drift(GameTestHelper helper, int place, EntityType<PodEntity> type, boolean liner) {
+        int[] presses = {liner ? 0 : 1};
+        run(
+                helper,
+                place,
+                type,
+                scene -> {
+                    int low = -(scene.pod.chassis().boreWidth() / 2);
+                    int high = low + scene.pod.chassis().boreWidth() - 1;
+                    scene.cut(-8, 8, 1, scene.pod.chassis().boreHeight(), low, high);
+                    scene.cut(low, high, 0, TALL - 4, low, high);
+                    scene.level.setBlock(scene.at(high + 3, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
+                    if (liner) {
+                        linerIsDue(scene);
+                    }
+                },
+                scene -> {
+                    // By hand at once, before the lava has run up to the pod.
+                    if ((liner && scene.ticks < 40) || !scene.lined(presses)) {
+                        return false;
+                    }
+                    int mouth = -(scene.pod.chassis().boreWidth() / 2)
+                            + scene.pod.chassis().boreWidth();
+                    expect(helper, scene.isBrick(scene.at(mouth, 1, 0)), "lava runs in by the drift's open mouth");
+                    return true;
+                });
+    }
+
+    /** In a pit with lava farther down the tunnel, the pilot reads when to press, not that a lid would shut them in. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void inAPitUnderATunnelThePilotReadsWhenToPress(GameTestHelper helper) {
+        says(helper, 32, "deepcharter.pod.lining.lava_off", 0, scene -> {
+            scene.cut(-8, 8, 1, 3, -1, 0);
+            scene.level.setBlock(scene.at(3, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
+        });
+    }
+
+    /** In that pit the key does cover lava right beside the pod, and the first burn's line may say so. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void inAPitTheKeyCoversLavaBesideThePod(GameTestHelper helper) {
+        int[] presses = {1};
+        run(
+                helper,
+                33,
+                PodRegistry.POD,
+                scene -> {
+                    scene.cut(-8, 8, 1, 3, -1, 0);
+                    scene.level.setBlock(scene.at(1, 1, 0), Blocks.LAVA.defaultBlockState(), STILL);
+                    expect(
+                            helper,
+                            PodLining.canCover(scene.pod, scene.pilot.player()),
+                            "the key covers the lava beside the pod");
+                },
+                scene -> {
+                    if (!scene.lined(presses)) {
+                        return false;
+                    }
+                    expect(helper, scene.isBrick(scene.at(1, 1, 0)), "the lava beside the pod is not bricked over");
+                    return true;
+                });
+    }
+
     // ---- the lid ----
 
     /** Lava falls down the shaft onto the pod: no press ever lays a brick over it there, and the pilot reads why. */
@@ -493,6 +576,7 @@ public class DrownedShaftTest {
                 helper,
                 24,
                 "deepcharter.pod.lining.shuts_you_in",
+                0,
                 scene -> BlockPos.betweenClosed(scene.at(-1, 3, -1), scene.at(0, 5, 0))
                         .forEach(cell -> scene.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), STILL)));
     }
@@ -500,19 +584,80 @@ public class DrownedShaftTest {
     /** A dry tunnel, open at both ends, has nothing to line, and the pilot reads why. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
     public void aDryTunnelSaysThatNoLavaGetsIn(GameTestHelper helper) {
-        says(helper, 25, "deepcharter.pod.lining.no_lava", DrownedShaftTest::tunnel);
+        says(helper, 25, "deepcharter.pod.lining.no_lava", 0, DrownedShaftTest::tunnel);
     }
 
-    /** One press says {@code key} and lays nothing. */
-    private static void says(GameTestHelper helper, int place, String key, Stage stage) {
+    /** Lava beside the pod is covered and an open pocket is left: a second press has a ring to lay. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void aCoverThatLeavesARingSaysToPressAgain(GameTestHelper helper) {
+        says(helper, 34, "deepcharter.pod.lining.covered", 1, scene -> {
+            scene.level.setBlock(scene.at(1, 0, 0), Blocks.LAVA.defaultBlockState(), STILL);
+            scene.cut(-2, -2, 1, 1, 0, 0);
+        });
+    }
+
+    /** Lava that ran into the tunnel drains once its source in the roof is bricked: it is no ring to promise. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void lavaThatDrainsPromisesNoRing(GameTestHelper helper) {
+        int[] presses = {1};
+        run(
+                helper,
+                37,
+                PodRegistry.POD,
+                scene -> {
+                    tunnel(scene);
+                    scene.level.setBlock(scene.at(0, 3, 0), Blocks.LAVA.defaultBlockState(), Block.UPDATE_ALL);
+                },
+                scene -> {
+                    boolean ran = scene.lavaIn(scene.at(-8, 0, -1), scene.at(8, 2, 0));
+                    if (presses[0] == 1 && !ran) {
+                        return false;
+                    }
+                    if (!scene.lined(presses)) {
+                        return false;
+                    }
+                    List<String> said = keys(scene.pilot.actionBarMessages());
+                    expect(helper, !said.contains("deepcharter.pod.lining.covered"), "the press said %s", said);
+                    expect(helper, scene.ticks < 400, "the press said %s", said);
+                    return said.contains("deepcharter.pod.lining.covered_all");
+                });
+    }
+
+    /** With nothing else open there is no ring to promise. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void aCoverThatLeavesNothingPromisesNoRing(GameTestHelper helper) {
+        says(
+                helper,
+                35,
+                "deepcharter.pod.lining.covered_all",
+                1,
+                scene -> scene.level.setBlock(scene.at(1, 0, 0), Blocks.LAVA.defaultBlockState(), STILL));
+    }
+
+    /** Lava is left in the way up: the pilot reads that it is there and what to do. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LINING_TICKS)
+    public void aCoverUnderLavaInTheWayUpSaysToFlyPastIt(GameTestHelper helper) {
+        says(helper, 36, "deepcharter.pod.lining.covered_below", 1, scene -> {
+            scene.level.setBlock(scene.at(1, 0, 0), Blocks.LAVA.defaultBlockState(), STILL);
+            BlockPos.betweenClosed(scene.at(-1, 3, -1), scene.at(0, 5, 0))
+                    .forEach(cell -> scene.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), STILL));
+        });
+    }
+
+    /** One press says {@code key} and lays {@code laid} bricks. */
+    private static void says(GameTestHelper helper, int place, String key, int laid, Stage stage) {
         int[] presses = {1};
         run(helper, place, PodRegistry.POD, stage, scene -> {
             if (!scene.lined(presses) || scene.ticks < 10) {
                 return false;
             }
             List<String> said = keys(scene.pilot.actionBarMessages());
-            expect(helper, said.contains(key), "the press said %s", said);
-            expect(helper, PodLining.of(scene.pod).bricks() == BRICKS, "the press laid a brick");
+            if (!said.contains(key)) {
+                expect(helper, scene.ticks < 200, "the press said %s", said);
+                return false;
+            }
+            int used = BRICKS - PodLining.of(scene.pod).bricks();
+            expect(helper, used == laid, "the press laid %s bricks, not %s", used, laid);
             return true;
         });
     }
