@@ -65,8 +65,8 @@ import net.minecraft.world.level.GameType;
  * #2557: the pod's readout and the line above the item bar never cover each other, on the two smallest GUIs, in the
  * cockpit and with the plain readout. The readout is as long as a real dive makes it: a Badger under water with limpets
  * on, a low tank, more ore than it can lift and ore loose in the pack. The line is the widest the mod sends to
- * the bar. Both are read from what the HUD draws. How the line holds its place, and how it fares in the other seat and on
- * foot, is in {@link ActionBarHoldsItsPlaceClientTest}.
+ * the bar. Both are read from what the HUD draws. How the line holds its place, and how it fares in the other seat and
+ * on foot, is in {@link ActionBarHoldsItsPlaceClientTest}.
  */
 public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     /** The window that gives each GUI at GUI scale 2: the smallest, and the default window. */
@@ -140,8 +140,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Builds the dive with the worst readout, runs {@code stages} in it from the pilot's seat of the hurt pod, and fails
-     * with every problem they found.
+     * Builds the dive with the worst readout, runs {@code stages} in it from the pilot's seat of the hurt pod, and
+     * fails with every problem they found.
      */
     // seats-pod: it waits with ClientWait.lightSettled after its own carve, before it seats the pilot
     static void onTheDive(ClientGameTestContext context, Function<TestSingleplayerContext, List<String>> stages) {
