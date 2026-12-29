@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
@@ -147,10 +148,10 @@ public final class PodTowing {
      * it. More, and something other than that wall holds the pod.
      */
     private static final double SLIDE_SLACK = 0.25;
-    /** Blocks a pod slides along a wall in one tick at most: more than a tower flies. */
-    private static final double SLIDE_REACH = 1.0;
-    /** Blocks a pod out of its line must come nearer in a tick, along the wall, to count as dragged and not stuck. */
-    private static final double DRAG_LEAST = 0.01;
+    /** Blocks a pod is pulled along a wall in one tick at most: more than a tower flies, and no yank. */
+    private static final double SLIDE_REACH = 0.5;
+    /** Blocks that a pod out of its line must come nearer to it, over the ticks that make it stuck, not to be. */
+    private static final double NEARER_LEAST = 0.1;
     /** Ticks a tow must follow for the next time it is stuck to be a new case, with its own line and chime. */
     private static final int FREE_TICKS = 20;
     /** Blocks of open space around a pod for the line to drape over a lip for it: in a shaft or a tunnel the pod follows the path instead. */
@@ -179,9 +180,9 @@ public final class PodTowing {
     private static final class Line {
         Vec3 velocity = Vec3.ZERO;
         boolean resting;
-        /** Ticks in a row that the pod has been stuck, out of the line and with no place to follow to. */
-        int stuckTicks;
-        /** Ticks in a row that it has not been. */
+        /** How far past its line the pod was in each of the last ticks in a row that it did not follow. */
+        final ArrayDeque<Double> outs = new ArrayDeque<>();
+        /** Ticks in a row that it has followed. */
         int freeTicks;
         /** Whether the tower's crew has heard the chime for this case. */
         boolean chimed;
@@ -948,7 +949,7 @@ public final class PodTowing {
         next = clamp(next, pivot, left);
         Vec3 from = bend.orElse(eye);
         Vec3 carried = null;
-        boolean stuck = false;
+        boolean follows = true;
         if (!fits(towed, from, next, bend.isEmpty())) {
             Optional<Drape> draped = bend.isPresent() ? Optional.empty() : drape(towed, eye, middle, next, rope);
             Optional<Vec3> caught =
@@ -963,14 +964,15 @@ public final class PodTowing {
             } else {
                 bend = Optional.empty();
                 pivot = anchor;
-                Optional<Vec3> place = placeFor(tower, towed, line.pathPoints(anchor, rope), held, next, rope);
-                carried = place.orElse(held);
-                stuck = place.isEmpty() && held.distanceTo(anchor) > rope + LINE_SLACK;
+                Place place = placeFor(tower, towed, line.pathPoints(anchor, rope), held, next, rope);
+                carried = place.at();
+                follows = place.follows();
                 next = carried;
                 line.resting = false;
             }
         }
-        tellStuck(tower, towed, line, stuck);
+        double out = follows ? 0 : next.distanceTo(anchor) - rope;
+        tellStuck(tower, towed, line, out > LINE_SLACK ? OptionalDouble.of(out) : OptionalDouble.empty());
         line.bend = bend;
         line.velocity = carried == null ? withoutPullAgainstLine(moved, next.subtract(pivot)) : Vec3.ZERO;
         Vec3 dragged = next.subtract(towed.position());
@@ -980,16 +982,23 @@ public final class PodTowing {
         towed.resetFallDistance();
     }
 
+    /** Where a pod goes that does not fit where it swings to, and whether that keeps it on its line. */
+    private record Place(Vec3 at, boolean follows) {
+        static Place following(Vec3 at) {
+            return new Place(at, true);
+        }
+    }
+
     /**
      * Where a pod goes that does not fit at {@code swung}, where its line would swing it from {@code held}: the first
      * open point of the {@code path}, else beside one, along the wall, or on the straight line to its tower. A pod out
-     * of its line with none of these is dragged along the wall as far as it goes. Empty if it does not move.
+     * of its line with none of these does not follow: it is dragged along the wall as far as the wall lets it.
      */
-    private static Optional<Vec3> placeFor(
+    private static Place placeFor(
             PodEntity tower, PodEntity towed, List<Vec3> path, Vec3 held, Vec3 swung, double rope) {
         for (Vec3 point : path) {
             if (openAt(towed.level(), towed, point)) {
-                return Optional.of(point);
+                return Place.following(point);
             }
         }
         Vec3 anchor = tower.position();
@@ -999,36 +1008,39 @@ public final class PodTowing {
         boolean whole = path.size() > 1;
         Optional<Vec3> beside = whole ? besideThePath(tower, towed, path, near) : Optional.empty();
         if (beside.isPresent()) {
-            return beside;
+            return Place.following(beside.get());
         }
         Vec3 slid = alongTheWall(towed, held, swung);
         if (anchor.distanceTo(slid) <= rope + SLIDE_SLACK
                 && fits(towed, tower.getBoundingBox().getCenter(), slid, true)) {
-            return Optional.of(slid);
+            return Place.following(slid);
         }
         if (!whole) {
             beside = besideThePath(tower, towed, path, near);
             if (beside.isPresent()) {
-                return beside;
+                return Place.following(beside.get());
             }
         }
         if (held.distanceToSqr(anchor) <= rope * rope) {
-            return Optional.empty();
+            return new Place(held, false);
         }
+        // Dragged only to an open place: a pod with a block laid into it is not swept against that block.
         return nearestOpenOnLine(towed, anchor, held, rope, near)
-                .or(() -> slid.distanceTo(held) > DRAG_LEAST ? Optional.of(slid) : Optional.empty());
+                .map(Place::following)
+                .orElseGet(() -> new Place(openAt(towed.level(), towed, slid) ? slid : held, false));
     }
 
     /**
-     * Says to those aboard {@code tower} that its tow is stuck, and what way it needs, once it has been for {@link
-     * TowTuning#stuckTicks}, or sooner if the cable is about to run out; again every {@link
-     * TowTuning#stuckRepeatTicks} while it is; and with a chime the first time. A tow that has followed for {@link
-     * #FREE_TICKS} is a new case. Only within the cable's reach: past it the objective line says where the tow is
-     * ({@link #farTow}).
+     * Says to those aboard {@code tower} that its tow is stuck, and what way it needs; again every {@link
+     * TowTuning#stuckRepeatTicks} while it is; and with a chime the first time. {@code out} is how far past its line
+     * the pod is, if it does not follow. It is stuck when it has come no nearer in {@link TowTuning#stuckTicks}, moving
+     * or not: one dragged along a wall while its tower flies off is, and one that comes round a corner is not. Said
+     * sooner when the cable is about to run out. A tow that has followed for {@link #FREE_TICKS} is a new case. Only
+     * within the cable's reach: past it the objective line says where the tow is ({@link #farTow}).
      */
-    private static void tellStuck(PodEntity tower, PodEntity towed, Line line, boolean stuck) {
-        if (!stuck) {
-            line.stuckTicks = 0;
+    private static void tellStuck(PodEntity tower, PodEntity towed, Line line, OptionalDouble out) {
+        if (out.isEmpty()) {
+            line.outs.clear();
             if (++line.freeTicks >= FREE_TICKS) {
                 line.sayStuckAt = 0;
                 line.chimed = false;
@@ -1036,12 +1048,18 @@ public final class PodTowing {
             return;
         }
         line.freeTicks = 0;
-        line.stuckTicks++;
+        // A pilot on the way back to their tow is not told at the end of the cable.
+        boolean nearer = !line.outs.isEmpty() && out.getAsDouble() < line.outs.getLast();
+        line.outs.addLast(out.getAsDouble());
+        boolean stuck = false;
+        if (line.outs.size() > TowTuning.DEFAULT.stuckTicks()) {
+            // One dragged at its tower's own speed lags a little, always the same, and is not left behind.
+            stuck = out.getAsDouble() > Math.max(SLIDE_SLACK, line.outs.removeFirst() - NEARER_LEAST);
+        }
         long now = tower.level().getGameTime();
-        boolean lastCall = tower.distanceTo(towed) >= reach() - TowTuning.DEFAULT.reachSpare();
-        if (now < line.sayStuckAt
-                || !withinReach(tower, towed)
-                || (line.stuckTicks < TowTuning.DEFAULT.stuckTicks() && !lastCall)) {
+        // For the widest pods this is where the line is taut: one tick out of it speaks, for in two the cable is out.
+        boolean lastCall = !nearer && tower.distanceTo(towed) >= reach() - TowTuning.DEFAULT.reachSpare();
+        if (now < line.sayStuckAt || !withinReach(tower, towed) || !(stuck || lastCall)) {
             return;
         }
         boolean chime = !line.chimed;

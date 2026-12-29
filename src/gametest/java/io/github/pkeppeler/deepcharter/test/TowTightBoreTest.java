@@ -62,6 +62,10 @@ public class TowTightBoreTest {
     private static final int NARROW_Z = Z - 16;
     /** The hall with a wall that a tow is hooked across the end of, north of that room. */
     private static final int CORNER_Z = NARROW_Z - 32;
+    /** Two sites of a tug and its tow with a whole wall between them, north of that hall. */
+    private static final int SLANT_Z = CORNER_Z - 32;
+
+    private static final int LAID_Z = SLANT_Z - 32;
     /** Ticks its tug waits with the line strained: the pilot is told at once and once more. */
     private static final int NARROW_WAIT = TowTuning.DEFAULT.stuckRepeatTicks() + 50;
     /** Blocks a tick the tower flies: as fast as a rotor climbs. */
@@ -334,7 +338,7 @@ public class TowTightBoreTest {
 
     /**
      * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
-     * flies, and none leaps up a straight shaft. No pilot of a tow larger than its tower is told that it is stuck.
+     * flies, and none leaps up a straight shaft. No pilot aboard is told that their tow is stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
     public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
@@ -360,8 +364,12 @@ public class TowTightBoreTest {
         }
         List<MockPlayer> pilots = new ArrayList<>();
         for (Lane lane : lanes) {
-            // The others fit wherever their tower does, and each player aboard costs seconds.
-            if (lane.wreck.width() <= lane.tower.width() && lane.wreck.height() <= lane.tower.height()) {
+            // The others fit wherever their tower does, and each player aboard costs seconds. But for the widest two
+            // a taut line is all but out of the cable's reach, where one tick out of it is told.
+            boolean atTheEnd = TowTuning.DEFAULT.trailDistance(lane.tower, lane.wreck)
+                    > PodTowing.reach() - TowTuning.DEFAULT.reachSpare() - 0.01;
+            boolean larger = lane.wreck.width() > lane.tower.width() || lane.wreck.height() > lane.tower.height();
+            if (!larger && !atTheEnd) {
                 continue;
             }
             MockPlayer pilot = MockPlayers.join(helper, "tight-bore-" + pilots.size());
@@ -570,6 +578,109 @@ public class TowTightBoreTest {
                 pilot.leave();
                 helper.succeed();
             }
+        });
+    }
+
+    /**
+     * A tug flies slowly off behind a flat wall, at 30 degrees to straight away from it, in a hall too low for its
+     * tow. The Hauler is dragged along the wall and never lies still, yet comes no nearer: the pilot is told, well
+     * before the cable is out.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aTowThatCreepsAlongAWallIsStuckAndThePilotIsTold(GameTestHelper helper) {
+        MockPlayer pilot = MockPlayers.join(helper, "slant-pilot");
+        double[] was = {Double.NaN};
+        int[] crept = {0};
+        behindAWall(helper, SLANT_Z, 2, pilot, new Vec3(0.866, 0, 0.5), (tug, wreck) -> {
+            crept[0] += wreck.getZ() - was[0] > 0.011 ? 1 : 0;
+            was[0] = wreck.getZ();
+            double gap = tug.position().distanceTo(wreck.position());
+            boolean told = toldStuck(pilot) > 0;
+            expect(
+                    helper,
+                    told || gap < PodTowing.reach() - TowTuning.DEFAULT.reachSpare(),
+                    "the pilot was not told of a tow that crept for %s ticks and is %s away",
+                    crept[0],
+                    gap);
+            if (told) {
+                expect(helper, crept[0] >= 10, "the tow crept for %s ticks only: this no longer tests it", crept[0]);
+            }
+            return told;
+        });
+    }
+
+    /** A Hauler with a row of rock laid into its hull is not dragged on through the row to the open side of it. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aTowWithARowLaidIntoItIsNotDraggedThroughIt(GameTestHelper helper) {
+        MockPlayer pilot = MockPlayers.join(helper, "laid-pilot");
+        double[] from = {Double.NaN};
+        behindAWall(helper, LAID_Z, 4, pilot, new Vec3(1, 0, 0), (tug, wreck) -> {
+            if (Double.isNaN(from[0])) {
+                from[0] = wreck.getX();
+                int row = Mth.floor(wreck.getX() + 1.5);
+                RoomCarver.carve(
+                        (ServerLevel) wreck.level(), row, row, FLOOR, FLOOR + 5, LAID_Z + 1, LAID_Z + 19, Blocks.STONE);
+            }
+            expect(
+                    helper,
+                    wreck.getX() < from[0] + 0.1,
+                    "dragged through the row, from %s to %s",
+                    from[0],
+                    wreck.getX());
+            return tug.position().distanceTo(wreck.position()) > PodTowing.reach();
+        });
+    }
+
+    /** What a test of {@link #behindAWall} looks at after each tick; true ends it as passed. */
+    private interface Look {
+        boolean at(PodEntity tug, PodEntity wreck);
+    }
+
+    /**
+     * A tug in a hall 3 high and a Hauler in a high one, with a whole wall 2 thick between them and the
+     * Hauler's middle {@code before} blocks from it. The tug flies off {@code toward} at a tenth of a block a
+     * tick.
+     */
+    private static void behindAWall(
+            GameTestHelper helper, int z, double before, MockPlayer pilot, Vec3 toward, Look look) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        int wall = X + 8;
+        Vec3 start = new Vec3(wall + 3, FLOOR, z + 4);
+        Vec3 lies = new Vec3(wall - before, FLOOR, z + 4);
+        PodEntity[] pods = {null, null};
+        List<BlockPos> chunks = List.of(
+                BlockPos.containing(lies),
+                BlockPos.containing(start).east(12),
+                BlockPos.containing(lies).south(14),
+                BlockPos.containing(start).east(12).south(14));
+        int[] ready = {0};
+        FarChunks.awaitEntityTicking(helper, level, chunks, index -> {
+            if (++ready[0] < chunks.size()) {
+                return;
+            }
+            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, z, z + 20, Blocks.STONE);
+            RoomCarver.carve(level, X + 1, wall - 1, FLOOR, FLOOR + 5, z + 1, z + 19, Blocks.AIR);
+            RoomCarver.carve(level, wall + 2, X + 23, FLOOR, FLOOR + 2, z + 1, z + 19, Blocks.AIR);
+            pods[0] = spawn(level, Chassis.TUG, start);
+            pods[1] = spawn(level, Chassis.HAULER, lies);
+            TestCleanups.onFinish(helper, pods[0]::discard);
+            TestCleanups.onFinish(helper, pods[1]::discard);
+            pods[1].damageHull(pods[1].maxHull());
+            PodTowing.attach(pods[0], pods[1]);
+            board(pilot, pods[0]);
+        });
+        int[] age = {0};
+        TestTicks.each(helper, () -> {
+            if (pods[0] == null) {
+                return;
+            }
+            boolean arrived = flyAlong(pods[0], List.of(start, start.add(toward.scale(11))), ++age[0] * 0.1);
+            if (look.at(pods[0], pods[1])) {
+                pilot.leave();
+                helper.succeed();
+                return;
+            }
+            expect(helper, !arrived, "the tug is at the end of its flight");
         });
     }
 }

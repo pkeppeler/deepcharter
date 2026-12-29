@@ -16,7 +16,7 @@ package io.github.pkeppeler.deepcharter.pod;
  * @param groundFriction share of its speed a towed pod keeps each tick that it rests on a floor
  * @param pickTicks      ticks a person's first click with the cable stays picked before it slips off the pod; the
  *                       second click must come within it
- * @param stuckTicks     ticks in a row that a tow is stuck before its tower's crew is told: under it, it is a snag
+ * @param stuckTicks     ticks in a row that a tow is out of its line and comes no nearer before the crew is told
  * @param stuckRepeatTicks ticks between two lines that tell a tower's crew that its tow is stuck where it does not fit
  */
 public record TowTuning(
