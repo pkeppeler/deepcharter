@@ -47,7 +47,9 @@ public final class ObjectiveHud {
     /** The last line that was cut in two, which is asked for several times a frame. */
     private record Two(String words, Component text, List<FormattedCharSequence> rows) {}
 
-    private static Two two = new Two("", Component.empty(), List.of());
+    private static final Two NONE_CUT = new Two("", Component.empty(), List.of());
+
+    private static Two two = NONE_CUT;
 
     private ObjectiveHud() {}
 
@@ -64,7 +66,7 @@ public final class ObjectiveHud {
     }
 
     static void forget() {
-        two = new Two("", Component.empty(), List.of());
+        two = NONE_CUT;
         line = Optional.empty();
     }
 

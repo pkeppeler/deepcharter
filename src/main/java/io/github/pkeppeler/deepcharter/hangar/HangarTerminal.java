@@ -729,11 +729,13 @@ public final class HangarTerminal {
             return refuse("badger_had");
         }
         // Too dear to give a crew two of while nobody can tell.
-        if (unowned && wreck.chassis().equals(Chassis.CRAWLER) && !CrawlerWreck.isReadable(server)) {
-            return refuse("crawler_unreadable");
-        }
-        if (unowned && wreck.chassis().equals(Chassis.CRAWLER) && CrawlerWreck.hasHadItsCrawler(server, charter.id())) {
-            return refuse("crawler_had");
+        if (unowned && wreck.chassis().equals(Chassis.CRAWLER)) {
+            if (!CrawlerWreck.isReadable(server)) {
+                return refuse("crawler_unreadable");
+            }
+            if (CrawlerWreck.hasHadItsCrawler(server, charter.id())) {
+                return refuse("crawler_had");
+            }
         }
         // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609).
         // Short of both, the refusal names both, so a player does not learn the second only after fixing the first.
