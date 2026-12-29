@@ -890,8 +890,9 @@ public final class PodTowing {
 
     /**
      * Moves the towed pod as a weight on the line. Where the pod or the line to the tower is not in open space it goes along
-     * the tower's path, or failing that to the nearest open place on the line, so that the line never drags it into rock. A
-     * pod below its tower in open space is the exception: the line drapes over the lip that blocks it ({@link #drape}) and
+     * the tower's path, beside that path ({@link #beside}), along the wall, or failing these to the nearest open place on the
+     * line, so that the line never drags it into rock; with none of them it is stuck, and its tower's crew is told. A pod
+     * below its tower in open space is the exception: the line drapes over the lip that blocks it ({@link #drape}) and
      * the pod hangs below the lip.
      */
     private static void follow(PodEntity towed) {
