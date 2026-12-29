@@ -109,6 +109,13 @@ public final class PodLavaWatch {
                 .isPresent();
     }
 
+    /** Whether it sees lava at all, also a fall so far off and so still that it reads as quiet. */
+    static boolean seesAny(PodEntity pod) {
+        return Versioned.readable(pod, STATE)
+                .filter(state -> state.nearest() > 0)
+                .isPresent();
+    }
+
     /** Whether the watch reads lava that comes down the shaft from above. */
     static boolean lavaAbove(PodEntity pod) {
         return reading(pod).filter(State::above).isPresent();

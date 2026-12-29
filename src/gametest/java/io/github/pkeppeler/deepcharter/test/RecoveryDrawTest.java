@@ -731,7 +731,11 @@ public class RecoveryDrawTest {
                     crew.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
-            if (crew.age() < SETTLED + 100) {
+            if (crew.age() > SETTLED) {
+                // It burns on past the minute that other troubles have.
+                crew.pod.setHull(crew.pod.maxHull());
+            }
+            if (crew.age() < SETTLED + PodTroubles.MOST_TICKS + 100) {
                 return false;
             }
             expect(helper, crew.pod.hullBurning(), "the hull burns");

@@ -118,12 +118,14 @@ public final class Warden extends Entity {
         }
     }
 
-    /** Refuses everybody who has come within its reach since it last did, all at once. */
+    /** Refuses everybody who has come into its sight and reach since it last did, all at once. */
     private void halt(List<ServerPlayer> near) {
         double reach = WardenTuning.DEFAULT.haltBlocks();
         boolean comes = false;
         for (ServerPlayer person : near) {
-            comes |= person.distanceToSqr(this) <= reach * reach && refused.add(person.getUUID());
+            comes |= person.distanceToSqr(this) <= reach * reach
+                    && person.hasLineOfSight(this)
+                    && refused.add(person.getUUID());
         }
         if (comes) {
             turn(Gesture.REFUSES);

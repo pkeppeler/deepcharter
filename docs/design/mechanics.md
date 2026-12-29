@@ -4699,7 +4699,7 @@ The first column is what is set. The other two are worked out from it, for a pil
 - in the hall of an outpost;
 - to a pod whose tank would not last the climb to sea level. That is 7.4 L from the line and 8.8 L from layer 6's floor. A Hauler's best tank holds 50 L, and the balance model's lands with 47% of it, so an average dive never comes to this. A pod too heavy to climb is not short of fuel, or a full hold would keep every unit away;
 - to a person alone, unless an open way leads to a pod of their charter within 64 blocks. A crewmate within 32 blocks is help enough;
-- while another trouble asks for the crew: lava coming at the pod, a crack in the lining (`PodTroubles`), a cave-in warning, a limpet on the suit. One that starts while a unit holds ends the hold, with nothing taken. Lava counts only while it comes nearer. A pod's trouble counts for a minute at most from when it began, so a crack that a crew leaves open does not keep units away for ever, and one that has settled does not count again until it has been gone for 30 s. A cave-in warning and a limpet on the suit are a person's, and count for as long as they last. A pod that burns is in trouble too: it costs hull, so it is no free shield.
+- while another trouble asks for the crew: lava coming at the pod, a crack in the lining (`PodTroubles`), a cave-in warning, a limpet on the suit. One that starts while a unit holds ends the hold, with nothing taken. Lava counts only while it comes nearer. A pod's trouble counts until a minute after it began, however often it comes and goes in that time, so a crack that a crew leaves open does not keep units away for ever, spits or not. One that has settled does not count again until it has been gone for 30 s. A cave-in warning and a limpet on the suit are a person's, and count for as long as they last. A pod that burns is in trouble for as long as it burns: it costs hull or coolant all the while, so it is no free shield.
 
 Beside a lining that holds lava back, a held pod gathers no strain: it cannot move off.
 
@@ -4717,7 +4717,7 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **Problem.** The Chairman orders a crew home, and his own checkpoint waves it through. LORE needs the two wills seen side by side, by something that asks nothing of the player.
 
-**What one does.** It stands at its post and turns to whoever is nearest within 24 blocks, 5 degrees a tick. Whoever comes within 16 is refused, palm up, for 2.5 s, and then waved to the gate for 3.5 s. Once for each time they come: it does so again only for somebody who has gone past 24 blocks and returned. A crew that comes together is refused together.
+**What one does.** It stands at its post and turns to whoever is nearest within 24 blocks, 5 degrees a tick. Whoever comes within 16, in its sight, is refused, palm up, for 2.5 s, and then waved to the gate for 3.5 s. Once for each time they come: it does so again only for somebody who has gone past 24 blocks and returned. A crew that comes together is refused together.
 
 **What it never does.** It harms nobody, says nothing yet and holds nothing. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
 

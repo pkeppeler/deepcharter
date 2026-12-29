@@ -44,6 +44,7 @@ import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
+import io.github.pkeppeler.deepcharter.terminal.TerminalParts;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
@@ -77,6 +78,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -85,9 +87,12 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -2478,27 +2483,85 @@ public class RecoveryUnitTest {
         });
     }
 
+    /** Ore taken out of a crafting table's grid takes the thing it was laid out for with it. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oreTakenFromACraftingTableLeavesNoResult(GameTestHelper helper) {
+        CraftingMenu[] open = {null};
+        onFoot(helper, 83, walker -> walker.carry(OreType.IRONIUM, 2), walker -> {
+            ServerPlayer person = walker.person.player();
+            if (walker.held() == 20) {
+                BlockPos table = person.blockPosition().west();
+                // room-carver: a crafting table in this test's own shaft
+                walker.shaft.level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), Block.UPDATE_CLIENTS);
+                // Its ironium is out of their own pack, which holds no other ore.
+                person.getInventory().clearContent();
+                person.openMenu(new SimpleMenuProvider(
+                        (id, pack, who) ->
+                                new CraftingMenu(id, pack, ContainerLevelAccess.create(walker.shaft.level, table)),
+                        Component.empty()));
+                open[0] = (CraftingMenu) person.containerMenu;
+                List<ItemStack> kit = List.of(
+                        OreRegistry.stack(OreType.BRONZIUM),
+                        OreRegistry.stack(OreType.IRONIUM),
+                        OreRegistry.stack(OreType.BRONZIUM),
+                        new ItemStack(TerminalParts.PUMP_MOTOR),
+                        new ItemStack(Items.REDSTONE),
+                        new ItemStack(TerminalParts.ORE_FEEDER),
+                        OreRegistry.stack(OreType.BRONZIUM),
+                        OreRegistry.stack(OreType.IRONIUM),
+                        OreRegistry.stack(OreType.BRONZIUM));
+                for (int cell = 0; cell < kit.size(); cell++) {
+                    open[0].getInputGridSlots().get(cell).set(kit.get(cell));
+                }
+                expect(helper, open[0].getResultSlot().hasItem(), "the outpost kit is laid out");
+            }
+            if (walker.freeAt < 0) {
+                return false;
+            }
+            expect(helper, person.containerMenu == open[0], "the table is open still");
+            expect(helper, !open[0].getInputGridSlots().get(1).hasItem(), "the ore is taken");
+            expect(helper, !open[0].getResultSlot().hasItem(), "the kit can be had without its ore");
+            return true;
+        });
+    }
+
     /**
      * A fall of lava that has long stood by a held pod is no way out: the watch starts afresh as the crew gets out and
      * in again, and the hold goes on.
      */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void hoppingOutBesideStandingLavaFreesNobody(GameTestHelper helper) {
+        hopOutBesideLava(helper, 81, 4, false);
+    }
+
+    /** Nor is one so far off that the watch has long gone quiet about it. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void hoppingOutNearFarLavaFreesNobody(GameTestHelper helper) {
+        hopOutBesideLava(helper, 82, 11, true);
+    }
+
+    /** The lava falls {@code east} of the shaft's low corner, at the end of a passage from the floor. */
+    private static void hopOutBesideLava(GameTestHelper helper, int slot, int east, boolean quiet) {
         int out = 40;
-        run(helper, 81, 4, PodRegistry.POD, Blocks.STONE, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+        run(helper, slot, 4, PodRegistry.POD, Blocks.STONE, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
             if (shaft.age() == 1) {
-                // It falls past the shaft in a niche of the wall, into a pit from which it does not spread.
-                BlockPos niche = shaft.low.offset(4, 0, 1);
-                for (int up = -2; up <= 4; up++) {
-                    // room-carver: a niche in this test's own block of stone
-                    shaft.level.setBlock(
-                            niche.above(up),
-                            (up == 4 ? Blocks.LAVA : Blocks.AIR).defaultBlockState(),
-                            Block.UPDATE_ALL);
+                for (BlockPos cell :
+                        BlockPos.betweenClosed(shaft.low.offset(4, -3, 0), shaft.low.offset(east + 1, 5, 2))) {
+                    int x = cell.getX() - shaft.low.getX();
+                    int up = cell.getY() - shaft.low.getY();
+                    boolean middle = cell.getZ() == shaft.low.getZ() + 1;
+                    // It falls past the end of the passage into a pit, from which it does not spread.
+                    boolean fall = middle && x == east && up >= -2 && up <= 4;
+                    boolean passage = middle && x < east && up == 0;
+                    Block block = fall && up == 4 ? Blocks.LAVA : fall || passage ? Blocks.AIR : Blocks.STONE;
+                    // room-carver: a passage in this test's own block of stone
+                    shaft.level.setBlock(cell, block.defaultBlockState(), Block.UPDATE_ALL);
                 }
             }
             if (shaft.held() == out) {
-                expect(helper, PodLavaWatch.reading(shaft.pod).isPresent(), "the watch reads the lava");
+                PodLavaWatch.State seen =
+                        Versioned.readable(shaft.pod, PodLavaWatch.STATE).orElseThrow();
+                expect(helper, seen.nearest() > 0 && seen.isQuiet() == quiet, "the watch sees %s", seen);
                 shaft.pilot.player().stopRiding();
             }
             if (shaft.held() == out + 40) {

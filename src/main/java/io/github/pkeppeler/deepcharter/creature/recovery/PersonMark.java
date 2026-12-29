@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -134,21 +135,28 @@ final class PersonMark implements RecoveryMark {
         return false;
     }
 
+    /** One loose stack, and what takes a single item off it as the player's own hand would. */
+    private record Loose(ItemStack stack, Supplier<ItemStack> one) {}
+
     /**
      * Everything loose that they have about them: the pack, what the cursor has picked up, and what lies in the grid
      * they craft in. Not what is in a box or a bundle.
      */
-    private List<ItemStack> loose() {
-        List<ItemStack> loose = new ArrayList<>();
+    private List<Loose> loose() {
+        List<Loose> loose = new ArrayList<>();
         Inventory pack = person.getInventory();
         for (int slot = 0; slot < pack.getContainerSize(); slot++) {
-            loose.add(pack.getItem(slot));
+            ItemStack stack = pack.getItem(slot);
+            loose.add(new Loose(stack, () -> stack.split(1)));
         }
-        loose.add(person.containerMenu.getCarried());
+        ItemStack carried = person.containerMenu.getCarried();
+        loose.add(new Loose(carried, () -> carried.split(1)));
         Set<AbstractContainerMenu> menus = new LinkedHashSet<>(List.of(person.inventoryMenu, person.containerMenu));
         for (AbstractContainerMenu menu : menus) {
             if (menu instanceof AbstractCraftingMenu crafting) {
-                crafting.getInputGridSlots().forEach(slot -> loose.add(slot.getItem()));
+                // Through the slot, so that the grid's result goes with what it was laid out from.
+                crafting.getInputGridSlots()
+                        .forEach(slot -> loose.add(new Loose(slot.getItem(), () -> slot.remove(1))));
             }
         }
         return loose;
@@ -157,6 +165,7 @@ final class PersonMark implements RecoveryMark {
     @Override
     public int ores() {
         return loose().stream()
+                .map(Loose::stack)
                 .filter(stack -> OreRegistry.typeOf(stack).isPresent())
                 .mapToInt(ItemStack::getCount)
                 .sum();
@@ -164,21 +173,18 @@ final class PersonMark implements RecoveryMark {
 
     @Override
     public Optional<ItemStack> takeCheapest() {
-        ItemStack found = ItemStack.EMPTY;
+        Optional<Loose> found = Optional.empty();
         int least = Integer.MAX_VALUE;
-        for (ItemStack stack : loose()) {
-            Optional<OreType> ore = OreRegistry.typeOf(stack);
+        for (Loose stack : loose()) {
+            Optional<OreType> ore = OreRegistry.typeOf(stack.stack());
             if (ore.isPresent() && ore.get().value() < least) {
                 least = ore.get().value();
-                found = stack;
+                found = Optional.of(stack);
             }
         }
-        if (found.isEmpty()) {
-            return Optional.empty();
-        }
-        ItemStack ore = found.split(1);
+        Optional<ItemStack> ore = found.map(stack -> stack.one().get());
         changed();
-        return Optional.of(ore);
+        return ore;
     }
 
     private void changed() {

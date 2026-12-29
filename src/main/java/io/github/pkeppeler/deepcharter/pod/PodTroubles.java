@@ -8,13 +8,14 @@ import java.util.function.Predicate;
 
 /**
  * What a crew has its hands full with (#930): each hazard that asks for the pilot now says so here, and what comes of
- * itself waits until it is over. One trouble at a time. A trouble counts for a minute at most from when it began: one
- * that a crew lives with, such as a crack they leave open, holds nothing off for ever. Nor does one that has settled
- * count again before it has been gone for a while: to get out of a pod beside a fall of lava and in again is no new
- * trouble. What has hold of a pod is {@link PodHolds}'s. Server only.
+ * itself waits until it is over. One trouble at a time. A trouble counts until a minute after it
+ * began, however often it comes and goes in that time: one that a crew lives with, such as a crack they leave open,
+ * holds nothing off for ever. One that costs them all the while counts for as long as it lasts. Nor does one that has
+ * settled count again before it has been gone for a while: to get out of a pod beside a fall of lava and in again is
+ * no new trouble. What has hold of a pod is {@link PodHolds}'s. Server only.
  */
 public final class PodTroubles {
-    /** Ticks from its beginning in which a trouble counts. */
+    /** Ticks from its beginning in which a trouble counts, unless it is a costly one. */
     public static final int MOST_TICKS = 1200;
     /** Ticks a trouble has to be gone before it can begin anew. */
     public static final int GONE_TICKS = 600;
@@ -34,9 +35,11 @@ public final class PodTroubles {
     private static final class Trouble {
         private final Predicate<PodEntity> asks;
         private final Predicate<PodEntity> isThere;
+        private final int mostTicks;
         private final Map<PodEntity, Spell> spells = new MapMaker().weakKeys().makeMap();
 
-        private Trouble(Predicate<PodEntity> asks, Predicate<PodEntity> isThere) {
+        private Trouble(Predicate<PodEntity> asks, Predicate<PodEntity> isThere, int mostTicks) {
+            this.mostTicks = mostTicks;
             this.asks = asks;
             this.isThere = isThere;
         }
@@ -57,7 +60,7 @@ public final class PodTroubles {
                     ? new Spell(now, now, !asksNow)
                     : new Spell(spell.began(), now, spell.settled() || !asksNow);
             spells.put(pod, next);
-            return !next.settled() && now - next.began() < MOST_TICKS;
+            return !next.settled() && now - next.began() < mostTicks;
         }
     }
 
@@ -83,7 +86,12 @@ public final class PodTroubles {
      * says so.
      */
     public static void register(Predicate<PodEntity> asks, Predicate<PodEntity> isThere) {
-        TROUBLES.add(new Trouble(asks, isThere));
+        TROUBLES.add(new Trouble(asks, isThere, MOST_TICKS));
+    }
+
+    /** The same for one that costs the pod for as long as it lasts, as a fire on its hull: nobody hides behind it. */
+    public static void registerCostly(Predicate<PodEntity> asks) {
+        TROUBLES.add(new Trouble(asks, asks, Integer.MAX_VALUE));
     }
 
     public static boolean any(PodEntity pod) {

@@ -19,6 +19,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -191,6 +193,72 @@ public class WardenTest {
             expect(helper, second.size() == 1, "one stands there again");
             second.getFirst().discard();
             expect(helper, !CreatureRegistry.WARDEN.canSerialize(), "none is saved, or each load would add four");
+            return true;
+        });
+    }
+
+    /** Nobody uses up its gesture from behind a wall: it refuses them once it sees them. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aWallHidesWhoComes(GameTestHelper helper) {
+        int open = 40;
+        run(helper, 4, (post, tick) -> {
+            if (tick == 0) {
+                wall(post, Blocks.STONE);
+                post.comes(5);
+            }
+            if (tick == open) {
+                expect(helper, post.warden().gesture() == Gesture.RESTS, "it refuses through a wall");
+                wall(post, Blocks.AIR);
+            }
+            if (tick <= open + 2) {
+                return false;
+            }
+            expect(helper, post.warden().gesture() == Gesture.REFUSES, "now it sees them");
+            return true;
+        });
+    }
+
+    private static void wall(Post post, Block block) {
+        BlockPos foot = BlockPos.containing(post.at().add(0, 0, -3));
+        for (BlockPos cell : BlockPos.betweenClosed(foot.offset(-3, -3, 0), foot.offset(3, 5, 0))) {
+            // room-carver: a wall in the open air of this test's own chunk
+            post.level().setBlock(cell, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** Whoever comes while it is busy with another is refused in their turn. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void theSecondToComeIsRefusedToo(GameTestHelper helper) {
+        comeTwo(helper, 5, TUNING.refuseTicks() + 10, 2);
+    }
+
+    /** A crew that comes together is refused once, all of them. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCrewIsRefusedTogether(GameTestHelper helper) {
+        comeTwo(helper, 6, 0, 1);
+    }
+
+    /** One comes, and another {@code later} ticks after them: it refuses {@code times} in all. */
+    private static void comeTwo(GameTestHelper helper, int slot, int later, int times) {
+        MockPlayer mate = MockPlayers.join(helper, "WardenMate" + slot);
+        mate.player().setGameMode(GameType.SURVIVAL);
+        mate.player().setNoGravity(true);
+        int[] refusals = {0};
+        Gesture[] last = {Gesture.RESTS};
+        run(helper, slot, (post, tick) -> {
+            if (tick == 0) {
+                post.comes(6);
+            }
+            if (tick == later) {
+                mate.teleportTo(post.level(), post.at().add(2, 0, -6), 0f, 0f);
+            }
+            Gesture now = post.warden().gesture();
+            refusals[0] += now == Gesture.REFUSES && last[0] != Gesture.REFUSES ? 1 : 0;
+            last[0] = now;
+            if (tick < 3 * GESTURES) {
+                return false;
+            }
+            expect(helper, refusals[0] == times, "it refused %s times", refusals[0]);
             return true;
         });
     }
