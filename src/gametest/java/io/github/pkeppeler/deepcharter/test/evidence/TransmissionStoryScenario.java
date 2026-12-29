@@ -82,7 +82,7 @@ public class TransmissionStoryScenario extends EvidenceScenario {
                             ClientSession.player(client).getGameProfile().name();
                     TransmissionOverlay.reset();
                     TransmissionOverlay.replay(
-                            new TransmissionPayload(id(name), CHARTER_NAME, reader, 0, 0, List.of(reader)));
+                            new TransmissionPayload(id(name), CHARTER_NAME, reader, 0, 0, List.of(reader), 0));
                 });
                 ClientWait.until(context, name + " typed", client -> TransmissionOverlay.typed());
                 narrowStill(context, name);

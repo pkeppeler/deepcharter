@@ -316,6 +316,7 @@ public final class Transmissions {
         List<String> crew = crewNames(server, charter, player);
         int latest = latestListed(unsent);
         int quiet = 0;
+        long quietBonus = 0;
         for (int i = 0; i < unsent.size(); i++) {
             Identifier id = unsent.get(i);
             Optional<Transmission> transmission = TransmissionCatalog.find(id);
@@ -329,6 +330,11 @@ public final class Transmissions {
                 }
             } else if (progress.filed().contains(id)) {
                 quiet++;
+                quietBonus += transmission
+                        .get()
+                        .bonus()
+                        .map(Transmission.Bonus::dollars)
+                        .orElse(0L);
                 sent++;
                 data.markSent(charter.id(), player.getUUID(), sent);
                 continue;
@@ -344,9 +350,11 @@ public final class Transmissions {
                                         // fileThenSend's count already holds those filed just before the latest.
                                         i == latest && filed > 0 ? filed : quiet,
                                         progress.continuityEvents(),
-                                        crew));
+                                        crew,
+                                        quietBonus));
                     }
                     quiet = 0;
+                    quietBonus = 0;
                 } catch (RuntimeException e) {
                     DeepCharter.LOGGER.error(
                             "Could not send transmission {} to {}: it is sent again on their next login",

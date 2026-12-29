@@ -10,8 +10,11 @@ import io.github.pkeppeler.deepcharter.client.sound.VoiceDuck;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.creature.HeldFlag;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -25,12 +28,16 @@ import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.transmission.Transmission;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -69,6 +76,9 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
             aMessageWaitsForAWarningToPass(context, singleplayer);
             aWreckHoldsAndAnEmptyTankDoesNot(context, singleplayer);
             aWaitingMessageCountsAsNotThere(context, singleplayer);
+            aMessageHasItsWholeTimeAfterAHoldOrAReplay(context, singleplayer);
+            context.runOnClient(TransmissionStoryClientTest::thePayIsSaidUnderTheMessage);
+            context.runOnClient(TransmissionStoryClientTest::theLogKeepsRoomForTheText);
             aReplayDoesNotPlayTwice(context, singleplayer);
             aReplayIsNotHeldByTheOneBeforeIt(context, singleplayer);
             aHoldOnThePlayerHoldsAMessage(context, singleplayer);
@@ -105,7 +115,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     private static void show(String name, List<String> crew, int deaths) {
         TransmissionOverlay.reset();
         TransmissionOverlay.enqueue(new TransmissionPayload(
-                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name), "Story Crew", "Ann", 0, deaths, crew));
+                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name), "Story Crew", "Ann", 0, deaths, crew, 0));
         TransmissionOverlay.tick();
     }
 
@@ -259,6 +269,77 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         setHull(singleplayer, pod, 1f);
         ClientWait.until(context, "the one before it, after", client -> onScreen("t33"));
         context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    /** Held or replayed near the end of its time, a message still has all of it (#2752). */
+    private static void aMessageHasItsWholeTimeAfterAHoldOrAReplay(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int pod = riddenPod(context);
+        int most = TransmissionLook.current().holdTicks();
+        context.runOnClient(client -> show("t24", CREW, 0));
+        ClientWait.until(context, "t24 typed", client -> TransmissionOverlay.typed());
+        context.waitTicks(most - 20);
+        setHull(singleplayer, pod, 0.05f);
+        ClientWait.until(context, "t24 held", client -> !TransmissionOverlay.drawn());
+        setHull(singleplayer, pod, 1f);
+        ClientWait.until(context, "t24 back", client -> onScreen("t24"));
+        context.waitTicks(most - 20);
+        require(context.computeOnClient(client -> onScreen("t24")), "after a hold it has its whole time again");
+
+        context.runOnClient(client -> show("t24", CREW, 0));
+        ClientWait.until(context, "t24 typed again", client -> TransmissionOverlay.typed());
+        context.waitTicks(most - 20);
+        context.runOnClient(
+                client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        context.waitTicks(most - 20);
+        require(context.computeOnClient(client -> onScreen("t24")), "replaying it gives it its whole time again");
+        context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    /** A message that pays says how much under itself; after a catch-up, what all of them paid. */
+    private static void thePayIsSaidUnderTheMessage(Minecraft client) {
+        show("t29", CREW, 0);
+        require(footer(client).contains("Personnel bonus: $10,000"), "T29 says its pay: " + footer(client));
+        show("t24", CREW, 0);
+        require(!footer(client).contains("Personnel bonus"), "T24 pays nothing: " + footer(client));
+        TransmissionOverlay.reset();
+        TransmissionOverlay.enqueue(new TransmissionPayload(id("t33"), "Story Crew", "Ann", 14, 0, CREW, 21_000));
+        TransmissionOverlay.tick();
+        require(
+                footer(client).contains("Personnel bonuses: $21,000 in all"),
+                "a catch-up says what all of them paid: " + footer(client));
+        TransmissionOverlay.reset();
+    }
+
+    /** Every footer line of the panel on the narrowest GUI, joined as they are read. */
+    private static String footer(Minecraft client) {
+        return TransmissionHud.lineBoxes(client, 320, 240).stream()
+                .map(HudKeepClear.Rect::what)
+                .filter(what -> what.startsWith("footer line "))
+                .map(what -> what.substring("footer line \"".length(), what.length() - 1))
+                .collect(Collectors.joining(" "));
+    }
+
+    /** The comms log keeps five rows of text on a low screen, and five rows of its list on a tall one. */
+    private static void theLogKeepsRoomForTheText(Minecraft client) {
+        List<Identifier> received = TransmissionCatalog.all().stream()
+                .map(Transmission::id)
+                .takeWhile(each -> !each.equals(id("t30")))
+                .toList();
+        require(received.getLast().equals(id("t29")), "the chosen row is the newest: " + received.getLast());
+        TransmissionLogScreen log =
+                new TransmissionLogScreen(new TransmissionLogPayload(received, "Story Crew", "Ann", 0, CREW));
+        log.init(320, 240);
+        require(log.textRows() >= 5, "at 320 x 240 the text keeps five rows, has " + log.textRows());
+        require(
+                log.chosenLines().stream().anyMatch(line -> line.startsWith("Personnel bonus: $10,000")),
+                "the log's entry says the pay: " + log.chosenLines());
+        log.init(854, 480);
+        long rows = log.children().stream()
+                .filter(child -> child instanceof CrtButton button
+                        && button.getMessage().getString().contains(" · "))
+                .count();
+        require(rows == 5, "with room the list shows five rows, shows " + rows);
     }
 
     /** Queues a message and ticks once: whether it stays off the screen. */

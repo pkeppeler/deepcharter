@@ -301,7 +301,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director"));
             client.gui.toastManager().addToast(StepToast.of(Component.literal("Buy a spoil hopper.")));
         });
-        ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
+        ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.drawn());
         context.waitTicks(20); // tick-wait: the popup slides in
         sendWidest(context);
         context.takeScreenshot("action-bar-transmission-and-popup-320");

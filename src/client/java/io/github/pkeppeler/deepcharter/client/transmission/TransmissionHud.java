@@ -100,7 +100,8 @@ public final class TransmissionHud {
      * body, for which the panel is sized so the letters appear in one that does not grow, and the dim lines under it
      * (the joiner's note and the key hint).
      */
-    private record Wrapped(int width, List<String> header, List<String> lines, List<String> footer, int height) {}
+    private record Wrapped(
+            int width, List<String> header, List<String> lines, List<String> footer, int bright, int height) {}
 
     /** A line of the panel and where its left and top are drawn. */
     private record Line(String text, int x, int y) {}
@@ -112,7 +113,8 @@ public final class TransmissionHud {
      * What a placement on one GUI was worked out from but the rest of the HUD: the text, the key names, and the theme,
      * which a resource reload replaces whole (fonts included), so it is held by identity.
      */
-    private record Asked(boolean radio, String header, String body, int filed, String keys, UiTheme theme) {
+    private record Asked(
+            boolean radio, String header, String body, int filed, String bonus, String keys, UiTheme theme) {
         @Override
         public boolean equals(@Nullable Object other) {
             return other instanceof Asked asked
@@ -120,13 +122,14 @@ public final class TransmissionHud {
                     && header.equals(asked.header)
                     && body.equals(asked.body)
                     && filed == asked.filed
+                    && bonus.equals(asked.bonus)
                     && keys.equals(asked.keys)
                     && theme == asked.theme;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(radio, header, body, filed, keys, System.identityHashCode(theme));
+            return Objects.hash(radio, header, body, filed, bonus, keys, System.identityHashCode(theme));
         }
     }
 
@@ -158,6 +161,7 @@ public final class TransmissionHud {
                 TransmissionOverlay.headerFull(),
                 TransmissionOverlay.bodyFull(),
                 TransmissionOverlay.filed(),
+                TransmissionOverlay.bonusLine().orElse(""),
                 TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage().getString() + "\n"
                         + TransmissionLogKeys.OPEN.getTranslatedKeyMessage().getString(),
                 UiTheme.current());
@@ -349,10 +353,13 @@ public final class TransmissionHud {
                             .getString(),
                     textWidth));
         }
+        // The count is read, so it has the text's colour; what follows it is dim.
+        int bright = footer.size();
+        TransmissionOverlay.bonusLine().ifPresent(line -> footer.addAll(wrap(font, line, textWidth)));
         if (TransmissionOverlay.radioShown().isPresent()) {
             // No key hint and no log: it is gone in a moment.
             int height = 2 * padding + look.headerGap() + (header.size() + lines.size()) * step;
-            return new Wrapped(width, header, lines, List.of(), height);
+            return new Wrapped(width, header, lines, List.of(), 0, height);
         }
         // With the player's own bindings: how to dismiss it (#1949) and how to read it again (#1615).
         footer.addAll(wrap(
@@ -364,7 +371,7 @@ public final class TransmissionHud {
                         .getString(),
                 textWidth));
         int height = 2 * padding + look.headerGap() + (header.size() + lines.size() + footer.size()) * step;
-        return new Wrapped(width, header, lines, List.copyOf(footer), height);
+        return new Wrapped(width, header, lines, List.copyOf(footer), bright, height);
     }
 
     /**
@@ -485,8 +492,10 @@ public final class TransmissionHud {
             int x = last.x() + font.width(last.text());
             graphics.fill(x + 1, last.y(), x + font.width("W"), last.y() + font.lineHeight - 1, look.textColor());
         }
-        for (Line line : lines.footer()) {
-            CrtDraw.glowText(graphics, font, line.text(), line.x(), line.y(), tuning.dimColor());
+        for (int i = 0; i < lines.footer().size(); i++) {
+            Line line = lines.footer().get(i);
+            int colour = i < panel.text().bright() ? look.textColor() : tuning.dimColor();
+            CrtDraw.glowText(graphics, font, line.text(), line.x(), line.y(), colour);
         }
 
         graphics.enableScissor(left, top, right, bottom);

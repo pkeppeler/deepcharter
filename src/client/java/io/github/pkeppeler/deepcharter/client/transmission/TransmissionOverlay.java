@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.client.transmission;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.ui.Typewriter;
+import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
@@ -71,10 +72,11 @@ public final class TransmissionOverlay {
             Typewriter header,
             Typewriter body,
             int filed,
+            long filedBonus,
             @Nullable Queued queued) {
         /** The same, as far typed, now one the player asked for. */
         Current asked(Queued now) {
-            return new Current(transmission, radio, framing, header, body, filed, now);
+            return new Current(transmission, radio, framing, header, body, filed, filedBonus, now);
         }
     }
 
@@ -180,6 +182,8 @@ public final class TransmissionOverlay {
                 && onScreen.payload().transmission().equals(id)) {
             current = shown.asked(new Queued(onScreen.payload(), true));
             waits = false;
+            // Asked for again: it has its whole time on screen from here.
+            heldTicks = 0;
             return;
         }
         Optional<Queued> same = PENDING.stream()
@@ -196,7 +200,9 @@ public final class TransmissionOverlay {
         if (queued != null) {
             PENDING.addFirst(queued);
         } else {
-            RADIO.addFirst(new Waiting(Objects.requireNonNull(shown.radio(), "a radio line has no payload")));
+            Waiting line = new Waiting(Objects.requireNonNull(shown.radio(), "a radio line has no payload"));
+            line.age = radioAge;
+            RADIO.addFirst(line);
         }
         drop();
     }
@@ -313,6 +319,10 @@ public final class TransmissionOverlay {
             PENDING.addFirst(next);
             waits = false;
         }
+        if (waits) {
+            // One that comes back has its whole time on screen: it was not being read.
+            heldTicks = 0;
+        }
         if (client.gui.screen() != null || waits) {
             if (stale) {
                 drop();
@@ -417,6 +427,30 @@ public final class TransmissionOverlay {
         return current == null ? 0 : current.filed();
     }
 
+    /** What the message on screen, and those filed with it, paid: the line under it, or empty. */
+    static Optional<String> bonusLine() {
+        if (current == null || current.transmission() == null) {
+            return Optional.empty();
+        }
+        return bonusLine(current.transmission(), current.filedBonus());
+    }
+
+    /**
+     * Why the account moved (#2752): what {@code transmission} paid, or with {@code filedBonus} from those filed ahead
+     * of it, what they all paid. Empty where nothing was paid. It says nothing of the account, which may be full and
+     * keep the pay for later.
+     */
+    static Optional<String> bonusLine(Transmission transmission, long filedBonus) {
+        long own = transmission.bonus().map(Transmission.Bonus::dollars).orElse(0L);
+        if (own + filedBonus == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(Component.translatable(
+                        filedBonus > 0 ? "deepcharter.transmission.bonus_total" : "deepcharter.transmission.bonus",
+                        Money.format(own + filedBonus))
+                .getString());
+    }
+
     /** The header typed so far, or empty when nothing is on screen. */
     public static String headerShown() {
         return current == null ? "" : current.header().visible();
@@ -491,6 +525,7 @@ public final class TransmissionOverlay {
                 new Typewriter(header, silent),
                 new Typewriter(translate(line.bodyKey()), silent),
                 0,
+                0,
                 null);
     }
 
@@ -507,6 +542,7 @@ public final class TransmissionOverlay {
                 new Typewriter(header, hook),
                 new Typewriter(body, hook),
                 payload.filed(),
+                payload.filedBonus(),
                 queued);
     }
 

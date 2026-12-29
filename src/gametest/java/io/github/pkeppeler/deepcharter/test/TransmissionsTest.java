@@ -72,6 +72,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.Vec3;
 
@@ -450,6 +451,12 @@ public class TransmissionsTest {
                             crew,
                             List.of(sent("t02", 0), sent("t33", filed)),
                             "only the deepest of what was passed plays");
+                    long told =
+                            crew.payloadsOf(TransmissionPayload.class).getLast().filedBonus();
+                    // T33 pays nothing itself, so the sum of those filed is all the catch-up paid.
+                    if (told != 100 + 3 * 250 + 3 * 500 + 2 * 10_000) {
+                        throw helper.assertionException("the sum of what was filed is sent with it: %s", told);
+                    }
                 })
                 .thenSucceed();
     }
@@ -568,6 +575,24 @@ public class TransmissionsTest {
                 })
                 .thenIdle(2)
                 .thenExecute(() -> expectHeld(helper, mock, false, "the hold is over"))
+                .thenSucceed();
+    }
+
+    /** A change of level takes the flag off at once, before the next look (#2752). */
+    @GameTest
+    public void theHeldFlagIsOffAtAChangeOfLevel(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "tx-held-away");
+        helper.startSequence()
+                .thenExecute(() ->
+                        mock.player().setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0))))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectHeld(helper, mock, true, "a limpet on the suit holds");
+                    ServerLevel nether = Objects.requireNonNull(server(helper).getLevel(Level.NETHER), "a nether");
+                    mock.teleportTo(nether, new Vec3(0.5, 64, 0.5), 0, 0);
+                    expectHeld(helper, mock, false, "in another level, until the server has looked again");
+                    mock.player().removeAttached(SuitLimpet.STATE);
+                })
                 .thenSucceed();
     }
 

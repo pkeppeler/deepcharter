@@ -88,6 +88,11 @@ public record Transmission(
         return end.map(name -> "deepcharter.transmission.end." + name).orElseGet(framing::endKey);
     }
 
+    /** The lang key of the sender's short name, as a row of the comms log has it. */
+    public String shortSenderKey() {
+        return "deepcharter.transmission.sender_short." + sender;
+    }
+
     /** The lang key of the sender's display name. */
     public String senderKey() {
         return "deepcharter.transmission.sender." + sender;
@@ -188,6 +193,11 @@ public record Transmission(
         @Override
         public String getSerializedName() {
             return serializedName;
+        }
+
+        /** The dollars of {@link #pay}, for the line under a message that says why the account moved. */
+        public long dollars() {
+            return pay.dollars();
         }
 
         /** What the bonus pays a charter, once for each transmission that carries it: {@link TransmissionTuning}. */

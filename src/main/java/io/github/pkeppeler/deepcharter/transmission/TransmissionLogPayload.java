@@ -46,7 +46,7 @@ public record TransmissionLogPayload(
 
     /** One transmission of the log as the overlay takes it, to replay it. */
     public TransmissionPayload entry(Identifier transmission) {
-        return new TransmissionPayload(transmission, charter, director, 0, deaths, crew);
+        return new TransmissionPayload(transmission, charter, director, 0, deaths, crew, 0);
     }
 
     @Override

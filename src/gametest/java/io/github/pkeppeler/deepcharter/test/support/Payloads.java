@@ -14,7 +14,7 @@ public final class Payloads {
     }
 
     public static TransmissionPayload transmission(Identifier id, String charter, String director, int filed) {
-        return new TransmissionPayload(id, charter, director, filed, 0, List.of());
+        return new TransmissionPayload(id, charter, director, filed, 0, List.of(), 0);
     }
 
     public static TransmissionLogPayload log(List<Identifier> received, String charter, String director) {

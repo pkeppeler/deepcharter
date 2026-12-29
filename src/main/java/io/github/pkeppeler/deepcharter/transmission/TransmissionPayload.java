@@ -19,9 +19,16 @@ import net.minecraft.resources.Identifier;
  *                 joined later hears only the latest (#1954), or a crew is caught up (#2752); 0 otherwise
  * @param deaths   the charter's Continuity Events, for {@code [DEATHS]}
  * @param crew     the names of the charter's members, the receiving player's first, for {@code [CREW]}
+ * @param filedBonus the dollars paid by those filed just before this one in a catch-up (#2752); 0 otherwise
  */
 public record TransmissionPayload(
-        Identifier transmission, String charter, String director, int filed, int deaths, List<String> crew)
+        Identifier transmission,
+        String charter,
+        String director,
+        int filed,
+        int deaths,
+        List<String> crew,
+        long filedBonus)
         implements CustomPacketPayload {
     public static final Type<TransmissionPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "transmission"));
@@ -38,12 +45,15 @@ public record TransmissionPayload(
             TransmissionPayload::deaths,
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()),
             TransmissionPayload::crew,
+            ByteBufCodecs.VAR_LONG,
+            TransmissionPayload::filedBonus,
             TransmissionPayload::new);
 
     public TransmissionPayload {
         crew = List.copyOf(crew);
-        if (filed < 0 || deaths < 0) {
-            throw new IllegalArgumentException("filed and deaths are counts: " + filed + ", " + deaths);
+        if (filed < 0 || deaths < 0 || filedBonus < 0) {
+            throw new IllegalArgumentException(
+                    "filed, deaths and bonuses are never negative: " + filed + ", " + deaths + ", " + filedBonus);
         }
     }
 
