@@ -58,7 +58,7 @@ public final class BlockReadouts {
     /** Names what stands before the block, and is no block; empty where nothing does. */
     @FunctionalInterface
     public interface Before {
-        Optional<Component> name(Level level, Player viewer);
+        Optional<Component> name(Level level, HitResult hit, Player viewer);
     }
 
     private final List<Before> before = new CopyOnWriteArrayList<>();
@@ -96,7 +96,7 @@ public final class BlockReadouts {
      */
     public Optional<Readout> resolve(Level level, HitResult hit, Player viewer) {
         for (Before provider : before) {
-            Optional<Component> name = provider.name(level, viewer);
+            Optional<Component> name = provider.name(level, hit, viewer);
             if (name.isPresent()) {
                 return Optional.of(new Readout(name.get(), Optional.empty()));
             }

@@ -4,12 +4,15 @@ import io.github.pkeppeler.deepcharter.creature.boss.BossCrew;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerPose.Node;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerPose.Phase;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -24,7 +27,7 @@ final class GreatListenerNodes {
 
     static void init() {
         BlockReadouts.SHARED.addBefore(
-                (level, viewer) -> isBefore(level, viewer) ? Optional.of(NAME) : Optional.empty());
+                (level, hit, viewer) -> isBefore(level, hit, viewer) ? Optional.of(NAME) : Optional.empty());
     }
 
     /**
@@ -55,9 +58,11 @@ final class GreatListenerNodes {
 
     /**
      * Whether a charge in the hand of {@code player} would go to a node now: one whose foot stands there, open or shut.
+     * A click on a pod sits them down in it, whatever is before that; one on a person goes on to what is in the hand.
      */
-    private static boolean isBefore(Level level, Player player) {
-        if (!BossCrew.fights(player)) {
+    private static boolean isBefore(Level level, HitResult hit, Player player) {
+        boolean isPods = hit instanceof EntityHitResult entity && entity.getEntity() instanceof PodEntity;
+        if (isPods || player.isPassenger() || !BossCrew.fights(player)) {
             return false;
         }
         // entity-query: the body only shows what the fight does, and where none is found the block behind is named

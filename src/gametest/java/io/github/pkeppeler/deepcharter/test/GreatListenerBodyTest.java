@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerPose.
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerRing;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerTuning;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodSonarBurst;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.test.support.GreatListenerHall;
@@ -22,11 +23,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -291,6 +296,7 @@ public class GreatListenerBodyTest {
                 HALL,
                 hall -> {
                     hall.found(hall.person("ListenerReads", 0, 17));
+                    hall.parked(0, 14);
                     GreatListener.wake(hall.level, hall.lair);
                 },
                 hall -> {
@@ -308,6 +314,42 @@ public class GreatListenerBodyTest {
                         expect(helper, !names(person), "over the node is none");
                         hall.before(person, near);
                         expect(helper, names(person), "a lit node has its name");
+                        // Sat down where they stand, a click is the pod's.
+                        PodEntity pod = hall.pods.getFirst();
+                        Vec3 parked = pod.position();
+                        ServerPlayer player = person.player();
+                        Vec3 stood = player.position();
+                        float yaw = player.getYRot();
+                        float pitch = player.getXRot();
+                        expect(helper, player.startRiding(pod), "they sit down");
+                        player.setPos(stood);
+                        player.setYRot(yaw);
+                        player.setXRot(pitch);
+                        expect(helper, !names(person), "nobody sets one from a seat");
+                        player.stopRiding();
+                        pod.setPos(parked);
+                        hall.before(person, near);
+                        // With a pod in the crosshair a click sits them down in it.
+                        expect(helper, !names(person, new EntityHitResult(pod)), "a pod takes the click");
+                        expect(
+                                helper,
+                                pod.interact(player, InteractionHand.MAIN_HAND, pod.position())
+                                        .consumesAction(),
+                                "it does");
+                        player.stopRiding();
+                        // With a person in it the click goes on to what is in the hand.
+                        MockPlayer between = hall.person("ListenerBetween", 0, 17);
+                        hall.look(between, stood.lerp(near, 0.4).with(Direction.Axis.Y, stood.y), near);
+                        hall.before(person, near);
+                        expect(
+                                helper,
+                                !player.interactOn(between.player(), InteractionHand.MAIN_HAND, near)
+                                        .consumesAction(),
+                                "a person does not take it");
+                        expect(
+                                helper,
+                                names(person, new EntityHitResult(between.player())),
+                                "so the node has its name");
                         expect(helper, hall.plants(person), "and takes the charge");
                         set[0] = hall.ticks;
                     }
@@ -328,8 +370,12 @@ public class GreatListenerBodyTest {
 
     private static boolean names(MockPlayer person) {
         ServerPlayer player = person.player();
+        return names(person, player.pick(player.blockInteractionRange(), 1f, false));
+    }
+
+    private static boolean names(MockPlayer person, HitResult hit) {
         return BlockReadouts.SHARED
-                .resolve(player.level(), player.pick(player.blockInteractionRange(), 1f, false), player)
+                .resolve(person.player().level(), hit, person.player())
                 .filter(readout -> readout.name().getContents() instanceof TranslatableContents name
                         && name.getKey().equals("readout.deepcharter.listener_node"))
                 .isPresent();

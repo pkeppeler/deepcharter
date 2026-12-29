@@ -30,8 +30,10 @@ import io.github.pkeppeler.deepcharter.test.support.ClientTestWatchdog;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.CrewMapScene;
 import io.github.pkeppeler.deepcharter.test.support.GreatListenerCampaign;
+import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Duration;
@@ -62,6 +64,7 @@ import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -104,7 +107,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             itHangsInTheRoof(context, server, lair, true);
             aHandOnTheNerviumWakesIt(context, server, lair);
             theLairIsOnTheMap(context, lair);
-            aRingIsDrawnWhereItStrikes(context);
+            aRingIsDrawnWhereItStrikes(context, server, lair);
             aClickSetsACharge(context, server, lair);
             server.runOnServer(running -> {
                 // As one who left in a pod on low ground, before the floor was laid through where it stands.
@@ -168,7 +171,11 @@ public class GreatListenerClientTest implements FabricClientGameTest {
     /**
      * What is drawn on the ground before a strike: a ring as wide as it hits, and one in it, with no particles at all.
      */
-    private static void aRingIsDrawnWhereItStrikes(ClientGameTestContext context) {
+    private static void aRingIsDrawnWhereItStrikes(
+            ClientGameTestContext context, TestServerContext server, LairData.Lair lair) {
+        Vec3 eastward = Vec3.atBottomCenterOf(lair.middle().pos()).add(7, 0, 0);
+        server.runOnServer(running -> GreatListenerCampaign.to(running, eastward, -90, 15));
+        ClientWait.arrived(context, server);
         ParticleStatus was = context.computeOnClient(client -> {
             ParticleStatus set = client.options.particles().get();
             client.options.particles().set(ParticleStatus.MINIMAL);
@@ -183,6 +190,17 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                     return wide.length == 2 && Math.abs(wide[0] - radius) < 0.001 && wide[1] < radius - 0.5;
                 },
                 client -> Arrays.toString(wide(client)));
+        // In the picture too, and not only worked out: the middle of it, clear of the HUD's own amber.
+        BufferedImage shot = ScreenInk.shot(context, "great-listener-ring");
+        int warm = 0;
+        for (int x = shot.getWidth() / 5; x < shot.getWidth() * 4 / 5; x++) {
+            for (int y = shot.getHeight() / 5; y < shot.getHeight() * 3 / 5; y++) {
+                int color = shot.getRGB(x, y);
+                boolean isWarm = ARGB.red(color) > 180 && ARGB.red(color) > 2 * ARGB.blue(color);
+                warm += isWarm ? 1 : 0;
+            }
+        }
+        ClientChecks.require(warm > 150, "the ring is in the picture, which has " + warm + " warm pixels");
         context.runOnClient(client -> {
             client.options.particles().set(was);
         });

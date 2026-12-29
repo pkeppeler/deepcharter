@@ -52,6 +52,8 @@ public class GreatListenerScenario extends EvidenceScenario {
     private static final Vec3 NOISE = new Vec3(4, 0, 13);
 
     private int frames;
+    /** Ticks for which a leg has hung over the pod that hovers. */
+    private int hung;
     /** What is filmed now. */
     private String part = "";
     /** What rings, over and over: it breaks a decoy in four strikes. */
@@ -144,7 +146,36 @@ public class GreatListenerScenario extends EvidenceScenario {
         smallHang(context, server, lair, "5-hangs-over-a-pod-320", () -> boards(context, server, at, middle));
         leaves(server);
         server.runOnServer(running -> DrawSources.removeDecoy(running.overworld(), at));
+        overAPodThatHovers(context, server, lair, middle);
         decoy(server, middle.add(NOISE));
+    }
+
+    /** The ring round a pod in the air, 7 blocks up, which is held there as one that hovers. */
+    private void overAPodThatHovers(
+            ClientGameTestContext context, TestServerContext server, LairData.Lair lair, Vec3 middle) {
+        Vec3 at = middle.add(NOISE).add(-4, 7, -2);
+        decoy(server, at);
+        until(context, server, lair, false);
+        boards(context, server, at, middle.add(0, 7, 0));
+        for (int i = 0; i < 400; i++) {
+            boolean hangs = server.computeOnServer(running -> {
+                ring(running);
+                PodEntity pod = TestEntities.vehicle(player(running), PodEntity.class);
+                pod.setPos(at);
+                pod.setDeltaMovement(Vec3.ZERO);
+                return GreatListener.struckNext(running.overworld(), lair).stream()
+                        .anyMatch(place -> place.closerThan(at, 2));
+            });
+            // From its lift until the claws stand and the inner ring is half way in.
+            if (hangs && hung++ > 25) {
+                break;
+            }
+            context.waitTicks(1); // tick-wait: the pod is held in the air tick by tick
+        }
+        quiet(context);
+        screenshot(context, "5-a-pod-that-hovers");
+        leaves(server);
+        server.runOnServer(running -> DrawSources.removeDecoy(running.overworld(), at));
     }
 
     /** Sits the player down in a pod at {@code at}, with their eyes on the floor before its window. */
