@@ -194,9 +194,12 @@ public class MagmaCrewScenario extends EvidenceScenario {
         BlockPos bank = world.getServer().computeOnServer(MagmaCrewScenario::bank);
         Vec3 river = world.getServer().computeOnServer(server -> middleOfLava(TestLayers.level(server, LAYER), bank));
         Vec3 eye = Vec3.atCenterOf(bank).add(0, EYE, 0);
-        look(context, world, eye, river);
+        // Past the river's middle, so that the far bank and the pillars are in the picture.
+        Vec3 away = river.subtract(eye).multiply(1, 0, 1).normalize();
+        look(context, world, eye, eye.add(away.scale(14)).add(0, -3, 0));
         settled(context, "river-from-the-bank");
-        look(context, world, river.add(0, 7, 0).add(eye.subtract(river).multiply(0.5, 0, 0.5)), river);
+        Vec3 over = eye.add(0, 5, 0);
+        look(context, world, over, over.add(away.scale(14)).add(0, -7, 0));
         settled(context, "river-from-the-air");
     }
 
@@ -265,6 +268,17 @@ public class MagmaCrewScenario extends EvidenceScenario {
                 .computeOnServer(server ->
                         CheckpointSites.middle(TestLayers.level(server, LAYER)).orElseThrow());
         look(context, world, Vec3.atCenterOf(middle.offset(20, 5, 6)), Vec3.atCenterOf(middle.offset(0, 4, 0)));
+        settled(context, "checkpoint-bay-by-its-own-light");
+        world.getServer().runOnServer(server -> {
+            ServerLevel level = TestLayers.level(server, LAYER);
+            PodEntity hauler = TestEntities.create(PodRegistry.HAULER, level);
+            hauler.setPos(Vec3.atBottomCenterOf(middle.offset(13, 0, 0)));
+            hauler.setYRot(90);
+            level.addFreshEntity(hauler); // arrived-ok: the player waited for this place just now
+            ScannerPods.fit(server, player(server), hauler, ComponentTrack.LIGHTS, 4);
+        });
+        // tick-wait: the lights part sets its light block and the beam reaches full length over the pod's next ticks
+        context.waitTicks(60);
         settled(context, "checkpoint-bay-and-gate");
     }
 
