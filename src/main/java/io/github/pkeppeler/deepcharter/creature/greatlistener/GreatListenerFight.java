@@ -833,12 +833,12 @@ final class GreatListenerFight {
     /** How far over {@code at} the roof of a pod is that stands or flies there, to half a block; 0 without one. */
     private static float roof(ServerLevel level, Vec3 at) {
         AABB under = AABB.ofSize(at, 1, 0, 1).expandTowards(0, GreatListenerPose.ANKLE, 0);
-        return Math.round(2
-                        * level.getEntitiesOfClass(PodEntity.class, under).stream()
-                                .mapToDouble(pod -> pod.getBoundingBox().maxY - at.y)
-                                .max()
-                                .orElse(0))
-                / 2f;
+        // entity-query: only what is drawn asks this: with no pod found the foot is shown on the ground
+        double roof = level.getEntitiesOfClass(PodEntity.class, under).stream()
+                .mapToDouble(pod -> pod.getBoundingBox().maxY - at.y)
+                .max()
+                .orElse(0);
+        return Math.round(2 * roof) / 2f;
     }
 
     /** What its body shows now, which goes on from what it showed last. */

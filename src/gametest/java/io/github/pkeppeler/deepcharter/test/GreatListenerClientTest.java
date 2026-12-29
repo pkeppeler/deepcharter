@@ -254,7 +254,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
         itHangsInTheRoof(context, server, lair, false);
     }
 
-    /** Whether it is drawn for one who stands at the edge of its floor and looks straight up, the middle out of view. */
+    /** Whether one who stands at the edge of its floor and looks straight up, the middle out of view, is drawn it. */
     private static void itHangsInTheRoof(
             ClientGameTestContext context, TestServerContext server, LairData.Lair lair, boolean drawn) {
         server.runOnServer(running -> GreatListenerCampaign.to(
