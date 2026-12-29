@@ -65,7 +65,7 @@ import org.slf4j.LoggerFactory;
 public class RecoveryDiveTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryDiveTest.class);
     private static final String DIVES_ENV = "DEEPCHARTER_RECOVERY_DIVES";
-    /** The shafts of each zone that a measurement bores, each at a place of its own: the figures of the model are of all. */
+    /** The shafts of a zone that a measurement bores, each at a place of its own: the model has the figures of all. */
     private static final int ALL = 20;
     /** Those that every run bores: together they were as open as all of them in each zone, within 0.01. */
     private static final List<Integer> USUAL = List.of(3, 4);
