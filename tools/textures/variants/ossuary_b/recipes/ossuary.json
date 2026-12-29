@@ -171,27 +171,27 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_black.1",
-            "b": "bronze_black.2",
-            "c": "bronze_black.3",
-            "d": "bronze_dull.4",
-            "e": "bronze_dull.5"
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
           },
           "rows": [
             "bbbbbbbbbbbbbbbb",
-            "bbbbbbbebbbbbbbb",
-            "bbbebbbbdbbbeebb",
-            "aabbdbbbbdcccddb",
-            "aabbbdbbcccccbdd",
-            "ebbbbbbbbbccccbb",
-            "bdbbbbbbbbbccccb",
-            "cbbbaaaabbbccccc",
-            "cbbbaaaaabbccccc",
-            "bbbbaaaabbbccccc",
+            "bbbbbbbdbbbbbbbb",
+            "bbbdbbbbcbbbddbb",
+            "aabbcbbbbceeeccb",
+            "aabbbcbbeeeeebcc",
+            "dbbbbbbbbbeeeebb",
+            "bcbbbbbbbbbeeeeb",
+            "ebbbaaaabbbeeeee",
+            "ebbbaaaaabbeeeee",
+            "bbbbaaaabbbeeeee",
             "bbbaaabbbbbbbbbb",
             "aaaaaabbbbbbbbba",
-            "aaaaaabbcbbbbbaa",
-            "aaaaaabbcbbbbbaa",
+            "aaaaaabbebbbbbaa",
+            "aaaaaabbebbbbbaa",
             "bbbbbbbbbbbbbbbb",
             "bbbbbbbbbbbbbbbb"
           ]
@@ -204,29 +204,29 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_black.1",
-            "b": "bronze_black.2",
-            "c": "bronze_black.3",
-            "d": "bronze_dull.4",
-            "e": "bronze_dull.5"
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
           },
           "rows": [
-            "aaabbbbaaaaeaaaa",
-            "aaabbbbbbaaadaaa",
-            "aaabbbbbbbbaadaa",
-            "aaebbbbbbbbbbbaa",
-            "abbdccbbbbbbbbba",
-            "bbbbcbbbbbbbbbbb",
+            "aaabbbbaaaadaaaa",
+            "aaabbbbbbaaacaaa",
+            "aaabbbbbbbbaacaa",
+            "aadbbbbbbbbbbbaa",
+            "abbceebbbbbbbbba",
+            "bbbbebbbbbbbbbbb",
             "bbbbbbbbbbbbbbbb",
-            "cbbbbbbaaabbbbbb",
-            "ccbbbbaaaabbbbbc",
-            "ccbbbbaaaabbbbbc",
-            "cbbbaabbbbbbbbbb",
+            "ebbbbbbaaabbbbbb",
+            "eebbbbaaaabbbbbe",
+            "eebbbbaaaabbbbbe",
+            "ebbbaabbbbbbbbbb",
             "bbbaaabbbbbbabbb",
             "bbbaaabbbbbaaabb",
             "bbaaaaabbbbaaaab",
-            "aaaaaaabbbaaaeaa",
-            "aaaabaabbaeaaada"
+            "aaaaaaabbbaaadaa",
+            "aaaabaabbadaaaca"
           ]
         }
       ]
@@ -237,29 +237,29 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_black.1",
-            "b": "bronze_black.2",
-            "c": "bronze_black.3",
-            "d": "bronze_dull.4",
-            "e": "bronze_dull.5"
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
           },
           "rows": [
-            "ccbaaaaaaaabcccc",
-            "ccbaaaaaaaabcccc",
+            "eebaaaaaaaabeeee",
+            "eebaaaaaaaabeeee",
             "bbbaaaaaaaabbbbb",
-            "bbaaaeaaaabbbbbb",
-            "baaaaadbbbbbbbbb",
+            "bbaaadaaaabbbbbb",
+            "baaaaacbbbbbbbbb",
             "bbbaaabbbbbbbbbb",
-            "cbbbaabbcbbbbbbb",
-            "ccbbabbcccbbbbcc",
-            "cccbbbbcccbbbbcc",
-            "cccbbbbcccbbbbcc",
-            "ccccbbbcccebbccc",
-            "ccccccbbbbcdcccc",
-            "cccccebbbbbcdccc",
-            "cccccbdbbebccecc",
-            "ccbbbbadaadbcccc",
-            "ccbbaaaaeaadcccc"
+            "ebbbaabbebbbbbbb",
+            "eebbabbeeebbbbee",
+            "eeebbbbeeebbbbee",
+            "eeebbbbeeebbbbee",
+            "eeeebbbeeedbbeee",
+            "eeeeeebbbbeceeee",
+            "eeeeedbbbbbeceee",
+            "eeeeebcbbdbeedee",
+            "eebbbbacaacbeeee",
+            "eebbaaaadaaceeee"
           ]
         }
       ]
@@ -270,29 +270,29 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_black.1",
-            "b": "bronze_black.2",
-            "c": "bronze_black.3",
-            "d": "bronze_dull.4",
-            "e": "bronze_dull.5"
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
           },
           "rows": [
-            "ccccccccccbaaabc",
-            "ccccccccccbaaabb",
-            "bbbbbbcccbbaaabb",
+            "eeeeeeeeeebaaabe",
+            "eeeeeeeeeebaaabb",
+            "bbbbbbeeebbaaabb",
             "bbbbbbbbbbaaaaab",
             "bbbbbbbbbbaaaaab",
-            "bbbaaaaaaaaaaaae",
-            "daaaaaaaaaaaaaaa",
-            "adaaaaaaaaaaaaaa",
-            "aaeaaaaaaaaaaaaa",
-            "aaadaaaaaaaaaaaa",
-            "aaaaaaaaaeaaaaaa",
-            "aeaaaaebbbdaaaaa",
-            "aadaaaadbbbbaaaa",
-            "aaadaabbdbbbaaaa",
-            "bbbbbbbccebbaabb",
-            "ccccccccccbaaabb"
+            "bbbaaaaaaaaaaaad",
+            "caaaaaaaaaaaaaaa",
+            "acaaaaaaaaaaaaaa",
+            "aadaaaaaaaaaaaaa",
+            "aaacaaaaaaaaaaaa",
+            "aaaaaaaaadaaaaaa",
+            "adaaaadbbbcaaaaa",
+            "aacaaaacbbbbaaaa",
+            "aaacaabbcbbbaaaa",
+            "bbbbbbbeedbbaabb",
+            "eeeeeeeeeebaaabb"
           ]
         }
       ]
@@ -304,27 +304,27 @@
           "op": "pixels",
           "legend": {
             "a": "bronze_black.0",
-            "b": "bronze_black.1",
-            "c": "bronze_black.3",
-            "d": "bronze_dull.5"
+            "b": "bronze_black.2",
+            "c": "bronze_dull.5",
+            "d": "iron.4"
           },
           "rows": [
             "aabaaaaaaaaaaaaa",
-            "acbaddddddddaaaa",
-            "cbadccccccccbaaa",
-            "badccccccccccbaa",
-            "aadcbbccccbbcbaa",
-            "aadaaaccccaaabaa",
-            "aadccccdcccccbaa",
-            "aadccccdcccccbaa",
-            "aadccccdbccccbaa",
-            "aadaccccccccabdd",
-            "aadaaccccccaabcc",
-            "aadcaaaaaaaacbcc",
-            "aaadccaaaaccbbcc",
-            "aaaadccccccbaacc",
-            "aaaaabbbbbbccccd",
-            "aaaaaaaaaadccccd"
+            "adbaccccccccaaaa",
+            "dbacddddddddbaaa",
+            "bacddddddddddbaa",
+            "aacdbbddddbbdbaa",
+            "aacaaaddddaaabaa",
+            "aacddddcdddddbaa",
+            "aacddddcdddddbaa",
+            "aacddddcbddddbaa",
+            "aacaddddddddabcc",
+            "aacaaddddddaabdd",
+            "aacdaaaaaaaadbdd",
+            "aaacddaaaaddbbdd",
+            "aaaacddddddbaadd",
+            "aaaaabbbbbbddddc",
+            "aaaaaaaaaacddddc"
           ]
         }
       ]
@@ -336,27 +336,27 @@
           "op": "pixels",
           "legend": {
             "a": "bronze_black.0",
-            "b": "bronze_black.1",
-            "c": "bronze_black.3",
-            "d": "bronze_dull.5"
+            "b": "bronze_black.2",
+            "c": "bronze_dull.5",
+            "d": "iron.4"
           },
           "rows": [
-            "aaaaddddddddaccc",
-            "aaadccccccccbacc",
-            "aadccccccccccbaa",
-            "aadcbbccccbbcbca",
-            "aadaaaccccaaabcc",
-            "aadccccdcccccbbb",
-            "aadccccdcccccbaa",
-            "aadccccdbccccbaa",
-            "aadaccccccccabaa",
-            "dddaaccccccaabaa",
-            "ccdcaaaaaaaacbaa",
-            "cccdccaaaaccbaaa",
-            "bbcbdccccccbaaaa",
+            "aaaaccccccccaddd",
+            "aaacddddddddbadd",
+            "aacddddddddddbaa",
+            "aacdbbddddbbdbda",
+            "aacaaaddddaaabdd",
+            "aacddddcdddddbbb",
+            "aacddddcdddddbaa",
+            "aacddddcbddddbaa",
+            "aacaddddddddabaa",
+            "cccaaddddddaabaa",
+            "ddcdaaaaaaaadbaa",
+            "dddcddaaaaddbaaa",
+            "bbdbcddddddbaaaa",
             "aaababbbbbbaaaaa",
-            "cccbaaaaaaaaaaaa",
-            "cccbaaaaaaaaaaaa"
+            "dddbaaaaaaaaaaaa",
+            "dddbaaaaaaaaaaaa"
           ]
         }
       ]

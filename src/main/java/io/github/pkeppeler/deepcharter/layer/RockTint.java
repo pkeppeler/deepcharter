@@ -82,9 +82,9 @@ public final class RockTint {
     static final int CHECKPOINT = 0x9C9284;
 
     /** The Rib Vaults' phosphorite: a dim grey-brown, darker than the ribs that stand out of it; its home colour. */
-    static final int RIB_VAULTS = 0x7C766A;
+    static final int RIB_VAULTS = 0x98917F;
     /** The Old Furnaces: the grey of cold ash. */
-    static final int OLD_FURNACES = 0x868280;
+    static final int OLD_FURNACES = 0x96918A;
     /** The Watching Wall: old bone, the look Seaborgium was approved on (docs/design/ore-looks/). */
     static final int WATCHING_WALL = 0xB4AE98;
     /** The Floor of Bones: a faint flush in the bone, as approved with Amazonite. */

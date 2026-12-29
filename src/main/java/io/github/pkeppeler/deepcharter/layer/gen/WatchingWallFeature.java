@@ -102,7 +102,7 @@ public record WatchingWallFeature() implements Carving {
         double kind = plot.share(of);
         Direction to = plot.turned() ? Direction.EAST : Direction.SOUTH;
         BlockState eye = LayerBlocks.WATCHING_EYE.defaultBlockState().setValue(WatchingEyeBlock.FACING, to);
-        if (kind < 0.2) {
+        if (kind < 0.28) {
             int left = plot.share(of + 5000) < 0.5 ? 0 : 1;
             int foot = plot.share(of + 6000) < 0.5 ? 0 : 1;
             int column = u - left;
@@ -115,9 +115,9 @@ public record WatchingWallFeature() implements Carving {
             int fromTop = WatchingEyeBlock.ACROSS - 1 - line;
             return eye.setValue(WatchingEyeBlock.PART, 1 + fromTop * WatchingEyeBlock.ACROSS + fromLeft);
         }
-        if (kind < 0.6) {
+        if (kind < 0.8) {
             long cell = (of * 8 + v) * 8 + u;
-            return plot.share(cell + 90_000) < 0.13 ? eye : null;
+            return plot.share(cell + 90_000) < 0.17 ? eye : null;
         }
         return null;
     }

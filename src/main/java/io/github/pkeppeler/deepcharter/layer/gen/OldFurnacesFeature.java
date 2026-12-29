@@ -74,6 +74,18 @@ public record OldFurnacesFeature() implements Carving {
                 (int) Math.floor(radius * Math.cos(angle)), FLOOR, (int) Math.floor(radius * Math.sin(angle)));
     }
 
+    /** A small hearth near {@code x}, {@code z}: its middle, and the way from its hands' heels to their fingers. */
+    // test-seam: the pictures and the tests go to a place that the world's seed chose
+    public static CarvedPlace hearth(long seed, int x, int z) {
+        Plot plot = Plot.of(seed, SALT, PLOT, x, z);
+        return plot.place(foot(plot));
+    }
+
+    /** Half of the hearths lie high in the zone and half low, so their flues are short or long. */
+    private static int foot(Plot plot) {
+        return FLOOR + (plot.share(3) < 0.5 ? 0 : 24);
+    }
+
     @Override
     public @Nullable Column column(long seed, int x, int z) {
         BlockPos great = great(seed);
@@ -95,8 +107,7 @@ public record OldFurnacesFeature() implements Carving {
         if (along * along + across * across > (RADIUS + 1) * (RADIUS + 1)) {
             return null;
         }
-        // Half of the hearths lie high in the zone and half low, so their flues are short or long.
-        int foot = FLOOR + (plot.share(3) < 0.5 ? 0 : 24);
+        int foot = foot(plot);
         return y -> hearth(along, y - foot, across, TOP - foot);
     }
 
@@ -163,7 +174,7 @@ public record OldFurnacesFeature() implements Carving {
             return out <= dome + 1.5 && h < 16 ? SOOT : null;
         }
         // The heap of masks, before the mouth.
-        double heap = Math.sqrt(sq(u + 1) + v * v);
+        double heap = Math.sqrt(sq(u + 4) + v * v);
         return h < 6 - heap * 0.72 ? MASKS : AIR;
     }
 
@@ -190,7 +201,7 @@ public record OldFurnacesFeature() implements Carving {
         if (u >= -15 && u <= 1 && sq(side - armSide) + sq(h - armHeight) < sq(2.9 - 0.6 * way)) {
             return BRONZE;
         }
-        return hand(u - 6, h, side - 15, 4, 3);
+        return hand(u - 5, h, side - 15, 5, 3);
     }
 
     private static double sq(double value) {

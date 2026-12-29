@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.WatchingEyeBlock;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CarvedPlace;
 import io.github.pkeppeler.deepcharter.layer.gen.OldFurnacesFeature;
@@ -27,6 +29,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
@@ -39,6 +42,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -48,14 +52,23 @@ import net.minecraft.world.phys.Vec3;
  * mod's own; 2 and 3 are test packs.
  */
 public class OssuaryLooksScenario extends EvidenceScenario {
+    /** Set to take look 1 alone, while the shots are being set up. */
+    private static final String FIRST_ONLY = "DEEPCHARTER_OSSUARY_FIRST_LOOK";
+
     private static final int LAYER = 7;
     private static final int COLUMN = 1000;
     private static final double EYE = 1.62;
     private static final int RENDER_DISTANCE = 8;
     private static final int LAMP = 4;
 
-    /** Where the camera stands and what it looks at, where the pod stands and what it faces. */
-    private record Shot(Vec3 eye, Vec3 target, Vec3 pod, Vec3 facing) {}
+    /** The light of a pod's best lamp, as the pod in the picture has. */
+    private static final int LAMP_LIGHT = 15;
+
+    /**
+     * Where the camera stands and what it looks at, where the pod stands and what it faces, and where the lamps of
+     * other pods of a crew burn: bare lights of a lamp's strength.
+     */
+    private record Shot(Vec3 eye, Vec3 target, Vec3 pod, Vec3 facing, List<Vec3> others) {}
 
     @Override
     protected String name() {
@@ -77,7 +90,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 ClientChecks.withRenderDistance(context, RENDER_DISTANCE, () -> {
                     CharterId charter = ready(context, world);
                     look(context, world, charter, 1);
-                    for (int i = 0; i < 2; i++) {
+                    for (int i = 0; i < 2 && System.getenv(FIRST_ONLY) == null; i++) {
                         String pack = i == 0 ? TestPacks.OSSUARY_B : TestPacks.OSSUARY_C;
                         ClientPacks.enable(context, pack);
                         look(context, world, charter, i + 2);
@@ -93,10 +106,15 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     private void look(ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, int look) {
         long seed =
                 world.getServer().computeOnServer(server -> server.overworld().getSeed());
-        shoot(context, world, charter, vault(seed), "a-rib-vaults-look-" + look, true);
-        shoot(context, world, charter, furnace(seed), "b-old-furnaces-look-" + look, true);
-        shoot(context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-shut", true);
-        shoot(context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-open", false);
+        shoot(context, world, charter, vault(seed), "a-rib-vaults-look-" + look, true, false);
+        shoot(context, world, charter, rib(seed), "a-rib-vaults-near-look-" + look, true, true);
+        shoot(context, world, charter, furnace(seed), "b-old-furnaces-look-" + look, true, true);
+        shoot(context, world, charter, hearth(seed), "b-old-furnaces-hearth-look-" + look, true, false);
+        shoot(context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-shut", true, true);
+        shoot(context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-open", false, true);
+        // The client waits at the wall already, so its chunks are there to be searched.
+        Shot lids = world.getServer().computeOnServer(server -> lids(TestLayers.level(server, LAYER)));
+        shoot(context, world, charter, lids, "c-watching-wall-lids-look-" + look, true, false);
     }
 
     private static CharterId ready(ClientGameTestContext context, TestSingleplayerContext world) {
@@ -117,22 +135,70 @@ public class OssuaryLooksScenario extends EvidenceScenario {
         return charter;
     }
 
-    /** Down the length of a vault, the pod a third of the way along on the floor's one side. */
+    /** Down the length of a vault, a lamp at the ribs of each side. */
     private static Shot vault(long seed) {
         CarvedPlace place = RibVaultsFeature.at(seed, COLUMN, COLUMN);
-        return new Shot(at(place, -30, 9, 6), at(place, 10, 15, -4), at(place, -14, 6, -5), at(place, 30, 9, 0));
+        return new Shot(
+                at(place, -27, 8, 2),
+                at(place, 4, 17, -1),
+                at(place, -11, 7, -13),
+                at(place, 20, 8, -14),
+                List.of(at(place, -14, 9, 17)));
     }
 
-    /** The great figure from before its hands, the pod to one side. */
+    /** One rib from near by. */
+    private static Shot rib(long seed) {
+        CarvedPlace place = RibVaultsFeature.at(seed, COLUMN, COLUMN);
+        return new Shot(
+                at(place, -14, 8, 11),
+                at(place, -5, 11, 20),
+                at(place, 2, 7, 13),
+                at(place, 20, 9, 16),
+                List.of(at(place, -9, 7, 15)));
+    }
+
+    /** The great figure from before it, between its hands. */
     private static Shot furnace(long seed) {
         CarvedPlace place = new CarvedPlace(OldFurnacesFeature.great(seed), Direction.EAST);
-        return new Shot(at(place, 21, 9, 9), at(place, -14, 9, -1), at(place, 11, 3, -3), at(place, -16, 8, 0));
+        return new Shot(
+                at(place, 19, 11, 0),
+                at(place, -12, 8, 0),
+                at(place, 5, 2, -7),
+                at(place, -16, 7, -2),
+                List.of(at(place, -5, 11, 0), at(place, 7, 9, 12), at(place, 7, 9, -12)));
+    }
+
+    /** A small hearth as a pod sees it from its flue, another by the hands' heels. */
+    private static Shot hearth(long seed) {
+        CarvedPlace place = OldFurnacesFeature.hearth(seed, COLUMN, COLUMN);
+        return new Shot(
+                at(place, 2, 15, 0),
+                at(place, 0, 1, 0),
+                at(place, -7, 3, 0),
+                at(place, 9, 1, 0),
+                List.of(at(place, 3, 5, 0)));
     }
 
     /** The flat wall of the cleft aslant, the pod before it. */
     private static Shot wall(long seed) {
         CarvedPlace place = WatchingWallFeature.at(seed, COLUMN, COLUMN);
-        return new Shot(at(place, -16, 22, 6), at(place, 2, 21, -8), at(place, -3, 18, 2), at(place, 5, 21, -8));
+        return new Shot(
+                at(place, -13, 22, 3), at(place, 6, 20, -8), at(place, -2, 17, -1), at(place, 6, 20, -9), List.of());
+    }
+
+    /** The great eye nearest the middle of the wall, from close by and with a lamp on it. */
+    private static Shot lids(ServerLevel level) {
+        CarvedPlace place = WatchingWallFeature.at(level.getSeed(), COLUMN, COLUMN);
+        BlockPos middle = place.middle().above(20).relative(place.across(), -8);
+        BlockPos eye = StreamSupport.stream(BlockPos.withinManhattan(middle, 20).spliterator(), false)
+                .filter(pos -> level.getBlockState(pos).is(LayerBlocks.WATCHING_EYE)
+                        && level.getBlockState(pos).getValue(WatchingEyeBlock.PART) == 5)
+                .map(BlockPos::immutable)
+                .findFirst()
+                .orElseThrow();
+        CarvedPlace at = new CarvedPlace(eye, place.along());
+        return new Shot(
+                at(at, -3, 0, 7), at(at, 1, 0, 0), at(at, 10, -2, 6), at(at, 14, 0, 0), List.of(at(at, -1, 3, 5)));
     }
 
     private static Vec3 at(CarvedPlace place, int along, int up, int across) {
@@ -148,13 +214,34 @@ public class OssuaryLooksScenario extends EvidenceScenario {
             CharterId charter,
             Shot shot,
             String name,
-            boolean lit) {
+            boolean lit,
+            boolean cab) {
         world.getServer().runOnServer(server -> stand(server, shot.eye(), shot.target()));
         ClientWait.arrived(context, world.getServer());
         PodEntity pod = park(world, charter, shot, lit);
         // tick-wait: the lights part sets its light block and the beam reaches full length over the pod's next ticks
         context.waitTicks(40);
         settled(context, name);
+        if (cab) {
+            fromTheCab(context, world, pod, shot, name);
+        }
+        world.getServer().runOnServer(server -> {
+            player(server).stopRiding();
+            pod.discard();
+            floor(TestLayers.level(server, LAYER), shot, Blocks.AIR);
+            shot.others()
+                    .forEach(at -> TestLayers.level(server, LAYER)
+                            .setBlock(BlockPos.containing(at), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
+        });
+        ClientWait.until(
+                context,
+                "the pilot out of the pod",
+                client -> ClientSession.player(client).getVehicle() == null);
+        frame(context);
+    }
+
+    private void fromTheCab(
+            ClientGameTestContext context, TestSingleplayerContext world, PodEntity pod, Shot shot, String name) {
         world.getServer().runOnServer(server -> {
             if (!player(server).startRiding(pod)) {
                 throw new AssertionError("the player could not mount the Hauler");
@@ -168,20 +255,11 @@ public class OssuaryLooksScenario extends EvidenceScenario {
         context.runOnClient(client -> {
             client.options.setCameraType(CameraType.FIRST_PERSON);
             Aim aim = Aim.from(shot.pod().add(0, 2, 0), shot.facing());
-            ClientSession.player(client).setYRot(aim.yaw());
+            // Past the cab's pillar, through the open side of its window.
+            ClientSession.player(client).setYRot(aim.yaw() - 18);
             ClientSession.player(client).setXRot(aim.pitch());
         });
         settled(context, name + "-cab");
-        world.getServer().runOnServer(server -> {
-            player(server).stopRiding();
-            pod.discard();
-            floor(TestLayers.level(server, LAYER), shot, Blocks.AIR);
-        });
-        ClientWait.until(
-                context,
-                "the pilot out of the pod",
-                client -> ClientSession.player(client).getVehicle() == null);
-        frame(context);
     }
 
     private void settled(ClientGameTestContext context, String name) {
@@ -211,6 +289,11 @@ public class OssuaryLooksScenario extends EvidenceScenario {
             pod.setPos(shot.pod().x, Math.floor(shot.pod().y), shot.pod().z);
             pod.setYRot((float) (Mth.atan2(-ahead.x, ahead.z) * Mth.RAD_TO_DEG));
             floor(level, shot, Blocks.BARRIER);
+            shot.others()
+                    .forEach(at -> level.setBlock(
+                            BlockPos.containing(at),
+                            Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, LAMP_LIGHT),
+                            Block.UPDATE_ALL));
             level.addFreshEntity(pod); // arrived-ok: the client waited for this place in shoot
             PodComponents.register(pod, charter);
             PodCoat.paint(pod, HullPaint.COBALT);

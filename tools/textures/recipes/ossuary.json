@@ -1374,30 +1374,29 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_cold.1",
-            "b": "bronze_cold.2",
-            "c": "verdigris.2",
-            "d": "verdigris.3",
-            "e": "verdigris.4",
-            "f": "verdigris.5"
+            "a": "bronze_cold.3",
+            "b": "enamel.2",
+            "c": "verdigris.3",
+            "d": "verdigris.4",
+            "e": "verdigris.5"
           },
           "rows": [
-            "ddccccccccddddde",
-            "cccccccccddddddc",
-            "cccccccddddddfcc",
-            "bbcccccddddddfcb",
-            "bbccccdddddddecb",
-            "cccccccddddddedc",
-            "cccccbccccddeedd",
-            "ddcbbbfbbcdeeeed",
-            "ddcbbbfbbbceeeed",
-            "ddcbbbebbccdeedd",
-            "cccbbbeccccddedc",
-            "bbbbbbedddcccecb",
-            "abbbbbcdddccbbbf",
-            "bbbbbbcdddcccbbf",
-            "bbbbbccdddccccce",
-            "ccccccccddddddce"
+            "ddddcdddddddddde",
+            "ddddcddddddddddd",
+            "ccccdddddddddbdc",
+            "ccccdddddddddbdc",
+            "cccddddddddddedc",
+            "cccddddddddddedc",
+            "dddcccccddddeedd",
+            "dddcccbcccdeeeed",
+            "dddcaabcccdeeeed",
+            "dddcaaecccddeedd",
+            "dcccccecdddddedd",
+            "cccccceddddddecc",
+            "aaacccdddddccccb",
+            "aaacccdddddccccb",
+            "ccccccdddddddcce",
+            "dddcccddddddddde"
           ]
         }
       ]
@@ -1408,30 +1407,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_cold.1",
-            "b": "bronze_cold.2",
-            "c": "verdigris.2",
+            "a": "bronze_cold.2",
+            "b": "bronze_cold.3",
+            "c": "enamel.2",
             "d": "verdigris.3",
             "e": "verdigris.4",
             "f": "verdigris.5"
           },
           "rows": [
-            "aabbcbbbbbfbbeaa",
-            "aabbccbbbbebbeaa",
-            "abbcccccccebbeba",
-            "bbccdcccccecbbbb",
-            "bbcdddddddecccbb",
-            "bccdddddddeccccc",
-            "cccddccccceccccc",
-            "dddcccbbbbecccdd",
-            "dddccbbbabeccddd",
-            "ddcccbbbbbbcccdd",
-            "ddcbbbbccccccccd",
-            "dccfbbbcdccbbbcd",
-            "ccbfaabcdccbbbcc",
-            "ccbeaabcccbbbbbc",
-            "bbbebbbccbbbbfbb",
-            "aabebbbbbbfbbfaa"
+            "aabdddddddcbbfba",
+            "aabdddddddfdbfba",
+            "abddeeddddfddfbb",
+            "bddeeeeeeefddddb",
+            "ddeeeeeeeefddddd",
+            "ddeeeeeeeefeeedd",
+            "eeeeeeedddfeeeee",
+            "eeeeedddddfeeeee",
+            "eeeedddbbbfdeeee",
+            "eeedddddbdddeeee",
+            "eeeddddddddddeee",
+            "eedcbbdeeeddddee",
+            "eedcabdeeeddbdde",
+            "dddfabddeedbbbdd",
+            "ddbfbbdddddbbcbd",
+            "abbfddddddcbbcba"
           ]
         }
       ]
@@ -1442,30 +1441,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_cold.1",
-            "b": "bronze_cold.2",
-            "c": "verdigris.2",
+            "a": "bronze_cold.2",
+            "b": "bronze_cold.3",
+            "c": "enamel.2",
             "d": "verdigris.3",
             "e": "verdigris.4",
             "f": "verdigris.5"
           },
           "rows": [
-            "eecbaaaaaebdeeee",
-            "eecbaaaaaebcddee",
-            "decbaaaaaebccddd",
-            "ccbbafbbbbbbcccc",
-            "bbbbafbcccbbbbbb",
-            "ccbbbebccccbbccc",
-            "ddcbbecdddcccccd",
-            "eedcbecdeddcccde",
-            "eedcbedeeedcccde",
-            "eedcceddeddcccde",
-            "efdddeddddddddde",
-            "dfeeeeddddddeeed",
-            "deeeeddcccddeeed",
-            "deddddccbfcdeeed",
-            "eedccbbaafcdeeee",
-            "eecbbaaaaebdeeee"
+            "ffedaaaaafdeffff",
+            "ffebaaaaafdeeeff",
+            "efdbaaaaafddeeee",
+            "dddbbcbddddddddd",
+            "dddbbcdddddddddd",
+            "ddddbfdeeedddddd",
+            "eeeddfdeeeedddee",
+            "ffeddfeefeeddeef",
+            "ffeddfefffeedeef",
+            "ffeedfeefeeeeeef",
+            "fceeefeeeeeeeeef",
+            "ecffffeeeeeefffe",
+            "effffeeeeeeefffe",
+            "efeeeeeddceefffe",
+            "ffeeddbbacdeffff",
+            "ffedbaaaafdeffff"
           ]
         }
       ]
@@ -1476,30 +1475,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_cold.1",
-            "b": "bronze_cold.2",
-            "c": "verdigris.2",
+            "a": "bronze_cold.2",
+            "b": "bronze_cold.3",
+            "c": "enamel.2",
             "d": "verdigris.3",
             "e": "verdigris.4",
             "f": "verdigris.5"
           },
           "rows": [
-            "eeeeeeeeeeceabcd",
-            "dedeeeeeedceabcd",
-            "deddddddddceabcc",
-            "ceccccccccbeabbc",
-            "cecbbbbccbbaaabc",
-            "ccbbbbbbbbbaaabb",
-            "bbbbbfbaaaaaabbb",
-            "abbbbfaaaaaabbbb",
-            "aabbbeaaaaabbbba",
-            "aaabbeaaaaabbbba",
-            "aaaaaeabbbbbbbba",
-            "afaaaebbccbfbbaa",
-            "afaaaebccccfbbba",
-            "aebbbecdddcebbbb",
-            "ceccceddddcebbbc",
-            "dedddeeeedcebbcd"
+            "ffffffffffefbdee",
+            "efeffffffeefbbde",
+            "efeeeeeeeedfbbde",
+            "efedddeeeddfbbde",
+            "efddddddddbbabdd",
+            "ddddddddddbaabdd",
+            "dddddcbbbbbbbbbd",
+            "bbbbbcaaaaabbbbb",
+            "abbbbfaaaaabbbbb",
+            "aabbbfaaaabbdbba",
+            "aaaaafbbbbbbdbba",
+            "acaaafbddddcddba",
+            "acaaafdeeedcddba",
+            "bfbbbfdeeeefddbb",
+            "dfddefeeeeefdddd",
+            "efeeeffffeefbdde"
           ]
         }
       ]
@@ -1510,9 +1509,9 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_cold.0",
-            "b": "verdigris.1",
-            "c": "verdigris.3",
+            "a": "bronze_cold.1",
+            "b": "verdigris.2",
+            "c": "verdigris.4",
             "d": "verdigris.5"
           },
           "rows": [
@@ -1542,9 +1541,9 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "bronze_cold.0",
-            "b": "verdigris.1",
-            "c": "verdigris.3",
+            "a": "bronze_cold.1",
+            "b": "verdigris.2",
+            "c": "verdigris.4",
             "d": "verdigris.5"
           },
           "rows": [
