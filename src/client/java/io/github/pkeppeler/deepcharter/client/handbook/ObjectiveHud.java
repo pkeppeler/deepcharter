@@ -141,7 +141,27 @@ public final class ObjectiveHud {
         }
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(SOURCE, client, guiWidth, guiHeight);
         int margin = HudLook.current().objectiveMargin();
-        return layOut(client.font, "objective line", text.get(), avoid, margin, 0, guiWidth, guiHeight);
+        return layOut(client.font, "objective line", text.get(), avoid, margin, 0, guiWidth, guiHeight)
+                .or(() -> laid(
+                        "objective line",
+                        client.font,
+                        inTwo(client.font, text.get()),
+                        avoid,
+                        margin,
+                        0,
+                        guiWidth,
+                        guiHeight));
+    }
+
+    /** {@code text} on two rows as short as they go: a pilot's scanner leaves no room for one long one (#713). */
+    private static List<FormattedCharSequence> inTwo(Font font, Component text) {
+        int width = font.width(text) / 2;
+        List<FormattedCharSequence> rows = font.split(text, width);
+        while (rows.size() > MOST_ROWS) {
+            width += font.lineHeight;
+            rows = font.split(text, width);
+        }
+        return rows;
     }
 
     /**
@@ -159,8 +179,20 @@ public final class ObjectiveHud {
             int guiWidth,
             int guiHeight) {
         HudLook look = HudLook.current();
-        int pad = look.objectivePad();
-        List<FormattedCharSequence> rows = font.split(text, guiWidth - 2 * (look.objectiveMargin() + pad));
+        int room = guiWidth - 2 * (look.objectiveMargin() + look.objectivePad());
+        return laid(what, font, font.split(text, room), avoid, first, ceiling, guiWidth, guiHeight);
+    }
+
+    private static Optional<Placed> laid(
+            String what,
+            Font font,
+            List<FormattedCharSequence> rows,
+            List<HudKeepClear.Rect> avoid,
+            int first,
+            int ceiling,
+            int guiWidth,
+            int guiHeight) {
+        int pad = HudLook.current().objectivePad();
         int width = rows.stream().mapToInt(font::width).max().orElse(0) + 2 * pad;
         int height = rows.size() * (font.lineHeight + 1) - 1 + 2 * pad;
         List<Integer> tops = new ArrayList<>(List.of(first));
