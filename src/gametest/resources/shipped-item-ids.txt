@@ -241,3 +241,4 @@ deepcharter:lattice_crystal
 deepcharter:ruby
 deepcharter:ruby_ore
 deepcharter:lymphium
+deepcharter:nervium

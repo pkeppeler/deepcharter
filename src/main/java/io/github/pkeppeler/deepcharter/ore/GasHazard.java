@@ -93,6 +93,7 @@ public final class GasHazard {
                     BlockPos.betweenClosed(pos.offset(-radius, -radius, -radius), pos.offset(radius, radius, radius))) {
                 if (blocks.getBlockState(cell).is(HazardBlocks.NATURAL_ROCK)
                         && !LastFloor.holds(level, cell)
+                        && !PodCharge.SPARES.invoker().spares(level, cell)
                         && blocks.canChange(cell)) {
                     level.destroyBlock(cell.immutable(), false);
                 }

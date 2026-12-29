@@ -4803,6 +4803,69 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 - The geophone hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
 - It pays nothing but the Badger.
 
+## The Great Listener (#929, A)
+
+**Problem.** Layer 5 teaches that noise draws a Listener and silence freezes it. Its boss has to be the same rule at the size of a cathedral, and ask for the one thing no fight has yet: that somebody leaves the pod while the pod is in danger. Why it is built as it is: [ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md) for its lair, [ADR 0313](../adr/0313-the-great-listener-strikes-what-rang-and-a-blow-shuts-it-until-it-has-struck.md) for the fight.
+
+**The rule.** Noise brings its four legs down in 3 s; 10 s of quiet lift them, with a sound and a line that says why. One leg at a time hangs 3 s over the place that rang and comes down there, on 4 blocks round it: a tenth of a pod's hull, or four hearts. It strikes places, never people, and cannot hear feet. With more pods there up to three legs strike at once.
+
+**What rings.** A pod that flies, drives or drills; a drill in crystal, a charge, a shot, a ping; a decoy, which it hears alone while it sounds and breaks in four strikes. A pod that idles on the ground is silent.
+
+**What the sonar shows.** A ping marks each lit or shut node of a standing leg as NODE, a kind of its own in its own colour. A lair has more ore round it than the 32 echoes that a ping returns, so nodes come before all else.
+
+**What hurts it.** A charge set by hand on a lit node, 2.5 blocks up a standing leg. It burns 3 s, counts for whoever set it wherever they are by then, and folds the leg for 75 s. One burns at a time. A blow shuts every node until it has struck some rounds more: 12 shared over the fight. A shot, something thrown or a working pod within 12 blocks shuts a node for 4 s.
+
+**What it takes.** 4 blows, 2 more for each pod past the first and 1 for each person on foot past the first, 12 at most, saved for each charter as a share. A crew that makes no mistake takes 102 s alone and 149 s as four, with 4 to 7 charges and 4 to 6 decoys.
+
+**What its body shows.** A cluster of crystal grown down out of the roof, on four legs. Each leg says what the fight does with it:
+
+| Leg | What is seen |
+|---|---|
+| Quiet | Drawn up under the cluster, node behind its lids |
+| Noise | Comes down in 3 s and stands |
+| Before a strike | It swings over the place in 0.8 s. Six claws stand on the ground round it, on the very edge of what the strike reaches, and the foot hangs in the middle, over a pod too. At 3 s it falls, and 1.2 s later its foot is home |
+| Node open | Lids off, lit, from the moment that the foot is home. The block readout names it "Listener Node" |
+| Node shut | Lids clapped shut, dark; the same name |
+| Charge set | The charge round the node, which blinks hot, twice as fast in the last 1.2 s |
+| Broken | Thrown up, claws limp, for 75 s; the last 3 s on its way down. Driven off, it goes with its legs as broken as they are |
+| Held by a burst | All of it shakes and goes dark, its nerve too, while the nodes stay lit |
+
+**The ring.** From the lift to the fall an amber ring lies on the ground on the edge of what the strike hits, and a second one in it closes from there to the middle, where it is on the tick of the blow. Then the whole place flashes once. Both go up and down steps, and lie flat in the air round what flies. Under a burst the second one stands still. It is no particle, so it is there at every setting, and it belongs to the fight, not to the look (`GreatListenerRing`; colours and widths in `theme/great_listener.json`).
+
+For the 10 s that it warns, all of it beats, bright and dark, once a second. Asleep it hangs 3 blocks further up, closed and dark. Driven off, it draws up into the roof in 5 s, and is not there any more for that charter. It never has a hit box.
+
+**How a crew finds it.**
+- A ping in the Geode Fields or the Halls within 192 blocks of its lair is answered by a deep hum from that side, and a line gives the metres and the way. The first time it stands in the chat and says that what hums is far larger than a Listener.
+- Within 64 blocks it is heard with no sonar every 20 s, louder the nearer, so a lone pilot is led too.
+- A drill in crystal or a charge within 48 blocks wakes it, once for each charter, and it says where it woke.
+- Once somebody has stood in the lair it is marked on the explored map of everybody in their charter.
+
+*Measured*, in blocks, from a pod that comes into layer 5 down a shaft of its own to the lair's middle: the first crew there, by three ways in for each world.
+
+| World | View distance | Across | Straight, from where it comes in | Straight, from the first floor it meets | Clearings a ping reaches |
+|---|---|---|---|---|---|
+| 1 | 10 | 34 to 44 | 166 to 167 | 125 to 129, one with none | 11 to 14 |
+| 2 | 10 | 11 to 52 | 162 to 173 | 118 to 153 | 11 to 13 |
+| 3 | 10 | 41 to 57 | 165 to 174 | 41 to 151, one with none | 10 to 14 |
+| 4 | 10 | 20 to 41 | 164 to 169 | 106 to 139, one with none | 11 to 16 |
+| 5 | 10 | 6 to 52 | 163 to 175 | 6 to 54 | 14 to 16 |
+| 1 and 3, one way in each | 32, the most a host can set | 41 and 57, the same clearings | 167 and 174 | 151, one with none | 14 and 10 |
+
+The pod goes straight down, so it is as far across from the floor as from where it came in. One with none went through both zones by wells and its own shaft.
+
+A clearing within 144 blocks across goes first, the 192 of a ping's answer less 48 for where the crew lands: one that nobody has explored, then one that somebody has only seen. Only then comes a farther one, which takes a layer that others have explored ([ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md)).
+
+**What it leaves.** For a charter that has driven it off the Halls' chime stops for good, and no Listener in the Halls wakes to their pods, people, blasts or outposts. The Geode Fields and the wells are as they were. Where another charter's crew is as near a blast or a decoy, one wakes as ever. Everybody in the charter is told once, at the end or at their next login.
+
+**Trade-offs.**
+- *Air.* A stock suit holds 60 s there, less than the fight, so one alone goes back to a pod between two blows. A pod parked in the lair is never struck while nobody is aboard. The suit's warning is read and heard over the fight: its lines go to the chat, and its sounds drop to half for that player.
+- *The burst* holds it for 5 s with its nodes open, and rings. While a blow has it shut the burst does nothing to it: the navigator is told so, and none goes out unless another creature is near enough to be held.
+- *The floor.* While it is awake no charge is set on it but on a node, and no blast opens it, a gas pocket's neither, awake or asleep: under it are wells. A drill does. Near its edge a strike throws towards the middle.
+
+**Solo.** A decoy on the far side, a charge on the nearest open node, back from the leg, air, again: 4 decoys and 4 charges.
+
+**Knobs.** `theme/great_listener.json`; `GreatListenerTuning` (`Lair`, `Legs`, `Strike`, `Will`, `Call`); `AirDuck.SHARE`; the sounds in `tools/sounds/recipes.py` (`great_listener_*`).
+
 ## Passive listening (#1028, A)
 
 **Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.

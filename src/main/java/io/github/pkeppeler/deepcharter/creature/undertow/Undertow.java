@@ -1,11 +1,12 @@
 package io.github.pkeppeler.deepcharter.creature.undertow;
 
-import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
+import io.github.pkeppeler.deepcharter.creature.boss.BossRefusals;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -62,14 +63,7 @@ public final class Undertow {
     /** The lairs awake in each level. Server thread only. */
     private static final Map<ResourceKey<Level>, List<UndertowFight>> AWAKE = new HashMap<>();
 
-    /** Ticks between two refusals in the same words. */
-    private static final int REFUSAL_TICKS = 60;
-
-    private record Refusal(Component why, long at) {}
-
-    /** What each person was last told of what it guards. Server thread only. */
-    private static final Map<ServerPlayer, Refusal> REFUSED =
-            new MapMaker().weakKeys().makeMap();
+    private static final BossRefusals REFUSALS = new BossRefusals();
 
     private Undertow() {}
 
@@ -88,7 +82,7 @@ public final class Undertow {
 
     /** Records that {@code charter} has driven it down, for a world started past that (#2624): it is done with it. */
     public static void alreadyDriven(MinecraftServer server, CharterId charter) {
-        UndertowData.update(server, charter, was -> new UndertowData.Record(1, true));
+        UndertowData.update(server, charter, was -> new BossData.Record(1, true));
     }
 
     /** Whether {@code y} of {@code level} is in the Basin. */
@@ -189,12 +183,12 @@ public final class Undertow {
         }
         MinecraftServer server = level.getServer();
         Charters.readableCharterOf(server, pilot.getUUID()).map(Charter::id).ifPresent(charter -> {
-            UndertowData.Record record = UndertowData.of(server, charter);
+            BossData.Record record = UndertowData.of(server, charter);
             if (!record.heard() && !record.isBeaten()) {
                 wake(level, pod.blockPosition());
                 // Heard only where it came: awake a little way off, it has not heard this charter's drill.
                 if (stirsRound(pod)) {
-                    UndertowData.update(server, charter, was -> new UndertowData.Record(was.driven(), true));
+                    UndertowData.update(server, charter, was -> new BossData.Record(was.driven(), true));
                 }
             }
         });
@@ -218,7 +212,7 @@ public final class Undertow {
             return false;
         }
         if (charter.isEmpty()) {
-            refuse(taker, Component.translatable("creature.deepcharter.undertow_no_charter"));
+            REFUSALS.tell(taker, Component.translatable("creature.deepcharter.undertow_no_charter"));
             return true;
         }
         wake(level, at);
@@ -226,32 +220,19 @@ public final class Undertow {
                 .min(Comparator.comparingDouble(one -> one.lair().distSqr(at)))
                 .orElseThrow();
         if (fight.isSinking()) {
-            refuse(taker, Component.translatable("creature.deepcharter.undertow_sinking"));
+            REFUSALS.tell(taker, Component.translatable("creature.deepcharter.undertow_sinking"));
             return true;
         }
         if (near(level, Vec3.atCenterOf(at)).isEmpty()) {
-            refuse(taker, elsewhere(at, fight.lair()));
+            REFUSALS.tell(taker, elsewhere(at, fight.lair()));
             return true;
         }
         int pressure = DepthRatings.forLayer(LAYER).orElseThrow().of(RatingAxis.PRESSURE);
-        refuse(
+        REFUSALS.tell(
                 taker,
                 Component.translatable(
                         "creature.deepcharter.undertow_guards", PodWaterTuning.DEFAULT.tierSealing(pressure)));
         return true;
-    }
-
-    /**
-     * Tells {@code taker} why in the chat, since the fight that this wakes writes its warning on the action bar a tick
-     * later. Not the same again within {@link #REFUSAL_TICKS}: a held button asks often.
-     */
-    private static void refuse(ServerPlayer taker, Component why) {
-        long now = taker.level().getGameTime();
-        Refusal last = REFUSED.get(taker);
-        if (last == null || !last.why().equals(why) || now - last.at() >= REFUSAL_TICKS) {
-            REFUSED.put(taker, new Refusal(why, now));
-            taker.sendSystemMessage(why);
-        }
     }
 
     /** That it is awake at {@code lair}, as far and the way that is from {@code from}. */

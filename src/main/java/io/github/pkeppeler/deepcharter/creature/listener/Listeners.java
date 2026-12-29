@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -71,7 +72,29 @@ public final class Listeners {
 
     private static final Map<ResourceKey<Level>, Cells> LEVELS = new HashMap<>();
 
+    /** Where they stay as they are, whatever rings. Filled at init and never cleared. */
+    private static final List<BiPredicate<ServerLevel, Vec3>> KEPT = new ArrayList<>();
+
+    /** What does not wake one that stands somewhere. */
+    @FunctionalInterface
+    public interface Deaf {
+        boolean isTo(ServerLevel level, Vec3 at, Rings.Ring ring);
+    }
+
+    /** Filled at init and never cleared. */
+    private static final List<Deaf> DEAF = new ArrayList<>();
+
     private Listeners() {}
+
+    /** One that stands where {@code deaf} holds for a ring does not wake to that ring. */
+    public static void deafTo(Deaf deaf) {
+        DEAF.add(deaf);
+    }
+
+    /** None wakes where {@code keeps} holds: a greater danger is awake there. */
+    public static void keepAsleep(BiPredicate<ServerLevel, Vec3> keeps) {
+        KEPT.add(keeps);
+    }
 
     public static void init() {
         Rings.init();
@@ -278,8 +301,14 @@ public final class Listeners {
         cells.wakings.removeIf(waking -> now - waking.when() >= tuning.wakeEvery());
         List<Woken> near = new ArrayList<>();
         for (Listener listener : cells.standing.values()) {
-            if (listener.sleeps() && !listener.isRemoved()) {
-                Rings.heard(level, listener.position(), hearing(level, listener.getBlockY()))
+            if (listener.sleeps()
+                    && !listener.isRemoved()
+                    && KEPT.stream().noneMatch(keeps -> keeps.test(level, listener.position()))) {
+                Rings.heard(
+                                level,
+                                listener.position(),
+                                hearing(level, listener.getBlockY()),
+                                ring -> DEAF.stream().noneMatch(deaf -> deaf.isTo(level, listener.position(), ring)))
                         .ifPresent(ring -> near.add(new Woken(listener, ring)));
             }
         }
