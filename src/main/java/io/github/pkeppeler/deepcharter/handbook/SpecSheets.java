@@ -135,6 +135,9 @@ public final class SpecSheets {
             return Component.translatable(key);
         }
         String figure = stats.getFirst().figure(tier);
+        if (stats.getFirst().one(figure)) {
+            return Component.translatable(key + "_one", figure);
+        }
         return UpgradeStat.extra(track, tier)
                 .map(extra -> Component.translatable(key + ".extra", figure, extra.figure(tier)))
                 .orElseGet(() -> Component.translatable(key, figure));

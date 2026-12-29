@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -78,6 +79,8 @@ public class CrewBelowTest {
 
     private static final String LINE = "deepcharter.pod.lining.crew_below";
     private static final String BOILED = "deepcharter.pod.lining.crew_below_boiled";
+    private static final String BESIDE = "deepcharter.pod.lining.crew_beside";
+    private static final String BESIDE_BOILED = "deepcharter.pod.lining.crew_beside_boiled";
 
     /** The staged world of one test: the upper pod, who flies it, and the pods below. */
     private static final class Site {
@@ -194,7 +197,7 @@ public class CrewBelowTest {
                 .map(Component::getContents)
                 .filter(TranslatableContents.class::isInstance)
                 .map(TranslatableContents.class::cast)
-                .filter(line -> line.getKey().equals(LINE) || line.getKey().equals(BOILED))
+                .filter(line -> Set.of(LINE, BOILED, BESIDE, BESIDE_BOILED).contains(line.getKey()))
                 .toList();
     }
 
@@ -1086,31 +1089,69 @@ public class CrewBelowTest {
                 });
     }
 
-    /** A crew beside at the same level keeps a cell open that the coolant reaches: it is told as 1 m, not as none. */
+    /** A crew level with the pod is beside it, not some metres below (#2785): the boiled line. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
-    public void aCrewAtTheSameLevelIsNeverNamedNoMetresDown(GameTestHelper helper) {
-        Plot plot = Plot.of(31);
+    public void aCrewAtTheSameLevelReadsAsBesideWhenTheCoolantBoilsItsLava(GameTestHelper helper) {
+        besideLine(helper, Plot.of(31), 0, site -> cooled(helper, site), BESIDE_BOILED);
+    }
+
+    /** A crew a row over the pod's feet is beside it too, not a number of metres below. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewARowOverThePodsFeetReadsAsBeside(GameTestHelper helper) {
+        besideLine(helper, Plot.of(35), 1, site -> cooled(helper, site), BESIDE_BOILED);
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewTwoRowsOverThePodsFeetReadsAsBeside(GameTestHelper helper) {
+        besideLine(helper, Plot.of(36), 2, site -> cooled(helper, site), BESIDE_BOILED);
+    }
+
+    /** The same for the lava the liner leaves open. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewAtTheSameLevelReadsAsBesideWhenTheLinerLeavesItsLava(GameTestHelper helper) {
+        Plot plot = Plot.of(37);
         int x = plot.x();
         staged(
                 helper,
                 plot,
                 site -> {
-                    cooled(helper, site);
+                    // Only a Hauler stands taller than a crew level with it, so only its ring has a cell over the crew.
+                    site.open(x - 2, x + 1, FLOOR, FLOOR + 6);
+                    RoomCarver.carve(site.level, x - 2, x + 1, FLOOR, FLOOR + 3, site.z - 2, site.z + 1, Blocks.AIR);
+                    PodEntity pod = site.pod(PodRegistry.HAULER, x, FLOOR, site.z);
+                    fitLiner(helper, site.board(helper, pod), pod);
+                    ringDue(pod);
+                    crewAside(helper, site, x - 3, 0);
+                    site.lava(x - 3, FLOOR + 3);
+                },
+                site -> besideRead(helper, site, BESIDE));
+    }
+
+    /** A crew {@code up} rows over the upper pod's feet, two columns west. */
+    private static void besideLine(GameTestHelper helper, Plot plot, int up, Stage pod, String key) {
+        int x = plot.x();
+        staged(
+                helper,
+                plot,
+                site -> {
+                    pod.set(site);
                     // Two columns west: clear of the upper pod's hull, within the nozzles' reach of one.
-                    crewAside(helper, site, x - 2, 0);
-                    site.lava(x - 2, FLOOR);
+                    crewAside(helper, site, x - 2, -up);
+                    site.lava(x - 2, FLOOR + up);
                     site.lava(x, FLOOR - 1);
                 },
-                site -> {
-                    List<TranslatableContents> lines = told(site.players.getFirst());
-                    if (lines.isEmpty()) {
-                        return false;
-                    }
-                    if (!Integer.valueOf(1).equals(lines.getFirst().getArgs()[0])) {
-                        throw failure(helper, "a crew at the same level should read as 1 m: told %s", lines);
-                    }
-                    return true;
-                });
+                site -> besideRead(helper, site, key));
+    }
+
+    private static boolean besideRead(GameTestHelper helper, Site site, String key) {
+        List<TranslatableContents> lines = told(site.players.getFirst());
+        if (lines.isEmpty()) {
+            return false;
+        }
+        if (!lines.getFirst().getKey().equals(key) || lines.getFirst().getArgs().length != 0) {
+            throw failure(helper, "a crew at the same level should read %s: told %s", key, lines);
+        }
+        return true;
     }
 
     /** The floor clause is for the floor: over the upper pod's own roof a crew aside keeps nothing open (#2754). */
