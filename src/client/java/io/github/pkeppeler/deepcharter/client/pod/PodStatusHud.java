@@ -190,8 +190,8 @@ public final class PodStatusHud {
      * The coolant line (#1666) of a pod with a coolant system: the canisters left in its rack over what it holds, a
      * part-used one as its share to a tenth, always shown. Under one canister left it is the low line, an alert, so a
      * pilot sees the rack run down before lava touches. Nothing for an unreadable rack, which the pump cannot fill
-     * either: the pod simply has no coolant then. Nor while lava burns the hull
-     * over an empty rack: {@link #coolantBurnLine} says then what to do, and the rack is said once (#2770).
+     * either: the pod simply has no coolant then. Nor while lava burns the hull over an empty rack: {@link
+     * #coolantBurnLine} says then what to do, and the rack is said once (#2770).
      */
     public static Optional<Component> coolantLine(PodEntity pod) {
         if (PodCoolant.tier(pod) == 0

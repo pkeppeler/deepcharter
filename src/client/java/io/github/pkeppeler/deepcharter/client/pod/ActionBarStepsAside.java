@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -34,10 +35,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * Vanilla's line above the item bar, moved while the pod's readout is where it would be drawn (#2557, ADR 0284): the
  * cockpit's plate, or the plain readout without a cockpit; or the navigator's sonar scope with its lines (#928), which
- * reaches the row on a small GUI; or chat that {@link ChatKeepsClear} has moved out of vanilla's place (#2770), where
- * it can reach the row too. The line is up for three seconds, so the line steps aside: up, to the nearest place clear
- * of the HUD, wrapped where it is too wide for it. Where no place is clear of chat it lies over chat, on a backing.
- * Everywhere else vanilla draws it.
+ * reaches the row on a small GUI; or chat (#2770), where {@link ChatKeepsClear} has moved it out of vanilla's place, or
+ * in that place too aboard a pod, where it can reach the row. The line is up for three seconds, so the line steps
+ * aside: up, to the nearest place clear of the HUD, wrapped where it is too wide for it. Where no place is clear of
+ * chat it lies over chat, on a backing. Everywhere else vanilla draws it.
  */
 public final class ActionBarStepsAside {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "action_bar_aside");
@@ -155,15 +156,24 @@ public final class ActionBarStepsAside {
      */
     private static Optional<Placed> placed(Minecraft client, int guiWidth, int guiHeight, Component line) {
         // These first: with none of them, which is nearly every line on foot, there is nothing more to work out.
-        // Chat in vanilla's own place is not one: vanilla keeps it and the line apart.
-        Optional<HudKeepClear.Rect> movedChat =
-                ChatKeepsClear.shift() > 0 ? ChatKeepsClear.showing(client, guiHeight) : Optional.empty();
+        // On foot, chat in vanilla's own place is not one: vanilla keeps it and the line apart. Aboard a pod it can
+        // reach the line there too, on the smallest GUI.
+        boolean chatInTheWay = ChatKeepsClear.shift() > 0
+                || (client.player != null && client.player.getVehicle() instanceof PodEntity);
+        Optional<HudKeepClear.Rect> besideChat =
+                chatInTheWay ? ChatKeepsClear.showing(client, guiHeight) : Optional.empty();
         Optional<HudKeepClear.Rect> plate = CockpitHud.plate(client, guiWidth, guiHeight);
         Optional<HudKeepClear.Rect> readout = plate.or(() -> PodStatusHud.box(client, guiWidth, guiHeight));
         Optional<HudKeepClear.Rect> scope = SonarHud.box(client, guiHeight);
         List<HudKeepClear.Rect> covers =
                 Stream.concat(readout.stream(), scope.stream()).toList();
-        if (covers.isEmpty() && movedChat.isEmpty()) {
+        Held kept = held;
+        boolean same = kept != null
+                && kept.guiWidth() == guiWidth
+                && kept.guiHeight() == guiHeight
+                && kept.line().equals(line);
+        // A line already moved is kept in its place when what it stepped aside from goes.
+        if (!same && covers.isEmpty() && besideChat.isEmpty()) {
             held = null;
             return Optional.empty();
         }
@@ -179,12 +189,7 @@ public final class ActionBarStepsAside {
                 client.font.width(line) + 2 * BACKDROP,
                 rowPitch(client.font));
         boolean covered =
-                Stream.of(taken, scope, movedChat).flatMap(Optional::stream).anyMatch(own::overlaps);
-        Held kept = held;
-        boolean same = kept != null
-                && kept.guiWidth() == guiWidth
-                && kept.guiHeight() == guiHeight
-                && kept.line().equals(line);
+                Stream.of(taken, scope, besideChat).flatMap(Optional::stream).anyMatch(own::overlaps);
         if (!same && !covered) {
             held = null;
             return Optional.empty();
