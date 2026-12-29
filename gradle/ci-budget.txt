@@ -5,8 +5,8 @@
 #
 # One job is: setup (the job's start, the blobless checkout, the pinned merge of main, the compiled build's download and the Gradle cache
 # restore) + the program's start-up + the shard's tests. A client shard's time before its first test is measured in
-# gradle/client-overhead.txt, from four full client runs on 12-28
-# (304 shard jobs, #2746): p50 77 s, p90 92 s, max 175 s.
+# gradle/client-overhead.txt, from seven full client runs on 12-28 and 12-29
+# (605 shard jobs, #2780): p50 77 s, p90 91 s, max 281 s, a job that never reached its tests.
 # Six attempts on 12-07 measured p50 82 s, p90 111 s and max 174 s (249 jobs, #2104), so runners and caches move this by a quarter.
 # A full run's shards wait for the compile job's output (#1801). A server shard's setup is given with
 # server-overhead-seconds below. A slow runner is 1.3 times slower in all of it, and the worst job must stay under
@@ -72,11 +72,11 @@ ci-again-jobs 6
 # Seconds of client tests (gradle/client-test-weights.txt) one client shard holds. The margin would allow (270 - 15) / 1.3 - 82 = 114.
 # 107 is the figure before #2281 raised it for classes #2283 has since split: (82 + 107) * 1.3 = 246 s. A shard's tests ran up to
 # 1.35 times their weight on a slow runner (#1730's budget run), and (82 + 107) * 1.35 = 255 s leaves 15 s of the deadline at that
-# factor. The suite's total holds the figure, not the heaviest class (LaterStartLayerFiveCrewClientTest, 104, whose
-# checks and dive share one world that a split would make twice): 9033 s of weight (8518 measured on 12-28 (#2746), 1 s
-# for each scenario, and 60 s for each of #2731's two classes and #2741's one, not yet measured) need the 86 shards
-# CLIENT_SHARDS is, and spare-shards allows up to 89. A lower figure needs more shards, each paying the overhead
-# again, and under 104 that class must be split first (#2324, #2403).
+# factor. The suite's total holds the figure, not the heaviest class (LaterStartLayerFiveCrewClientTest, 102, whose
+# checks and dive share one world that a split would make twice): 9298 s of weight (measured on 12-28 and 12-29 (#2780),
+# with 1 s for each scenario and 60 s for each class that came since) need the 88 shards CLIENT_SHARDS is, and
+# spare-shards allows up to 91. A lower figure needs more shards, each paying the overhead again, and under 102 that
+# class must be split first (#2324, #2403).
 client-shard-seconds 107
 # Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Since #2636 a weight counts the
 # time a batch waits for its slow tests to the classes that make it wait. Over the 270 finished shard jobs of ten full

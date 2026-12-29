@@ -3,6 +3,7 @@ class lists), so a tool or test can say how loaded each CI job is without runnin
 counts with it, and test_ci_budget.py checks the full tier's. The Gradle selection itself is tested in client_filter_gate_check.py
 and server_shard_gate_check.py, which also check that this mirror picks the same shards on the real tree."""
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -28,6 +29,27 @@ def parse_weights(path: Path) -> dict[str, int]:
             name, seconds = line.split()
             weights[name] = int(seconds)
     return weights
+
+
+# What ends a line that a landing measured from too few runs (tools/landing_weights.py), with the batches that went in, or one that a PR
+# brought as a guess.
+FIRST_GUESS = "# first guess, no batch yet"
+_MARK = re.compile(rf"(?:# measured in batches((?: #\d+)+)|{FIRST_GUESS})\s*$")
+
+
+def provisional(path: Path) -> dict[str, list[int]]:
+    """The classes whose line no full count of runs bears out yet, with the batches that went in: none for a first guess."""
+    return {
+        line.split()[0]: [int(n) for n in (mark[1] or "").replace("#", "").split()]
+        for line in path.read_text().splitlines()
+        if (mark := _MARK.search(line)) and not line.startswith("#")
+    }
+
+
+def settled_weights(path: Path) -> dict[str, int]:
+    """The weights without the provisional lines, whose classes count as the default as they did before the line."""
+    marked = provisional(path)
+    return {name: seconds for name, seconds in parse_weights(path).items() if name not in marked}
 
 
 SCENARIO_CLIENT_WEIGHT = 1
@@ -103,3 +125,43 @@ def budgets(root: Path = REPO) -> dict[str, float]:
             name, number = line.split()
             found[name] = float(number)
     return found
+
+
+@dataclass(frozen=True)
+class Suite:
+    """Where a suite's shard count, weights and budget are written, and how its jobs are named."""
+
+    name: str
+    workflow: str
+    count_name: str
+    job: str  # each shard's check run is `<job> <i>`
+    default: int
+
+    @property
+    def weights_file(self) -> str:
+        return f"gradle/{self.name}-test-weights.txt"
+
+    @property
+    def budget_name(self) -> str:
+        return f"{self.name}-shard-seconds"
+
+
+CLIENT = Suite("client", "client-tests.yml", "CLIENT_SHARDS", "client-gametest-shard", DEFAULT_CLIENT_WEIGHT)
+SERVER = Suite("server", "ci.yml", "BUILD_SHARDS", "build-shard", DEFAULT_SERVER_WEIGHT)
+
+
+def shard_count(suite: Suite, root: Path = REPO) -> int:
+    """The suite's shard count, from its workflow."""
+    match = re.search(rf"^\s+{suite.count_name}: (\d+)\s*$", (root / ".github/workflows" / suite.workflow).read_text(), re.M)
+    if not match:
+        raise ValueError(f"{suite.workflow} has no {suite.count_name}")
+    return int(match[1])
+
+
+def suite_loads(suite: Suite, count: int, classes: list[str], environments: dict[str, set[str]], weights: dict[str, int], limit: float) -> list[int]:
+    """The seconds each of `count` shards of the suite holds, cut as Gradle cuts it, with `limit` seconds a shard."""
+    if suite is CLIENT:
+        parts = shards([[c] for c in classes], count, weights, suite.default)
+    else:
+        parts = shards(campaign_units(classes, environments), count, weights, suite.default, limit)
+    return loads(parts, weights, suite.default)

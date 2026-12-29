@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
+import io.github.pkeppeler.deepcharter.handbook.ControlSheet;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookVisibility;
 import io.github.pkeppeler.deepcharter.handbook.PencilPath;
@@ -27,17 +28,15 @@ public sealed interface HandbookPage {
     /** The Founder's letter. */
     record Letter() implements HandbookPage {}
 
-    /**
-     * One page of the table of contents. The contents flow over {@code parts} pages, so that every chapter has an entry on any size
-     * of sheet. This page lists {@code count} chapters, from number {@code firstChapter} (counted from 1). {@code part} counts from 1.
-     */
-    record Contents(int part, int parts, int firstChapter, int count) implements HandbookPage {}
+    /** The table of contents: a row each for chapters 1 to {@code chapters}, the controls and Appendix A. */
+    record Contents(int chapters) implements HandbookPage {}
 
-    /**
-     * One page of the controls, behind the chapters: page {@code part} of {@code parts}, each counted from 1, showing
-     * sheet {@code sheet} of {@link HandbookControls}.
-     */
-    record Controls(int part, int parts, int sheet) implements HandbookPage {}
+    /** The controls, behind the chapters: the topics bound so far run on over its sheets ({@link RunOn}). */
+    record Controls(List<ControlSheet> sheets) implements HandbookPage {
+        public Controls {
+            sheets = List.copyOf(sheets);
+        }
+    }
 
     /**
      * A chapter. {@code number} counts from 1 in handbook order. {@code visibility} says how much of it the player may read: a
@@ -62,11 +61,15 @@ public sealed interface HandbookPage {
     }
 
     /**
-     * One page of the text of a full chapter, before the chapter's own page of directives. {@code part} counts from 1 of
-     * {@code parts}. Text that does not fit one sheet runs on to more ({@link SheetFlow}).
+     * The text of a chapter, before the chapter's own page of directives: {@code parts} are the numbers, from 1, of the
+     * texts bound so far, which run on over its sheets ({@link RunOn}).
      */
-    record ChapterText(int number, Identifier id, HandbookChapter chapter, int part, int parts)
-            implements HandbookPage {}
+    record ChapterText(int number, Identifier id, HandbookChapter chapter, List<Integer> parts)
+            implements HandbookPage {
+        public ChapterText {
+            parts = List.copyOf(parts);
+        }
+    }
 
     /** One pencil path on the pencil sheet: the path, and whether the charter has reached the place it points to. */
     record PencilEntry(PencilPath path, boolean done) {}
@@ -85,8 +88,8 @@ public sealed interface HandbookPage {
     record Appendix() implements HandbookPage {}
 
     /**
-     * One page of Appendix A, the employment contract, with its redactions. {@code part} counts from 1 of {@code
-     * parts}. Clauses that do not fit one sheet run on to more ({@link SheetFlow}).
+     * Appendix A, the employment contract, with its redactions: its {@code parts} groups of clauses run on over its
+     * sheets ({@link RunOn}).
      */
-    record Contract(int part, int parts) implements HandbookPage {}
+    record Contract(int parts) implements HandbookPage {}
 }
