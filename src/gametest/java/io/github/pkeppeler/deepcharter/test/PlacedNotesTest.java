@@ -508,10 +508,7 @@ public class PlacedNotesTest {
             helper.startSequence()
                     .thenIdle(5)
                     .thenExecute(() -> {
-                        expect(
-                                helper,
-                                crackles(mock) == 1,
-                                "it is heard once, not %s times", crackles(mock));
+                        expect(helper, crackles(mock) == 1, "it is heard once, not %s times", crackles(mock));
                         BlockPos side = cells.getLast();
                         there.level()
                                 .getBlockState(side)

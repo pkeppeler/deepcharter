@@ -450,8 +450,8 @@ public class ConvoyNineTest {
         Zones.Span road = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.ROAD_ZONE);
         List<ConvoyNine.Stop> stops = ConvoyNine.line(level).stops();
         Set<FarChunks.At> chunks = stops.stream()
-                .flatMap(stop -> FarChunks.overBlocks(level, stop.x() - 8, stop.z() - 8, stop.x() + 8, stop.z() + 8)
-                        .stream())
+                .flatMap(stop ->
+                        FarChunks.overBlocks(level, stop.x() - 8, stop.z() - 8, stop.x() + 8, stop.z() + 8).stream())
                 .collect(Collectors.toSet());
         MockPlayer crew = MockPlayers.join(helper, "ConvoySinger");
         CharterId charter = TestCharters.found(helper, level.getServer(), crew.player());
@@ -476,8 +476,7 @@ public class ConvoyNineTest {
                         helper, () -> level.setBlock(at, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS));
                 expect(
                         helper,
-                        level.getBlockState(at)
-                                .equals(NoteBlock.stateOf(17).setValue(NoteBlock.WATERLOGGED, true)),
+                        level.getBlockState(at).equals(NoteBlock.stateOf(17).setValue(NoteBlock.WATERLOGGED, true)),
                         "the sheet lies in the water at %s: %s",
                         at,
                         level.getBlockState(at));
