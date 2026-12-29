@@ -14,6 +14,9 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param untouched    blocks round a Note in which all is the world's own
  * @param walked       blocks round a Note that nobody has been in, where somebody's scanner has shown everything
  * @param patientLooks looks in vain after which ground that was only seen will do
+ * @param eagerLooks   looks in vain after which each pause is longer than the last
+ * @param mostPause    ticks of the longest
+ * @param forgetTicks  ticks without a look after which a crew's looks in vain count no more
  * @param metBlocks    a player this near a Note, with it in view, has met it
  * @param awayBlocks   a Note nobody met is set again once everybody is this far from it across the ground, and out of
  *                     its sight
@@ -25,6 +28,7 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param moleLooks    looks in vain beside the way after which it may lie anywhere round the crew
  * @param moleRing     and then this far from them across the ground, at most: in a wreck locator's reach
  * @param hearBlocks   its radio is heard from this far
+ * @param hearLeaves   a visit is over once nobody is within this far, so that a step out of reach costs no round
  * @param hearRound    ticks from one round of its crackles to the next, while somebody stays in reach
  * @param hearRounds   rounds in one visit, at most
  * @param hearAgain    ticks from the last round to the first of another visit
@@ -42,6 +46,9 @@ public record PlacedNotesTuning(
         int untouched,
         int walked,
         int patientLooks,
+        int eagerLooks,
+        int mostPause,
+        int forgetTicks,
         double metBlocks,
         double awayBlocks,
         int mostMoves,
@@ -52,11 +59,13 @@ public record PlacedNotesTuning(
         int moleLooks,
         int moleRing,
         double hearBlocks,
+        double hearLeaves,
         int hearRound,
         int hearRounds,
         int hearAgain) {
     public static final PlacedNotesTuning DEFAULT = new PlacedNotesTuning(
-            5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 96, 3, 192, 4, 20, 96, 24, 100, 40, 1200, 3, 6000);
+            5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 80, 200, 1200, 16, 96, 3, 192, 4, 20, 96, 24, 100, 40, 56, 1200, 3,
+            6000);
 
     public PlacedNotesTuning {
         if (!(farthest < metBlocks) || !(metBlocks < awayBlocks)) {

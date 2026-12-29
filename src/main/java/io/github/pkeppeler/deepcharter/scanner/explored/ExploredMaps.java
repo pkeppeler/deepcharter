@@ -254,12 +254,7 @@ public final class ExploredMaps {
 
     /** Whether a player in play has been anywhere in {@code box} of {@code level}, or dug there. */
     public static boolean anyoneHasBeenWithin(ServerLevel level, BoundingBox box) {
-        Set<Long> cubes = cubes(AABB.of(box));
-        return anyMap(
-                level,
-                map -> map.visited(level.dimension(), box.minY(), box.maxY(), cubes)
-                        .longStream()
-                        .anyMatch(at -> box.isInside(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at))));
+        return anyMap(level, map -> map.hasBeenWithin(level.dimension(), box));
     }
 
     /** Whether the map of a player in play is still being read: what they have explored is not known yet. */

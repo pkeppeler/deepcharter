@@ -31,11 +31,9 @@ class ConvoyModelsTest(unittest.TestCase):
         hull = json.loads((convoy_models.MODELS / "mole_0117_hull.json").read_text())
         lit = [box for box in hull["elements"] if "light_emission" in box]
         self.assertEqual(1, len(lit))
-        # Mole0117Block.LAMP is this box's front, from the block's middle, in blocks.
-        low, high = lit[0]["from"], lit[0]["to"]
-        self.assertAlmostEqual(-0.25, (low[0] + high[0]) / 32 - 0.5, 2)
-        self.assertAlmostEqual(0.156, (low[1] + high[1]) / 32 - 0.5, 2)
-        self.assertAlmostEqual(0.369, low[2] / 16 - 0.5, 2)
+        # Mole0117Block.LAMP is its middle, from the block's middle, in blocks.
+        middle = [(low + high) / 32 - 0.5 for low, high in zip(lit[0]["from"], lit[0]["to"])]
+        self.assertEqual([0.5, 1.3125, 0.8125], middle)
 
     def test_a_box_past_a_block_models_reach_is_refused(self):
         with self.assertRaises(SystemExit):

@@ -14,6 +14,7 @@ little together, hands in their laps. Standard library only.
 """
 import argparse
 import json
+import math
 import random
 import sys
 from pathlib import Path
@@ -39,6 +40,8 @@ COAT = ((58, 74, 92), (112, 66, 44))
 COLLAR = (206, 196, 168)
 # The light of the lamp Hal left on his pod, as MoleLamp draws it from afar (theme/mole_lamp.json).
 OIL = (255, 170, 72)
+WICK = (255, 240, 192)
+OIL_GLASS = "oil_glass"
 # The cab's own lamp still burns, so the two in it are a little lighter than the water round the pod.
 CAB_LIGHT = {"crew_face": 8, "crew_coat": 5}
 
@@ -104,11 +107,24 @@ def mole_0117():
     for bone in model.bones:
         if pc.is_cutter(model, bone) and not bone.name.endswith("_stacked"):
             bone.cubes = []
+    # Hal's own lamp on the masthead, over the rotor, so that no side of the Mole hides it. Its glass is Mole0117Block.LAMP.
+    lamp = model.bone("hals_lamp", "body")
+    lamp.box(-2.5, 42, 2.5, 2.5, 43, 7.5, "brass")
+    lamp.box(-2, 43, 3, 2, 47, 7, OIL_GLASS)
+    lamp.box(-2.5, 47, 2.5, 2.5, 48, 7.5, "brass")
     return model
 
 
+def oil_glass(canvas, face):
+    """The glass of a lamp that burns oil: near white at the wick, amber to its edge, dark at the frame."""
+    for j in range(face.h):
+        for i in range(face.w):
+            out = math.hypot(i - (face.w - 1) / 2, j - (face.h - 1) / 2) / (face.w / 2)
+            canvas.set(face.x + i, face.y + j, pc.mix(WICK, OIL, min(1, stable(out) * 0.8)))
+
+
 def paint(model, lamps):
-    """The pod's texture, worn by still water. lamps is which of them burn: "drowned", every one, or "oil", the first, on oil."""
+    """The pod's texture, worn by still water. lamps is a kind of pod_concepts.wreck_glow: which of the pod's own burn."""
     pc.pack(model)
     worn, glow = pc.paint_model(model, "drowned")
     lit = pc.wreck_glow(model, glow, lamps)
@@ -118,13 +134,14 @@ def paint(model, lamps):
                 for i in range(face.w):
                     r, g, b, a = lit.get(face.x + i, face.y + j)
                     if a:
-                        if lamps == "oil":
-                            r, g, b = pc.mix((r, g, b), OIL, 0.6)
                         worn.set(face.x + i, face.y + j, (r, g, b))
     for bone, cube in model.cubes():
         if cube.material in CREW:
             for face in pc.faces_of(cube):
                 CREW[cube.material](worn, face, random.Random(f"{bone.name} {cube.material} {face.kind}"), int(bone.name[-1]))
+        if cube.material == OIL_GLASS:
+            for face in pc.faces_of(cube):
+                oil_glass(worn, face)
     return worn
 
 
@@ -180,9 +197,8 @@ def model_file(elements, sprite):
 
 def pod_files(name, model, lamps, shift):
     texture = paint(model, lamps)
-    lenses = [cube for _, cube in model.cubes() if cube.material == "lens"]
-    burning = {id(cube) for cube in (lenses if lamps == "drowned" else lenses[:1])}
-    hull = [element(cube, shift, model.texture, id(cube) in burning) for _, cube in model.cubes()]
+    burning = (OIL_GLASS, "lens") if lamps == "drowned" else (OIL_GLASS,)
+    hull = [element(cube, shift, model.texture, cube.material in burning) for _, cube in model.cubes()]
     shell = {"textures": {"particle": "deepcharter:block/siltstone_0"}}
     return {
         MODELS / f"{name}_hull.json": model_file(hull, f"deepcharter:convoy/{name}").encode(),
@@ -194,14 +210,14 @@ def pod_files(name, model, lamps, shift):
 def files():
     # The middle cell's floor is the pod's 16. A Mole is two cells wide, so its middle is the drawing cell's south-east edge.
     return (pod_files("drowned_pod", drowned(), "drowned", (8, -16, 8))
-            | pod_files("mole_0117", mole_0117(), "oil", (16, -16, 16)))
+            | pod_files("mole_0117", mole_0117(), "derelict", (16, -16, 16)))
 
 
 def under_the_wear(_canvas, _glow, _face, _rng):
     """The crew are painted last (paint), over what still water did to the pod."""
 
 
-pc.MATERIALS.update({name: under_the_wear for name in CREW})
+pc.MATERIALS.update({name: under_the_wear for name in (*CREW, OIL_GLASS)})
 
 
 def main(argv=None):

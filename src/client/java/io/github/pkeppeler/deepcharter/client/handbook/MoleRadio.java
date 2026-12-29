@@ -61,7 +61,7 @@ public final class MoleRadio {
         rest = APART;
         client.getSoundManager()
                 .play(new SimpleSoundInstance(
-                        DeepSound.POD_SIGNAL_CRACKLE.event(),
+                        DeepSound.POD_MOLE_RADIO.event(),
                         SoundSource.NEUTRAL,
                         VOLUME,
                         1f,

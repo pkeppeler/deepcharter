@@ -97,6 +97,8 @@ public class ConvoyNineTest {
     private static final int SEEDS = 200;
     /** A batch of its own: its tests change the ground that the others read. */
     private static final String GROUND = "deepcharter-test:convoy_ground";
+    /** Its crew is near the head too: apart from the tests of who brings a Hauler there. */
+    private static final String BASIN = "deepcharter-test:convoy_basin";
 
     /** The line of many worlds: twelve pods, each a pod's room from the last and none on another, the head in reach. */
     @GameTest(maxTicks = 100)
@@ -480,7 +482,10 @@ public class ConvoyNineTest {
                         "the sheet lies in the water at %s: %s",
                         at,
                         level.getBlockState(at));
-                expect(helper, place.sheet().lamp().isEmpty(), "the pod's lamps are enough");
+                BlockPos lamp = place.sheet().lamp().orElseThrow();
+                TestCleanups.onFinish(
+                        helper, () -> level.setBlock(lamp, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS));
+                expect(helper, level.getBlockState(lamp).is(LayerBlocks.MINERS_LAMP), "a lamp burns at %s", lamp);
                 expect(
                         helper,
                         BlockPos.betweenClosedStream(at.offset(-1, -2, -1), at.offset(1, 2, 1))
@@ -489,6 +494,45 @@ public class ConvoyNineTest {
                         at);
                 helper.succeed();
             });
+        });
+    }
+
+    /** Roz's page in the Basin keeps clear of the Lymphium, which the Undertow is woken at: a crew over it gets none. */
+    @GameTest(environment = BASIN, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
+    public void noNoteComesByTheLymphium(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+        Zones.Span basin = PlacedNote.BASIN.rows(TestLayers.band(level, ConvoyNine.LAYER));
+        BlockPos over = ConvoyNine.head(level, basin.high());
+        MockPlayer crew = MockPlayers.join(helper, "BasinReader");
+        CharterId charter = TestCharters.found(helper, level.getServer(), crew.player());
+        NotePlacer placer = new NotePlacer(level);
+        boolean[] there = {false};
+        int[] looks = {0};
+        FarChunks.whenBlocksLoaded(
+                helper,
+                FarChunks.overBlocks(level, over.getX() - 72, over.getZ() - 72, over.getX() + 72, over.getZ() + 72),
+                () -> {
+                    crew.player().setGameMode(GameType.SURVIVAL);
+                    crew.player().setPermanentlyInvulnerable(true);
+                    // arrived-ok: a server GameTest's mock, sent into chunks the test holds
+                    crew.teleportTo(level, Vec3.atBottomCenterOf(over), 0f, 0f);
+                    there[0] = true;
+                });
+        TestTicks.each(helper, () -> {
+            if (!there[0]) {
+                return;
+            }
+            placer.look(List.of(crew.player()), 5L * looks[0]);
+            expect(
+                    helper,
+                    PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.BASIN)
+                            .isEmpty(),
+                    "set at %s",
+                    PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.BASIN));
+            if (placer.searches() > 0 && ++looks[0] > 400) {
+                expect(helper, placer.searches() > 60, "it was looked for %s times", placer.searches());
+                helper.succeed();
+            }
         });
     }
 

@@ -4,14 +4,18 @@ import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.handbook.OpenNotePayload;
 import io.github.pkeppeler.deepcharter.pod.DrillProof;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -45,11 +49,14 @@ public final class Mole0117Block extends HorizontalDirectionalBlock implements U
     /** Cells high. */
     public static final int HEIGHT = 3;
 
-    /** The light of the one lamp that Hal left burning: it shows the hull and leaves the hall dark. */
-    static final int LIGHT = 5;
+    /**
+     * The light of the lamp that Hal left burning on the masthead: it shows the hull and the empty cab. Under the 10
+     * that keeps creatures off, for the wreck is no safe place.
+     */
+    static final int LIGHT = 9;
 
     /** The middle of that lamp's glass from the drawing cell's middle, of one that faces north (convoy_models.py). */
-    private static final Vec3 LAMP = new Vec3(-0.25, 0.156, 0.369);
+    private static final Vec3 LAMP = new Vec3(0.5, 1.3125, 0.8125);
 
     Mole0117Block(Properties properties) {
         super(properties);
@@ -110,6 +117,25 @@ public final class Mole0117Block extends HorizontalDirectionalBlock implements U
     @Override
     public boolean drillProof(BlockGetter level, BlockPos pos) {
         return true;
+    }
+
+    /** A tow cable takes no hold: the locator names it among the wrecks, so somebody comes for it with one. */
+    @Override
+    protected InteractionResult useItemOn(
+            ItemStack held,
+            BlockState state,
+            Level level,
+            BlockPos pos,
+            Player player,
+            InteractionHand hand,
+            BlockHitResult hit) {
+        if (!held.is(PodRegistry.TOW_CABLE)) {
+            return super.useItemOn(held, state, level, pos, player, hand, hit);
+        }
+        if (player instanceof ServerPlayer person) {
+            person.sendOverlayMessage(Component.translatable("message.deepcharter.mole_0117.tow"));
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override

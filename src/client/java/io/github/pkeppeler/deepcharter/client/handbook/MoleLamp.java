@@ -19,27 +19,29 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The lamp on MOLE-0117 (#2760), which is seen from farther than the fog of Black Water lets a block be. It is a small
- * flame and a little light round it, turned to the camera and drawn a step before the hull, so that it is seen from
- * every side of the Mole, and rock between hides it. The Mole is blocks, so the client looks for it once a second, as
- * for a floodlight's beam ({@code FloodlightBeams}).
+ * flame and a little light round it, turned to the camera. The lamp hangs on the masthead, over all else of the Mole,
+ * so that it is seen from every side, and rock between hides it. The Mole is blocks, so the client looks for it once a
+ * second, as for a floodlight's beam ({@code FloodlightBeams}).
  */
 public final class MoleLamp {
     private static final int LOOK_TICKS = 20;
     /** Corners of the light round the flame. */
     private static final int CORNERS = 16;
-    /** Blocks before the lamp at which it is drawn: past the Mole's hull, from behind too. */
-    private static final double BEFORE = 1.6;
+    /** Blocks before the lamp's middle at which it is drawn: clear of its cap and its glass. */
+    private static final double BEFORE = 0.4;
     /** The last blocks of its reach, over which it fades in. */
     private static final double FADE = 4;
-    /** Nearer than this the lamp's own glass is seen, and nothing is drawn; and from here on it is drawn whole. */
-    private static final double NEAREST = 7;
-
+    /** From here on it is drawn whole. Nearer, the lamp's own glass is seen too, and it is drawn fainter. */
     private static final double WHOLE = 16;
 
+    private static final double FAINTEST = 0.35;
+
     private static List<Vec3> lamps = List.of();
+    private static @Nullable ClientLevel level;
     private static int ticks;
     private static int drawn;
 
@@ -52,6 +54,11 @@ public final class MoleLamp {
     }
 
     private static void tick(Minecraft client) {
+        if (client.level != level) {
+            level = client.level;
+            lamps = List.of();
+            ticks = 0;
+        }
         if (client.level != null && client.player != null && ticks++ % LOOK_TICKS == 0) {
             lamps = look(client.level, client.player.blockPosition());
         }
@@ -77,7 +84,7 @@ public final class MoleLamp {
         return lamps;
     }
 
-    /** How many are drawn in the last frame: none for a camera so near that it sees the glass. */
+    /** How many are drawn in the last frame: none for a camera out of their reach. */
     // test-seam: as above
     public static int drawn() {
         return drawn;
@@ -89,11 +96,10 @@ public final class MoleLamp {
         for (Vec3 lamp : lamps) {
             Vec3 to = lamp.subtract(context.levelState().cameraRenderState.pos);
             double away = to.length();
-            if (away <= NEAREST || away >= look.farthest()) {
+            if (away <= 2 * BEFORE || away >= look.farthest()) {
                 continue;
             }
-            double share =
-                    Math.min(1, (look.farthest() - away) / FADE) * Math.min(1, (away - NEAREST) / (WHOLE - NEAREST));
+            double share = Math.min(1, (look.farthest() - away) / FADE) * Math.clamp(away / WHOLE, FAINTEST, 1);
             drawn++;
             context.submitNodeCollector()
                     .submitCustomGeometry(

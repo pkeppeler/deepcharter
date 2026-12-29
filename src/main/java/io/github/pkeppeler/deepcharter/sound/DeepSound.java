@@ -76,6 +76,7 @@ public enum DeepSound {
     POD_CAB_LEAK("pod.cab_leak"),
     POD_AIR_LOW("pod.air_low"),
     POD_SIGNAL_CRACKLE("pod.signal_crackle"),
+    POD_MOLE_RADIO("pod.mole_radio"),
     POD_SIGNAL_LOST("pod.signal_lost"),
     CREATURE_APPROACH("creature.approach"),
     CREATURE_HURT("creature.hurt"),

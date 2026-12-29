@@ -28,7 +28,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -38,7 +37,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -107,9 +105,23 @@ public final class NotePlacer {
     private static final Map<ServerLevel, NotePlacer> PLACERS = new HashMap<>();
 
     /** One Note that one charter has yet to find. */
-    private record Due(Charter charter, PlacedNote note, List<ServerPlayer> crew) {}
+    private record Due(Charter charter, PlacedNote note, List<ServerPlayer> crew, long now) {
+        Key key() {
+            return new Key(charter.id(), note);
+        }
+    }
 
     private record Key(CharterId charter, PlacedNote note) {}
+
+    /** Looks in vain, when the last was, and when the next may be: seldom, where a whole zone has been walked. */
+    private record Vain(int looks, long last, long next) {
+        static final Vain NONE = new Vain(0, Long.MIN_VALUE, Long.MIN_VALUE);
+
+        Vain another(long now, PlacedNotesTuning tuning) {
+            int over = Math.max(0, looks + 1 - tuning.eagerLooks());
+            return new Vain(looks + 1, now, now + Math.min(tuning.mostPause(), (long) over * tuning.lookTicks()));
+        }
+    }
 
     /** The rounds of crackles in this visit, and when the last began. A visit that is over has no round left. */
     private record Heard(int rounds, long last) {}
@@ -127,12 +139,12 @@ public final class NotePlacer {
 
     private final List<BlockPos> moleRing;
     private final Map<UUID, Deque<Vec3>> trails = new HashMap<>();
-    /** Looks in vain, by what they were for. */
-    private final Map<Key, Integer> looks = new HashMap<>();
+    private final Map<Key, Vain> looks = new HashMap<>();
     /** What each charter has heard of the radio in its MOLE-0117. */
     private final Map<CharterId, Heard> heard = new HashMap<>();
 
     private int turn;
+    private int searches;
 
     // test-seam: a test runs one of its own in the level all tests share
     public NotePlacer(ServerLevel level) {
@@ -208,6 +220,12 @@ public final class NotePlacer {
         }
     }
 
+    /** How often it has looked for a place so far. */
+    // test-seam: a test tells a look in vain from none, and counts them
+    public int searches() {
+        return searches;
+    }
+
     private void follow(ServerPlayer player) {
         if (level.getServer().getTickCount() % TRAIL_TICKS < tuning.lookTicks()) {
             Deque<Vec3> trail = trails.computeIfAbsent(player.getUUID(), id -> new ArrayDeque<>());
@@ -230,12 +248,10 @@ public final class NotePlacer {
 
     /** Looks after what is set for {@code charter}, and adds what is due to it now to {@code due}. */
     private void tend(PlacedNotesData data, Charter charter, List<ServerPlayer> crew, long now, List<Due> due) {
-        Set<Identifier> found =
-                Set.copyOf(Notes.foundFor(level.getServer(), crew.getFirst().getUUID()));
         for (PlacedNote note : PlacedNote.values()) {
             Optional<Place> place = data.place(charter.id(), note);
             place.ifPresent(known -> known.old().forEach(old -> clearAway(data, charter.id(), note, old)));
-            if (found.contains(note.id())) {
+            if (Notes.hasFound(level.getServer(), charter.id(), note.id())) {
                 continue;
             }
             if (place.isPresent()
@@ -253,7 +269,10 @@ public final class NotePlacer {
             List<ServerPlayer> there =
                     crew.stream().filter(player -> isComing(note, player)).toList();
             if (!there.isEmpty() && (place.isEmpty() || isWanted(note, place.get()))) {
-                due.add(new Due(charter, note, there));
+                Due one = new Due(charter, note, there, now);
+                if (now >= vain(one).next()) {
+                    due.add(one);
+                }
             }
         }
     }
@@ -268,8 +287,11 @@ public final class NotePlacer {
         if (y < rows.low() || y > rows.high() + tuning.approachRows()) {
             return false;
         }
+        if (note.by() == By.CONVOY && !isByConvoy(player)) {
+            return false;
+        }
         if (y <= rows.high()) {
-            return note.by() != By.CONVOY || isByConvoy(player);
+            return true;
         }
         Vec3 gone = gone(player, 3);
         return gone.y <= -SINKING && !isSideways(gone) && isInBore(player);
@@ -336,8 +358,15 @@ public final class NotePlacer {
         return note.by() != By.MOLE
                 && !place.met()
                 && place.moves() < tuning.mostMoves()
-                && !(note.by() == By.CONVOY && place.sheet().lamp().isEmpty())
+                && !(note.by() == By.CONVOY && isByPod(at))
                 && isAlone(note, at);
+    }
+
+    /** Whether {@code at} is beside a place of the convoy's line: the sheet there is where it belongs, met or not. */
+    private boolean isByPod(BlockPos at) {
+        return ConvoyNine.line(level).stops().stream()
+                .anyMatch(
+                        stop -> Math.max(Math.abs(stop.x() - at.getX()), Math.abs(stop.z() - at.getZ())) <= BESIDE_POD);
     }
 
     /**
@@ -358,20 +387,21 @@ public final class NotePlacer {
                 : state.is(HandbookRegistry.NOTE) && state.getValue(NoteBlock.NOTE) == note.number();
     }
 
-    /** Takes a sheet that nobody met, and its lamp, once nobody is near: only both, and only as they were set. */
+    /** Takes a sheet that nobody met, and its lamp, once nobody is near: each only as it was set. */
     private void clearAway(PlacedNotesData data, CharterId charter, PlacedNote note, Sheet old) {
         BlockPos at = old.at().pos();
         if (!ground.canRead(at, 2) || !isAlone(note, at)) {
             return;
         }
-        Optional<BlockPos> lamp = old.lamp().filter(by -> ground.state(by).is(LayerBlocks.MINERS_LAMP));
-        if (isStill(note, old) && lamp.isPresent()) {
-            for (BlockPos one : List.of(at, lamp.get())) {
-                boolean water = !ground.state(one).getFluidState().isEmpty();
-                level.setBlock(one, (water ? Blocks.WATER : Blocks.AIR).defaultBlockState(), LAID);
-            }
+        if (isStill(note, old)) {
+            takeAway(at);
         }
+        old.lamp().filter(by -> ground.state(by).is(LayerBlocks.MINERS_LAMP)).ifPresent(this::takeAway);
         data.place(charter, note).ifPresent(place -> data.put(charter, note, place.without(old)));
+    }
+
+    private void takeAway(BlockPos at) {
+        level.setBlock(at, (isWet(at) ? Blocks.WATER : Blocks.AIR).defaultBlockState(), LAID);
     }
 
     /**
@@ -387,7 +417,9 @@ public final class NotePlacer {
         Heard before = heard.getOrDefault(charter, new Heard(0, now - tuning.hearAgain()));
         long since = now - before.last();
         if (near.isEmpty()) {
-            heard.put(charter, new Heard(tuning.hearRounds(), before.last()));
+            if (crew.stream().noneMatch(player -> player.position().closerThan(at, tuning.hearLeaves()))) {
+                heard.put(charter, new Heard(tuning.hearRounds(), before.last()));
+            }
         } else if (since >= tuning.hearAgain()) {
             heard.put(charter, new Heard(1, now));
             near.forEach(player -> MoleRadioPayload.send(player, at));
@@ -401,6 +433,7 @@ public final class NotePlacer {
     private void search(PlacedNotesData data, Due due) {
         PlacedNote note = due.note();
         CharterId charter = due.charter().id();
+        searches++;
         if (explorers.isAnyUnreadable(due.charter().roster())) {
             return;
         }
@@ -411,10 +444,10 @@ public final class NotePlacer {
             case LAMP -> sheet(note, due, look(due, member));
         };
         if (sheet.isEmpty()) {
-            looks.merge(new Key(charter, note), 1, Integer::sum);
+            looks.put(due.key(), vain(due).another(due.now(), tuning));
             return;
         }
-        looks.remove(new Key(charter, note));
+        looks.remove(due.key());
         data.put(
                 charter,
                 note,
@@ -429,7 +462,13 @@ public final class NotePlacer {
     }
 
     private int tried(Due due) {
-        return looks.getOrDefault(new Key(due.charter().id(), due.note()), 0);
+        return vain(due).looks();
+    }
+
+    /** A crew that comes back after a while starts anew: it may be somewhere else. */
+    private Vain vain(Due due) {
+        Vain vain = looks.getOrDefault(due.key(), Vain.NONE);
+        return vain.last() + tuning.forgetTicks() < due.now() ? Vain.NONE : vain;
     }
 
     /** Where {@code member} is going, as this look has it: the next of several guesses. */
@@ -553,7 +592,16 @@ public final class NotePlacer {
         return !isInLair(note, at)
                 && ground.isUntouched(at, tuning.untouched())
                 && !isKnown(at, seenWillDo)
+                && isVacant(note, at)
                 && !isInSight(note, middle(note, at));
+    }
+
+    /** Whether no pod and no creature is where the Note or its lamp will be, nor round where the Mole will be. */
+    private boolean isVacant(PlacedNote note, BlockPos at) {
+        return note.by() == By.MOLE
+                ? ground.isVacant(
+                        at, at.offset(Mole0117Block.SIDE - 1, Mole0117Block.HEIGHT - 1, Mole0117Block.SIDE - 1), 2)
+                : ground.isVacant(at, at, 1);
     }
 
     /**
@@ -637,13 +685,17 @@ public final class NotePlacer {
             List<BlockPos> fresh = sides.stream()
                     .flatMap(side -> BlockPos.betweenClosedStream(side.below(2), side.above(2))
                             .map(BlockPos::immutable))
-                    .filter(at -> ground.holdsSheet(at) && !explorers.haveSeen(at))
+                    .filter(at -> ground.holdsSheet(at)
+                            && !explorers.haveSeen(at)
+                            && ground.isUntouched(at, tuning.untouched())
+                            && isVacant(note, at))
+                    .filter(at -> ground.lampBeside(at, column).isPresent())
                     .toList();
             if (!fresh.isEmpty()) {
                 // One that somebody looks at now waits.
                 return fresh.stream()
                         .filter(at -> !isInSight(note, middle(note, at)))
-                        .map(at -> lay(note, at, Optional.empty()))
+                        .map(at -> lay(note, at, ground.lampBeside(at, column)))
                         .findFirst();
             }
         }

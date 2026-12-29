@@ -485,6 +485,7 @@ message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
 message.deepcharter.mole_0117.drill
+message.deepcharter.mole_0117.tow
 
 # The Badger's shrine (#2551)
 message.deepcharter.shrine.built_on

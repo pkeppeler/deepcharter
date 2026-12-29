@@ -48,7 +48,7 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
             try (HeardSounds radio = HeardSounds.listen(
                     context,
                     sound -> sound.getIdentifier()
-                            .equals(DeepSound.POD_SIGNAL_CRACKLE.event().location()))) {
+                            .equals(DeepSound.POD_MOLE_RADIO.event().location()))) {
                 checkMole(context, singleplayer, radio);
             }
         }
@@ -60,10 +60,7 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
         standBy(context, singleplayer, mole, 18, 22);
         ClientWait.until(context, "the light of its lamp from 20 blocks", client -> MoleLamp.drawn() == 1);
         standBy(context, singleplayer, mole, 5, 6);
-        ClientWait.until(
-                context,
-                "its glass alone from 6 blocks",
-                client -> MoleLamp.lamps().size() == 1 && MoleLamp.drawn() == 0);
+        ClientWait.until(context, "and from 6", client -> MoleLamp.drawn() == 1);
         standBy(context, singleplayer, mole, 2.5, 4);
         ClientWait.until(
                 context,
@@ -80,7 +77,7 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
                 context,
                 "the one lamp that burns on it",
                 client -> MoleLamp.lamps().size() == 1
-                        && MoleLamp.lamps().getFirst().closerThan(Vec3.atLowerCornerWithOffset(mole, 1, 1.5, 1), 1.5));
+                        && MoleLamp.lamps().getFirst().closerThan(Vec3.atLowerCornerWithOffset(mole, 1, 2.8, 1), 0.4));
         // Its nearest cell: the far ones may be out of a hand's reach.
         context.getInput()
                 .lookAt(context.computeOnClient(client -> BlockPos.betweenClosedStream(

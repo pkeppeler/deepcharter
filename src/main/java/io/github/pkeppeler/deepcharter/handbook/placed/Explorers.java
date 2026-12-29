@@ -3,11 +3,12 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredMaps;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -37,9 +38,8 @@ final class Explorers {
     private @Nullable CompletableFuture<Optional<ExploredMaps.Trail>> reading;
 
     private final Set<UUID> unreadable = new HashSet<>();
-    private final Set<Long> seen = new HashSet<>();
-    private final Set<Long> been = new HashSet<>();
-    private final Set<Long> under = new LongOpenHashSet();
+    /** What each of them knew. They are asked one by one: put into one set, a large map would hold up the tick. */
+    private final List<ExploredMaps.Trail> trails = new ArrayList<>();
 
     Explorers(ServerLevel level) {
         this.level = level;
@@ -66,9 +66,7 @@ final class Explorers {
             if (trail.isEmpty()) {
                 unreadable.add(readingOf);
             } else {
-                seen.addAll(trail.get().seen());
-                been.addAll(trail.get().been());
-                under.addAll(trail.get().at());
+                trails.add(trail.get());
             }
             reading = null;
         }
@@ -112,7 +110,8 @@ final class Explorers {
     /** Whether anybody has seen {@code at}, by eye or on a scanner, or been there. */
     boolean haveSeen(BlockPos at) {
         MinecraftServer server = level.getServer();
-        return seen.contains(SectionPos.asLong(at))
+        long cube = SectionPos.asLong(at);
+        return trails.stream().anyMatch(trail -> trail.seen().contains(cube))
                 || server.getPlayerList().getPlayers().stream()
                         .flatMap(player -> ExploredMaps.readable(server, player.getUUID()).stream())
                         .anyMatch(map -> map.at(level.dimension(), at).isPresent());
@@ -121,7 +120,8 @@ final class Explorers {
     /** Whether anybody has been within {@code blocks} of {@code at}, or dug there. */
     boolean haveBeenNear(BlockPos at, int blocks) {
         int rows = blocks / 2;
-        return !Collections.disjoint(been, ExploredMaps.cubes(new AABB(at).inflate(blocks)))
+        Set<Long> cubes = ExploredMaps.cubes(new AABB(at).inflate(blocks));
+        return trails.stream().anyMatch(trail -> cubes.stream().anyMatch(trail.been()::contains))
                 || ExploredMaps.anyoneHasBeenWithin(
                         level,
                         BoundingBox.fromCorners(at.offset(-blocks, -rows, -blocks), at.offset(blocks, rows, blocks)));
@@ -129,7 +129,9 @@ final class Explorers {
 
     /** Whether anybody has been in, or dug, a cell of {@code box}, all of it under MOLE-0117. */
     boolean haveBeenIn(BoundingBox box) {
-        return BlockPos.betweenClosedStream(box).anyMatch(at -> under.contains(at.asLong()))
+        return trails.stream()
+                        .anyMatch(trail -> BlockPos.betweenClosedStream(box)
+                                .anyMatch(at -> trail.at().contains(at.asLong())))
                 || ExploredMaps.anyoneHasBeenWithin(level, box);
     }
 }

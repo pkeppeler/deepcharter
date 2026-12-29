@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -12,12 +13,15 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -79,6 +83,24 @@ final class NoteGround {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether no pod and no creature is within {@code round} of the blocks from {@code low} to {@code high}. False too
+     * while what is there has not been loaded.
+     */
+    boolean isVacant(BlockPos low, BlockPos high, int round) {
+        boolean loaded = ChunkPos.rangeClosed(
+                        ChunkPos.containing(low.offset(-round, 0, -round)),
+                        ChunkPos.containing(high.offset(round, 0, round)))
+                .allMatch(chunk -> level.areEntitiesLoaded(chunk.pack()));
+        // entity-query: only once the entities of all the chunks it asks are loaded
+        return loaded
+                && level.getEntities(
+                                (Entity) null,
+                                AABB.encapsulatingFullBlocks(low, high).inflate(round),
+                                one -> one instanceof PodEntity || one instanceof LivingEntity)
+                        .isEmpty();
     }
 
     /** Whether nothing but the world's own is within {@code reach} of {@code at}, and no lava or stream close by. */

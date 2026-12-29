@@ -157,7 +157,7 @@ public class SoundRangeTest {
                 DeepSound.POD_ENGINE_DRILL_DOWN,
                 DeepSound.POD_ROTOR));
         // MoleRadio: MOLE-0117's, at volume 3 (48 blocks), started by the client at 40.
-        NOT_BROADCAST.add(DeepSound.POD_SIGNAL_CRACKLE);
+        NOT_BROADCAST.add(DeepSound.POD_MOLE_RADIO);
         // AmbienceTicker and the phonographs.
         for (DeepSound sound : DeepSound.values()) {
             String path = sound.event().location().getPath();

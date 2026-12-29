@@ -18,6 +18,7 @@
 	"pod.seep_hiss": { "sounds": [{ "name": "deepcharter:pod/seep_hiss" }], "subtitle": "subtitles.deepcharter.pod.seep_hiss" },
 	"pod.cab_leak": { "sounds": [{ "name": "deepcharter:pod/cab_leak", "volume": 0.85 }], "subtitle": "subtitles.deepcharter.pod.cab_leak" },
 	"pod.air_low": { "sounds": [{ "name": "deepcharter:pod/air_low" }], "subtitle": "subtitles.deepcharter.pod.air_low" },
+	"pod.mole_radio": { "sounds": [{ "name": "deepcharter:pod/mole_radio" }], "subtitle": "subtitles.deepcharter.pod.mole_radio" },
 	"pod.signal_crackle": { "sounds": [{ "name": "deepcharter:pod/signal_crackle" }], "subtitle": "subtitles.deepcharter.pod.signal_crackle" },
 	"pod.signal_lost": { "sounds": [{ "name": "deepcharter:pod/signal_lost" }], "subtitle": "subtitles.deepcharter.pod.signal_lost" },
 	"creature.approach": { "sounds": [{ "name": "deepcharter:ambient/layer_1_creak", "pitch": 0.7 }] },

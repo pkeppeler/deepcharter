@@ -93,7 +93,7 @@ public final class NoteCrewBot {
     public boolean tick() {
         if (++ticks % PlacedNotesTuning.DEFAULT.lookTicks() == 0) {
             // Its own work: other tests' chunks and the collector pause the clock on the wall.
-            long took = ProcessorTime.nanos(() -> placer.look(List.of(player), level.getGameTime()));
+            long took = ProcessorTime.nanos(() -> placer.look(List.of(player), ticks));
             if (took > slowest) {
                 slowest = took;
                 slowestLook = looks;

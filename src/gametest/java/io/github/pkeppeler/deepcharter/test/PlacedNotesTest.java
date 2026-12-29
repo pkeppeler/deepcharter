@@ -5,9 +5,13 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.Limpet;
+import io.github.pkeppeler.deepcharter.creature.Limpets;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.handbook.NotesData;
 import io.github.pkeppeler.deepcharter.handbook.placed.MoleRadioPayload;
 import io.github.pkeppeler.deepcharter.handbook.placed.NotePlacer;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
@@ -28,6 +32,7 @@ import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
@@ -50,6 +55,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -63,14 +70,22 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTests for the Notes that the server sets as a crew comes (#2760, ADR 0326): on what ground, for whom, how
@@ -95,12 +110,24 @@ public class PlacedNotesTest {
 
     private static final int LOOKS = 400;
 
+    /** Half the width of the large map; {@code DEEPCHARTER_NOTE_MAP=128} makes one of a million cells. */
+    private static final int REACH = Integer.parseInt(System.getenv().getOrDefault("DEEPCHARTER_NOTE_MAP", "32"));
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(PlacedNotesTest.class);
+
     private static final Identifier T27 = Identifier.fromNamespaceAndPath("deepcharter", "t27");
 
     /** A hall and the one who is over it. */
-    private record Scene(ServerLevel level, BlockPos middle, MockPlayer mock, CharterId charter, NotePlacer placer) {
+    private record Scene(
+            ServerLevel level,
+            BlockPos middle,
+            MockPlayer mock,
+            CharterId charter,
+            NotePlacer placer,
+            AtomicInteger clock) {
+        /** A look at the game's own pace, however often a tick makes one. */
         void look() {
-            placer.look(List.of(mock.player()), level.getGameTime());
+            placer.look(List.of(mock.player()), clock.addAndGet(PlacedNotesTuning.DEFAULT.lookTicks()));
         }
 
         Optional<PlacedNotesData.Place> place(PlacedNote note) {
@@ -147,7 +174,7 @@ public class PlacedNotesTest {
                     // They wait in the rock, which would choke them.
                     mock.player().setPermanentlyInvulnerable(true);
                     CharterId charter = TestCharters.found(helper, level.getServer(), mock.player());
-                    body.accept(new Scene(level, middle, mock, charter, new NotePlacer(level)));
+                    body.accept(new Scene(level, middle, mock, charter, new NotePlacer(level), new AtomicInteger()));
                 });
     }
 
@@ -179,9 +206,19 @@ public class PlacedNotesTest {
         });
     }
 
-    /** Looks {@link #LOOKS} times and holds that {@code note} is never set there. */
+    /** Looks {@link #LOOKS} times and holds that {@code note} is never set there, though it is looked for. */
     private static void neverSet(GameTestHelper helper, Scene[] scene, PlacedNote note, String why) {
+        neverSet(helper, scene, note, why, () -> true);
+    }
+
+    /**
+     * As above, then runs {@code clear} once, which takes away what stood in its way: from then on it has to be set.
+     * {@code clear} answers true where nothing could, and the test is over.
+     */
+    private static void neverSet(
+            GameTestHelper helper, Scene[] scene, PlacedNote note, String why, BooleanSupplier clear) {
         int[] looked = {0};
+        boolean[] cleared = {false};
         TestTicks.each(helper, () -> {
             if (scene[0] == null) {
                 return;
@@ -189,15 +226,27 @@ public class PlacedNotesTest {
             for (int look = 0; look < 4; look++) {
                 scene[0].look();
             }
+            Optional<BlockPos> at =
+                    scene[0].place(note).map(place -> place.sheet().at().pos());
+            looked[0] += scene[0].placer().searches() > 0 ? 4 : 0;
+            if (cleared[0]) {
+                expect(helper, at.isPresent() || looked[0] < 3 * LOOKS, "%s no more, and it is not set", why);
+                if (at.isPresent()) {
+                    helper.succeed();
+                }
+                return;
+            }
             // The Mole goes elsewhere then, into ground that is no part of the test.
-            scene[0].place(note)
-                    .map(place -> place.sheet().at().pos())
-                    .filter(at -> note != PlacedNote.MOLE || scene[0].isOverHall(at))
-                    .ifPresent(at -> {
-                        throw failure(helper, "%s: it is set at %s", why, at);
-                    });
-            if ((looked[0] += 4) > LOOKS) {
-                helper.succeed();
+            boolean elsewhere = note == PlacedNote.MOLE && at.isPresent() && !scene[0].isOverHall(at.get());
+            expect(helper, at.isEmpty() || elsewhere, "%s: it is set at %s", why, at);
+            if (looked[0] > LOOKS || elsewhere) {
+                int searches = scene[0].placer().searches();
+                boolean enough = searches >= PlacedNotesTuning.DEFAULT.eagerLooks();
+                expect(helper, elsewhere || enough, "it was looked for %s times", searches);
+                cleared[0] = true;
+                if (clear.getAsBoolean()) {
+                    helper.succeed();
+                }
             }
         });
     }
@@ -283,11 +332,22 @@ public class PlacedNotesTest {
             }
             scene[0] = made;
         });
-        neverSet(helper, scene, PlacedNote.MEMO, "somebody built there");
+        neverSet(helper, scene, PlacedNote.MEMO, "somebody built there", () -> {
+            BlockPos middle = scene[0].middle();
+            BlockState rock =
+                    LayerBlocks.groundOf(scene[0].level(), middle.getY()).defaultBlockState();
+            BlockPos.betweenClosed(middle.offset(-HALL, -1, -HALL), middle.offset(HALL, -1, HALL))
+                    .forEach(at -> scene[0].level().setBlock(at, rock, Block.UPDATE_CLIENTS));
+            return false;
+        });
     }
 
     private static List<BlockPos> hallCells(BlockPos middle) {
-        return BlockPos.betweenClosedStream(middle.offset(-HALL, 0, -HALL), middle.offset(HALL, 1, HALL))
+        return hallCells(middle, 2);
+    }
+
+    private static List<BlockPos> hallCells(BlockPos middle, int rows) {
+        return BlockPos.betweenClosedStream(middle.offset(-HALL, 0, -HALL), middle.offset(HALL, rows - 1, HALL))
                 .map(BlockPos::immutable)
                 .toList();
     }
@@ -305,7 +365,16 @@ public class PlacedNotesTest {
                 scene[0] = made;
             });
         });
-        neverSet(helper, scene, PlacedNote.MEMO, "somebody walked there");
+        neverSet(helper, scene, PlacedNote.MEMO, "somebody walked there", () -> {
+            // 400 looks that never find a place are not all made: seldom, once it has been looked for in vain a while.
+            int searches = scene[0].placer().searches();
+            expect(
+                    helper,
+                    searches <= PlacedNotesTuning.DEFAULT.eagerLooks() + 40,
+                    "it was looked for %s times",
+                    searches);
+            return true;
+        });
     }
 
     /** The crew's own scanner has shown it: that puts it off for a while, or they would never get one. */
@@ -536,6 +605,11 @@ public class PlacedNotesTest {
                     "it stays while the crew is by, %s: %s",
                     set,
                     scene[0].place(note));
+            if (set.size() == 2) {
+                // The sheet goes all the same.
+                level.setBlock(
+                        scene[0].place(note).orElseThrow().sheet().lamp().orElseThrow(), air(), Block.UPDATE_CLIENTS);
+            }
             // arrived-ok: as in inHall
             scene[0].mock()
                     .teleportTo(
@@ -543,6 +617,226 @@ public class PlacedNotesTest {
                             Vec3.atBottomCenterOf(middles.get(set.size() % 2).above(OVER)),
                             0f,
                             0f);
+        });
+    }
+
+    /** One that somebody has been by stays, wherever its crew goes on to. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void oneThatSomebodyMetStays(GameTestHelper helper) {
+        Scene[] scene = {null};
+        PlacedNote note = PlacedNote.MEMO;
+        Scene[] other = {null};
+        inHall(helper, 20, note, air(), made -> scene[0] = made);
+        inHall(helper, 21, note, air(), made -> other[0] = made);
+        TestTicks.each(helper, () -> {
+            if (scene[0] == null || other[0] == null) {
+                return;
+            }
+            Scene there = scene[0];
+            there.look();
+            Optional<PlacedNotesData.Place> place = there.place(note);
+            if (place.isEmpty()) {
+                return;
+            }
+            BlockPos at = there.at(note);
+            // arrived-ok: as in inHall
+            there.mock().teleportTo(there.level(), Vec3.atBottomCenterOf(there.middle()), 0f, 0f);
+            there.look();
+            expect(helper, there.place(note).orElseThrow().met(), "they have been by it");
+            // arrived-ok: as in inHall
+            there.mock()
+                    .teleportTo(
+                            there.level(),
+                            Vec3.atBottomCenterOf(other[0].middle().above(OVER)),
+                            0f,
+                            0f);
+            for (int look = 0; look < LOOKS; look++) {
+                there.look();
+            }
+            expect(helper, there.at(note).equals(at), "it stays at %s, not %s", at, there.at(note));
+            expect(helper, there.level().getBlockState(at).is(HandbookRegistry.NOTE), "it lies there");
+            helper.succeed();
+        });
+    }
+
+    /** Pods stand all over the one place there is; then they are gone. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void noneComesWhereAPodStands(GameTestHelper helper) {
+        Scene[] scene = {null};
+        List<PodEntity> pods = new ArrayList<>();
+        PlacedNote note = PlacedNote.MEMO;
+        inHall(helper, 22, note, air(), made -> {
+            BlockState rock = made.level().getBlockState(made.middle().below());
+            // No cave under it either.
+            RoomCarver.carve(
+                    made.level(),
+                    made.middle().offset(-ROCK, -70, -ROCK),
+                    made.middle().offset(ROCK, -17, ROCK),
+                    rock);
+            for (BlockPos at : hallCells(made.middle(), HIGH)) {
+                int dx = at.getX() - made.middle().getX();
+                int dz = at.getZ() - made.middle().getZ();
+                if (dx < -2 || dx > 10 || Math.abs(dz) > 3) {
+                    made.level().setBlock(at, rock, Block.UPDATE_CLIENTS);
+                }
+            }
+            for (int dx = 5; dx <= 11; dx += 3) {
+                for (int dz = -3; dz <= 3; dz += 3) {
+                    PodEntity pod = TestEntities.create(PodRegistry.POD, made.level());
+                    pod.setPos(Vec3.atBottomCenterOf(made.middle().offset(dx, 0, dz)));
+                    pod.setNoGravity(true);
+                    made.level().addFreshEntity(pod);
+                    TestCleanups.onFinish(helper, pod::discard);
+                    pods.add(pod);
+                }
+            }
+            scene[0] = made;
+        });
+        neverSet(helper, scene, note, "a pod stands there", () -> {
+            pods.forEach(PodEntity::discard);
+            return false;
+        });
+    }
+
+    /** While the record of the Notes a charter has found cannot be read, none is set: it may have them all. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void noneComesWhileTheFoundNotesCannotBeRead(GameTestHelper helper) {
+        Scene[] scene = {null};
+        PlacedNote note = PlacedNote.MEMO;
+        inHall(helper, 23, note, air(), made -> scene[0] = made);
+        boolean[] tried = {false};
+        TestTicks.each(helper, () -> {
+            if (scene[0] == null) {
+                return;
+            }
+            if (tried[0]) {
+                scene[0].look();
+                if (scene[0].place(note).isPresent()) {
+                    helper.succeed();
+                }
+                return;
+            }
+            UnreadableChecks.assertSavedDataNoThrow(
+                    helper, "notes", scene[0].level().getServer(), NotesData.TYPE, Map.of("look", () -> {
+                        for (int look = 0; look < LOOKS; look++) {
+                            scene[0].look();
+                        }
+                        expect(helper, scene[0].place(note).isEmpty(), "set at %s", scene[0].place(note));
+                        expect(helper, scene[0].placer().searches() == 0, "nor is it looked for");
+                    }));
+            tried[0] = true;
+        });
+    }
+
+    /** Nothing hunts by MOLE-0117: limpets come for a pod there only when it is gone. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void limpetsKeepOffHalsMole(GameTestHelper helper) {
+        Scene[] scene = {null};
+        inHall(helper, 24, PlacedNote.MOLE, water(), made -> scene[0] = made);
+        lookUntil(helper, scene, PlacedNote.MOLE, there -> {
+            ServerLevel level = there.level();
+            PodEntity pod = locating(helper, there, there.mock(), there.middle().above(2), 1);
+            AABB hall = new AABB(there.middle()).inflate(HALL + 2);
+            Runnable send = () -> {
+                for (int each = 0; each < 20; each++) {
+                    Limpets.send(level, pod, RandomSource.create(each));
+                }
+            };
+            TestCleanups.onFinish(
+                    helper,
+                    () -> level.getEntities(CreatureRegistry.LIMPET, hall, limpet -> true)
+                            .forEach(Limpet::discard));
+            // The entities of the hall's chunks are there from the tick on in which they tick.
+            helper.startSequence()
+                    .thenIdle(5)
+                    .thenExecute(send)
+                    .thenIdle(2)
+                    .thenExecute(() -> expect(
+                            helper,
+                            level.getEntities(CreatureRegistry.LIMPET, hall, limpet -> true)
+                                    .isEmpty(),
+                            "one comes by the Mole"))
+                    .thenExecute(
+                            () -> WorldData.with(level.getServer(), PlacedNotesData.TYPE, new PlacedNotesData(), send))
+                    .thenIdle(2)
+                    .thenExecute(() -> expect(
+                            helper,
+                            !level.getEntities(CreatureRegistry.LIMPET, hall, limpet -> true)
+                                    .isEmpty(),
+                            "and without it, one does"))
+                    .thenSucceed();
+        });
+    }
+
+    /**
+     * The worst a look can cost: a crew of four in a hall that is all walked, and somebody offline whose map is large.
+     * It logs the processor time, and holds how often it looks.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aHallThatIsAllWalkedIsLookedAtSeldom(GameTestHelper helper) {
+        Scene[] scene = {null};
+        List<ServerPlayer> crew = new ArrayList<>();
+        PlacedNote note = PlacedNote.MEMO;
+        inHall(helper, 25, note, air(), made -> {
+            ExploredProbe map = ExploredProbe.empty(made.level());
+            BlockPos.betweenClosed(
+                            made.middle().offset(-REACH, -6, -REACH),
+                            made.middle().offset(REACH, 9, REACH))
+                    .forEach(at -> map.stoodIn(at, 0));
+            try {
+                map.write(mapOf(helper, UUID.randomUUID()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            crew.add(made.mock().player());
+            for (int mate = 0; mate < 3; mate++) {
+                MockPlayer other = MockPlayers.join(helper, "Mate" + mate);
+                // arrived-ok: as in inHall
+                other.teleportTo(
+                        made.level(), Vec3.atBottomCenterOf(made.middle().above(OVER)), 0f, 0f);
+                other.player().setGameMode(GameType.SURVIVAL);
+                other.player().setPermanentlyInvulnerable(true);
+                TestCharters.join(
+                        helper,
+                        made.level().getServer(),
+                        made.charter(),
+                        made.mock().player(),
+                        other.player());
+                crew.add(other.player());
+            }
+            helper.runAfterDelay(20, () -> {
+                crew.forEach(one -> ExploredProbe.dug(one, hallCells(made.middle())));
+                scene[0] = made;
+            });
+        });
+        List<Long> took = new ArrayList<>();
+        TestTicks.each(helper, () -> {
+            if (scene[0] == null) {
+                return;
+            }
+            took.add(ProcessorTime.nanos(() ->
+                    scene[0].placer().look(crew, scene[0].clock().addAndGet(PlacedNotesTuning.DEFAULT.lookTicks()))));
+            expect(helper, scene[0].place(note).isEmpty(), "set at %s", scene[0].place(note));
+            int searches = scene[0].placer().searches();
+            if (searches > 0 && took.size() > 2 * LOOKS) {
+                expect(
+                        helper,
+                        searches <= PlacedNotesTuning.DEFAULT.eagerLooks() + 60,
+                        "looked for %s times in %s looks",
+                        searches,
+                        took.size());
+                List<Long> sorted = took.stream().sorted().toList();
+                LOGGER.info(
+                        "[note-cost] walked out, 4 there, a map of {} cells offline: {} looks, {} searches, median {} us, most {} us,"
+                                + " after the first hundred {} us",
+                        (2 * REACH + 1) * (2 * REACH + 1) * 16,
+                        took.size(),
+                        searches,
+                        sorted.get(sorted.size() / 2) / 1000,
+                        sorted.getLast() / 1000,
+                        took.stream().skip(100).mapToLong(Long::longValue).max().orElseThrow() / 1000);
+                helper.succeed();
+            }
         });
     }
 
@@ -590,7 +884,7 @@ public class PlacedNotesTest {
                     .map(at -> there.level().getBlockState(at).getLightEmission())
                     .filter(light -> light > 0)
                     .toList();
-            expect(helper, lit.size() == 1 && lit.getFirst() <= 6, "one small lamp burns on it, not %s", lit);
+            expect(helper, lit.size() == 1 && lit.getFirst() < 10, "one small lamp burns on it, not %s", lit);
             // A way round it on every side, for a pod too.
             for (BlockPos at : BlockPos.betweenClosed(corner.offset(-2, 1, -2), corner.offset(3, 3, 3))) {
                 expect(
@@ -609,7 +903,23 @@ public class PlacedNotesTest {
             MockPlayer mock = there.mock();
             // arrived-ok: as in inHall
             mock.teleportTo(there.level(), Vec3.atBottomCenterOf(corner.offset(-3, 0, 0)), 0f, 0f);
-            openLog(helper, there, cells.getLast());
+            BlockPos last = cells.getLast();
+            mock.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(PodRegistry.TOW_CABLE));
+            InteractionResult towed = there.level()
+                    .getBlockState(last)
+                    .useItemOn(
+                            mock.player().getMainHandItem(),
+                            there.level(),
+                            mock.player(),
+                            InteractionHand.MAIN_HAND,
+                            new BlockHitResult(Vec3.atCenterOf(last), Direction.UP, last, false));
+            expect(helper, towed.consumesAction(), "a tow cable takes no hold: %s", towed);
+            expect(
+                    helper,
+                    Notes.foundFor(there.level().getServer(), mock.player().getUUID())
+                            .isEmpty(),
+                    "and does not open the log");
+            openLog(helper, there, last);
             helper.succeed();
         });
     }
@@ -641,7 +951,8 @@ public class PlacedNotesTest {
             MockPlayer mock = there.mock();
             BlockPos corner = there.at(PlacedNote.MOLE);
             Vec3 by = Vec3.atBottomCenterOf(corner.offset(-3, 0, 0));
-            Vec3 away = by.add(0, tuning.hearBlocks() + 8, 0);
+            Vec3 aStepOut = by.add(0, tuning.hearBlocks() + 4, 0);
+            Vec3 away = by.add(0, tuning.hearLeaves() + 8, 0);
             // The look in which they meet the Mole does nothing else.
             mock.player().snapTo(by);
             there.look();
@@ -664,15 +975,19 @@ public class PlacedNotesTest {
             rounds.at(by, last + silence, 4, "after them");
 
             long cut = last + silence;
-            rounds.at(away, cut + 20, 4, "they leave after one round");
-            rounds.at(by, cut + 40, 4, "and are back at once");
-            rounds.at(by, cut + minute, 4, "the visit was over");
-            rounds.at(by, cut + silence, 5, "a new one after the five minutes");
+            rounds.at(aStepOut, cut + 10, 4, "a step out of its reach");
+            rounds.at(by, cut + minute, 5, "costs them no round");
+
+            cut += minute;
+            rounds.at(away, cut + 20, 5, "they leave");
+            rounds.at(by, cut + 40, 5, "and are back at once");
+            rounds.at(by, cut + minute, 5, "the visit was over");
+            rounds.at(by, cut + silence, 6, "a new one after the five minutes");
 
             steps.thenExecute(() -> openLog(helper, there, corner));
-            rounds.at(by, cut + silence + 60, 5, "filed in the middle of a round");
-            rounds.at(by, cut + silence + minute, 5, "no second round after that");
-            rounds.at(by, cut + 2L * silence, 5, "nor another visit");
+            rounds.at(by, cut + silence + 60, 6, "filed in the middle of a round");
+            rounds.at(by, cut + silence + minute, 6, "no second round after that");
+            rounds.at(by, cut + 2L * silence, 6, "nor another visit");
             steps.thenSucceed();
         });
     }
