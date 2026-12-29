@@ -8,7 +8,7 @@ status: accepted
 
 ## What 26.3 does
 
-- Fabric fires the event from `Connection.channelInactive`, on the network thread. A kick takes this path: `ClientCommonPacketListenerImpl.handleDisconnect` closes the channel without moving to the render thread.
+- Fabric fires the event from `Connection.channelInactive`, on the network thread, or from `Connection.handleDisconnection`, on the render thread, whichever gets there first. A kick can take either path: `ClientCommonPacketListenerImpl.handleDisconnect` closes the channel without moving to the render thread, while the render thread is on its way to `handleDisconnection` from `MultiPlayerGameMode.tick` (#2785).
 - The render thread queues packet handlers on `Minecraft.packetProcessor()` and runs them before `runAllTasks`, so a task queued with `client.execute` has no fixed place against them.
 - `Minecraft.disconnect` calls `dropAllTasks()` when the player has a connection. A clean-up queued with `client.execute` from the network thread is lost if the render thread gets there first. `ClientDisconnectClientTest` pins this.
 - Every way out of a world or server ends in `Minecraft.disconnect(Screen, boolean, boolean)` on the render thread: the pause menu, `onDisconnect` for a kick, a stopped, crashed or silent server, and a transfer. Making a new connection goes through it first. A reconfiguration uses `clearClientLevel`, not `disconnect`.
