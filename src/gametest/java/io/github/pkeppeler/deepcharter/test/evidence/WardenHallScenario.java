@@ -60,8 +60,8 @@ public class WardenHallScenario extends EvidenceScenario {
                     .runOnServer(server -> Wardens.place(
                             TestLayers.level(server, LAYER),
                             List.of(
-                                    new Wardens.Post(at(GATE_HALF + 2, 2), 120),
-                                    new Wardens.Post(at(-GATE_HALF - 2, 2), -120))));
+                                    new Wardens.Post(at(GATE_HALF + 2, 2), 120, false),
+                                    new Wardens.Post(at(-GATE_HALF - 2, 2), -120, true))));
             ClientWait.until(
                     context,
                     "both wardens on the client",

@@ -19,9 +19,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.LinearInterpolationHandler;
+import net.minecraft.world.level.ClipBlockStateContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -41,6 +44,8 @@ public final class Warden extends Entity {
 
     private static final EntityDataAccessor<Integer> GESTURE =
             SynchedEntityData.defineId(Warden.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> LEFT_ARM =
+            SynchedEntityData.defineId(Warden.class, EntityDataSerializers.BOOLEAN);
 
     /** Heard where it refuses, 16 blocks off, and a little farther. */
     private static final float VOLUME = 1.5f;
@@ -70,10 +75,12 @@ public final class Warden extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(GESTURE, Gesture.RESTS.ordinal());
+        builder.define(LEFT_ARM, false);
     }
 
     /** Stands it at {@code at}, with the gate toward {@code gateYaw}. */
-    void post(Vec3 at, float gateYaw) {
+    void post(Vec3 at, float gateYaw, boolean leftArm) {
+        entityData.set(LEFT_ARM, leftArm);
         this.gateYaw = gateYaw;
         setPos(at);
         setYRot(Mth.wrapDegrees(gateYaw + 180));
@@ -81,6 +88,11 @@ public final class Warden extends Entity {
 
     public Gesture gesture() {
         return Gesture.values()[Mth.clamp(entityData.get(GESTURE), 0, Gesture.values().length - 1)];
+    }
+
+    /** Whether its arm is on its left. Both sides. */
+    public boolean isLeftArmed() {
+        return entityData.get(LEFT_ARM);
     }
 
     private void turn(Gesture next) {
@@ -143,14 +155,20 @@ public final class Warden extends Entity {
         }
     }
 
+    /** Whether nothing that is not glass stands between them: two of them stand in a booth. */
+    private boolean isSeenBy(ServerPlayer person) {
+        return level().isBlockInLine(new ClipBlockStateContext(
+                                person.getEyePosition(), getEyePosition(), BlockState::canOcclude))
+                        .getType()
+                == HitResult.Type.MISS;
+    }
+
     /** Refuses everybody who has come into its sight and reach since it last did, all at once. */
     private void halt(List<ServerPlayer> near) {
         double reach = WardenTuning.DEFAULT.haltBlocks();
         boolean comes = false;
         for (ServerPlayer person : near) {
-            comes |= person.distanceToSqr(this) <= reach * reach
-                    && person.hasLineOfSight(this)
-                    && refused.add(person.getUUID());
+            comes |= person.distanceToSqr(this) <= reach * reach && isSeenBy(person) && refused.add(person.getUUID());
         }
         if (comes) {
             turn(Gesture.REFUSES);

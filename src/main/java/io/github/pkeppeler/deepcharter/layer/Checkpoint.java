@@ -72,6 +72,15 @@ public final class Checkpoint {
         return new BlockPos(x, Zones.span(band, ZONE).low() + FLOOR, z);
     }
 
+    /** Whether {@code cell} is in the open space of the hall round {@code middle}, or in the rock of its cut corners. */
+    static boolean holds(BlockPos middle, BlockPos cell) {
+        int up = cell.getY() - middle.getY();
+        return Math.abs(cell.getX() - middle.getX()) <= HALF_LENGTH
+                && Math.abs(cell.getZ() - middle.getZ()) <= HALF_WIDTH
+                && up >= 0
+                && up < HEIGHT;
+    }
+
     /** Every chunk the hall round {@code middle} draws a part of. */
     public static List<ChunkPos> chunks(BlockPos middle) {
         List<ChunkPos> chunks = new ArrayList<>();

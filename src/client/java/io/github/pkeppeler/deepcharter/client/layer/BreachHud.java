@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.AuthorisedArea;
+import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -89,7 +90,8 @@ public final class BreachHud {
     }
 
     /**
-     * The two lines under the altimeter below the authorised area ({@link AuthorisedArea}), which say how far below;
+     * The two lines under the altimeter below the authorised area ({@link AuthorisedArea}), which say how far below, or,
+     * in Checkpoint's hall, to go on;
      * short, as the scanner's bezel leaves little room beside them. Empty inside the area, and wherever the altimeter
      * is. In the cockpit they hang under the gauge titles, where a fast sink's plate takes their place while it is up.
      */
@@ -98,18 +100,21 @@ public final class BreachHud {
         if (client.player == null || client.level == null) {
             return Optional.empty();
         }
+        boolean waved = CheckpointPresence.isInside(client.player);
         int past = AuthorisedArea.metresPast(client.level, client.player.getBlockY());
         Optional<Integer> top = CockpitHud.seated(client, guiWidth, guiHeight).isPresent()
                 ? CockpitHud.underTitles(client, guiWidth, guiHeight)
                 : altimeterBox(client, guiWidth, guiHeight).map(HudKeepClear.Rect::bottom);
-        if (past == 0 || top.isEmpty()) {
+        if ((past == 0 && !waved) || top.isEmpty()) {
             return Optional.empty();
         }
         return CockpitHud.altimeter(
                         client,
                         guiWidth,
                         guiHeight,
-                        Component.translatable("deepcharter.breach.past_authorised", Altimeter.number(-past)))
+                        waved
+                                ? Component.translatable("deepcharter.breach.proceed")
+                                : Component.translatable("deepcharter.breach.past_authorised", Altimeter.number(-past)))
                 .map(Component::getString)
                 .map(text -> {
                     List<String> lines = text.lines().toList();

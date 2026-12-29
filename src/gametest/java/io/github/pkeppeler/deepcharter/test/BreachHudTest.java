@@ -8,10 +8,12 @@ import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.AuthorisedArea;
+import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.test.mixin.CheckpointSitesAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -28,6 +30,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ToIntFunction;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -119,6 +122,43 @@ public class BreachHudTest implements FabricClientGameTest {
                                     ClientSession.player(client).getBlockY())
                             == 137);
             assertPast(context, "the unbuilt depth", true);
+            int past = context.computeOnClient(client ->
+                    BreachHud.pastAuthorisedBox(client, 427, 240).orElseThrow().width());
+
+            // In Checkpoint's hall it asks the crew to go on, and says how far past once they have left it.
+            AtomicReference<Optional<BlockPos>> hall = new AtomicReference<>(Optional.empty());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                hall.set(Optional.ofNullable(CheckpointSitesAccess.deepcharter$middles()
+                        .put(player.level().dimension(), player.blockPosition())));
+            });
+            ClientWait.until(
+                    context,
+                    "the client in Checkpoint's hall",
+                    client -> CheckpointPresence.isInside(ClientSession.player(client)));
+            assertPast(context, "Checkpoint's hall", true);
+            context.takeScreenshot("checkpoint-please-proceed");
+            context.runOnClient(client -> {
+                int proceed = BreachHud.pastAuthorisedBox(client, 427, 240)
+                        .orElseThrow()
+                        .width();
+                if (proceed >= past) {
+                    throw new AssertionError("The row should read PLEASE PROCEED, is " + proceed + " wide");
+                }
+            });
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                hall.get()
+                        .ifPresentOrElse(
+                                middle -> CheckpointSitesAccess.deepcharter$middles()
+                                        .put(player.level().dimension(), middle),
+                                () -> CheckpointSitesAccess.deepcharter$middles()
+                                        .remove(player.level().dimension()));
+            });
+            ClientWait.until(
+                    context,
+                    "the client out of Checkpoint's hall",
+                    client -> !CheckpointPresence.isInside(ClientSession.player(client)));
 
             // The same in a pod with a scanner, where the row hangs under the ribbon.
             singleplayer.getServer().runOnServer(server -> {

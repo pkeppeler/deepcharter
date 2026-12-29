@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryPrices;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 
 /**
@@ -29,5 +30,7 @@ public final class CreatureInit {
         Listeners.init();
         Undertow.init();
         RecoveryUnits.init();
+        Wardens.init();
+        MachineReadout.init();
     }
 }

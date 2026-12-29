@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.warden.Warden;
 import io.github.pkeppeler.deepcharter.creature.warden.Warden.Gesture;
@@ -75,7 +76,7 @@ public class WardenTest {
             MockPlayer person = MockPlayers.join(helper, "WardenVisitor" + slot);
             person.player().setGameMode(GameType.SURVIVAL);
             person.player().setNoGravity(true);
-            Wardens.place(level, List.of(new Wardens.Post(at, GATE)));
+            Wardens.place(level, List.of(new Wardens.Post(at, GATE, false)));
             post[0] = new Post(level, at, wardens(level, at).getFirst(), person);
             post[0].comes(TUNING.watchBlocks() + 6);
         });
@@ -184,8 +185,8 @@ public class WardenTest {
     public void eachPostHasOne(GameTestHelper helper) {
         run(helper, 3, (post, tick) -> {
             List<Wardens.Post> posts = List.of(
-                    new Wardens.Post(post.at(), GATE),
-                    new Wardens.Post(post.at().add(0, 0, 4), GATE));
+                    new Wardens.Post(post.at(), GATE, false),
+                    new Wardens.Post(post.at().add(0, 0, 4), GATE, false));
             Wardens.place(post.level(), posts);
             Wardens.place(post.level(), posts);
             expect(helper, wardens(post.level(), post.at()).size() == 1, "one stands at the first post");
@@ -265,5 +266,42 @@ public class WardenTest {
             expect(helper, refusals[0] == times, "it refused %s times", refusals[0]);
             return true;
         });
+    }
+
+    /** Glass between them hides nobody: two of Checkpoint's stand in booths. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itSeesThroughGlass(GameTestHelper helper) {
+        run(helper, 7, (post, tick) -> {
+            if (tick == 0) {
+                wall(post, ColonyKit.WINDOW_GLASS);
+                post.comes(5);
+            }
+            if (tick < 5) {
+                return false;
+            }
+            expect(helper, post.warden().gesture() == Gesture.REFUSES, "it does not see them behind glass");
+            wall(post, Blocks.AIR);
+            return true;
+        });
+    }
+
+    /**
+     * Checkpoint's hall has four, each in the open on the side a crew comes from, and each waves toward the gate with
+     * the arm on that side.
+     */
+    @GameTest
+    public void theHallHasFourPosts(GameTestHelper helper) {
+        BlockPos middle = new BlockPos(100, 60, -40);
+        Vec3 gate = Vec3.atBottomCenterOf(middle).add(4.5, 0, 0);
+        List<Wardens.Post> posts = Wardens.posts(middle);
+        expect(helper, posts.size() == 4, "it has %s", posts);
+        for (Wardens.Post post : posts) {
+            Vec3 way = Vec3.directionFromRotation(0, post.gateYaw());
+            Vec3 to = gate.subtract(post.at());
+            expect(helper, way.x > 0 && way.z * to.z > 0, "from %s it waves %s", post.at(), way);
+            Vec3 arm = Vec3.directionFromRotation(0, post.gateYaw() + (post.leftArm() ? -90 : 90));
+            expect(helper, arm.x > 0, "from %s its arm is on the far side of the gate", post.at());
+        }
+        helper.succeed();
     }
 }

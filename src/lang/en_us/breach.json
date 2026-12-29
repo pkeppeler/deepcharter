@@ -1,5 +1,6 @@
 {
   "block.deepcharter.breach_crust": "Breach Crust",
   "deepcharter.breach.altimeter": "%s m",
-  "deepcharter.breach.past_authorised": "%s m PAST\nAUTHORISED AREA"
+  "deepcharter.breach.past_authorised": "%s m PAST\nAUTHORISED AREA",
+  "deepcharter.breach.proceed": "PLEASE\nPROCEED"
 }

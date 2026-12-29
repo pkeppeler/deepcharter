@@ -22,4 +22,6 @@ public class MachineRenderState extends EntityRenderState {
     public float hangAhead;
     /** Degrees it reels to the side under a blow. */
     public float reel;
+    /** Its one arm is on its left, not where the model has it. */
+    public boolean leftArm;
 }

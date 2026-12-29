@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits.Refusal;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
+import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.suit.OnFoot;
@@ -82,7 +83,12 @@ final class PersonMark implements RecoveryMark {
         if (leastLeft() < RecoveryTuning.DEFAULT.foot().leastLeft()) {
             return Optional.of(Refusal.SHORT_OF_AIR);
         }
-        return DrawSources.inTowerLight(level, person.position()) ? Optional.of(Refusal.LIGHT) : Optional.empty();
+        if (DrawSources.inTowerLight(level, person.position())) {
+            return Optional.of(Refusal.LIGHT);
+        }
+        return CheckpointPresence.isIn(level, person.blockPosition())
+                ? Optional.of(Refusal.CHECKPOINT)
+                : Optional.empty();
     }
 
     /** The share of the suit or of the breath that is left, whichever is less; a suit that cannot be read has none. */

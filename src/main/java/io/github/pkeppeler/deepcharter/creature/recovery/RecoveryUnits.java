@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -82,6 +83,8 @@ public final class RecoveryUnits {
         TAKEN,
         /** In a light tower's light. */
         LIGHT,
+        /** In Checkpoint's hall, where the wardens wave a crew through. */
+        CHECKPOINT,
         /** A chassis with no plate known to clamp. */
         CHASSIS,
         /** On foot, with too little of the suit or of their breath left. */
@@ -176,6 +179,9 @@ public final class RecoveryUnits {
         }
         if (DrawSources.inTowerLight(level, pod.position())) {
             return Optional.of(Refusal.LIGHT);
+        }
+        if (CheckpointPresence.isIn(level, pod.blockPosition())) {
+            return Optional.of(Refusal.CHECKPOINT);
         }
         return isOverACrew(level, pod) ? Optional.of(Refusal.OVER_A_CREW) : Optional.empty();
     }

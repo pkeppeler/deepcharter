@@ -1,6 +1,10 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
 import io.github.pkeppeler.deepcharter.charter.terminal.ContractTerminal;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
@@ -11,10 +15,12 @@ import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.texture.TextureProperties;
+import java.util.Objects;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -22,6 +28,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -296,6 +305,34 @@ public class BlockReadoutsTest {
                 TerminalTypes.FUEL_PUMP.block().getDescriptionId(),
                 Optional.of("hint.deepcharter.no_power"),
                 "a terminal with no power");
+        helper.succeed();
+    }
+
+    /** A Company machine (#930) that stands before a block is named in its place; one behind it is not. */
+    @GameTest
+    public void aMachineIsNamedAndNotTheBlockBehindIt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer viewer = MockPlayers.join(helper, "ReadoutViewer").player();
+        Vec3 at = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 2, 1)));
+        viewer.setPos(at);
+        Vec3 eye = viewer.getEyePosition();
+        BlockPos wall = BlockPos.containing(eye.add(0, 0, 3));
+        // room-carver: one block in this test's own arena
+        level.setBlock(wall, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockHitResult hit =
+                new BlockHitResult(Vec3.atCenterOf(wall).subtract(0, 0, 0.5), Direction.NORTH, wall, false);
+        Warden warden = Objects.requireNonNull(CreatureRegistry.WARDEN.create(level, EntitySpawnReason.STRUCTURE));
+        warden.setPos(at.add(0, 0, 4.6));
+        level.addFreshEntity(warden);
+        String block = SHARED.resolve(level, hit, viewer).orElseThrow().name().getString();
+        String behind = warden.getName().getString();
+        expect(helper, !block.equals(behind), "a warden behind the block is named");
+        warden.setPos(at.add(0, 0, 1.5));
+        String before = SHARED.resolve(level, hit, viewer).orElseThrow().name().getString();
+        expect(helper, before.equals(behind), "it reads %s", before);
+        warden.discard();
+        // room-carver: this test's own block
+        level.setBlock(wall, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         helper.succeed();
     }
 }

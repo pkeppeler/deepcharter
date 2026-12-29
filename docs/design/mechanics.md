@@ -4684,7 +4684,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Built so far: the visit itself.** What brings one is built too, but only the zones below the authorised area have a rate, and none of them is on the map yet: so none comes in play. The measured rate comes in a later step.
 
-**Its body.** A riveted tank on six legs with a hose on its back, lit by its own amber lamps, so that it is seen in the dark. Each thing it does has a look of its own. Coming, it walks. On a hull it lies flat and its lamps turn red. From a roof it lets its mouth down over the windscreen, red in the throat, as a pilot sees nothing of a roof. It never sits on a pod's back, which no seat sees. Its hose swallows while it drinks, and stands still while nobody is aboard. Before a person it rears up. With ore it leaves low, its hose full. A blow makes it reel. Its sounds are its own: a polite recorded chime, six iron feet and a seal, a gulp for each ore, a hollow tank under a blow, a receipt as it lets go. The chime is over the drill and well under the pod's alarms.
+**Its body.** A riveted tank on six legs with a hose on its back, lit by its own amber lamps, so that it is seen in the dark. Each thing it does has a look of its own. Coming, it walks. On a hull it lies flat and its lamps turn red. From a roof it lets its mouth down over the windscreen, red in the throat, as a pilot sees nothing of a roof. It never sits on a pod's back, which no seat sees. Its hose swallows while it drinks, and stands still while nobody is aboard. Before a person it rears up. With ore it leaves low, its hose full. A blow makes it reel. When it lets go it draws its mouth up and gets off the hull in half a second. It leaves a person on the side, with a block between it and their eyes where there is room. Its sounds are its own: a polite recorded chime, six iron feet and a seal, a gulp for each ore, a hollow tank under a blow, a receipt as it lets go. The chime is over the drill and well under the pod's alarms.
 
 **A visit, in order.**
 
@@ -4717,7 +4717,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **What is no way out (A).** Getting off once it holds: with nobody aboard the siphon stands still, but the 30 s run on. Getting out before it arrives does avoid the visit: the crew then stands on foot, beside whatever is there, for as long as it waits. Throwing ore out: it holds on, takes what is there when its time comes, and goes with nothing where there is nothing. A pod that leaves the game with its last rider comes back free, with all its ore. The steering keys do nothing while it holds; the drill keys cut.
 
-**Where none comes.** To a pod with nobody aboard, no charter, no power or no ore; a wreck; a pod that something else holds (`PodHolds`: the Hush, the Undertow's coils, a Tally on the hatch); a pod that tows or is towed; one with another crew's pod within 12 rows under it, whose way up a held pod would shut; one in a light tower's light; and one with no way of 36 cells to it. All of this is asked again as it arrives and once a second while it holds. So a pod that no longer qualifies is not clamped, and one it holds is let go with all its ore: when another crew comes under it, a tower is lit on it, or something bigger takes it. It goes through no fluid, tower's light or block with a collision shape (a sign or a rail does not stop it), and starts at least 10 blocks from everybody, 24 where they could see it. Pod lights and flares do not keep it off: its draw is not the dark.
+**Where none comes.** To a pod with nobody aboard, no charter, no power or no ore; a wreck; a pod that something else holds (`PodHolds`: the Hush, the Undertow's coils, a Tally on the hatch); a pod that tows or is towed; one with another crew's pod within 12 rows under it, whose way up a held pod would shut; one in a light tower's light; one in Checkpoint's hall; and one with no way of 36 cells to it. All of this is asked again as it arrives and once a second while it holds. So a pod that no longer qualifies is not clamped, and one it holds is let go with all its ore: when another crew comes under it, a tower is lit on it, or something bigger takes it. It goes through no fluid, tower's light or block with a collision shape (a sign or a rail does not stop it), and starts at least 10 blocks from everybody, 24 where they could see it. Pod lights and flares do not keep it off: its draw is not the dark.
 
 **Trade-offs.** The drill answers it alone, so a lone pilot is never helpless; a crew is quicker by a second seat. It collides with nothing, so it never blocks a bore.
 
@@ -4750,7 +4750,7 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **Knobs.** `RecoveryTuning`: `Draw` (the rates, the pauses, the cap, the Tally's watch), `Way` (notice, speed, steps, patience, the way out), `Foot` (its hose, the least suit and breath) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back), and `feeDollars`. Decided in [ADR 0322](../adr/0322-a-recovery-unit-holds-a-pod-only-while-it-may-and-the-ore-stays-aboard-until-it-goes.md).
 
-**Open.** The rate is not measured, as layer 6 is not on main. The cut over hot rock has no test until layer 6 is on main.
+**Open.** The rate is not measured, as layer 6 is not on main.
 
 ## Checkpoint's wardens (#930, A)
 
@@ -4762,11 +4762,13 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **What it never does.** It harms nobody, says nothing yet and holds nothing. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
 
-**Where they stand.** Not on the map yet: the hall and its gate come with layer 6. `Wardens.place` puts one at each post that has none as the ground loads. They are not saved, so a hall that loads again has no second one.
+**Where they stand.** Four, on the side of the gate that a crew comes from: one in each booth and one to each side of the gate, with the arm on the gate's side. `Wardens` puts one at each post with somebody within 96 blocks. They are not saved. Glass hides nobody from them.
+
+**The hall itself.** No Recovery unit comes to anybody in it, none goes through it, and one that holds a pod or a person there lets go with nothing. The altimeter reads PLEASE PROCEED under the depth instead of how far past the authorised area the crew is (`CheckpointPresence`).
 
 **Knobs.** `WardenTuning`.
 
-**Open.** T38, once for each charter, waits for the later messages. That no Recovery unit comes in the hall, and the altimeter's PLEASE PROCEED there, wait for the hall.
+**Open.** T38, once for each charter, waits for the later messages.
 
 **Tests:** `WardenTest`, `CompanyMachinesClientTest`.
 
