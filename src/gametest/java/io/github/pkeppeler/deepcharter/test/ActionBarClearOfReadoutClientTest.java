@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.VanillaToasts;
 import io.github.pkeppeler.deepcharter.client.pod.ChatKeepsClear;
@@ -17,6 +18,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
@@ -37,7 +39,9 @@ import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -53,8 +57,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 
 /**
  * #2557: the pod's readout and the line above the item bar never cover each other, on the two smallest GUIs, in the
@@ -98,6 +104,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static final int SMALLEST_WIDTH = 320;
     /** The least room between a row of the line and the readout's panel. */
     private static final int PANEL_ROOM = 4;
+    /** What the moved line's box reaches past its text. */
+    private static final int BACKDROP = 2;
     /** The loose ore in the pilot's pack. */
     private static final int PACK_ORE = 16;
     /** Ticks left of vanilla's line at which it is half faded. */
@@ -183,7 +191,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                     client -> keys(client).containsAll(MUST_SHOW),
                     client -> "readout " + keys(client));
             ClientWait.until(context, "the scanner's map beside the plate", client -> ScannerHud.hasMap());
-            List<String> problems = new ArrayList<>();
+            List<String> problems =
+                    new ArrayList<>(context.computeOnClient(ActionBarClearOfReadoutClientTest::coolantNounProblems));
             try {
                 problems.addAll(context.computeOnClient(ActionBarClearOfReadoutClientTest::urgencyProblems));
                 problems.addAll(atEachSize(context, "cockpit"));
@@ -211,6 +220,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                         "the pilot on foot",
                         client -> ClientSession.player(client).getVehicle() == null);
                 problems.addAll(context.computeOnClient(ActionBarClearOfReadoutClientTest::onFootProblems));
+                problems.addAll(onFootUnderChat(context, singleplayer));
             } finally {
                 context.getInput().resizeWindow(854, 480);
             }
@@ -705,9 +715,11 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         return List.of("the line never stayed in one place for a picture of it over chat");
     }
 
-    /** With no readout the line is where vanilla draws it: in one row, its text 72 up from the bottom. */
+    /** With no readout and no chat the line is where vanilla draws it: in one row, its text 72 up from the bottom. */
     private static List<String> onFootProblems(Minecraft client) {
         Component line = widest(client);
+        // No chat: with rows of it in vanilla's row the line steps aside on foot too.
+        client.gui.hud.getChat().clearMessages(false);
         client.gui.hud.setOverlayMessage(line, false);
         int top = client.getWindow().getGuiScaledHeight() - VANILLA_TEXT_ABOVE;
         return drawn(client).stream()
@@ -715,6 +727,110 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
                                 && text.box().y() == top)
                 ? List.of()
                 : List.of("on foot the line is not in vanilla's row, " + top);
+    }
+
+    /**
+     * On foot the line says which creature holds you and how to get free (#2785). With rows of chat in vanilla's place
+     * it steps aside from them, clear of the HUD; with two rows or none it stays where vanilla draws it, to the pixel.
+     */
+    private static List<String> onFootUnderChat(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            player.setGameMode(GameType.SURVIVAL);
+        });
+        ClientWait.until(
+                context, "the armour on", client -> ClientSession.player(client).getArmorValue() > 0);
+        List<String> problems = new ArrayList<>();
+        for (int[] window : WINDOWS) {
+            resize(context, window[0], window[1]);
+            for (int rows : new int[] {0, 2, 3, 10}) {
+                context.runOnClient(client -> {
+                    client.gui.toastManager().clear();
+                    // No line between cases: one sent anew with the same words keeps the place it was moved to.
+                    client.gui.hud.setOverlayMessage(Component.empty(), false);
+                    client.gui.hud.getChat().clearMessages(false);
+                    for (int row = 0; row < rows; row++) {
+                        client.gui.hud.getChat().addClientSystemMessage(Component.literal("row " + row + " of chat"));
+                    }
+                    client.gui.toastManager().addToast(StepToast.of(Component.literal("Buy a spoil hopper.")));
+                });
+                context.waitTicks(10); // tick-wait: the popup slides in
+                context.runOnClient(client -> client.gui.hud.setOverlayMessage(hold(), false));
+                context.waitTicks(2); // tick-wait: chat takes its place on the client tick
+                String name = "on-foot-hold-" + window[0] / 2 + "-" + rows + "-rows";
+                context.takeScreenshot(name);
+                problems.addAll(context.computeOnClient(client -> holdProblems(client, rows, name)));
+            }
+        }
+        context.runOnClient(client -> {
+            client.gui.toastManager().clear();
+            client.gui.hud.getChat().clearMessages(false);
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+        });
+        return problems;
+    }
+
+    private static Component hold() {
+        return Component.translatable("creature.deepcharter.hush_holds");
+    }
+
+    private static List<String> holdProblems(Minecraft client, int rows, String when) {
+        int width = client.getWindow().getGuiScaledWidth();
+        int height = client.getWindow().getGuiScaledHeight();
+        client.gui.hud.setOverlayMessage(hold(), false);
+        List<DrawnText.Drawn> line = rowsOf(hold().getString(), drawn(client));
+        if (line.isEmpty()) {
+            return List.of(when + ": the line is not drawn");
+        }
+        if (rows < 3) {
+            int top = height - VANILLA_TEXT_ABOVE;
+            int left = width / 2 - client.font.width(hold()) / 2;
+            return line.size() == 1
+                            && line.getFirst().box().y() == top
+                            && line.getFirst().box().x() == left
+                    ? List.of()
+                    : List.of(when + ": the line is not in vanilla's place, " + left + ", " + top + ": " + line);
+        }
+        HudKeepClear.Rect chat = ChatKeepsClear.showing(client, height).orElseThrow();
+        List<HudKeepClear.Rect> parts = PlaceMarker.gauges(client, width, height, (c, w, h, into) -> {});
+        parts.addAll(VanillaToasts.stepPopups(client));
+        parts.add(chat);
+        // A box flush against a popup reads as one panel with it.
+        VanillaToasts.stepPopups(client).forEach(popup -> parts.add(popup.grow(PANEL_ROOM + BACKDROP)));
+        // Vanilla's hearts and armour: the two rows over the hotbar.
+        parts.add(new HudKeepClear.Rect("hearts and armour", width / 2 - 91, height - 49, 182, 19));
+        return line.stream()
+                .map(ActionBarClearOfReadoutClientTest::rect)
+                .flatMap(
+                        row -> parts.stream().filter(row::overlaps).map(part -> when + ": " + row + " is over " + part))
+                .toList();
+    }
+
+    /** A rack of one canister is a CANISTER (#2785): the pod here has a coolant system of tier 1. */
+    private static List<String> coolantNounProblems(Minecraft client) {
+        PodEntity pod = pod(client);
+        String onPlate = PodStatusHud.coolantLine(pod).orElseThrow().getString();
+        String atPump = FuelPumpScreen.coolantLine(Optional.of(pod));
+        List<String> problems = new ArrayList<>();
+        for (String line : List.of(onPlate, atPump)) {
+            if (!line.contains("/ 1 CANISTER") || line.contains("CANISTERS")) {
+                problems.add("a rack of one reads \"" + line + "\"");
+            }
+        }
+        // The same rack at the upgrade terminal's first fit and on the part's spec sheet.
+        String atTerminal =
+                UpgradeStat.COOLANT_CANISTERS.written(1, 1f).getString().replace('\u00a0', ' ');
+        List<String> sheet = SpecSheets.of(ComponentItems.item(ComponentTrack.COOLANT)).ratings().stream()
+                .map(rating -> rating.value().getString())
+                .toList();
+        if (!atTerminal.equals("1 CAN")) {
+            problems.add("the upgrade terminal writes a rack of one \"" + atTerminal + "\"");
+        }
+        if (!sheet.contains("1 CANISTER") || sheet.contains("1 CANISTERS")) {
+            problems.add("the spec sheet writes the racks " + sheet);
+        }
+        return problems;
     }
 
     private static HudKeepClear.Rect rect(DrawnText.Drawn drawn) {

@@ -317,7 +317,7 @@ cost_pr_untouched() {
 # $body.
 COST_PAIR_FIRST_PR=1738
 check_cost_pair() {
-  local path previous line measured verdict answer status cost_doubt="" cost_note=""
+  local path previous line measured verdict full answer status listed names cost_doubt="" cost_note=""
   local -a cost_files=() later=()
   [[ $pr -ge $COST_PAIR_FIRST_PR ]] || return 0
   while IFS=$'\t' read -r _ path previous; do
@@ -339,23 +339,35 @@ check_cost_pair() {
   fi
   [[ -n $measured ]] \
     || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>, judged <band> ...' or 'Cost pair (<sha>): over, judged <band> ..., accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that no generating chunk reads needs none, but this one is not proved so: $cost_doubt)"
+  # A tag or branch named like a short sha wins over it, in git and at GitHub, so only the full sha is used from here on.
+  full=$(git rev-parse --verify -q "$measured^{commit}" 2>/dev/null) || full=
+  [[ $full == "$measured"* ]] \
+    || refuse "has a 'Cost pair ($measured)' line, but git here does not read that sha as one commit (it is not a commit of this PR, it could not be fetched, or a tag or branch has its name): retry, and if it persists write the full sha in the line, or run tools/cost-pair.sh again at the head and update the line"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
-  answer=$(gh api "repos/$repo/compare/$measured...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
+  answer=$(gh api "repos/$repo/compare/$full...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
   status=$(head -1 <<<"$answer")
   [[ -n $status ]] \
     || refuse "has a 'Cost pair ($measured)' line, but that sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/cost-pair.sh again and update the line"
   [[ $status == identical || $status == ahead ]] \
     || refuse "has a 'Cost pair ($measured)' line for a commit that is not an ancestor of the head $sha (compare: $status): run tools/cost-pair.sh again at the head and update the line"
-  cost_line_covers "$verdict" "$measured" \
+  cost_line_covers "$verdict" "$full" \
     || refuse "has a 'Cost pair ($measured)' line that does not cover what the change reaches: $cost_doubt"
-  # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change.
-  [[ $(sed -n 2p <<<"$answer") -lt 300 ]] \
-    || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it to verify: run tools/cost-pair.sh again at the head and update the line"
+  listed=$(tail -n +3 <<<"$answer")
+  # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change: git has them all (#2797). The two
+  # commits are here, fetched by cost_pr_untouched. GitHub's names are judged too, in case git lists too little.
+  if [[ $(sed -n 2p <<<"$answer") -ge 300 ]]; then
+    names=$(git --no-replace-objects -c core.quotePath=false diff --name-only --no-renames --no-relative "$full" "$sha" -- 2>/dev/null) || names=
+    [[ -n $names ]] \
+      || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it for GitHub's compare, and git could not list them whole: retry, and if it persists run tools/cost-pair.sh again at the head and update the line"
+    [[ $'\n'$names != *$'\n"'* ]] \
+      || refuse "has a 'Cost pair ($measured)' line, but a file changed since it has a name git quotes, which no worldgen path can be matched with: run tools/cost-pair.sh again at the head and update the line"
+    listed=$names$'\n'$listed
+  fi
   while IFS= read -r path; do
     ! is_cost_path "$path" || later+=("$path")
-  done < <(tail -n +3 <<<"$answer")
+  done <<<"$listed"
   [[ ${#later[@]} -gt 0 ]] || return 0
-  cost_code_untouched "$measured" "$sha" "${later[@]}" \
+  cost_code_untouched "$full" "$sha" "${later[@]}" \
     || refuse "has a 'Cost pair ($measured)' line, but the worldgen path ${later[0]} changed after it: run tools/cost-pair.sh again at the head and update the line (not proved to be something no generating chunk reads: $cost_doubt)"
   [[ -z $cost_note ]] || echo "NOTE: PR #$pr needs no new cost pair for the changes since $measured: $cost_note"
 }
