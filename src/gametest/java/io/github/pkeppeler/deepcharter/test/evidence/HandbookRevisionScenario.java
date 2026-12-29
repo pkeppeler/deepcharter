@@ -21,7 +21,9 @@ import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -122,7 +124,8 @@ public class HandbookRevisionScenario extends EvidenceScenario {
             shoot(context, screen, index(pages, HandbookPage.Appendix.class::isInstance), shot + "4-end-of-chapters");
             int contract = index(pages, HandbookPage.Contract.class::isInstance);
             shoot(context, screen, contract, shot + "5-contract-sheet-1");
-            for (int sheet = 2; sheet <= sheetsFrom(pages, size); sheet++) {
+            // Appendix A ends the book, so Next is inactive on its last sheet.
+            for (int sheet = 2; context.computeOnClient(client -> nextIsActive(screen)); sheet++) {
                 context.runOnClient(client -> screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)));
                 snap(context, shot + "5-contract-sheet-" + sheet);
             }
@@ -134,11 +137,12 @@ public class HandbookRevisionScenario extends EvidenceScenario {
         context.waitTicks(5);
     }
 
-    /** How many sheets to turn through from Appendix A's first: more than it has, so the last shots repeat. */
-    private static int sheetsFrom(List<HandbookPage> pages, Size size) {
-        int contractPages = (int)
-                pages.stream().filter(HandbookPage.Contract.class::isInstance).count();
-        return size.name().startsWith("320") ? contractPages + 3 : contractPages + 1;
+    private static boolean nextIsActive(HandbookScreen screen) {
+        String next = Component.translatable("deepcharter.handbook.screen.next").getString();
+        return screen.children().stream()
+                .anyMatch(child -> child instanceof AbstractWidget button
+                        && button.active
+                        && button.getMessage().getString().equals(next));
     }
 
     private static int index(List<HandbookPage> pages, Predicate<HandbookPage> wanted) {
