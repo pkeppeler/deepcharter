@@ -1,0 +1,147 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
+import io.github.pkeppeler.deepcharter.handbook.HandbookSyncPayload;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.handbook.Revisions;
+import io.github.pkeppeler.deepcharter.test.support.Failures;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+
+/** The handbook's revisions (#2753): which a charter is at, how a client hears of it, and the marks of what changed. */
+public class HandbookRevisionTest {
+    private static final Identifier T18 = id("t18");
+    private static final String CLAUSES = "deepcharter.handbook.appendix.page.2";
+    private static final Identifier CLAUSES_MARK = Revisions.passage(CLAUSES + ".rev2");
+
+    @GameTest
+    public void aCharterIsAtRevisionTwoOnceT18HasFiredForIt(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        MockPlayer crew = MockPlayers.join(helper, "Crew");
+        MockPlayer other = MockPlayers.join(helper, "Other");
+        MockPlayer alone = MockPlayers.join(helper, "Alone");
+        CharterId charter = found(helper, server, director);
+        found(helper, server, other);
+        Failures.expect(helper, Charters.apply(server, crew.player().getUUID(), charter).isEmpty(), "applying");
+        Failures.expect(helper, Charters.approve(server, director.player().getUUID(), crew.player().getUUID()).isEmpty(), "approving");
+
+        expectRevision(helper, server, director, 1);
+        Transmissions.fire(server, charter, id("t17"));
+        expectRevision(helper, server, director, 1);
+
+        Transmissions.fire(server, charter, T18);
+        expectRevision(helper, server, director, 2);
+        expectRevision(helper, server, crew, 2);
+        expectRevision(helper, server, other, 1);
+        expectRevision(helper, server, alone, 1);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theMembersAreSentTheRevisionWhenItArrives(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        director.announceChannel(HandbookSyncPayload.TYPE);
+        CharterId charter = found(helper, server, director);
+        helper.runAfterDelay(2, () -> {
+            expectLastSent(helper, director, 1);
+            Transmissions.fire(server, charter, T18);
+            helper.runAfterDelay(2, () -> {
+                expectLastSent(helper, director, 2);
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest
+    public void unreadableTransmissionsLeaveTheBookAtRevisionOne(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        CharterId charter = found(helper, server, director);
+        Transmissions.fire(server, charter, T18);
+        TransmissionData unreadable = TransmissionData.CODEC
+                .parse(NbtOps.INSTANCE, UnreadableChecks.futureData())
+                .getOrThrow();
+        WorldData.with(server, TransmissionData.TYPE, unreadable, () -> expectRevision(helper, server, director, 1));
+        expectRevision(helper, server, director, 2);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void aChangedPassageCanBeMarkedReadOnceItsRevisionHasCome(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        CharterId charter = found(helper, server, director);
+
+        HandbookReadPayload.handle(server, director.player(), CLAUSES_MARK);
+        Failures.expect(helper, !ReadMarks.isRead(director.player(), CLAUSES_MARK), "no mark before the revision");
+
+        Transmissions.fire(server, charter, T18);
+        for (Identifier refused : List.of(
+                Revisions.passage(CLAUSES + ".rev3"),
+                Revisions.passage(CLAUSES),
+                Revisions.passage("deepcharter.handbook.nothing.rev2"),
+                id("passage/"))) {
+            HandbookReadPayload.handle(server, director.player(), refused);
+            Failures.expect(helper, !ReadMarks.isRead(director.player(), refused), "no mark for %s", refused);
+        }
+        HandbookReadPayload.handle(server, director.player(), CLAUSES_MARK);
+        Failures.expect(helper, ReadMarks.isRead(director.player(), CLAUSES_MARK), "the changed passage is marked read");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void theNewestTextAtOrBelowTheRevisionIsShown(GameTestHelper helper) {
+        Set<String> keys = Set.of("a", "a.rev2", "a.rev4", "b");
+        for (String[] shown : new String[][] {
+            {"a", "1", "a"},
+            {"a", "2", "a.rev2"},
+            {"a", "3", "a.rev2"},
+            {"a", "5", "a.rev4"},
+            {"b", "5", "b"}
+        }) {
+            String key = Revisions.key(shown[0], Integer.parseInt(shown[1]), keys::contains);
+            Failures.expect(helper, key.equals(shown[2]), "%s at revision %s is %s", shown[0], shown[1], key);
+        }
+        helper.succeed();
+    }
+
+    private static CharterId found(GameTestHelper helper, MinecraftServer server, MockPlayer director) {
+        String name = "Rev " + UUID.randomUUID().toString().substring(0, 8);
+        Failures.expect(helper, Charters.found(server, director.player().getUUID(), name).isEmpty(), "founding");
+        return Charters.findByName(server, name).orElseThrow().id();
+    }
+
+    private static void expectRevision(GameTestHelper helper, MinecraftServer server, MockPlayer player, int revision) {
+        int found = Revisions.of(server, player.player().getUUID());
+        Failures.expect(helper, found == revision, "%s is at revision %s, not %s", player.player().getGameProfile().name(), found, revision);
+    }
+
+    private static void expectLastSent(GameTestHelper helper, MockPlayer player, int revision) {
+        List<HandbookSyncPayload> sent = player.payloadsOf(HandbookSyncPayload.class);
+        Failures.expect(
+                helper,
+                !sent.isEmpty() && sent.getLast().revision() == revision,
+                "the last sync should carry revision %s: %s", revision, sent);
+    }
+
+    private static Identifier id(String path) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
+    }
+}
