@@ -43,6 +43,10 @@ public final class ConsumableItem extends Item {
             return InteractionResult.PASS;
         }
         ItemStack stack = server.getItemInHand(hand);
+        InteractionResult onto = setOnto(server, stack);
+        if (onto != InteractionResult.PASS) {
+            return onto;
+        }
         InteractionResult result = settle(server, stack, Consumables.use(server, consumable));
         if (result.consumesAction() && ChargeLauncher.fires(server, consumable)) {
             ChargeLauncher.reload(server);
@@ -63,9 +67,25 @@ public final class ConsumableItem extends Item {
         if (!(player instanceof ServerPlayer server)) {
             return InteractionResult.SUCCESS;
         }
+        InteractionResult onto = setOnto(server, context.getItemInHand());
+        if (onto != InteractionResult.PASS) {
+            return onto;
+        }
         BlockHitResult hit = new BlockHitResult(
                 context.getClickLocation(), context.getClickedFace(), context.getClickedPos(), context.isInside());
         return settle(server, context.getItemInHand(), LooseCharges.setByHand(server, consumable, hit));
+    }
+
+    /** Sets an explosive on what a person on foot has before them that is no block; passes when nothing is. */
+    private InteractionResult setOnto(ServerPlayer person, ItemStack stack) {
+        if (person.isPassenger() || !LooseCharges.isLoose(consumable)) {
+            return InteractionResult.PASS;
+        }
+        return switch (LooseCharges.IN_HAND.invoker().onUse(person)) {
+            case NOTHING -> InteractionResult.PASS;
+            case TAKES -> settle(person, stack, Optional.empty());
+            case REFUSES -> InteractionResult.FAIL;
+        };
     }
 
     /** Uses up one of {@code stack} after a use that worked, or shows the refusal and keeps it. */

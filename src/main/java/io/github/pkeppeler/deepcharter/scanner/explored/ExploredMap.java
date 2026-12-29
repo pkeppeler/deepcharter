@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.scanner.ScanArea;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -96,6 +98,50 @@ public final class ExploredMap {
 
     public ExploredMap() {
         this(new ReadingTable(), MAX_BYTES);
+    }
+
+    /** Whether the player has seen anything of the cube {@code section} of {@code level}. */
+    boolean knows(ResourceKey<Level> level, long section) {
+        Long2ObjectOpenHashMap<ExploredSection> known = levels.get(level);
+        return known != null && known.containsKey(section);
+    }
+
+    /** Whether the player or their pod has been in the cube {@code section} of {@code level}, or dug there. */
+    boolean hasBeenIn(ResourceKey<Level> level, long section) {
+        Long2ObjectOpenHashMap<ExploredSection> known = levels.get(level);
+        ExploredSection cube = known == null ? null : known.get(section);
+        return cube != null && cube.holds(table.number(Reading.VISITED));
+    }
+
+    /**
+     * The blocks of {@code level} from the row {@code low} to the row {@code high} that the player or their pod has
+     * been in, or dug, packed as {@link BlockPos#asLong}. Only of the cubes {@code among}, unless that is null. No cube
+     * is unpacked for it, or a look at a whole hall would hold it all in memory.
+     */
+    LongSet visited(ResourceKey<Level> level, int low, int high, @Nullable Set<Long> among) {
+        LongSet visited = new LongOpenHashSet();
+        Long2ObjectOpenHashMap<ExploredSection> known = levels.get(level);
+        if (known == null) {
+            return visited;
+        }
+        int number = table.number(Reading.VISITED);
+        for (long at : among == null ? known.keySet() : among) {
+            ExploredSection cube = known.get(at);
+            BlockPos corner = SectionPos.of(at).origin();
+            int from = Math.max(low, corner.getY());
+            int to = Math.min(high, corner.getY() + 15);
+            if (cube == null || from > to || !cube.holds(number)) {
+                continue;
+            }
+            short[] cells = cube.cells();
+            for (BlockPos pos : BlockPos.betweenClosed(
+                    corner.atY(from), corner.offset(15, 0, 15).atY(to))) {
+                if (cells[ExploredSection.index(pos.getX(), pos.getY(), pos.getZ())] == number) {
+                    visited.add(pos.asLong());
+                }
+            }
+        }
+        return visited;
     }
 
     /** What the player remembers of the block at {@code pos}, or empty when they never saw it. */

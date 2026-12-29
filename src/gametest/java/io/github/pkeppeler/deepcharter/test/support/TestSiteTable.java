@@ -229,8 +229,26 @@ final class TestSiteTable {
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
         claim("LatticeTest", 5, 1056, 1151, 1056, 1151);
+        // A cell of the clearings each, and the chunk round it that the lair's floor reaches into.
+        claim("GreatListenerLairTest", 5, 1232, 1359, 1232, 1359);
+        claim("GreatListenerLairTest", 5, 2768, 2895, 2768, 2895);
+        claim("GreatListenerLairTest", 5, 1616, 1743, 1616, 1743);
+        claim("GreatListenerLairTest", 5, 3344, 3471, 3344, 3471);
+        claim("GreatListenerLairTest", 5, 2000, 2127, 2000, 2127);
+        claim("GreatListenerLairTest", 5, 3728, 3855, 3728, 3855);
+        claim("GreatListenerLairTest", 5, 2384, 2511, 2384, 2511);
+        claim("GreatListenerLairTest", 5, 1616, 1743, 2768, 2895);
+        // Two cells side by side.
+        claim("GreatListenerLairTest", 5, 4304, 4527, 4304, 4431);
+        claim("GreatListenerLairTest", 5, 5264, 5391, 5456, 5583);
+        claim("GreatListenerLairTest", 5, 5264, 5391, 5648, 5775);
+        // A hall each, with the chunks round it that it waits for.
+        row("GreatListenerFightTest", 5, 26416, 26511, 160, 6, 31232, 31327);
+        row("GreatListenerCrewTest", 5, 27376, 27471, 160, 4, 31232, 31327);
+        claim("GreatListenerBodyTest", 5, 28016, 28111, 31232, 31327);
         // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
-        row("ListenerTest", 5, 26416, 26463, 128, 18, 30416, 30463);
+        row("GreatListenerCallTest", 5, 27984, 28063, 400, 3, 31712, 31871);
+        row("ListenerTest", 5, 26416, 26463, 128, 19, 30416, 30463);
         // The gallery that is as long as a ring under the alarm is heard, and the pocket over the last room.
         claim("ListenerTest", 5, 26416, 26511, 30704, 30751);
         claim("ListenerTest", 4, 28592, 28639, 30416, 30463);
@@ -838,6 +856,12 @@ final class TestSiteTable {
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowingTest", 2, 2297, 2303, 2297, 2303);
+        // A lane of 6 for each pair of pod sizes, room for eight sizes.
+        claim("TowTightBoreTest", 1, 16399, 16441, 14999, 15385);
+        claim("TowTightBoreTest", 1, 16399, 16421, 14983, 14992);
+        claim("TowTightBoreTest", 1, 16399, 16425, 14887, 14909);
+        claim("TowTightBoreTest", 1, 16399, 16425, 14919, 14941);
+        claim("TowTightBoreTest", 1, 16399, 16425, 14951, 14973);
         claim("TowRescueHintTest", 2, 120000, 120335, 120000, 120015);
 
         claim("VoidBelowTest", 1, 9096, 9104, 9146, 9154);

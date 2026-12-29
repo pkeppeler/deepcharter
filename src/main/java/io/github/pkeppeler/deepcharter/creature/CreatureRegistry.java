@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerBody;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
@@ -101,6 +102,26 @@ public final class CreatureRegistry {
                     .clientTrackingRange(5)
                     .build(LISTENER_KEY));
 
+    private static final ResourceKey<EntityType<?>> GREAT_LISTENER_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "great_listener"));
+
+    /**
+     * The Great Listener's body (#929), which only shows what it does ({@link GreatListenerBody}). Not saved: the
+     * world knows where its lair is and whether it is awake. No sonar tag names it: its nodes are what a ping marks. It
+     * is sent for 160 blocks, or as far as the player sees if that is less.
+     */
+    public static final EntityType<GreatListenerBody> GREAT_LISTENER = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            GREAT_LISTENER_KEY,
+            EntityType.Builder.<GreatListenerBody>of(GreatListenerBody::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f)
+                    .noSave()
+                    .fireImmune()
+                    .noSummon()
+                    .clientTrackingRange(10)
+                    .updateInterval(Integer.MAX_VALUE)
+                    .build(GREAT_LISTENER_KEY));
+
     /** Ticks for which one {@link #SPORE_GAS} shows the edge of the gas: a cloud sends the next as it ends. */
     public static final int SPORE_GAS_TICKS = 10;
 
@@ -145,5 +166,6 @@ public final class CreatureRegistry {
         FabricDefaultAttributeRegistry.register(LIMPET, Limpet.attributes());
         Listener.init();
         FabricDefaultAttributeRegistry.register(LISTENER, Listener.attributes());
+        GreatListenerBody.init();
     }
 }
