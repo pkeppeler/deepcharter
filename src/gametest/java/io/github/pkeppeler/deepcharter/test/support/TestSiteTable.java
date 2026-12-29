@@ -812,6 +812,7 @@ final class TestSiteTable {
 
         // One block of stone with a shaft each, two chunks wide.
         row("RecoveryUnitTest", 0, 61008, 61039, 64, 82, 61008, 61039);
+        row("WardenTest", 0, 61008, 61023, 128, 4, 61232, 61279);
         row("RecoveryDrawTest", 0, 61008, 61023, 64, 21, 61136, 61151);
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);

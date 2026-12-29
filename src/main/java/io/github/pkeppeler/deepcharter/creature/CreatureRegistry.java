@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
@@ -120,6 +121,24 @@ public final class CreatureRegistry {
                     .clientTrackingRange(8)
                     .build(RECOVERY_UNIT_KEY));
 
+    private static final ResourceKey<EntityType<?>> WARDEN_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "warden"));
+
+    /**
+     * A warden of Checkpoint (#930), a presence that harms nobody and that nothing harms. Not saved: {@code Wardens}
+     * puts it at its post as the ground loads.
+     */
+    public static final EntityType<Warden> WARDEN = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            WARDEN_KEY,
+            EntityType.Builder.<Warden>of(Warden::new, MobCategory.MISC)
+                    .sized(0.8f, 3f)
+                    .eyeHeight(2.7f)
+                    .noSave()
+                    .fireImmune()
+                    .clientTrackingRange(5)
+                    .build(WARDEN_KEY));
+
     /** Ticks for which one {@link #SPORE_GAS} shows the edge of the gas: a cloud sends the next as it ends. */
     public static final int SPORE_GAS_TICKS = 10;
 
@@ -165,5 +184,6 @@ public final class CreatureRegistry {
         Listener.init();
         FabricDefaultAttributeRegistry.register(LISTENER, Listener.attributes());
         FabricDefaultAttributeRegistry.register(RECOVERY_UNIT, RecoveryUnit.attributes());
+        Warden.init();
     }
 }

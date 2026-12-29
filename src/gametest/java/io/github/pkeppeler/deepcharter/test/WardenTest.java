@@ -1,0 +1,197 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden.Gesture;
+import io.github.pkeppeler.deepcharter.creature.warden.WardenTuning;
+import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.List;
+import java.util.function.BiPredicate;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Server GameTests for Checkpoint's wardens (#930): each refuses whoever comes and then waves them through, once for
+ * each time they come, and does nothing else to anybody. Each stands in the open air over a far chunk of its own.
+ */
+public class WardenTest {
+    private static final WardenTuning TUNING = WardenTuning.DEFAULT;
+    private static final int GESTURES = TUNING.refuseTicks() + TUNING.waveTicks();
+    private static final int LONGEST = 700;
+    private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + LONGEST + 100;
+    private static final int X = 61008;
+    private static final int Z = 61264;
+    private static final int STEP = 128;
+    private static final int Y = TestLayers.worldY(TestLayers.SURFACE, 100);
+    /** The gate is to the south of each. */
+    private static final float GATE = 0;
+
+    private record Post(ServerLevel level, Vec3 at, Warden warden, MockPlayer person) {
+        /** The person stands {@code blocks} north of it, on its side of the gate. */
+        void comes(double blocks) {
+            person.teleportTo(level, at.add(0, 0, -blocks), 0f, 0f);
+        }
+    }
+
+    /** Runs {@code step} each tick with the ticks since the warden stood, until it says that the test is over. */
+    private static void run(GameTestHelper helper, int slot, BiPredicate<Post, Integer> step) {
+        Post[] post = {null};
+        int[] tick = {0};
+        boolean[] over = {false};
+        ServerLevel level = helper.getLevel();
+        BlockPos place = new BlockPos(X + slot * STEP + 8, Y, Z + 8);
+        TestTicks.each(helper, () -> {
+            if (post[0] == null || over[0]) {
+                return;
+            }
+            if (step.test(post[0], tick[0]++)) {
+                over[0] = true;
+                post[0].warden().discard();
+                helper.succeed();
+                return;
+            }
+            expect(
+                    helper,
+                    tick[0] < LONGEST,
+                    "over by now, it %s",
+                    post[0].warden().gesture());
+        });
+        FarChunks.awaitEntityTicking(helper, level, place, () -> {
+            Vec3 at = Vec3.atBottomCenterOf(place);
+            MockPlayer person = MockPlayers.join(helper, "WardenVisitor" + slot);
+            person.player().setGameMode(GameType.SURVIVAL);
+            person.player().setNoGravity(true);
+            Wardens.place(level, List.of(new Wardens.Post(at, GATE)));
+            post[0] = new Post(level, at, wardens(level, at).getFirst(), person);
+            post[0].comes(TUNING.watchBlocks() + 6);
+        });
+    }
+
+    private static List<Warden> wardens(ServerLevel level, Vec3 at) {
+        return level.getEntities(CreatureRegistry.WARDEN, AABB.ofSize(at, 3, 8, 3), Warden::isAlive);
+    }
+
+    /**
+     * It turns to whoever is in sight, refuses at sixteen blocks, waves, and rests; to come again is to be refused
+     * again.
+     */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itRefusesAndThenWavesThrough(GameTestHelper helper) {
+        int near = 20;
+        int back = near + GESTURES + 100;
+        run(helper, 0, (post, tick) -> {
+            Gesture gesture = post.warden().gesture();
+            if (tick == 5) {
+                post.comes(TUNING.watchBlocks() - 2);
+            }
+            if (tick == near) {
+                expect(helper, gesture == Gesture.RESTS, "it only watches so far off, it %s", gesture);
+                post.comes(TUNING.haltBlocks() - 2);
+            }
+            int since = tick - near;
+            if (since > 2 && since < TUNING.refuseTicks() - 2) {
+                expect(helper, gesture == Gesture.REFUSES, "%s ticks on it %s", since, gesture);
+            } else if (since > TUNING.refuseTicks() + 2 && since < GESTURES - 2) {
+                expect(helper, gesture == Gesture.WAVES, "%s ticks on it %s", since, gesture);
+            } else if (since > GESTURES + 4 && tick < back) {
+                expect(helper, gesture == Gesture.RESTS, "it does so once: %s ticks on it %s", since, gesture);
+            }
+            if (tick == back) {
+                post.comes(TUNING.watchBlocks() + 6);
+            }
+            if (tick == back + 5) {
+                post.comes(TUNING.haltBlocks() - 2);
+            }
+            return tick > back + 5 && gesture == Gesture.REFUSES;
+        });
+    }
+
+    /** Its face follows whoever is nearest, a little at a time; with nobody there it looks away from the gate. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itsFaceFollows(GameTestHelper helper) {
+        float[] last = {Float.NaN};
+        run(helper, 1, (post, tick) -> {
+            float yaw = post.warden().getYRot();
+            if (!Float.isNaN(last[0])) {
+                float turned = Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - last[0]));
+                expect(helper, turned <= TUNING.turnDegrees() + 0.01, "it turns by %s in a tick", turned);
+            }
+            last[0] = yaw;
+            if (tick == 10) {
+                expect(helper, off(yaw, 180) < 1, "with nobody there it looks to the north, at %s", yaw);
+                post.person().teleportTo(post.level(), post.at().add(10, 0, 0), 0f, 0f);
+            }
+            if (tick == 80) {
+                expect(helper, off(yaw, -90) < 1, "it looks to the east, at %s", yaw);
+                post.person().player().setGameMode(GameType.SPECTATOR);
+            }
+            if (tick < 160) {
+                return false;
+            }
+            expect(helper, off(yaw, 180) < 1, "it has no eye for a spectator, it looks at %s", yaw);
+            return true;
+        });
+    }
+
+    private static float off(float yaw, float from) {
+        return Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - from));
+    }
+
+    /** Nothing harms it or meets it, and it does nothing to whoever stands in it. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itIsOnlyThere(GameTestHelper helper) {
+        run(helper, 2, (post, tick) -> {
+            Warden warden = post.warden();
+            if (tick == 0) {
+                post.comes(0);
+                expect(helper, !warden.isPickable(), "a click goes through it");
+                expect(helper, !warden.canBeCollidedWith(post.person().player()), "nobody runs into it");
+                expect(helper, !warden.canBeHitByProjectile(), "nor does a shot");
+            }
+            post.person().player().attack(warden);
+            warden.hurtServer(post.level(), post.level().damageSources().explosion(null, null), 100);
+            expect(helper, warden.isAlive() && warden.position().equals(post.at()), "it stands where it stood");
+            if (tick < GESTURES + 20) {
+                return false;
+            }
+            float health = post.person().player().getHealth();
+            expect(helper, health == post.person().player().getMaxHealth(), "it harms nobody, they have %s", health);
+            expect(helper, post.person().player().position().distanceTo(post.at()) < 0.01, "nor moves them");
+            return true;
+        });
+    }
+
+    /** Ground that loads again puts none beside one that is there, and one in the place of one that is gone. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void eachPostHasOne(GameTestHelper helper) {
+        run(helper, 3, (post, tick) -> {
+            List<Wardens.Post> posts = List.of(
+                    new Wardens.Post(post.at(), GATE),
+                    new Wardens.Post(post.at().add(0, 0, 4), GATE));
+            Wardens.place(post.level(), posts);
+            Wardens.place(post.level(), posts);
+            expect(helper, wardens(post.level(), post.at()).size() == 1, "one stands at the first post");
+            List<Warden> second = wardens(post.level(), post.at().add(0, 0, 4));
+            expect(helper, second.size() == 1, "one stands at the second");
+            second.getFirst().discard();
+            Wardens.place(post.level(), posts);
+            second = wardens(post.level(), post.at().add(0, 0, 4));
+            expect(helper, second.size() == 1, "one stands there again");
+            second.getFirst().discard();
+            expect(helper, !CreatureRegistry.WARDEN.canSerialize(), "none is saved, or each load would add four");
+            return true;
+        });
+    }
+}

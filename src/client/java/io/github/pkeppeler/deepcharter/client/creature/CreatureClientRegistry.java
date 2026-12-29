@@ -19,6 +19,7 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.LISTENER, ListenerRenderer::new);
         // No body until the user has picked one (#930): the server's dust shows where it is.
         EntityRendererRegistry.register(CreatureRegistry.RECOVERY_UNIT, NoopRenderer::new);
+        EntityRendererRegistry.register(CreatureRegistry.WARDEN, NoopRenderer::new);
         SporeGasParticles.register();
         DrifterPuffs.register();
         UndertowSilt.register();

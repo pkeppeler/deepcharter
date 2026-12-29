@@ -106,6 +106,7 @@
   "creature.deepcharter.undertow_swims": "It swims off unhurt. Wait until it lies still.",
   "creature.deepcharter.undertow_arm": "It coils round the pod. %s: the arm takes a coil off.",
   "entity.deepcharter.recovery_unit": "Recovery unit",
+  "entity.deepcharter.warden": "Checkpoint warden",
   "creature.deepcharter.recovery_comes_pilot": "Recovery unit coming. Hold %s to cut its clamp.",
   "creature.deepcharter.recovery_comes_operator": "Recovery unit coming. Fire a charge, or the arm: %s",
   "creature.deepcharter.recovery_comes_navigator": "Recovery unit coming for the ore. Ping to find it.",
