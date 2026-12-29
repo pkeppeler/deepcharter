@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.TowTuning;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -18,6 +20,7 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
@@ -33,7 +36,7 @@ public class TowNeverJumpsTest {
     /** The halls stand in a row along z in layer 1, {@link #STEP} apart (TestSiteTable). */
     private static final int X = 16400;
 
-    private static final int Z = 14480;
+    private static final int Z = 14400;
     private static final int STEP = 32;
     private static final int LENGTH = 40;
     private static final int WIDTH = 20;
@@ -254,6 +257,90 @@ public class TowNeverJumpsTest {
         });
     }
 
+    /** A tow held by a wall laid into its hull is free again once that wall is dug away, and follows its tower. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aTowHeldByAWallInItsHullFollowsOnceTheWallIsDugAway(GameTestHelper helper) {
+        int row = X + 6;
+        int z = Z + 11 * STEP;
+        Vec3 lies = new Vec3(row - 1.3, FLOOR, z + WIDTH / 2.0);
+        Vec3 start = lies.add(7, 0, 0);
+        int dug = 60;
+        stage(
+                helper,
+                11,
+                hall(),
+                start,
+                lies,
+                age -> start.add(
+                        age < dug ? Math.min(1.5, age * SPEED) : 1.5 + Math.min(16, (age - dug) * SPEED), 0, 0),
+                (tower, towed, age) -> {
+                    if (age == 1 || age == dug) {
+                        RoomCarver.carve(
+                                (ServerLevel) towed.level(),
+                                row,
+                                row,
+                                FLOOR,
+                                FLOOR + 6,
+                                z + 1,
+                                z + WIDTH - 1,
+                                age == 1 ? Blocks.STONE : Blocks.AIR);
+                    }
+                    if (age < dug) {
+                        expect(helper, towed.getX() < row, "the tow came through the wall to %s", towed.position());
+                        return false;
+                    }
+                    if (age < dug + 90) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            towed.getX() > row + 8,
+                            "the tow did not follow once the wall was dug away, it is at %s",
+                            towed.position());
+                    return true;
+                },
+                true);
+    }
+
+    /**
+     * A tower that a teleporter sets into a place too small for its tow leaves it where it was, off the cable, and the
+     * pilot is told.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTeleportedTowerWithNoRoomForItsTowPartsTheCable(GameTestHelper helper) {
+        int z = Z + 12 * STEP;
+        Vec3 lies = new Vec3(X + 4, FLOOR, z + 10);
+        Vec3 start = lies.add(7, 0, 0);
+        Vec3 there = new Vec3(X + 33.5, FLOOR, z + 10.5);
+        Dig dig = (level, at) -> {
+            hall().in(level, at);
+            RoomCarver.carve(level, X + 26, X + LENGTH, FLOOR, FLOOR + 7, at, at + WIDTH, Blocks.STONE);
+            RoomCarver.carve(level, X + 33, X + 33, FLOOR, FLOOR + 1, at + 10, at + 10, Blocks.AIR);
+        };
+        MockPlayer pilot = MockPlayers.join(helper, "no-room-pilot");
+        stage(helper, 12, dig, start, lies, age -> age < 10 ? start : there, (tower, towed, age) -> {
+            if (age == 1) {
+                pilot.teleportTo((ServerLevel) tower.level(), start, 0f, 0f);
+                expect(helper, pilot.player().startRiding(tower, true, false), "the pilot could not board");
+            }
+            expect(helper, towed.position().distanceTo(lies) < 0.01, "the tow left its place for %s", towed.position());
+            if (age < 20) {
+                return false;
+            }
+            pilot.readSent();
+            expect(
+                    helper,
+                    !PodTowing.isTowed(towed)
+                            && pilot.actionBarMessages().stream()
+                                    .anyMatch(line -> line.getContents() instanceof TranslatableContents told
+                                            && told.getKey().equals("message.deepcharter.towing.parted")),
+                    "the cable should have parted and the pilot have read it, it is on a cable: %s",
+                    PodTowing.isTowed(towed));
+            pilot.leave();
+            return true;
+        });
+    }
+
     /**
      * A tug flies low over a cave floor strewn with rocks up to 3 high, its Hauler behind it on the ground: the
      * Hauler is drawn over and round them, in every one of eight caves. It used to leap over them to the tug.
@@ -314,9 +401,20 @@ public class TowNeverJumpsTest {
                             "the tow is out of reach at %s, the tower at %s",
                             towed.position(),
                             tower.position());
+                    expect(
+                            helper,
+                            towed.level().noBlockCollision(towed, towed.getBoundingBox()),
+                            "the tow fell into the floor, to %s",
+                            towed.position());
                     if (age < 140) {
                         return false;
                     }
+                    expect(
+                            helper,
+                            Math.abs(towed.getY() - tower.getY()) < 0.1 && Math.abs(tower.getY() - FLOOR) < 0.1,
+                            "the tow should lie beside its fallen tower, it is at %s and the tower at %s",
+                            towed.position(),
+                            tower.position());
                     expect(
                             helper,
                             fastest[0] > 2,

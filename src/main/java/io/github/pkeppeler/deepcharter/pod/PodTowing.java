@@ -1087,13 +1087,30 @@ public final class PodTowing {
         towed.resetFallDistance();
     }
 
-    /** Sets {@code towed} down in the sight of a tower that a teleporter took away, or leaves it where no place is. */
+    /**
+     * Sets {@code towed} down in the sight of a tower that a teleporter took away. With no open place there the cable
+     * parts and the pod stays where it was.
+     */
     private static void arriveBeside(PodEntity tower, PodEntity towed) {
-        openTrailSpot((ServerLevel) tower.level(), tower, towed).ifPresent(spot -> {
-            towed.setPos(spot);
-            towed.setDeltaMovement(Vec3.ZERO);
-            towed.resetFallDistance();
-        });
+        Optional<Vec3> spot = trailSpot((ServerLevel) tower.level(), tower, towed);
+        if (spot.isEmpty()) {
+            part(tower, towed);
+            return;
+        }
+        towed.setPos(spot.get());
+        towed.setDeltaMovement(Vec3.ZERO);
+        towed.resetFallDistance();
+    }
+
+    /** Takes the cable off {@code towed}, which had no room to come along, and tells those aboard its tower. */
+    private static void part(PodEntity tower, PodEntity towed) {
+        detach(towed);
+        for (Entity rider : tower.getPassengers()) {
+            if (rider instanceof ServerPlayer crew) {
+                crew.sendOverlayMessage(Component.translatable("message.deepcharter.towing.parted"));
+                SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
+            }
+        }
     }
 
     /** The boxes of {@code blocks} that {@code hull} is in already. */
@@ -1635,13 +1652,13 @@ public final class PodTowing {
                         tower.getUUID());
                 continue;
             }
+            Optional<Vec3> spot = trailSpot(to, tower, pod);
+            if (spot.isEmpty()) {
+                part(tower, pod);
+                continue;
+            }
             Entity arrived = pod.teleport(new TeleportTransition(
-                    to,
-                    trailSpot(to, tower, pod),
-                    Vec3.ZERO,
-                    pod.getYRot(),
-                    pod.getXRot(),
-                    TeleportTransition.DO_NOTHING));
+                    to, spot.get(), Vec3.ZERO, pod.getYRot(), pod.getXRot(), TeleportTransition.DO_NOTHING));
             if (arrived == null) {
                 DeepCharter.LOGGER.error(
                         "Vanilla refused to take pod {} to {} with its tower {}: it stays behind on its cable",
@@ -1661,17 +1678,9 @@ public final class PodTowing {
      * Where the towed pod arrives: {@link TowTuning#trailDistance} from the tower, level with it on the side the pod was on (behind
      * the tower if it was straight above or below), or hanging straight below it. If the box does not fit there in the level it
      * arrives in, the distance shortens by {@link #ARRIVAL_STEP} until it does, down to the hulls just apart, and then the pod arrives
-     * in the tower's place, which is open space.
+     * in the tower's place. In the tower's sight, never next door. Empty where the pod fits at none of these.
      */
-    private static Vec3 trailSpot(ServerLevel to, PodEntity tower, PodEntity towed) {
-        return openTrailSpot(to, tower, towed).orElse(tower.position());
-    }
-
-    /**
-     * As {@link #trailSpot}, or empty where the pod fits nowhere near its tower. In its tower's sight, never next
-     * door.
-     */
-    private static Optional<Vec3> openTrailSpot(ServerLevel to, PodEntity tower, PodEntity towed) {
+    private static Optional<Vec3> trailSpot(ServerLevel to, PodEntity tower, PodEntity towed) {
         Vec3 side = new Vec3(towed.getX() - tower.getX(), 0, towed.getZ() - tower.getZ());
         if (side.lengthSqr() < 1e-6) {
             side = Vec3.directionFromRotation(0, tower.getYRot()).scale(-1);

@@ -8,6 +8,7 @@
   "message.deepcharter.towing.being_towed": "Your pod is being towed",
   "message.deepcharter.towing.detached": "Cable taken off",
   "message.deepcharter.towing.lapsed": "The cable slipped off the pod. Right-click a pod to start again",
+  "message.deepcharter.towing.parted": "No room here for the tow: the cable parted, it is where it was",
   "message.deepcharter.towing.picked": "Picked %s. In 30 s, click the pod to tow",
   "message.deepcharter.towing.picked_more": "Picked %s. Sneak-click: next. Tow in 30 s",
   "message.deepcharter.towing.pod_painted": "%s %s",
