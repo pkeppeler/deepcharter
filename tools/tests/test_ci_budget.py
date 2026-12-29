@@ -240,8 +240,18 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
             "the update does not take tools/ci-gl-sources.sh's options, has no retry from archive.ubuntu.com whose index the fetch and"
             " the install then read, or the install after it does not take the fetched files with --no-download",
         )
-        retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$opts install ", action)
+        retry = re.search(r"finish_unpacked \\\n\s*&& sudo timeout -k (\d+) (\d+) apt-get \$net \$opts install ", action)
         self.assertTrue(retry, "the GL install has no fallback after the post-update install")
+        # The wait for a cut-off install's lock (#2815) ends at a time from the job's start, so the sum above does not hold
+        # it: the dpkg and apt-get calls after it still end under the deadline, and a full shard's tests still fit.
+        lock = int(re.search(r"^\s+lock_deadline=(\d+)$", action, re.M)[1])
+        dpkg = re.search(rf"timeout -k (\d+) (\d+) {DPKG}", script)
+        after = sum(map(int, dpkg.groups())) + sum(map(int, retry.groups()))
+        deadline = budget["client-deadline-seconds"]
+        self.assertLess(lock + after, deadline, f"a lock wait to {lock} s leaves no room for the {after} s of calls after it")
+        self.assertLess(
+            lock + budget["client-shard-seconds"], deadline, f"a lock wait to {lock} s leaves a full shard's tests no time"
+        )
 
     BOUNDED = (
         '          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20"\n'

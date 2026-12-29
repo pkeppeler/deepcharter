@@ -3,7 +3,8 @@
 # which resumes the partial file; a file whose hash differs from the index is never staged; a plain URI is fetched
 # from its own host. The stub curl serves files from a local tree, by host: `slow` serves half of what is left and
 # fails as curl's speed limit does (28), `bad` serves garbage, `gone` 404s (22), any other host serves the rest.
-# Then it runs the client action's install script on a stale image index (#2157), with stub apt and dpkg.
+# Then it runs the client action's install script on a stale image index (#2157), and on an install cut off while its
+# dpkg holds the lock (#2815), with stub apt and dpkg.
 # Usage: tools/tests/ci-gl-fetch.test.sh
 # Linux only: its stubs use GNU stat. setsid and numfmt stand for that: macOS ships neither, so the hook skips it there aloud.
 # repo-lint: needs setsid numfmt mapfile
@@ -197,6 +198,12 @@ for p in "${pkgs[@]}"; do
   if [[ -n $print ]]; then
     echo "'$from/pool/$deb' $deb $(stat -c %s "$src") SHA256:$(sha256sum <"$src" | cut -d' ' -f1)"
   elif [[ -n $nodl ]]; then
+    # Cut off at its bound, with its dpkg left at work for STUB_HELD seconds (`ever`: it never ends).
+    if [[ -n ${STUB_HELD:-} ]]; then
+      : >"$STUB_STATE/lock"
+      [[ $STUB_HELD == ever ]] || { sleep "$STUB_HELD" && rm "$STUB_STATE/lock"; } >/dev/null 2>&1 &
+      exit 124
+    fi
     [[ -f $STUB_ARCHIVES/$deb ]] || { echo "E: $deb is not in the archives (--no-download)"; exit 100; }
   else
     [[ -f $src ]] || { echo "E: Failed to fetch $from/pool/$deb  404  Not Found"; exit 100; }
@@ -206,11 +213,15 @@ EOF
 cat >"$c/bin/dpkg" <<'EOF'
 #!/usr/bin/env bash
 echo "dpkg" >>"$CHAIN_LOG"
+if [[ -f $STUB_STATE/lock ]]; then
+  echo "dpkg: error: dpkg database lock was locked by /usr/bin/dpkg process with pid 3084" >&2
+  exit 2
+fi
 EOF
 cp "$work/bin/sudo" "$c/bin/"
 chmod +x "$c/bin/"* "$c/repo/tools/"*
 
-# install <down hosts> [curl fails]: runs the script on the image's stale lists; prints its apt.status. Its apt and dpkg
+# install <down hosts> [curl fails] [seconds into the job]: runs the script on the image's stale lists; prints its apt.status. Its apt and dpkg
 # calls are in $c/log, the hosts the fetch asked in $c/curl.log, and its output in $c/out.
 install() {
   rm -rf "$c/state" "$c/rt" "$c/archives" && mkdir -p "$c/state/lists" "$c/rt" "$c/archives"
@@ -221,7 +232,7 @@ install() {
   (cd "$c/repo" && PATH="$c/bin:$work/bin:$PATH" CHAIN_LOG=$c/log STUB_LOG=$c/curl.log STUB_STATE=$c/state \
     STUB_PARTS=$c/etc STUB_FRESH=$c/fresh STUB_SRV=$c/srv STUB_ARCHIVES=$c/archives STUB_DOWN=$1 \
     STUB_CURL_FAIL=${2:-} GL_SOURCES=$c/etc/ubuntu.sources GL_SOURCE_PARTS=$c/etc GL_FETCH_ARCHIVES=$c/archives \
-    GL_FETCH_ATTEMPTS=2 JOB_START=$(date +%s) RUNNER_TEMP=$c/rt bash -c "$script" >"$c/out" 2>&1)
+    GL_FETCH_ATTEMPTS=2 JOB_START=$(($(date +%s) - ${3:-0})) RUNNER_TEMP=$c/rt bash -c "$script" >"$c/out" 2>&1)
   cat "$c/rt/apt.status"
 }
 # shellcheck disable=SC2329 # check calls it
@@ -253,5 +264,21 @@ check "after the archive update, the fallback install reads its list too" [ "$st
 status=$(install "mirror archive.ubuntu.com")
 check "with every update down the stale index still 404s, and the status says so" [ "$status" = 100 ]
 check "the fallback was tried" grep -q "apt phase: fallback: install from the mirror" "$c/out"
+
+STUB_HELD=1
+export STUB_HELD
+status=$(install "")
+check "an install cut off while its dpkg holds the lock waits for it, and installs" [ "$status" = 0 ]
+check "the log says how long it waited" grep -qE "apt phase: lock wait ended after [1-9][0-9]* s at" "$c/out"
+check "the install after the wait is the last call" [ "$(tail -n 2 "$c/log" | paste -sd'|')" = "dpkg|apt-get install" ]
+
+# 138 s into the job, so the wait ends within seconds.
+STUB_HELD=ever
+status=$(install "" "" 138)
+check "a lock that is never let go fails" [ "$status" = 2 ]
+check "with an error that says the lock was held" grep -q "::error::The package database lock was still held" "$c/out"
+check "and dpkg naming the lock and its holder" grep -q "database lock was locked by /usr/bin/dpkg process with pid" "$c/out"
+check "nothing is installed over the lock" [ "$(tail -n 1 "$c/log")" = dpkg ]
+unset STUB_HELD
 
 exit "$fail"
