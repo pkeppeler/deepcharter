@@ -60,7 +60,8 @@ import net.minecraft.world.item.Items;
  * back; shift-clicked coal fills the fuel slot and the gauge rises as it feeds the tank; the readouts show the brick
  * rack (#1649); torches move into and out of the offhand slot by click, shift-click and the swap-hands key (#1670); the
  * LIGHTS switch is turned off and on (#2820), with the beam and the readout's LIGHTS OFF following it, a pod with no
- * power says so and takes no press, and every label it can have fits it at both GUI widths; and Escape closes the screen.
+ * power says so and takes no press, and every label it can have fits it at both GUI widths; and Escape closes the
+ * screen.
  */
 public class PodScreenClientTest implements FabricClientGameTest {
     /** A goldium (10) and an einsteinium (20) in the hold, in tenths. */
