@@ -484,8 +484,7 @@ public final class HandbookStepsChecks {
                         .getString()));
         require(why >= 0 && text > why, at(width, 3) + " says why, then has its text: " + sheet);
         List<Drawn> drawn = DrawnText.of(screen);
-        String first = HandbookScreen.chapterText(
-                        chapter.id(), chapter.parts().getFirst())
+        String first = HandbookScreen.chapterText(chapter.id(), chapter.parts().getFirst())
                 .getString();
         int textTop = drawn.stream()
                 .filter(line -> line.text().length() > 10 && first.startsWith(line.text()))
@@ -652,9 +651,8 @@ public final class HandbookStepsChecks {
                 Pixel barb = pointsRight
                         ? new Pixel(tip.x() - back, tip.y() + out)
                         : new Pixel(tip.x() + out, tip.y() - back);
-                Pixel beyond = pointsRight
-                        ? new Pixel(barb.x(), barb.y() + side)
-                        : new Pixel(barb.x() + side, barb.y());
+                Pixel beyond =
+                        pointsRight ? new Pixel(barb.x(), barb.y() + side) : new Pixel(barb.x() + side, barb.y());
                 require(
                         lines.contains(barb) && !lines.contains(beyond),
                         where + ": the arrow in has its head at " + tip + ", a clear barb at " + barb);
