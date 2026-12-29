@@ -208,16 +208,16 @@ long_head() {
 # long_gate [VAR=value ...]: check_cost_pair in $long on the PR at $long_sha, measured at $long_measured; sets rc and out.
 long_gate() {
   rc=0
-  # shellcheck disable=SC2034,SC2030,SC2031 # the sourced lib reads them
+  # shellcheck disable=SC2034 # the sourced lib reads them
   out=$(
     cd "$long"
-    export PATH="$work/gh-only:$PATH" STUB_COMPARE_FILES="${long_listed-$(seq -s ' ' 300)}" ${1+"$@"}
+    export STUB_COMPARE_FILES="${long_listed-$(seq -s ' ' 300)}" ${1+"$@"}
     repo=pkeppeler/deepcharter
     # shellcheck source=/dev/null
     source "$tools/lib/pr-body-checks.sh"
     pr=7 COST_PAIR_FIRST_PR=1 sha=$long_sha pr_files="modified"$'\t'"$wg_dir/x.json"$'\t'
     body="Cost pair (${long_measured:0:12}): every band within, 10 pairs against 3310c5fe73a3"
-    check_cost_pair 2>&1
+    PATH="$work/gh-only:$PATH" check_cost_pair 2>&1
   ) || rc=$?
 }
 long_allowed() { if [[ $rc -eq 0 ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi; }
@@ -240,6 +240,7 @@ long=$work/cut-off long_gate
 cp_refused "long list: commits that cannot be fetched are refused" "could not read the measured commit"
 long_sha=$(printf 'f%.0s' {1..40}) long_gate
 cp_refused "long list: a head git does not have is refused" "$long_unlisted"
+# shellcheck disable=SC2329 # check_cost_pair calls it
 git() { # a diff that fails midway
   [[ $* != *" diff "* ]] || { echo docs/1.md; return 128; }
   command git "$@"
