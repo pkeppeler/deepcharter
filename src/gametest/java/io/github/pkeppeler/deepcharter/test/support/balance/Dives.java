@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.layer.Beat;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -169,6 +170,40 @@ public final class Dives {
         }
         return dives;
     }
+
+    /**
+     * How ready the layer's own pod is for the bone of layer 7, with every part it takes and a breach brace of tier
+     * {@code brace}, for a pilot who misses {@code missed} times the beats of the typical one.
+     */
+    public static Bone inBone(int brace, double missed) {
+        Chassis chassis = CaveSurvey.podOf(Beat.LAYER);
+        Map<ComponentTrack, Integer> parts = new EnumMap<>(ComponentTrack.class);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            if (track.source() == ComponentTrack.Source.SOLD) {
+                parts.put(track, Math.min(track.maxTier(), chassis.tierCap()));
+            }
+        }
+        parts.put(ComponentTrack.BRACE, brace);
+        Pilot pilot = Pilot.TYPICAL.with(Assumption.BEATS_MISSED, missed);
+        RealPods.Fit fit = RealPods.fit(chassis, parts);
+        Digging.Ground ground = ProgressionModel.ground(pilot, Beat.LAYER, ProgressionModel.WhatIf.AS_IT_IS);
+        Ready ready = Ready.forLayer(fit, ground);
+        Digging.Work work = Digging.wholeLayer(fit, ground);
+        return new Bone(
+                ready.is(pilot), ready.haul(), ready.spare(), ready.wreck(), work.harm(), work.dollarsAMinute());
+    }
+
+    /**
+     * A pod in layer 7.
+     *
+     * @param ready whether it is ready for the layer
+     * @param haul  its haul on a dive, as a share of the best undisturbed one
+     * @param spare the share of the tank left on landing
+     * @param wreck the chance of a wreck on a dive
+     * @param harm  hull points that a dive takes on average
+     * @param net   dollars a minute
+     */
+    public record Bone(boolean ready, double haul, double spare, double wreck, double harm, double net) {}
 
     /** The typical pilot's dive from the top of the zone {@code index} of {@code layer}, the zones above it dug. */
     private static Dive typical(RealPods.Fit fit, int layer, int index, ZoneOre zone) {

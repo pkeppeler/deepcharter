@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
+import io.github.pkeppeler.deepcharter.pod.BeatJar;
 import io.github.pkeppeler.deepcharter.pod.DampedHead;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.HotRock;
@@ -247,6 +248,25 @@ final class Hazards {
         ListenerTuning tuning = ListenerTuning.DEFAULT;
         double quiet = woken * (tuning.ringing().quietTicks() + tuning.body().giveUpTicks()) / TICKS_PER_SECOND;
         return new Shedding(quiet, quiet * fit.stats().idleLitresPerSecond());
+    }
+
+    /**
+     * What the beat of the bone does to a pilot whose drill works {@code seconds} more (#2813): they let go for most
+     * beats and are jarred by the few they miss. One whose brace takes nearly all of a jar drills on through them all.
+     */
+    Shedding beats(ZoneOre zone, double seconds) {
+        double every = zone.danger().beatSeconds();
+        if (every == 0) {
+            return new Shedding(0, 0);
+        }
+        double beats = seconds / every;
+        float jar = BeatJar.cost(pod);
+        boolean through =
+                jar <= pilot.get(Assumption.BEAT_SHRUGGED) * fit.stats().maxHull();
+        double missed = through ? 1 : pilot.get(Assumption.BEATS_MISSED);
+        hit(beats * missed, jar);
+        double rest = beats * (1 - missed) * pilot.get(Assumption.BEAT_REST);
+        return new Shedding(rest, rest * fit.stats().idleLitresPerSecond());
     }
 
     /** {@code part} of a row further down, {@code depth} metres under the surface. */

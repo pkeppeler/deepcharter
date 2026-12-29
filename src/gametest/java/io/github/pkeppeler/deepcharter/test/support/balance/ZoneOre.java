@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.layer.Beat;
+import io.github.pkeppeler.deepcharter.layer.BeatTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -51,6 +53,7 @@ record ZoneOre(
      * @param limpetChance the chance that one roll of the drilling draws a limpet, 0 where the caverns are dry
      * @param hotRock     whether the layer's own rock is hot to cut ({@link HotRock}): it is in every slab
      * @param crystal     the crystal under a drill here and what it wakes
+     * @param beatSeconds seconds from one beat to the next in the zone's bone ({@link Beat}), 0 where nothing beats
      */
     record Danger(
             double gasPerRow,
@@ -63,8 +66,9 @@ record ZoneOre(
             double fallBlocks,
             double limpetChance,
             boolean hotRock,
-            Crystal crystal) {
-        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0, false, Crystal.NONE);
+            Crystal crystal,
+            double beatSeconds) {
+        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0, false, Crystal.NONE, 0);
 
         /** This where no limpet comes to a drill. */
         Danger withoutLimpets() {
@@ -79,7 +83,8 @@ record ZoneOre(
                     fallBlocks,
                     0,
                     hotRock,
-                    crystal);
+                    crystal,
+                    beatSeconds);
         }
 
         /** This where crystal is as slow under a damped head, and wakes nothing. */
@@ -95,7 +100,8 @@ record ZoneOre(
                     fallBlocks,
                     limpetChance,
                     hotRock,
-                    new Crystal(crystal.share(), 0, 0));
+                    new Crystal(crystal.share(), 0, 0),
+                    beatSeconds);
         }
 
         private static Danger of(String zone, CaveOre caves) {
@@ -114,7 +120,13 @@ record ZoneOre(
                     met.falls() == 0 ? 0 : met.fallen() / (double) met.falls(),
                     chanceOfLimpet(zone),
                     HotRock.is(LayerBlocks.layerGround(layerOf(zone)).defaultBlockState()),
-                    Crystal.of(zone));
+                    Crystal.of(zone),
+                    beatSeconds(zone));
+        }
+
+        private static double beatSeconds(String zone) {
+            int index = EarlyRunModel.zoneNames(Beat.LAYER).indexOf(zone);
+            return index < 0 ? 0 : BeatTuning.DEFAULT.periods().get(index) / 20.0;
         }
     }
 

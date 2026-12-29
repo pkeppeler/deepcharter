@@ -61,6 +61,15 @@ public enum Assumption {
     GAS_HEARD(0.75, "share of the gas pockets that a sounder marks which the pilot steps round"),
     /** A pilot holds the rotor on when a bore breaks into a cave, but for the odd time. */
     LANDINGS_MISSED(0.05, "share of the drops into a cave that a pilot does not brake"),
+    /**
+     * The beat of layer 7 (#2813, ADR 0339) is seen and heard two seconds ahead, and a pilot is looking for ore: no
+     * playtest has counted it.
+     */
+    BEATS_MISSED(0.1, "share of the beats in bone that a pilot drills on into"),
+    /** As {@code BeatTest} flew it with a pilot who lets go eight ticks ahead: 9.0 s over 8 beats, 19.1 s over 18. */
+    BEAT_REST(1.1, "seconds that the drill rests for each beat that a pilot waits out"),
+    /** A pilot whose brace leaves this little of a jar stops waiting for beats. */
+    BEAT_SHRUGGED(0.01, "most of a whole hull that a jar takes when a pilot drills on through every beat"),
     /** One more blast would end the pod about here, so the pilot takes home what they have. */
     TURN_BACK(0.4, "share of the hull left at which a pilot goes home"),
     /** Blasting charges, bought as they are used, in a zone that has Company rock. */

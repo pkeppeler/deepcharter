@@ -186,8 +186,13 @@ public record Dive(
         double wreck = 0;
         End end;
         while (true) {
-            int depth = (int) Math.round(
-                    LayerTuning.DEFAULT.seaLevel() - CampaignBands.layer(layer).topExclusive() + rowsBefore + rows);
+            // A dive counts its last row whole, which can end a little under the layer's floor.
+            int depth = Math.min(
+                    LayerTuning.DEFAULT.seaLevel() - CampaignBands.layer(layer).minY(),
+                    (int) Math.round(LayerTuning.DEFAULT.seaLevel()
+                            - CampaignBands.layer(layer).topExclusive()
+                            + rowsBefore
+                            + rows));
             double fly;
             double drill;
             Aboard more;
@@ -267,6 +272,9 @@ public record Dive(
             Hazards.Shedding quiet = hazards.listeners(zone, part * plainHead);
             work += quiet.seconds();
             litres += quiet.litres();
+            Hazards.Shedding rest = hazards.beats(zone, part * drill);
+            work += rest.seconds();
+            litres += rest.litres();
             HullChance.Leaving hurt = hazards.hull().turnBack(turnBack);
             double lost = hazards.hull().takeWrecked();
             if (hurt.share() + lost > 0) {

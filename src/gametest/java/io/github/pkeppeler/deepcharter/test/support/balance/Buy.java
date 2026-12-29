@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
+import io.github.pkeppeler.deepcharter.layer.Beat;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
@@ -66,6 +67,10 @@ sealed interface Buy {
 
         @Override
         public int fromLayer() {
+            // The first brace is for the crusts, and a better one for the beat (#2813).
+            if (track == ComponentTrack.BRACE && tier > 1) {
+                return Beat.LAYER - 1;
+            }
             // A hopper's bricks are for a liner or a shield.
             return track == ComponentTrack.SPOIL_HOPPER
                     ? USE_BRICK.stream()
