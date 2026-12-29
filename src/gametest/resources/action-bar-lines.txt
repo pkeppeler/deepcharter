@@ -191,6 +191,7 @@ message.deepcharter.towing.lapsed
 message.deepcharter.towing.picked  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.picked_more  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.put_away
+message.deepcharter.towing.stuck
 message.deepcharter.towing.towing_now
 message.deepcharter.towing.refused.*
 message.deepcharter.towing.refused.grown_in

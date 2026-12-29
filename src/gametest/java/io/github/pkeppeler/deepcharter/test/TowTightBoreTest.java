@@ -1,0 +1,492 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.pod.TowTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeSet;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Server GameTests for #2774: a pod wider than its tower was wedged as soon as the tower flew nearer to a wall than
+ * half the towed pod's width, because it was offered only the places its tower's own middle had been. Every size of
+ * tower takes a wreck of every size through bores just wide enough for the two, with the tower in the middle, half way
+ * to the walls and at them: up a shaft, along a tunnel, and from a tunnel up a shaft and out over its lip.
+ */
+public class TowTightBoreTest {
+    /** Where the lanes are cut in layer 1, one for each pair, side by side along z (TestSiteTable). */
+    private static final int X = 16400;
+
+    private static final int Z = 15000;
+    private static final int FLOOR = TestLayers.worldY(1, 60);
+    /** Blocks from one lane to the next: the widest bore, 4, and the rock between two. */
+    private static final int LANE = 6;
+    /** The lane's length along x, the shaft's first column in it, the rock over the tunnel's floor and the air above. */
+    private static final int LENGTH = 40;
+
+    private static final int SHAFT_AT = 19;
+    private static final int ROCK = 20;
+    private static final int AIR = 14;
+    /** The room with a shaft too narrow for the tow, north of the lanes. */
+    private static final int NARROW_Z = Z - 16;
+    /** Ticks its tug waits with the line strained: the pilot is told at once and once more. */
+    private static final int NARROW_WAIT = TowTuning.DEFAULT.stuckRepeatTicks() + 20;
+    /** Blocks a tick the tower flies. */
+    private static final double SPEED = 0.25;
+    /** Ticks the wreck has to come to the line once the tower has stopped. */
+    private static final int SETTLE = 20;
+    /** Share of the room beside it that the tower leaves the middle by: none, half, all but a hair of it. */
+    private static final double[] SHARES = {0, 0.5, 0.999};
+
+    /** Where the tower stands in the bore, as shares of the room it has: along x and z both ways, and up from the floor. */
+    private record Offset(double x, double y, double z) {
+        String words() {
+            double most = Math.max(Math.abs(x), Math.max(y, Math.abs(z)));
+            return most == 0 ? "middle" : most < 0.9 ? "half" : "wall";
+        }
+    }
+
+    private enum Route {
+        SHAFT,
+        TUNNEL,
+        BEND;
+
+        List<Offset> offsets() {
+            List<Offset> all = new ArrayList<>();
+            for (double a : SHARES) {
+                for (double b : SHARES) {
+                    switch (this) {
+                        // Both signs, without the mirror images.
+                        case SHAFT -> all.add(new Offset(-a, 0, b));
+                        case TUNNEL -> all.add(new Offset(0, a, b));
+                        case BEND -> {
+                            all.add(new Offset(a, b, a));
+                            all.add(new Offset(-a, b, a));
+                        }
+                    }
+                }
+            }
+            return all.stream().distinct().toList();
+        }
+    }
+
+    /** One flight through a lane. */
+    private record Flight(Route route, Offset offset) {}
+
+    /** A bore for one tower and one wreck, and the flights through it, one after another. */
+    private static final class Lane {
+        private final ServerLevel level;
+        private final Chassis tower;
+        private final Chassis wreck;
+        private final int width;
+        private final int height;
+        private final int z;
+        private final List<Flight> flights;
+        final Map<String, TreeSet<String>> wedged = new LinkedHashMap<>();
+        final List<String> problems = new ArrayList<>();
+        /** Aboard the tower on every flight, if anyone is. */
+        @Nullable
+        MockPlayer pilot;
+
+        private int flight;
+        private int age;
+        private int settled;
+        private List<Vec3> way = List.of();
+        private @Nullable PodEntity tug;
+        private @Nullable PodEntity towed;
+
+        Lane(ServerLevel level, int index, Chassis tower, Chassis wreck, List<Flight> flights) {
+            this.level = level;
+            this.tower = tower;
+            this.wreck = wreck;
+            this.flights = flights;
+            width = Math.max(tower.boreWidth(), wreck.boreWidth());
+            height = Math.max(tower.boreHeight(), wreck.boreHeight());
+            z = Z + index * LANE;
+        }
+
+        void cut() {
+            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + ROCK - 1, z, z + LANE - 1, Blocks.STONE);
+            RoomCarver.carve(level, X, X + LENGTH, FLOOR + ROCK, FLOOR + ROCK + AIR, z, z + LANE - 1, Blocks.AIR);
+            RoomCarver.carve(
+                    level, X + 1, X + SHAFT_AT + width - 1, FLOOR, FLOOR + height - 1, z + 1, z + width, Blocks.AIR);
+            RoomCarver.carve(
+                    level,
+                    X + SHAFT_AT,
+                    X + SHAFT_AT + width - 1,
+                    FLOOR,
+                    FLOOR + ROCK - 1,
+                    z + 1,
+                    z + width,
+                    Blocks.AIR);
+        }
+
+        boolean done() {
+            return flight == flights.size();
+        }
+
+        /** The corners of the tower's way, its start first. */
+        private List<Vec3> way(Route route, Offset offset) {
+            double middle = z + 1 + width / 2.0;
+            double aside = (width - tower.width()) / 2.0;
+            double shaft = X + SHAFT_AT + width / 2.0 + offset.x * aside;
+            double at = middle + offset.z * aside;
+            double y = FLOOR + offset.y * (height - tower.height());
+            double ahead = X + 1.5 + wreck.width() + tower.width() / 2.0;
+            return switch (route) {
+                case SHAFT -> List.of(new Vec3(shaft, FLOOR + 4, at), new Vec3(shaft, FLOOR + ROCK - 3, at));
+                case TUNNEL ->
+                    List.of(new Vec3(ahead, y, at), new Vec3(X + SHAFT_AT + width - tower.width() / 2.0 - 0.01, y, at));
+                case BEND ->
+                    List.of(
+                            new Vec3(ahead, y, at),
+                            new Vec3(shaft, y, at),
+                            new Vec3(shaft, FLOOR + ROCK + 0.2, at),
+                            new Vec3(X + LENGTH - 1, FLOOR + ROCK + 0.2, at));
+            };
+        }
+
+        void tick() {
+            if (done()) {
+                return;
+            }
+            Flight now = flights.get(flight);
+            if (tug == null) {
+                way = way(now.route, now.offset);
+                double middle = z + 1 + width / 2.0;
+                double start = now.route == Route.SHAFT ? X + SHAFT_AT + width / 2.0 : X + 1.05 + wreck.width() / 2.0;
+                PodEntity towing = spawn(tower, way.getFirst());
+                PodEntity hanging = spawn(wreck, new Vec3(start, FLOOR, middle));
+                // A tug with no hull is lost, not a wreck: it is towed as it is.
+                if (!wreck.isTug()) {
+                    hanging.damageHull(hanging.maxHull());
+                }
+                PodTowing.attach(towing, hanging);
+                if (pilot != null) {
+                    board(pilot, towing);
+                }
+                tug = towing;
+                towed = hanging;
+                age = 0;
+                return;
+            }
+            PodEntity towing = tug;
+            PodEntity hanging = Objects.requireNonNull(towed);
+            boolean arrived = flyAlong(towing, way, ++age * SPEED);
+            String wrong = look(now, towing, hanging, arrived);
+            if (wrong.isEmpty() && !arrived) {
+                return;
+            }
+            if (arrived && ++settled < SETTLE && wrong.isEmpty()) {
+                return;
+            }
+            settled = 0;
+            if (!wrong.isEmpty()) {
+                wedged.computeIfAbsent(now.route.name(), key -> new TreeSet<>()).add(now.offset.words());
+                problems.add(String.format(
+                        Locale.ROOT, "%s tows %s, %s %s: %s", tower.id(), wreck.id(), now.route, now.offset, wrong));
+            }
+            clear();
+            flight++;
+        }
+
+        /** What is wrong with the wreck now, or nothing. */
+        private String look(Flight now, PodEntity towing, PodEntity hanging, boolean arrived) {
+            Vec3 at = hanging.position();
+            if (!level.noBlockCollision(hanging, hanging.getBoundingBox())) {
+                return "in the rock at " + at;
+            }
+            if (Math.abs(at.z - (z + LANE / 2.0)) > LANE / 2.0) {
+                return "in another bore at " + at;
+            }
+            double gap = towing.position().distanceTo(at);
+            if (!PodTowing.towed(towing).contains(hanging)) {
+                return String.format(Locale.ROOT, "out of the line's reach, %.2f away at %s", gap, at);
+            }
+            double rope = TowTuning.DEFAULT.trailDistance(tower, wreck);
+            if (arrived && settled == SETTLE - 1 && gap > rope + Math.max(0, wreck.width() - tower.width()) / 2 + 0.1) {
+                return String.format(Locale.ROOT, "left %.2f away on a line of %.2f at %s", gap, rope, at);
+            }
+            if (now.route != Route.BEND
+                    && level.clip(new ClipContext(
+                                            towing.getBoundingBox().getCenter(),
+                                            hanging.getBoundingBox().getCenter(),
+                                            ClipContext.Block.COLLIDER,
+                                            ClipContext.Fluid.NONE,
+                                            hanging))
+                                    .getType()
+                            != HitResult.Type.MISS) {
+                return "out of its tower's sight at " + at;
+            }
+            return "";
+        }
+
+        private PodEntity spawn(Chassis chassis, Vec3 at) {
+            return TowTightBoreTest.spawn(level, chassis, at);
+        }
+
+        void clear() {
+            if (tug != null) {
+                tug.discard();
+            }
+            if (towed != null) {
+                towed.discard();
+            }
+            tug = null;
+            towed = null;
+        }
+    }
+
+    /** Puts the tower {@code flown} blocks along {@code way}; true once it is at the end. */
+    private static boolean flyAlong(PodEntity tower, List<Vec3> way, double flown) {
+        tower.setDeltaMovement(Vec3.ZERO);
+        double left = flown;
+        for (int i = 1; i < way.size(); i++) {
+            Vec3 leg = way.get(i).subtract(way.get(i - 1));
+            if (left < leg.length()) {
+                tower.setPos(way.get(i - 1).add(leg.normalize().scale(left)));
+                return false;
+            }
+            left -= leg.length();
+        }
+        tower.setPos(way.getLast());
+        return true;
+    }
+
+    private static PodEntity spawn(ServerLevel level, Chassis chassis, Vec3 at) {
+        PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), level);
+        pod.setPos(at);
+        level.addFreshEntity(pod);
+        return pod;
+    }
+
+    private static void board(MockPlayer pilot, PodEntity pod) {
+        pilot.teleportTo((ServerLevel) pod.level(), pod.position(), 0f, 0f);
+        if (!pilot.player().startRiding(pod, true, false)) {
+            throw new IllegalStateException("the pilot could not board " + pod);
+        }
+    }
+
+    /** How often {@code pilot} was told that the tow is stuck. */
+    private static long toldStuck(MockPlayer pilot) {
+        pilot.readSent();
+        return pilot.actionBarMessages().stream()
+                .filter(line -> line.getContents() instanceof TranslatableContents contents
+                        && contents.getKey().equals("message.deepcharter.towing.stuck"))
+                .count();
+    }
+
+    /** One chassis for each size of pod there is, the test mod's odd ones too. */
+    private static List<Chassis> sizes() {
+        Map<List<Float>, Chassis> sizes = new LinkedHashMap<>();
+        PodRegistry.chassis().stream()
+                .sorted(Comparator.comparingDouble(Chassis::width)
+                        .thenComparingDouble(Chassis::height)
+                        .thenComparing(Chassis::id))
+                .forEach(chassis -> sizes.putIfAbsent(List.of(chassis.width(), chassis.height()), chassis));
+        return List.copyOf(sizes.values());
+    }
+
+    /**
+     * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
+     * flies. A tug's pilot with a Hauler behind them is at no time told that it is stuck.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
+    public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        List<Flight> flights = new ArrayList<>();
+        for (Route route : Route.values()) {
+            route.offsets().forEach(offset -> flights.add(new Flight(route, offset)));
+        }
+        List<Lane> lanes = new ArrayList<>();
+        for (Chassis tower : sizes()) {
+            for (Chassis wreck : sizes()) {
+                lanes.add(new Lane(level, lanes.size(), tower, wreck, flights));
+            }
+        }
+        List<BlockPos> chunks = new ArrayList<>();
+        for (int x = X >> 4; x <= (X + LENGTH) >> 4; x++) {
+            for (int z = Z >> 4; z <= (Z + lanes.size() * LANE) >> 4; z++) {
+                chunks.add(new BlockPos(
+                        Mth.clamp((x << 4) + 8, X, X + LENGTH),
+                        FLOOR,
+                        Mth.clamp((z << 4) + 8, Z, Z + lanes.size() * LANE)));
+            }
+        }
+        MockPlayer pilot = MockPlayers.join(helper, "tight-bore-pilot");
+        lanes.stream()
+                .filter(lane -> lane.tower.isTug() && lane.wreck.equals(Chassis.HAULER))
+                .forEach(lane -> lane.pilot = pilot);
+        int[] ready = {0};
+        int[] cut = {0};
+        FarChunks.awaitEntityTicking(helper, level, chunks, index -> ready[0]++);
+        TestCleanups.onFinish(helper, () -> lanes.forEach(Lane::clear));
+        TestTicks.each(helper, () -> {
+            if (ready[0] < chunks.size()) {
+                return;
+            }
+            if (cut[0] < lanes.size()) {
+                lanes.get(cut[0]++).cut();
+                return;
+            }
+            lanes.forEach(Lane::tick);
+            if (!lanes.stream().allMatch(Lane::done)) {
+                return;
+            }
+            for (Lane lane : lanes) {
+                DeepCharter.LOGGER.info(String.format(
+                        Locale.ROOT,
+                        "[tow-bore] %s tows %s: wedged %s",
+                        lane.tower.id(),
+                        lane.wreck.id(),
+                        lane.wedged));
+            }
+            List<String> problems =
+                    lanes.stream().flatMap(lane -> lane.problems.stream()).toList();
+            problems.forEach(problem -> DeepCharter.LOGGER.info("[tow-bore] " + problem));
+            expect(
+                    helper,
+                    problems.isEmpty(),
+                    "%s of %s tows failed, the first: %s",
+                    problems.size(),
+                    lanes.size() * flights.size(),
+                    problems.stream().limit(3).toList());
+            expect(
+                    helper,
+                    toldStuck(pilot) == 0,
+                    "the pilot read %s times of a stuck tow that followed",
+                    toldStuck(pilot));
+            pilot.leave();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A tug climbs out of a room by a shaft that only it fits, beside a wide shaft with no way in from the room, and
+     * comes out by the wall of a hall. The Hauler it tows stays in the room: it comes neither into the wide shaft, one
+     * block of rock from the tug's, nor up into the hall. The pilot is told with a chime while the cable still reaches,
+     * and again while it stays stuck there; once the tug goes back down, as the line says, the Hauler follows it.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 700)
+    public void aTowThatDoesNotFitStaysOutOfTheNextShaftAndThePilotIsToldWhileTheCableHolds(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        double middle = NARROW_Z + 4;
+        Vec3 foot = new Vec3(X + 3.5, FLOOR, middle);
+        double strained = TowTuning.DEFAULT.trailDistance(Chassis.TUG, Chassis.HAULER) + 1;
+        MockPlayer pilot = MockPlayers.join(helper, "narrow-shaft-pilot");
+        PodEntity[] pods = {null, null};
+        List<BlockPos> chunks = List.of(
+                BlockPos.containing(foot),
+                BlockPos.containing(foot).east(12),
+                BlockPos.containing(foot).east(17));
+        int[] ready = {0};
+        FarChunks.awaitEntityTicking(helper, level, chunks, index -> {
+            if (++ready[0] < chunks.size()) {
+                return;
+            }
+            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + 32, NARROW_Z, NARROW_Z + 7, Blocks.STONE);
+            // The room, the tug's own shaft, the wide one beside it, and the hall over the first.
+            RoomCarver.carve(level, X + 1, X + 19, FLOOR, FLOOR + 3, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
+            RoomCarver.carve(level, X + 3, X + 3, FLOOR + 4, FLOOR + 20, NARROW_Z + 3, NARROW_Z + 4, Blocks.AIR);
+            RoomCarver.carve(level, X + 5, X + 9, FLOOR + 5, FLOOR + 18, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
+            RoomCarver.carve(level, X + 3, X + 19, FLOOR + 21, FLOOR + 31, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
+            pods[0] = spawn(level, Chassis.TUG, foot);
+            pods[1] = spawn(level, Chassis.HAULER, foot.add(7.5, 0, 0));
+            TestCleanups.onFinish(helper, pods[0]::discard);
+            TestCleanups.onFinish(helper, pods[1]::discard);
+            pods[1].damageHull(pods[1].maxHull());
+            PodTowing.attach(pods[0], pods[1]);
+            board(pilot, pods[0]);
+        });
+        int[] age = {0};
+        double[] stuckAt = {0};
+        TestTicks.each(helper, () -> {
+            PodEntity tug = pods[0];
+            PodEntity wreck = pods[1];
+            if (tug == null) {
+                return;
+            }
+            int tick = ++age[0];
+            // Up until the line is strained, a wait there, on into the hall and along it, and back the same way.
+            Vec3 held = foot;
+            while (held.distanceTo(foot.add(7.5, 0, 0)) < strained) {
+                held = held.add(0, SPEED, 0);
+            }
+            Vec3 top = foot.add(0, 22, 0);
+            Vec3 inTheHall = top.add(0, 0, -2.5);
+            Vec3 along = inTheHall.add(14, 0, 0);
+            List<Vec3> way = List.of(
+                    foot,
+                    held,
+                    top,
+                    inTheHall,
+                    along,
+                    inTheHall,
+                    top,
+                    foot,
+                    foot.add(-1.5, 0, 0));
+            double flown = tick * SPEED;
+            double wait = NARROW_WAIT * SPEED;
+            double toHeld = held.y - foot.y;
+            flown = flown < toHeld ? flown : Math.max(toHeld, flown - wait);
+            boolean arrived = flyAlong(tug, way, flown);
+            expect(
+                    helper,
+                    level.noBlockCollision(wreck, wreck.getBoundingBox()) && wreck.getY() < FLOOR + 1,
+                    "the Hauler left the room, at %s, the tug at %s",
+                    wreck.position(),
+                    tug.position());
+            if (tick == (int) (toHeld / SPEED) + NARROW_WAIT - 5) {
+                expect(helper, PodTowing.towed(tug).contains(wreck), "the cable does not reach the Hauler any more");
+                long told = toldStuck(pilot);
+                expect(helper, told == 2, "the pilot was told %s times in %s ticks", told, NARROW_WAIT);
+                long chimes = pilot.soundsHeard().stream()
+                        .filter(DeepSound.UI_REFUSED.event().location()::equals)
+                        .count();
+                expect(helper, chimes == 1, "the pilot heard %s chimes", chimes);
+                stuckAt[0] = wreck.getX();
+            }
+            if (arrived) {
+                expect(helper, toldStuck(pilot) <= 4, "the pilot was told %s times", toldStuck(pilot));
+                expect(
+                        helper,
+                        wreck.getX() < stuckAt[0] - 0.5,
+                        "the Hauler did not follow the tug back, from %s to %s",
+                        stuckAt[0],
+                        wreck.getX());
+                pilot.leave();
+                helper.succeed();
+            }
+        });
+    }
+}
