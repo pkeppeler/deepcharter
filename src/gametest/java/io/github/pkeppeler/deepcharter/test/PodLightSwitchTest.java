@@ -299,7 +299,9 @@ public class PodLightSwitchTest {
                 .orElseThrow(() -> failure(helper, "the pod saved no attachments"));
     }
 
-    /** Saves {@code pod}, discards it and loads a new one from the data, with {@code attachments} in place of its own. */
+    /**
+     * Saves {@code pod}, discards it and loads a new one from the data, with {@code attachments} in place of its own.
+     */
     private static PodEntity reload(GameTestHelper helper, PodEntity pod, @Nullable CompoundTag attachments) {
         ServerLevel level = helper.getLevel();
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
