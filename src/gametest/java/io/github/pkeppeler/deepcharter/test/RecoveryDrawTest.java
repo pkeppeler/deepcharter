@@ -66,7 +66,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for what brings a Recovery unit (#930): the zones below the authorised area and no other, act 3, the
- * pauses, the caps and the Tallies that call one. The zones are not built yet, so each test asks with the zone's name.
+ * pauses, the caps and the Tallies that call one. Each test asks with the zone's name.
  */
 public class RecoveryDrawTest {
     private static final RecoveryTuning.Draw DRAW = RecoveryTuning.DEFAULT.draw();

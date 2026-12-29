@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Objects;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -32,6 +33,7 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -72,8 +74,7 @@ public class RecoveryHullsScenario extends EvidenceScenario {
                 hull(context, server, PodRegistry.HAULER, "hauler", true);
                 server.runOnServer(minecraftServer -> {
                     ServerLevel level = TestLayers.level(minecraftServer, LAYER);
-                    RoomCarver.carve(
-                            level, X - 3, X + 2, FLOOR_Y + RISE + 1, FLOOR_Y + BORE, Z - 3, Z + 2, LayerBlocks.SCORIA);
+                    RoomCarver.carve(level, X - 1, X, FLOOR_Y + RISE + 1, FLOOR_Y + BORE, Z - 1, Z, LayerBlocks.SCORIA);
                     RoomCarver.carve(level, X + HALF, X + BORE, FLOOR_Y, FLOOR_Y + 3, Z - 2, Z + 1, Blocks.AIR);
                 });
                 ClientWait.lightSettled(context, server, LAYER, X, Z, HALF);
@@ -100,7 +101,8 @@ public class RecoveryHullsScenario extends EvidenceScenario {
                 Z + HALF + 3,
                 LayerBlocks.SCORIA);
         RoomCarver.carve(level, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + RISE, Z - HALF, Z + HALF, Blocks.AIR);
-        RoomCarver.carve(level, X - 3, X + 2, FLOOR_Y + RISE, FLOOR_Y + BORE, Z - 3, Z + 2, Blocks.AIR);
+        RoomCarver.carve(level, X - 1, X, FLOOR_Y + RISE, FLOOR_Y + BORE, Z - 1, Z, Blocks.AIR);
+        RecoveryVisitScenario.light(level, X, FLOOR_Y + 2, Z, HALF);
         ServerPlayer player = player(server);
         player.setGameMode(GameType.SURVIVAL);
         Charters.found(server, player.getUUID(), "Repossessed");
@@ -119,20 +121,38 @@ public class RecoveryHullsScenario extends EvidenceScenario {
             return RecoveryUnits.send(player.level(), player).orElseThrow().getId();
         });
         await(context, id, Act.SHACKLES);
-        context.waitTicks(25); // tick-wait: it has settled
+        watch(context, id, 25);
+        strike(server, id);
+        watch(context, id, 3);
+        screenshot(context, "hulls-foot-blow");
+        watch(context, id, 12);
+        await(context, id, Act.CARRIES);
+        watch(context, id, 14);
+        screenshot(context, "hulls-foot-goes-round");
+        for (int blow = 0; blow < 2; blow++) {
+            strike(server, id);
+            watch(context, id, 6);
+        }
+        screenshot(context, "hulls-foot-last-blow");
         strike(server, id);
         framesWithinTicks(context, 3, 1);
-        screenshot(context, "hulls-foot-blow");
-        framesWithinTicks(context, 12, 1);
-        await(context, id, Act.CARRIES);
-        framesWithinTicks(context, 14, 1);
-        screenshot(context, "hulls-foot-goes-round");
-        for (int blow = 0; blow < 3; blow++) {
-            strike(server, id);
-            framesWithinTicks(context, 4, 1);
-        }
         screenshot(context, "hulls-foot-breaks");
         framesWithinTicks(context, 20, 1);
+    }
+
+    /** Films {@code ticks} ticks, the eyes on the unit. */
+    private void watch(ClientGameTestContext context, int id, int ticks) {
+        for (int tick = 0; tick < ticks; tick++) {
+            context.runOnClient(client -> {
+                LocalPlayer player = ClientSession.player(client);
+                Entity unit = player.level().getEntity(id);
+                if (unit != null) {
+                    player.lookAt(
+                            EntityAnchorArgument.Anchor.EYES, unit.position().add(0, 0.4, 0));
+                }
+            });
+            framesWithinTicks(context, 1, 1);
+        }
     }
 
     private static void strike(TestServerContext server, int id) {
@@ -161,7 +181,7 @@ public class RecoveryHullsScenario extends EvidenceScenario {
         context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
         int id = server.computeOnServer(minecraftServer -> {
             ServerPlayer player = player(minecraftServer);
-            return RecoveryUnits.send(player.level(), (PodEntity) player.getVehicle())
+            return RecoveryUnits.send(player.level(), TestEntities.vehicle(player, PodEntity.class))
                     .orElseThrow()
                     .getId();
         });
@@ -173,13 +193,15 @@ public class RecoveryHullsScenario extends EvidenceScenario {
         screenshot(context, "hulls-" + name + "-behind");
         server.runOnServer(minecraftServer -> {
             ServerPlayer player = player(minecraftServer);
-            boolean isOnRoof = player.level().getEntity(id).getY() > player.level().getEntity(pod).getY() + 2;
+            Entity unit = Objects.requireNonNull(player.level().getEntity(id), "the unit");
+            Entity ship = Objects.requireNonNull(player.level().getEntity(pod), "the pod");
+            boolean isOnRoof = unit.getY() > ship.getY() + 2;
             if (isOnRoof != onRoof) {
                 throw new AssertionError("it holds the " + name + (isOnRoof ? " by the roof" : " by the side"));
             }
             player.stopRiding();
-            player.level().getEntity(id).discard();
-            player.level().getEntity(pod).discard();
+            unit.discard();
+            ship.discard();
             Vec3 stand = new Vec3(X + 0.5, FLOOR_Y, Z - 4.5);
             player.teleportTo(player.level(), stand.x, stand.y, stand.z, Set.of(), 0f, 0f, true);
         });
@@ -213,7 +235,8 @@ public class RecoveryHullsScenario extends EvidenceScenario {
                         player.setXRot(0);
                     } else {
                         player.lookAt(
-                                EntityAnchorArgument.Anchor.EYES, unit.position().add(0, 0.4, 0));
+                                EntityAnchorArgument.Anchor.EYES,
+                                unit.position().add(0, 0.4, 0));
                     }
                     return unit.act() == act;
                 }

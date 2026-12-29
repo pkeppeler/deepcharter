@@ -31,12 +31,15 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.CameraType;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +62,8 @@ public class RecoveryVisitScenario extends EvidenceScenario {
     private static final int LONGEST = 1400;
     /** Ticks into an act at which its still is taken. */
     private static final int STILL = 16;
+
+    private static final int LIT = 11;
 
     /** Degrees down of the view from behind the pod. */
     private static final float BEHIND_PITCH = 20;
@@ -86,6 +91,7 @@ public class RecoveryVisitScenario extends EvidenceScenario {
                         LayerBlocks.SCORIA);
                 RoomCarver.carve(level, X - HALF, X + HALF, FLOOR_Y, FLOOR_Y + RISE, Z - HALF, Z + HALF, Blocks.AIR);
                 RoomCarver.carve(level, X - 1, X, FLOOR_Y + RISE, FLOOR_Y + BORE, Z - 1, Z, Blocks.AIR);
+                light(level, X, FLOOR_Y + 2, Z, HALF);
                 ServerPlayer player = player(server.getPlayerList());
                 player.setGameMode(GameType.SURVIVAL);
                 Charters.found(server, player.getUUID(), "Repossessed");
@@ -126,6 +132,18 @@ public class RecoveryVisitScenario extends EvidenceScenario {
                     client.options.showSubtitles().set(false);
                     client.options.setCameraType(CameraType.FIRST_PERSON);
                 });
+            }
+        }
+    }
+
+    /** The light a river of lava gives, without the river: in the corners of a room {@code half} blocks each way. */
+    static void light(ServerLevel level, int x, int y, int z, int half) {
+        for (int east : new int[] {x - half, x + half}) {
+            for (int south : new int[] {z - half, z + half}) {
+                level.setBlock(
+                        new BlockPos(east, y, south),
+                        Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, LIT),
+                        Block.UPDATE_ALL);
             }
         }
     }

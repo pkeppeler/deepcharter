@@ -113,7 +113,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Server GameTests for the Recovery units (#930): how one comes to a pod at the bottom of its own shaft, what its clamp
  * does and leaves alone, and what each of the crew can do about it. Each test has a block of stone with a shaft of its
- * own in a far chunk. What brings one is not built yet, so each test sends its own.
+ * own in a far chunk. Each test sends its own.
  */
 public class RecoveryUnitTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryUnitTest.class);
