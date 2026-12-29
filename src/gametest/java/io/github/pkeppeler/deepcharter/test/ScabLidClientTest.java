@@ -157,6 +157,12 @@ public class ScabLidClientTest implements FabricClientGameTest {
             expectWay(pod, facing.getOpposite(), "behind", "scab_push_back");
             expectWay(pod, facing.getClockWise(), "right", "scab_turn");
             expectWay(pod, facing.getCounterClockWise(), "left", "scab_turn");
+            require(
+                    PodStatusHud.lidLine(pod, new ScabLid(Direction.UP, 0, 2, 1))
+                                            .getContents()
+                                    instanceof TranslatableContents over
+                            && over.getKey().equals(KEY + "overhead"),
+                    "crust on the roof is overhead, and not 0 m up");
         });
     }
 
@@ -226,7 +232,7 @@ public class ScabLidClientTest implements FabricClientGameTest {
                 PodEntity pod = TestEntities.vehicle(ClientSession.player(client), PodEntity.class);
                 return Stream.of(Direction.values())
                         .filter(way -> way != Direction.DOWN)
-                        .map(way -> new ScabLid(way, far, rows, rows))
+                        .flatMap(way -> Stream.of(0, far).map(off -> new ScabLid(way, off, rows, rows)))
                         .flatMap(lid -> Stream.concat(
                                 Stream.of(PodStatusHud.lidLine(pod, lid)),
                                 PodStatusHud.lidFix(pod, lid, true).stream()))

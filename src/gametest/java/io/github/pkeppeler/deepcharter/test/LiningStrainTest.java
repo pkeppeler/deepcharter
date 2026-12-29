@@ -207,6 +207,37 @@ public class LiningStrainTest {
         underALid(helper, 34, 100, bore -> CrackProbe.waited(bore.pod(), TUNING.waitTicks()));
     }
 
+    /** A wait that is broken off counts for nothing: under the next lid, however late, the wall waits anew. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBrokenOffWaitStartsAnew(GameTestHelper helper) {
+        int off = 2 * TUNING.lookTicks();
+        int again = off + 3 * TUNING.lookTicks();
+        stage(
+                helper,
+                35,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    lid(bore, ScabCrust.BLOCK.defaultBlockState());
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                },
+                (bore, tick) -> {
+                    expect(helper, bore.phase().isEmpty(), "the wall cracked after %s ticks", tick);
+                    if (tick == off) {
+                        lid(bore, Blocks.AIR.defaultBlockState());
+                        bore.strain(0);
+                        CrackProbe.waited(bore.pod(), TUNING.waitTicks());
+                    }
+                    if (tick == again) {
+                        lid(bore, ScabCrust.BLOCK.defaultBlockState());
+                        bore.strain(LIMIT - TUNING.lookTicks());
+                    }
+                    if (tick == again + 5 * TUNING.lookTicks()) {
+                        finish(helper, bore);
+                    }
+                });
+    }
+
     /** A wall one look from its crack stays whole under a lid until {@code then}, {@code after} ticks on. */
     private static void underALid(GameTestHelper helper, int room, int after, Consumer<Bore> then) {
         stage(

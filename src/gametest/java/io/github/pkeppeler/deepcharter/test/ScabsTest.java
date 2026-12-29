@@ -715,7 +715,7 @@ public class ScabsTest {
                     PodLining.modify(pod, state -> LiningStocks.state(0, 10, 0, false, false));
                 }
                 if (ticks == 20) {
-                    expect(helper, PodLining.mouth(pod).size() == 4, "%s bricks are due", PodLining.mouth(pod));
+                    expect(helper, PodLining.mouth(pod).cells().size() == 4, "%s are due", PodLining.mouth(pod));
                     PodLining.toggle(stage.pilot().player());
                     expect(helper, PodLining.working(pod), "the press started nothing");
                 }
@@ -763,40 +763,95 @@ public class ScabsTest {
         });
     }
 
-    /** The key is the pilot's own choice, and who presses it over a crew is told what a brick there does to them. */
+    /**
+     * The key leaves off the brick that would lie over a crew below, and says so: the other three are laid, a second
+     * press lays no more, and the crew flies out.
+     */
     @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
-    public void aMouthOverACrewIsTold(GameTestHelper helper) {
+    public void aMouthLeavesACrewItsWayOut(GameTestHelper helper) {
         MockPlayer below = MockPlayers.join(helper, "scab-below");
-        PodEntity mole = TestEntities.create(PodRegistry.POD, TestLayers.level(helper, 6));
+        PodEntity deep = TestEntities.create(PodRegistry.HAULER, TestLayers.level(helper, 6));
         drill(helper, 32, false, (stage, ticks) -> {
-            stage.pilot().setInput(Input.EMPTY);
+            BlockPos shaft = stage.shaft().offset(4, 0, 0);
             if (ticks == 0) {
+                stage.pilot().setInput(Input.EMPTY);
                 PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
+                RoomCarver.carve(
+                        stage.level(),
+                        shaft.offset(0, -OLD, 0),
+                        shaft.offset(3, -1, 3),
+                        Blocks.AIR.defaultBlockState());
+                deep.setPos(shaft.getX() + 2, shaft.getY() - OLD, shaft.getZ() + 2);
+                deep.setFuel(100f);
+                stage.level().addFreshEntity(deep);
+                below.teleportTo(stage.level(), deep.position(), 0f, 0f);
+                expect(helper, below.player().startRiding(deep), "the crew below could not board");
             }
             if (ticks == 20 || ticks == 80) {
-                if (ticks == 80) {
-                    mole.setNoGravity(true);
-                    mole.setPos(Vec3.atBottomCenterOf(stage.shaft().offset(5, -10, 1)));
-                    stage.level().addFreshEntity(mole);
-                    below.teleportTo(stage.level(), mole.position(), 0f, 0f);
-                    expect(helper, below.player().startRiding(mole), "the crew below could not board");
-                    for (BlockPos cell : BlockPos.betweenClosed(
-                            stage.shaft().offset(-1, 0, -1), stage.shaft().offset(4, 0, 4))) {
-                        if (stage.level().getBlockState(cell).is(SlagBrick.BLOCK)) {
-                            stage.level().removeBlock(cell, false);
-                        }
-                    }
-                }
                 PodLining.toggle(stage.pilot().player());
             }
-            if (ticks < 140) {
+            if (ticks == 100) {
+                int bricks = 0;
+                for (BlockPos cell : BlockPos.betweenClosed(
+                        stage.shaft().offset(-1, 0, -1), stage.shaft().offset(8, 3, 4))) {
+                    boolean brick = stage.level().getBlockState(cell).is(SlagBrick.BLOCK);
+                    bricks += brick ? 1 : 0;
+                    expect(helper, !brick || cell.getX() < shaft.getX(), "a brick lies over the crew at %s", cell);
+                }
+                expect(helper, bricks == 3, "%s bricks were laid", bricks);
+                stage.pilot().readSent();
+                long told = said(stage.pilot().actionBarMessages(), "deepcharter.pod.lining.mouth_left");
+                expect(helper, told == 2, "the pilot was told %s times for two presses", told);
+                below.setInput(Inputs.JUMP);
+            }
+            expect(helper, ticks < 400, "the crew below is still at %s", deep.position());
+            if (deep.getY() < stage.shaft().getY() + 1) {
                 return false;
             }
-            stage.pilot().readSent();
-            long told = said(stage.pilot().chatMessages(), "deepcharter.pod.lining.mouth_crew");
-            expect(helper, told == 1, "a pilot with a crew below for one press of two was told %s times", told);
             below.leave();
-            mole.discard();
+            deep.discard();
+            return true;
+        });
+    }
+
+    /** With every side over a crew nothing is laid, and the key says why. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void noBrickOverCrewsAllRound(GameTestHelper helper) {
+        List<MockPlayer> crew = List.of(
+                MockPlayers.join(helper, "scab-below-east"),
+                MockPlayers.join(helper, "scab-below-west"),
+                MockPlayers.join(helper, "scab-below-south"),
+                MockPlayers.join(helper, "scab-below-north"));
+        List<BlockPos> asides =
+                List.of(new BlockPos(4, 0, 0), new BlockPos(-4, 0, 0), new BlockPos(0, 0, 4), new BlockPos(0, 0, -4));
+        List<PodEntity> pods = new ArrayList<>();
+        drill(helper, 34, false, (stage, ticks) -> {
+            if (ticks == 0) {
+                stage.pilot().setInput(Input.EMPTY);
+                PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
+                for (int n = 0; n < crew.size(); n++) {
+                    BlockPos low = stage.shaft().offset(asides.get(n)).below(OLD);
+                    PodEntity pod = TestEntities.create(PodRegistry.HAULER, stage.level());
+                    pod.setNoGravity(true);
+                    pod.noPhysics = true;
+                    pod.setPos(low.getX() + 2, low.getY(), low.getZ() + 2);
+                    stage.level().addFreshEntity(pod);
+                    crew.get(n).teleportTo(stage.level(), pod.position(), 0f, 0f);
+                    expect(helper, crew.get(n).player().startRiding(pod), "a crew could not board");
+                    pods.add(pod);
+                }
+            }
+            if (ticks == 20) {
+                PodLining.toggle(stage.pilot().player());
+            }
+            expect(helper, !PodLining.working(stage.pod()), "a brick is on its way over a crew");
+            if (ticks < 40) {
+                return false;
+            }
+            expect(helper, PodLining.of(stage.pod()).bricks() == 10, "a brick was laid over a crew");
+            expectTold(helper, stage, "deepcharter.pod.lining.mouth_left");
+            crew.forEach(MockPlayer::leave);
+            pods.forEach(PodEntity::discard);
             return true;
         });
     }
@@ -878,7 +933,7 @@ public class ScabsTest {
                 return false;
             }
             if (ticks == 20) {
-                List<PodLining.Cell> mouth = PodLining.mouth(stage.pod());
+                List<PodLining.Cell> mouth = PodLining.mouth(stage.pod()).cells();
                 expect(helper, mouth.size() == 4, "%s bricks are due", mouth);
                 mouth.forEach(cell -> stage.level().setBlockAndUpdate(cell.pos(), SlagBrick.BLOCK.defaultBlockState()));
                 oldShaft(stage);

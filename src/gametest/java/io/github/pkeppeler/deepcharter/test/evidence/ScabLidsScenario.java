@@ -300,7 +300,7 @@ public class ScabLidsScenario extends EvidenceScenario {
         ScabHall.clean(this, context, "8-mouth-lined-outside", false);
     }
 
-    /** The same press over a crew: the line in chat that says how far down it is. */
+    /** The same press beside a crew's shaft: three bricks, and the line that says why there is no fourth. */
     private void mouthOverACrew(ClientGameTestContext context, TestSingleplayerContext world) {
         MockPlayer below = world.getServer()
                 .computeOnServer(server -> ScabHall.crew(server).getFirst());
@@ -319,7 +319,8 @@ public class ScabLidsScenario extends EvidenceScenario {
         ScabHall.quiet(context);
         context.getInput().pressKey(LiningKeys.LINE);
         ClientWait.until(context, "LINING MOUTH", client -> ScabHall.hasLine(client, "lining_mouth"));
-        ScabHall.clean(this, context, "8-mouth-over-a-crew", true);
+        ClientWait.until(context, "the mouth lined", client -> !ScabHall.hasLine(client, "lining_mouth"));
+        ScabHall.clean(this, context, "8-mouth-over-a-crew", false);
         ScabHall.leave(context, world);
         world.getServer().runOnServer(server -> {
             below.leave();

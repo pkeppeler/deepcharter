@@ -243,7 +243,7 @@ public final class LiningStrain {
 
     /**
      * Whether a wall about to crack beside {@code pod} waits: while Scabs are out for it or their lid is over it, but
-     * no longer than {@link LiningStrainTuning#waitTicks} in all.
+     * no longer than {@link LiningStrainTuning#waitTicks} for one such trouble.
      */
     private static boolean waits(ServerLevel level, PodEntity pod) {
         if (!Scabs.trouble(pod)) {
@@ -291,6 +291,10 @@ public final class LiningStrain {
      * one the strain runs off. A pod without power neither gathers nor loses any.
      */
     private static void look(ServerLevel level, PodEntity pod) {
+        // The next pair is another wait, though the wall went by before this one was over.
+        if (pod.hasAttached(WAITS) && !Scabs.trouble(pod)) {
+            pod.removeAttached(WAITS);
+        }
         Optional<State> read = Versioned.readable(pod, STATE);
         if (read.isEmpty()) {
             return;

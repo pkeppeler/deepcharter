@@ -502,13 +502,13 @@ final class TestSiteTable {
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
         row("LiningStrainPassingTest", 5, 37638, 37656, 32, 3, 35598, 35616);
-        row("LiningStrainTest", 5, 35590, 35608, 32, 35, 35590, 35608);
+        row("LiningStrainTest", 5, 35590, 35608, 32, 36, 35590, 35608);
         row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
         row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
         row("ScabCrustTest", 6, 36192, 36207, 96, 26, 36192, 36207);
         claim("ScabCrustTest", 5, 36192, 36207, 36192, 36207);
-        row("ScabsTest", 6, 36190, 36221, 96, 34, 36264, 36279);
+        row("ScabsTest", 6, 36190, 36221, 96, 35, 36264, 36279);
         // Bores on real ground: 25 for each of three lanes.
         row("ScabDrawTest", 6, 36832, 36911, 96, 3, 36832, 38463);
         claim("HardRockTest", 5, 33600, 33600, 33600, 33600);

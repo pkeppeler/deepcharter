@@ -581,15 +581,12 @@ public final class PodLining {
             return;
         }
         Plan all = planned(pod, HAND_REACH, false);
-        List<Cell> mouth = all.lavaInReach() ? List.of() : mouth(pod);
-        if (!mouth.isEmpty() && available(pod, player, state) > 0) {
-            // In chat, for the count of the bricks takes the action bar. The bricks are the pilot's own choice.
-            Function<BlockPos, OptionalInt> overACrew = overACrew(pod);
-            mouth.stream()
-                    .map(cell -> overACrew.apply(cell.pos()))
-                    .reduce(OptionalInt.empty(), PodLining::higher)
-                    .ifPresent(feet -> player.sendSystemMessage(Component.translatable(
-                            "deepcharter.pod.lining.mouth_crew", Math.max(1, pod.getBlockY() - feet))));
+        Mouth mouth = all.lavaInReach() ? Mouth.NONE : mouth(pod);
+        if (mouth.cells().isEmpty() && mouth.leftOff() > 0) {
+            tellLeftOff(pod, player, mouth);
+            return;
+        }
+        if (!mouth.cells().isEmpty() && available(pod, player, state) > 0) {
             modify(pod, current -> current.begun(false, Part.MOUTH));
             return;
         }
@@ -664,10 +661,13 @@ public final class PodLining {
      * lava ends once no lava is left in its reach, and says the ring is a press away.
      */
     private static void placeNext(PodEntity pod, ServerPlayer pilot, State state) {
-        boolean mouth = state.part() == Part.MOUTH;
-        List<Cell> cells = mouth ? mouth(pod) : plan(pod, state.whole());
+        Mouth mouth = state.part() == Part.MOUTH ? mouth(pod) : Mouth.NONE;
+        List<Cell> cells = state.part() == Part.MOUTH ? mouth.cells() : plan(pod, state.whole());
         if (cells.isEmpty()) {
             stop(pod, pilot, state, endLine(state));
+            if (mouth.leftOff() > 0) {
+                tellLeftOff(pod, pilot, mouth);
+            }
             return;
         }
         boolean fromRack = mayUseStores(pod, pilot) && state.bricks() > 0;
@@ -715,6 +715,14 @@ public final class PodLining {
         pilot.sendOverlayMessage(Component.translatable(messageKey, state.used(), available(pod, pilot, state)));
     }
 
+    /** In place of what a lining that ran to its end says: the bricks that a crew below has to pass are not there. */
+    private static void tellLeftOff(PodEntity pod, ServerPlayer pilot, Mouth mouth) {
+        pilot.sendOverlayMessage(Component.translatable(
+                "deepcharter.pod.lining.mouth_left",
+                mouth.leftOff(),
+                pod.getBlockY() - mouth.crew().orElseThrow()));
+    }
+
     private static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
         if (PodPress.haltAtRest(pod, pilot).isEmpty()) {
             // The fix is aboard (#2508): no trip to town.
@@ -749,25 +757,29 @@ public final class PodLining {
     /**
      * The bricks still due round the mouth of the bore that {@code pod} would drill where it rests (#931): one on the
      * floor at each side of it that is open, in the Magma Belt, where the Scabs climb into a bore and no nearer than
-     * two blocks to slag brick. A side with a brick has had its own. Either side.
+     * two blocks to slag brick. A side with a brick has had its own, and one that is open only over a crew below stays
+     * without ({@link #overACrew}): a brick never crumbles, and would shut them in. Either side.
      */
-    public static List<Cell> mouth(PodEntity pod) {
+    public static Mouth mouth(PodEntity pod) {
         Level level = pod.level();
         if (!pod.onGround()
                 || !level.getNoiseBiome(pod.getBlockX() >> 2, pod.getBlockY() >> 2, pod.getBlockZ() >> 2)
                         .is(FreshBores.MAGMA_BELT)) {
-            return List.of();
+            return Mouth.NONE;
         }
         LoadedBlocks blocks = new LoadedBlocks(level);
         PodFootprint foot = PodFootprint.of(pod);
+        Function<BlockPos, OptionalInt> overACrew = overACrew(pod);
         List<Cell> cells = new ArrayList<>();
+        int leftOff = 0;
+        OptionalInt crew = OptionalInt.empty();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             List<BlockPos> along = side(foot, side);
             if (along.stream().anyMatch(pos -> blocks.getBlockState(pos).is(SlagBrick.BLOCK))) {
                 continue;
             }
             // The middle first, then outward: a boulder or a person at one spot leaves the next.
-            along.stream()
+            List<BlockPos> open = along.stream()
                     .filter(pos -> blocks.canChange(pos)
                             && needsBrick(blocks.getBlockState(pos), false)
                             // entity-query: the cell is beside a ticking pod, and canChange refuses an unloaded one
@@ -776,10 +788,17 @@ public final class PodLining {
                                             new AABB(pos),
                                             entity -> !entity.isSpectator() && !pod.hasPassenger(entity))
                                     .isEmpty())
-                    .findFirst()
-                    .ifPresent(pos -> cells.add(new Cell(pos, Part.MOUTH)));
+                    .toList();
+            Optional<BlockPos> brick =
+                    open.stream().filter(pos -> overACrew.apply(pos).isEmpty()).findFirst();
+            if (brick.isPresent()) {
+                cells.add(new Cell(brick.get(), Part.MOUTH));
+            } else if (!open.isEmpty()) {
+                leftOff++;
+                crew = open.stream().map(overACrew).reduce(crew, PodLining::higher);
+            }
         }
-        return cells;
+        return new Mouth(List.copyOf(cells), leftOff, crew);
     }
 
     /** The cells beside {@code foot} at its feet on {@code side}, from the middle of that side outward. */
@@ -803,6 +822,17 @@ public final class PodLining {
 
     /** A cell of a lining's plan and the part of the slab it belongs to. */
     public record Cell(BlockPos pos, Part part) {}
+
+    /**
+     * What the key lays round the mouth of a bore to be.
+     *
+     * @param cells   the bricks still due
+     * @param leftOff the sides that stay open for a crew below
+     * @param crew    the feet row of the highest crew they stay open for, empty with none
+     */
+    public record Mouth(List<Cell> cells, int leftOff, OptionalInt crew) {
+        private static final Mouth NONE = new Mouth(List.of(), 0, OptionalInt.empty());
+    }
 
     /**
      * A plan's cells, and whether lava is in its reach: over the pod, in a ring or floor cell, or beside an open one.
@@ -832,11 +862,12 @@ public final class PodLining {
 
     /**
      * Whether a cell must stay open for a crew below: a pod with a player aboard, which never drills up, and what it
-     * has on its cable. Everything that puts a block down by itself asks this; the lining key is the pilot's own
-     * choice. A cell stays open when it is no lower than the feet of such a box and lies over it, however far up. It
-     * also stays open in the floor of {@code pod}, within {@link #CREW_BELOW} rows of the box's top and {@link
-     * #CREW_ASIDE} blocks across, where a shaft was dug beneath it: the crew may have gone down and then sideways. A
-     * lake of lava has a source beneath, and is lined as ever.
+     * has on its cable. Everything that puts a block down by itself asks this, and so does the mouth that the
+     * lining key lays; what else the key lays is the pilot's own choice. A cell stays open when it is no lower than
+     * the feet of such a box and lies over it, however far up. It also stays open in the floor of {@code pod},
+     * within {@link #CREW_BELOW} rows of the box's top and {@link #CREW_ASIDE} blocks across, where a shaft was dug
+     * beneath it: the crew may have gone down and then sideways. A lake of lava has a source beneath, and is lined
+     * as ever.
      *
      * <p>A cell that stays open answers with the feet row of the highest crew it is kept open for, and any other with
      * nothing. The answer is for the crews as they are now: ask anew for each job.

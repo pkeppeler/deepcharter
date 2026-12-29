@@ -362,6 +362,9 @@ public final class PodStatusHud {
 
     /** Where {@code lid} is from the pod as it faces, how many rows, and how many of them are hot. */
     public static Component lidLine(PodEntity pod, ScabLid lid) {
+        if (lid.way() == Direction.UP && lid.blocks() == 0) {
+            return Component.translatable("hud.deepcharter.pod.scab_overhead", lid.rows(), lid.hot());
+        }
         return lid.way() == Direction.UP
                 ? Component.translatable("hud.deepcharter.pod.scab_shut", lid.blocks(), lid.rows(), lid.hot())
                 : Component.translatable(
@@ -594,7 +597,7 @@ public final class PodStatusHud {
             return Optional.of(Component.translatable(
                     "hud.deepcharter.pod.lining_mouth",
                     lining.used(),
-                    lining.used() + PodLining.mouth(pod).size()));
+                    lining.used() + PodLining.mouth(pod).cells().size()));
         }
         String key = switch (lining.part()) {
             case CRACK -> "hud.deepcharter.pod.lining_crack";
@@ -793,6 +796,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
             "hud.deepcharter.pod.scab_shut",
+            "hud.deepcharter.pod.scab_overhead",
             "hud.deepcharter.pod.scab_aside",
             "hud.deepcharter.pod.scab_no_fuel",
             "hud.deepcharter.pod.scab_too_heavy",

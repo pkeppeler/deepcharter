@@ -177,6 +177,7 @@ deepcharter.pod.lining.crack_foot
 deepcharter.pod.lining.done  2300 | 2300
 deepcharter.pod.lining.mended  1 | 2300
 deepcharter.pod.lining.mouth  4 | 2300
+deepcharter.pod.lining.mouth_left  4 | 2300
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing
 deepcharter.pod.lining.out
