@@ -5,8 +5,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 /**
  * The first press of each player on a press that destroys a pod and so asks twice: the write-off and the scrap (#2499).
@@ -38,8 +38,7 @@ final class TwoPress {
      * there, and all of them with the server.
      */
     void register() {
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> forget(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> forget(player.getUUID()));
         ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
                 (player, from, to) -> forget(player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> armed.clear());

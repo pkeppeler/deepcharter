@@ -104,12 +104,70 @@ class StepTest(unittest.TestCase):
         jobs = [job("completed", "success", name="client-changes"), job(steps=[("Compile gametest", "completed", "success")])]
         self.assertFalse(ci_await.StepWatch(steps_run([jobs]), "client-compile", STEP)())
 
-    def test_a_run_with_more_jobs_than_one_page_fails_loudly(self):
-        def fetch(_path):
-            return {"jobs": [job()], "total_count": 101}
-        code, out, _ = run_main(self.ARGS, fetch)
-        self.assertEqual(1, code)
-        self.assertIn("the run has 101 jobs, more than one page of 1", out)
+
+def paged(*pages):
+    """A fake listing of a run: `pages` are (total_count, job names), by the page asked for. Records the pages asked for."""
+    asked = []
+
+    def fetch(path):
+        number = 1 if path == ci_await.JOBS_PATH else int(path.removeprefix(f"{ci_await.JOBS_PATH}&page="))
+        asked.append(number)
+        total, names = pages[number - 1]
+        return {"jobs": [job(name=name) for name in names], "total_count": total}
+
+    return fetch, asked
+
+
+FIRST = [f"job {n}" for n in range(1, 101)]
+
+
+class PagesTest(unittest.TestCase):
+    def listed(self, *pages):
+        fetch, asked = paged(*pages)
+        return [found["name"] for found in ci_await.list_jobs(fetch)], asked
+
+    def test_a_run_of_one_page_costs_one_call(self):
+        for names in ([], FIRST[:7], FIRST):
+            with self.subTest(jobs=len(names)):
+                self.assertEqual((names, [1]), self.listed((len(names), names)))
+
+    def test_every_page_of_a_longer_run_is_read(self):
+        second = [f"job {n}" for n in range(101, 201)]
+        self.assertEqual((FIRST + ["job 101"], [1, 2]), self.listed((101, FIRST), (101, ["job 101"])))
+        self.assertEqual((FIRST + second, [1, 2]), self.listed((200, FIRST), (200, second)))
+        self.assertEqual((FIRST + second + ["job 201"], [1, 2, 3]), self.listed((201, FIRST), (201, second), (201, ["job 201"])))
+
+    def test_a_job_added_between_two_pages_is_listed(self):
+        second = [f"job {n}" for n in range(101, 201)]
+        names, asked = self.listed((200, FIRST), (201, second), (201, ["late"]))
+        self.assertEqual(("late", [1, 2, 3]), (names[-1], asked))
+        # One that pushed the run onto a second page after the first was read comes with the next listing.
+        self.assertEqual((FIRST, [1]), self.listed((100, FIRST)))
+
+    def test_a_listing_that_shrank_ends(self):
+        self.assertEqual((FIRST, [1, 2]), self.listed((101, FIRST), (100, [])))
+
+    def test_one_job_is_looked_for_no_further_than_its_page(self):
+        fetch, asked = paged((101, FIRST), (101, ["job 101"]))
+        self.assertEqual("job 3", ci_await.find_job(fetch, "job 3")["name"])
+        self.assertEqual([1], asked)
+        self.assertEqual("job 101", ci_await.find_job(fetch, "job 101")["name"])
+        self.assertEqual([1, 1, 2], asked)
+
+    def test_a_failed_second_page_is_a_failed_poll_and_the_wait_goes_on(self):
+        calls = []
+
+        def fetch(path):
+            calls.append(path)
+            if path == ci_await.JOBS_PATH:
+                return {"jobs": [job(name="other")] * 100, "total_count": 101}
+            if len(calls) == 2:
+                raise ci_await.Transient("HTTP 502")
+            return {"jobs": [job("completed", "success")], "total_count": 101}
+
+        code, out, sleeps = run_main(StepTest.ARGS, fetch)
+        self.assertEqual((0, 1, 4), (code, len(sleeps), len(calls)), out)
+        self.assertIn("API call failed (1 of 5 in a row): HTTP 502", out)
 
 
 class ArtifactTest(unittest.TestCase):

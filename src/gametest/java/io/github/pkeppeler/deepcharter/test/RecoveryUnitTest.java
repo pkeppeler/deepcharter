@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryGrip;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
@@ -353,6 +354,9 @@ public class RecoveryUnitTest {
                         pod.fuel());
                 expect(helper, pod.getYRot() == faced, "a held pod faces %s, not %s", faced, pod.getYRot());
                 expect(helper, RecoveryGrip.of(pod).isPresent(), "the clients are told of the clamp");
+                if (pilot.player().getVehicle() == pod) {
+                    expect(helper, PlayerHolds.any(pilot.player()), "the clamp holds its pilot");
+                }
             } else if (pod.tickCount > 0) {
                 // A pod sent to another level is a new one, which clears the grip in its first tick there.
                 expect(helper, RecoveryGrip.of(pod).isEmpty(), "the clients are told that the pod is free");
@@ -1897,6 +1901,11 @@ public class RecoveryUnitTest {
                 freeAt = shaft.age();
             }
             expect(shaft.helper, !holds || !walks(), "a shackled person can walk or jump");
+            expect(
+                    shaft.helper,
+                    PlayerHolds.any(person.player()) == holds,
+                    "what can wait should %s",
+                    holds ? "wait" : "not wait");
             // A hold that lapses with its unit is taken off at the end of that tick.
             expect(shaft.helper, holds || walks() || shaft.age() == freeAt, "a free person cannot walk or jump");
         }

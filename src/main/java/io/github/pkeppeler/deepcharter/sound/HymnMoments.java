@@ -9,9 +9,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -77,8 +77,7 @@ public final class HymnMoments {
         HandbookEvents.CHAPTER_COMPLETED.register(
                 (server, player, chapter) -> PENDING.putIfAbsent(player.getUUID(), server.getTickCount() + 1));
         ServerTickEvents.END_SERVER_TICK.register(HymnMoments::playDuePhrases);
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> forget(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> forget(player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> stopped());
     }
 

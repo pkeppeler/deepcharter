@@ -76,6 +76,9 @@ public final class Tally extends PathfinderMob {
     /** Blocks a second-guessed leaving Tally climbs. */
     private static final double LEAVE_CLIMB = 4;
 
+    /** How far from a body a clamped Tally is looked for: past the widest hull's hatch. */
+    private static final double HOLD_SEARCH_BLOCKS = 4;
+
     private enum Phase {
         DRIFT,
         TRAIL,
@@ -636,9 +639,16 @@ public final class Tally extends PathfinderMob {
         return Math.min(1f, deathTime / (float) DISSOLVE_TICKS);
     }
 
-    /** Whether it is on the hatch or the pack of {@code body}. Server only. */
-    boolean holds(Entity body) {
-        return isAlive() && isClamped() && mark == body;
+    /** Whether a Tally holds {@code person}'s pack, or the hatch of the pod they ride; or a pod's own. Server only. */
+    public static boolean clamps(Entity person) {
+        Entity body = person.getRootVehicle();
+        // entity-query: a clamped Tally sits on what it holds, so it is in that one's loaded chunks
+        return !person.level()
+                .getEntitiesOfClass(
+                        Tally.class,
+                        body.getBoundingBox().inflate(HOLD_SEARCH_BLOCKS),
+                        tally -> tally.isAlive() && tally.isClamped() && tally.mark == body)
+                .isEmpty();
     }
 
     /** Whether the Tally holds a hatch or a pack. */

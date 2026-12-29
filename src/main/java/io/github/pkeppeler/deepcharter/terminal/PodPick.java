@@ -21,8 +21,8 @@ import java.util.function.BiPredicate;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
@@ -107,8 +107,7 @@ public final class PodPick {
 
     static void init() {
         PodEvents.AFTER_TICK.register(PodEvents.OBSERVE, PodPick::notePilot);
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> ACTIVE.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> ACTIVE.remove(player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ACTIVE.clear());
     }
 

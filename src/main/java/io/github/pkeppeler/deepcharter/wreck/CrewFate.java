@@ -13,7 +13,6 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
@@ -59,8 +58,7 @@ final class CrewFate {
                 WOKEN.add(newPlayer.getUUID());
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> WAKE_AT_OFFICE.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> WAKE_AT_OFFICE.remove(player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             PENDING.clear();
             WAKE_AT_OFFICE.clear();

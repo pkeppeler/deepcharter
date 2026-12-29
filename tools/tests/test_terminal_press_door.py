@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_client_disconnect_door import code_of
+from test_disconnect_doors import code_of
 
 ROOT = Path(__file__).resolve().parents[2]
 DOOR = "src/client/java/io/github/pkeppeler/deepcharter/client/terminal/TerminalScreens.java"

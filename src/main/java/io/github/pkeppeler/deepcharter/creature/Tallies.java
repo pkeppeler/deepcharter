@@ -47,15 +47,7 @@ public final class Tallies {
 
     public static void init() {
         ServerTickEvents.END_LEVEL_TICK.register(Tallies::tick);
-        PodHolds.register("a Tally", Tallies::holds);
-    }
-
-    /** Whether a Tally is on the hatch or the pack of {@code body}. */
-    public static boolean holds(Entity body) {
-        // entity-query: a clamped Tally sits on what it holds, so in the chunks of that ticking body
-        return !body.level()
-                .getEntitiesOfClass(Tally.class, body.getBoundingBox().inflate(2), tally -> tally.holds(body))
-                .isEmpty();
+        PodHolds.register("a Tally", Tally::clamps);
     }
 
     /** The layer (1 or 2) a Tally may come in at {@code y} in {@code level}, or empty: the surface, unbuilt depth and every other level have none. */

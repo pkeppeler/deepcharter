@@ -5,15 +5,12 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
-import io.github.pkeppeler.deepcharter.creature.FootGrips;
-import io.github.pkeppeler.deepcharter.creature.Tallies;
-import io.github.pkeppeler.deepcharter.creature.hush.Hush;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits.Refusal;
 import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.suit.OnFoot;
-import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
 import java.util.List;
@@ -67,10 +64,10 @@ final class PersonMark implements RecoveryMark {
         if (isGone(level)) {
             return Optional.of(Refusal.NOBODY);
         }
-        if (Hush.isHeld(person) || FootGrips.holder(person) != null || Tallies.holds(person)) {
+        if (PlayerHolds.anyButARecoveryUnit(person)) {
             return Optional.of(Refusal.HELD);
         }
-        if (CaveIns.isWarned(person) || SuitLimpet.on(person)) {
+        if (CaveIns.isWarned(person)) {
             return Optional.of(Refusal.BUSY);
         }
         if (charter().isEmpty()) {

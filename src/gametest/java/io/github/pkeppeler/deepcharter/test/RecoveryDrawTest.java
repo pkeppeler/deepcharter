@@ -389,7 +389,7 @@ public class RecoveryDrawTest {
             SuitLimpet.settle(walker.player());
             expect(
                     helper,
-                    RecoveryUnits.refusal(crew.level, walker.player()).equals(Optional.of(RecoveryUnits.Refusal.BUSY)),
+                    RecoveryUnits.refusal(crew.level, walker.player()).equals(Optional.of(RecoveryUnits.Refusal.HELD)),
                     "a limpet is on the suit");
             crew.comes(crew.pod);
             return true;

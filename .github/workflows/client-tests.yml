@@ -28,7 +28,7 @@ permissions:
 
 env:
   # The shards of a full run; a PR-tier run takes as many as its classes need (the changes job).
-  CLIENT_SHARDS: 78
+  CLIENT_SHARDS: 86
 
 jobs:
   changes:
@@ -58,7 +58,26 @@ jobs:
         && (steps.plan.outputs.client-compile == 'true' || steps.seeded.outputs.cache-matched-key == '') }}
     steps:
       # The PR head merged with the real main (#979): main-sha..HEAD is exactly the PR's changes.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # git never gives up a transfer that stands still by itself; under 1000 bytes a second for 20 s, it does (#2746).
+      # actions/checkout then tries its own fetch again, but not the one `git checkout` makes for the file contents
+      # (blob:none, which sparse-checkout implies), so a second step does. The limit is on the checkout steps only: a
+      # `git merge` that gave up its fetch would be reported as a merge conflict. test_ci_checkout.py holds both.
+      - &checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: &git-limit
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - &checkout-again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
@@ -108,12 +127,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
@@ -162,12 +177,8 @@ jobs:
     steps:
       # The tree every other job runs: the PR head merged with the run's pinned main. The head alone fails on a branch cut before
       # tools/ci_await.py existed (#1826), while main's copy is in every merged tree.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
@@ -210,12 +221,8 @@ jobs:
           worker=$(ps -C Runner.Worker -o etimes= | head -n 1 || true)
           echo "Runner.Worker had run for ${worker:-(no such process found) 0} s before this step"
           echo "JOB_START=$(( $(date +%s) - ${worker:-0} ))" >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
@@ -248,12 +255,8 @@ jobs:
       again: ${{ steps.stalled.outputs.client-gametest-shard }}
       stalled: ${{ steps.stalled.outputs.stalled }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.changes.outputs.main-sha }}
