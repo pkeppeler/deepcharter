@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.TestSites.LAST;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.UNBUILT;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.claim;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.exempt;
+import static io.github.pkeppeler.deepcharter.test.support.TestSites.partOf;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.row;
 
 import io.github.pkeppeler.deepcharter.test.support.balance.CaveSurvey;
@@ -227,9 +228,7 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
-        claim("UndertowHuntTest", 4, 18011, 18069, 19355, 19413);
-        claim("UndertowHuntTest", 4, 18011, 18069, 19547, 19605);
-        claim("UndertowHuntTest", 4, 18011, 18069, 19739, 19797);
+        partOf("UndertowHuntTest", "UndertowTest");
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
@@ -253,28 +252,20 @@ final class TestSiteTable {
         claim("GreatListenerBodyTest", 5, 28016, 28111, 31232, 31327);
         // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
         row("GreatListenerCallTest", 5, 27984, 28063, 400, 3, 31712, 31871);
-        row("ListenerTest", 5, 26416, 26463, 128, 7, 30416, 30463);
-        row("ListenerMovesTest", 5, 27312, 27359, 128, 9, 30416, 30463);
-        claim("ListenerTest", 5, 28464, 28511, 30416, 30463);
-        claim("ListenerMovesTest", 5, 28592, 28639, 30416, 30463);
-        claim("ListenerTest", 5, 28720, 28767, 30416, 30463);
+        row("ListenerTest", 5, 26416, 26463, 128, 19, 30416, 30463);
         // The gallery that is as long as a ring under the alarm is heard, and the pocket over the last room.
         claim("ListenerTest", 5, 26416, 26511, 30704, 30751);
-        claim("ListenerMovesTest", 4, 28592, 28639, 30416, 30463);
+        claim("ListenerTest", 4, 28592, 28639, 30416, 30463);
+        partOf("ListenerMovesTest", "ListenerTest");
         // Grounds of ten chunks a side, as they generate, and the rows of layer 4 over the first.
         row("ListenerStandsTest", 5, 40960, 41119, 256, 4, 33280, 33439);
         claim("ListenerStandsTest", 4, 40960, 41119, 33280, 33439);
 
         // One room each, with the chunks round it that it waits for.
-        row("LimpetTest", 4, 26416, 26463, 64, 8, 30416, 30463);
-        row("LimpetSuitTest", 4, 26928, 26975, 64, 6, 30416, 30463);
-        row("LimpetTest", 4, 27312, 27359, 64, 2, 30416, 30463);
-        row("LimpetSuitTest", 4, 27440, 27487, 64, 3, 30416, 30463);
-        row("LimpetTest", 4, 27632, 27679, 64, 2, 30416, 30463);
-        row("LimpetSuitTest", 4, 27760, 27807, 64, 5, 30416, 30463);
-        row("LimpetTest", 4, 28080, 28127, 64, 2, 30416, 30463);
+        row("LimpetTest", 4, 26416, 26463, 64, 28, 30416, 30463);
         // Over room 20, a flooded one in layer 3.
         claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
+        partOf("LimpetSuitTest", "LimpetTest");
 
         row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
         row("LauncherRoundsTest", 1, 42975, 43025, 64, 13, 5375, 5425);

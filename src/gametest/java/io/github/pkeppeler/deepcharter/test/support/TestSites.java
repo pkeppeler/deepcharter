@@ -2,11 +2,14 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
@@ -88,6 +91,8 @@ public final class TestSites {
 
     private static final List<Site> SITES = new ArrayList<>();
     private static final List<String> EXEMPT = new ArrayList<>();
+    /** A class split off another, to the class whose claims it stages in. */
+    private static final Map<String, String> PARTS = new HashMap<>();
 
     static {
         TestSiteTable.fill();
@@ -118,6 +123,14 @@ public final class TestSites {
         EXEMPT.add(owner);
     }
 
+    /**
+     * Names a test class that was split off {@code whole} and stages in its sites, as part of it: a carve from either is
+     * judged by the claims of {@code whole}, whose helpers both stage through.
+     */
+    static void partOf(String owner, String whole) {
+        PARTS.put(owner, whole);
+    }
+
     /** Every claim. */
     public static List<Site> sites() {
         return List.copyOf(SITES);
@@ -126,6 +139,7 @@ public final class TestSites {
     /** Every owner the table names, claiming or exempt. */
     public static List<String> owners() {
         List<String> owners = new ArrayList<>(EXEMPT);
+        owners.addAll(PARTS.keySet());
         SITES.forEach(site -> owners.add(site.owner()));
         return owners.stream().distinct().sorted().toList();
     }
@@ -213,8 +227,9 @@ public final class TestSites {
         if (!isShared(level) || inSpawn(x0, x1, z0, z1) || CLIENT_JVM) {
             return Optional.empty();
         }
-        String owner =
+        String found =
                 ownerOf(stack).or(() -> Optional.ofNullable(SCOPED.get())).orElseThrow(() -> unattributed(what.get()));
+        String owner = PARTS.getOrDefault(found, found);
         return EXEMPT.contains(owner) ? Optional.empty() : Optional.of(owner);
     }
 
@@ -244,8 +259,10 @@ public final class TestSites {
      * check scans only the owners' own boxes. Only the shared levels hold claims ({@link #isShared}).
      */
     public static Claims claimsOf(Set<String> owners) {
+        Set<String> wholes =
+                owners.stream().map(owner -> PARTS.getOrDefault(owner, owner)).collect(Collectors.toSet());
         List<Site> own =
-                SITES.stream().filter(site -> owners.contains(site.owner())).toList();
+                SITES.stream().filter(site -> wholes.contains(site.owner())).toList();
         return pos -> {
             for (Site site : own) {
                 if (site.contains(pos.getX(), pos.getX(), pos.getZ(), pos.getZ())) {

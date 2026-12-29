@@ -409,8 +409,8 @@ TransmissionsTest 7
 TugDockingTest 7
 TugShaftDescentTest 22
 TugTripTest 15
-UndertowHuntTest 49 # first guess, no batch yet
-UndertowTest 75 # first guess, no batch yet
+UndertowHuntTest 62 # first guess, no batch yet
+UndertowTest 62 # first guess, no batch yet
 UnreadableAccessTest 2
 UpgradeOfferTest 1
 UpgradeTerminalTest 1

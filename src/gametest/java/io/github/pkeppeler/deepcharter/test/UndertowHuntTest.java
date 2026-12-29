@@ -130,7 +130,7 @@ public class UndertowHuntTest {
         int[] turnedAt = {-1};
         int[] coiled = {0};
         boolean[] held = {false};
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 index,
                 pool -> {
@@ -265,7 +265,7 @@ public class UndertowHuntTest {
         PodEntity[] pods = {null, null};
         MockPlayer[] people = {null, null, null};
         int[] turns = {0};
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 31,
                 pool -> {
@@ -340,7 +340,7 @@ public class UndertowHuntTest {
         PodEntity[] pod = {null, null};
         MockPlayer[] pilot = {null, null, null};
         Vec3 box = new Vec3(20, 0, -14);
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 30,
                 pool -> {
@@ -379,7 +379,7 @@ public class UndertowHuntTest {
         List<PodEntity> pods = new ArrayList<>();
         Vec3[] out = {new Vec3(-19.5, 0, -4.5), new Vec3(-19.5, 0, 5.5)};
         Vec3[] boxes = {new Vec3(-23, 0, -16), new Vec3(-23, 0, 17)};
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 40,
                 pool -> {
@@ -468,7 +468,7 @@ public class UndertowHuntTest {
         Vec3 box = new Vec3(-7, 0, 10);
         PodEntity[] ducker = {null};
         MockPlayer[] pilots = {null, null};
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 index,
                 pool -> {
@@ -508,7 +508,7 @@ public class UndertowHuntTest {
         PodEntity[] pods = {null, null};
         MockPlayer[] pilots = {null, null};
         long[] alone = {0};
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 44,
                 pool -> {
@@ -557,7 +557,7 @@ public class UndertowHuntTest {
         Vec3 out = new Vec3(8.5, 0, -19.5);
         Vec3 box = new Vec3(20, 0, -20);
         int[] turnedAt = {-1};
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 36,
                 pool -> {
@@ -599,7 +599,7 @@ public class UndertowHuntTest {
         MockPlayer[] pilot = {null, null, null};
         // Shortly before its next look: it looks every 100 ticks for another pod than the two in rock.
         int left = COMES_BY + 25;
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 39,
                 pool -> {
@@ -665,7 +665,7 @@ public class UndertowHuntTest {
         MockPlayer[] pilots = {null, null};
         int first = before ? 1 : 0;
         int[] from = {-1};
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 index,
                 pool -> {
@@ -709,7 +709,7 @@ public class UndertowHuntTest {
         PodEntity[] pods = {null, null};
         MockPlayer[] pilots = {null, null};
         int over = TUNING.stirTicks() + TUNING.circleTicks() + 3 * TUNING.vainTicks();
-        UndertowPool.startHunt(
+        UndertowPool.start(
                 helper,
                 35,
                 pool -> {
