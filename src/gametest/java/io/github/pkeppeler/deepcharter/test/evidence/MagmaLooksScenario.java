@@ -48,9 +48,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * Evidence scenario "magma-looks" (#2717): one zone of layer 6 as the build under test draws it, in a world as it
- * generates: by its own light, by a lit pod's, and its ores in its rock by the pod's lamp. The Arteries are also filmed
- * for a beat and more. {@value #ZONE} names the zone by its index, 0 for the Cinder Crust. With none named it takes the
- * stills of all three and films one way down through them, from the roof of the layer to its floor.
+ * generates: by its own light, by a lit pod's, and its ores in its rock by the pod's lamp, and a film of a beat and
+ * more. {@value #ZONE} names the zone by its index, 0 for the Cinder Crust. With none named it takes the stills of all
+ * three and films one way down through them, from the roof of the layer to its floor.
  */
 public class MagmaLooksScenario extends EvidenceScenario {
     private static final String ZONE = "DEEPCHARTER_MAGMA_ZONE";
@@ -64,6 +64,8 @@ public class MagmaLooksScenario extends EvidenceScenario {
     private static final double POD_ASIDE = 4;
     /** Ticks filmed: the beat is 100. */
     private static final int FILMED = 160;
+    /** Degrees the camera turns to each side in a zone without rivers. */
+    private static final float PAN = 30;
 
     private record Spot(Vec3 eye, Vec3 ahead) {}
 
@@ -131,14 +133,16 @@ public class MagmaLooksScenario extends EvidenceScenario {
         shootSettled(context, of + "own-light", spot.eye());
         if (!alone) {
             context.waitTicks(1);
-        } else if (zone == 1) {
+        } else {
+            Aim aim = Aim.from(spot.eye(), spot.eye().add(spot.ahead()));
             for (int tick = 0; tick < FILMED; tick++) {
+                // The camera holds still before a river's beat, and looks round where nothing moves.
+                float turn = zone == 1 ? 0 : (float) (PAN * Math.sin(2 * Math.PI * tick / FILMED));
+                context.runOnClient(client -> ClientSession.player(client).setYRot(aim.yaw() + turn));
                 frame(context);
                 // tick-wait: a frame for each tick of the beat
                 context.waitTick();
             }
-        } else {
-            frame(context);
         }
         PodEntity pod = lit(world, charter, spot);
         // tick-wait: the lights part sets its light block and the beam reaches full length over the pod's next ticks
