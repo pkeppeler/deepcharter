@@ -430,6 +430,98 @@ public class TowNeverJumpsTest {
                 true);
     }
 
+    /** A plug of lava's stone longer than a tow goes at once holds it. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aPlugOfLavasStoneTooLongForALeapHoldsATow(GameTestHelper helper) {
+        int hall = -6;
+        Dig dig = (level, at) -> {
+            drift().in(level, at);
+            RoomCarver.carve(level, X + 12, X + 22, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.COBBLESTONE);
+        };
+        Vec3 lies = new Vec3(X + 4, FLOOR, Z + hall * STEP + 5);
+        Vec3 start = lies.add(6, 0, 0);
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                east(start, 28),
+                (tower, towed, age) -> {
+                    expect(
+                            helper,
+                            towed.getBoundingBox().maxX < X + 12.01,
+                            "the tow went through 11 blocks of stone at once, to %s",
+                            towed.position());
+                    return age > 140;
+                },
+                true);
+    }
+
+    /**
+     * Lava's stone fills the bend from a tunnel into a shaft. The way through it is along the tunnel first and then up:
+     * straight up, over the tunnel, is the layer's own rock.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTowPassesABendFullOfLavasStone(GameTestHelper helper) {
+        int hall = -7;
+        Dig dig = (level, at) -> {
+            RoomCarver.carve(level, X, X + 18, FLOOR - 1, FLOOR + 26, at, at + 9, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 1, X + 15, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
+            RoomCarver.carve(level, X + 12, X + 15, FLOOR, FLOOR + 25, at + 3, at + 6, Blocks.AIR);
+            RoomCarver.carve(level, X + 12, X + 15, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.COBBLESTONE);
+        };
+        Vec3 lies = new Vec3(X + 4, FLOOR, Z + hall * STEP + 5);
+        Vec3 start = lies.add(6, 0, 0);
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                age -> start.add(Math.min(4, age * SPEED), Math.clamp(age * SPEED - 4, 0, 20), 0),
+                (tower, towed, age) -> {
+                    if (age < 120) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            towed.getY() > FLOOR + 8,
+                            "the tow did not come round a bend full of stone, it is at %s, the tower at %s",
+                            towed.position(),
+                            tower.position());
+                    return true;
+                },
+                true);
+    }
+
+    /**
+     * A ridge half a block high lies across a hall: low enough for a tow to be over its edge in one step. The tow goes
+     * on over it, and does not sink back to try again for ever.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aTowComesOverARidgeThatOneStepClears(GameTestHelper helper) {
+        int hall = -8;
+        Dig dig = (level, at) -> {
+            hall().in(level, at);
+            RoomCarver.carve(level, X + 12, X + 12, FLOOR, FLOOR, at + 1, at + WIDTH - 1, Blocks.STONE_SLAB);
+        };
+        Vec3 lies = new Vec3(X + 5, FLOOR, middle(hall));
+        Vec3 start = lies.add(7, 0, 0);
+        stage(helper, hall, dig, start, lies, east(start, 20), (tower, towed, age) -> {
+            if (age < 160) {
+                return false;
+            }
+            expect(
+                    helper,
+                    towed.getX() > X + 22,
+                    "the tow did not come over the ridge, it is at %s, the tower at %s",
+                    towed.position(),
+                    tower.position());
+            return true;
+        });
+    }
+
     /** A tower that falls almost four blocks in a tick under its tow's floor pulls the tow through no floor. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aTowComesThroughNoFloorAfterAFallingTower(GameTestHelper helper) {

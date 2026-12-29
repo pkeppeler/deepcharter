@@ -874,7 +874,7 @@ final class TestSiteTable {
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowingTest", 2, 2297, 2303, 2297, 2303);
         claim("TowNeverJumpsTest", 1, 16399, 16441, 14335, 14869);
-        claim("TowNeverJumpsTest", 1, 16399, 16441, 14175, 14325);
+        claim("TowNeverJumpsTest", 1, 16399, 16441, 14079, 14325);
         // From the one a teleporter takes a tower, a kilometre off, to the other.
         claim("TowNeverJumpsTest", 1, 16463, 16505, 14335, 14357);
         claim("TowNeverJumpsTest", 1, 17463, 17505, 14335, 14357);

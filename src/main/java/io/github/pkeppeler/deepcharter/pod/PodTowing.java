@@ -94,7 +94,8 @@ import org.jspecify.annotations.Nullable;
  * and its mass and its cargo's cut the tower's lift ({@link PodEvents#EXTRA_MASS}). With no tower in the level it is an ordinary pod
  * that still remembers the cable. A pod freed, or left by its tower, inside blocks is moved to the nearest open space. A tower with a
  * player crossing a breach carries the pod it tows across with it, to the trail distance from the tower or the nearest open place
- * to it in the tower's sight; with none the cable parts. The client draws the cable as a chain of links between the two pods (see {@code TowChainRenderer}).
+ * to it in the tower's sight; with none the cable parts. The client draws the cable as a chain of links between the
+ * two pods (see {@code TowChainRenderer}).
  *
  * <p>The tower's end of the link is a line of {@link TowCables}, a saved index by which a tower knows of a tow whose
  * ground is not loaded (#2590). A tower that leaves the world for good marks its lines as cut, and a towed pod whose
@@ -1267,11 +1268,7 @@ public final class PodTowing {
             return new Place(fallen, true);
         }
         if (!line.round.isEmpty()) {
-            Vec3 by = line.round.getFirst();
-            Vec3 at = drawn(towed, held, by, pull);
-            if (at.distanceToSqr(by) < EPSILON) {
-                line.round.removeFirst();
-            }
+            Vec3 at = drawnRound(towed, held, line.round, pull);
             if (at.distanceTo(held) > PULL_LEAST) {
                 // It follows once it is past the edge: one that goes round and round is stuck.
                 return new Place(at, false);
@@ -1314,7 +1311,7 @@ public final class PodTowing {
             line.edgeWait = EDGE_WAIT;
         }
         if (!line.round.isEmpty()) {
-            return new Place(drawn(towed, held, line.round.getFirst(), pull), false);
+            return new Place(drawnRound(towed, held, line.round, pull), false);
         }
         Vec3 slid = alongTheWall(towed, anchor, held, fallen, line.length, Math.min(pull, SLIDE_REACH));
         boolean follows = anchor.distanceTo(slid) <= line.length + SLIDE_SLACK
@@ -1332,9 +1329,9 @@ public final class PodTowing {
 
     /**
      * The first of the open {@code places} on or beside the path that a pod held by nothing but {@link #isFormedStone}
-     * goes to at once, {@link #LEAP_REACH} at most, through that stone: the one exception to a tow that passes no block. In layer
-     * 4 lava and water close a fresh shaft behind every pod and keep closing it, so no crew could clear it. Goes with
-     * #2799, when a climbing pod pushes through.
+     * goes to at once, {@link #LEAP_REACH} at most, through that stone: the one exception to a tow that passes no
+     * block. In layer 4 lava and water close a fresh shaft behind every pod and keep closing it, so no crew could
+     * clear it. Goes with #2799, when a climbing pod pushes through.
      */
     private static Optional<Vec3> beyondFormedStone(PodEntity towed, Vec3 held, List<Vec3> places) {
         // One look for such stone at the hull first, for the way is dear to look over.
@@ -1621,6 +1618,19 @@ public final class PodTowing {
         double over = slid.distanceTo(anchor) - length;
         // The wall took the part of the pull across it: along it the pod has further to go.
         return over > LINE_SLACK ? drawn(towed, held, anchor, Math.min(pull, slid.distanceTo(held) + 2 * over)) : slid;
+    }
+
+    /**
+     * Where a pod at {@code held} comes to on its way {@code round} an edge, {@code pull} at most. A place that it
+     * reaches is done with at once: a pod that waited there a tick would sink back behind the edge.
+     */
+    private static Vec3 drawnRound(PodEntity towed, Vec3 held, ArrayDeque<Vec3> round, double pull) {
+        Vec3 by = round.getFirst();
+        Vec3 at = drawn(towed, held, by, pull);
+        if (at.distanceToSqr(by) < EPSILON) {
+            round.removeFirst();
+        }
+        return at;
     }
 
     /**

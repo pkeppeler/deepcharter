@@ -773,8 +773,8 @@ public class TowingTest {
 
     /**
      * A Badger's drift is 4 wide and 3 high, a row too low for a Hauler's wreck (#2550). The wreck waits at its mouth
-     * and the pilot is told what way it needs, whatever the Badger flies to. With the drift's floor sunk by a row, from where the wreck lies on, the Badger brings it
-     * along the drift, up the shaft and into the open.
+     * and the pilot is told what way it needs, whatever the Badger flies to. With the drift's floor sunk by a row,
+     * from where the wreck lies on, the Badger brings it along the drift, up the shaft and into the open.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1200)
     public void aBadgerTowsAHaulerThroughItsOwnDriftOnceItIsARowDeeper(GameTestHelper helper) {
