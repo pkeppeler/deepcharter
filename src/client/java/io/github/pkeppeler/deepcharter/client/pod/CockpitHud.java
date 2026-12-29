@@ -984,7 +984,7 @@ public final class CockpitHud {
                 + (Math.max(look.titleTextHeight(), barHeight) - barHeight) / 2;
     }
 
-    /** A plate under the band: {@code title}, a bar lit to {@code bar}, and {@code value} under both. The bar's left. */
+    /** A plate under the band: {@code title}, a bar lit to {@code bar}, {@code value} under both. The bar's left. */
     private static int tab(
             GuiGraphicsExtractor graphics,
             Font font,
