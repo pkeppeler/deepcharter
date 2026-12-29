@@ -80,7 +80,7 @@ public final class UnvisitedWrecks {
         FINISHED,
         UNFINISHED,
         READING,
-        /** Its saved data cannot be read, so that nothing more is known this run. */
+        /** Its saved data could not be read, so that nothing more is known until it loads. */
         UNREADABLE
     }
 

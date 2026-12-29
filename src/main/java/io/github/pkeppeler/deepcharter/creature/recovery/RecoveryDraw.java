@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTuning;
 import io.github.pkeppeler.deepcharter.transmission.ActThree;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionEvents;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Collections;
 import java.util.HashMap;
@@ -52,7 +53,7 @@ public final class RecoveryDraw {
     public enum Pause {
         /** The Chairman has not turned on their charter yet. */
         NOT_ACT_THREE,
-        /** A visit is not long over. */
+        /** A visit is not long over, or act 3 has only just begun. */
         RESTS,
         /** Enough of them are in the level. */
         CROWDED,
@@ -85,6 +86,14 @@ public final class RecoveryDraw {
 
     static void init() {
         ServerTickEvents.END_LEVEL_TICK.register(RecoveryDraw::tick);
+        // Time to read the notice, and the rest of what a crew past it is told, before the first one comes.
+        TransmissionEvents.FIRED.register((server, charter, transmission) -> {
+            if (ActThree.beginsWith(transmission)) {
+                long until = server.overworld().getGameTime()
+                        + RecoveryTuning.DEFAULT.draw().gapTicks();
+                CHARTERS.merge(charter, until, Math::max);
+            }
+        });
         ServerPlayerEvents.LEAVE.register(person -> {
             PEOPLE.remove(person.getUUID());
             WALKERS.remove(person.getUUID());

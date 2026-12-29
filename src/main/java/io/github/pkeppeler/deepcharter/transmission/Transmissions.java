@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.playlog.PlayLog;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -98,7 +99,49 @@ public final class Transmissions {
         }
         // The bonus follows the fired set's answer, which is "once" even across a restart, so it is credited only here.
         fired.bonus().ifPresent(bonus -> credit(server, data, charter, bonus));
+        tellFired(server, charter, fired);
         deliver(server, data, found);
+    }
+
+    /**
+     * Fires for {@code charter} the messages of places it has long passed, given in the order it passed them (#2752).
+     * Each is fired once and pays its bonus, but all except the last are filed: they are in every member's comms log
+     * and only the last plays, saying how many came.
+     */
+    static void fireFiled(MinecraftServer server, TransmissionData data, CharterId charter, List<Transmission> passed) {
+        if (!readable(server, data) || passed.isEmpty()) {
+            return;
+        }
+        Charter found = requireCharter(server, charter);
+        payPending(server, data, charter);
+        for (int i = 0; i < passed.size(); i++) {
+            Transmission transmission = passed.get(i);
+            if (data.fire(charter, transmission)) {
+                if (i < passed.size() - 1) {
+                    data.file(charter, transmission.id());
+                }
+                transmission.bonus().ifPresent(bonus -> credit(server, data, charter, bonus));
+                tellFired(server, charter, transmission);
+            }
+        }
+        deliver(server, data, found);
+    }
+
+    /** A listener that throws is logged, as a delivery's is: it does not keep the message from the crew. */
+    private static void tellFired(MinecraftServer server, CharterId charter, Transmission transmission) {
+        try {
+            TransmissionEvents.FIRED.invoker().onFired(server, charter, transmission);
+        } catch (RuntimeException e) {
+            DeepCharter.LOGGER.error("A listener failed on transmission {}", transmission.id(), e);
+        }
+    }
+
+    /** A member of a charter has died: counted for the charter, for {@code [DEATHS]}. Never throws. */
+    public static void countContinuityEvent(MinecraftServer server, UUID member) {
+        TransmissionData data = TransmissionData.get(server);
+        if (data.isReadable()) {
+            Charters.readableCharterOf(server, member).ifPresent(charter -> data.countContinuityEvent(charter.id()));
+        }
     }
 
     /**
@@ -170,7 +213,7 @@ public final class Transmissions {
     public static TransmissionLogPayload log(MinecraftServer server, ServerPlayer player) {
         TransmissionData data = TransmissionData.get(server);
         if (!readable(server, data)) {
-            return new TransmissionLogPayload(List.of(), "", UNKNOWN_DIRECTOR);
+            return new TransmissionLogPayload(List.of(), "", UNKNOWN_DIRECTOR, 0, List.of());
         }
         return Charters.readableCharterOf(server, player.getUUID())
                 .map(charter -> new TransmissionLogPayload(
@@ -178,8 +221,10 @@ public final class Transmissions {
                                 .filter(id -> TransmissionCatalog.find(id).isPresent())
                                 .toList(),
                         charter.name(),
-                        directorName(server, charter, player)))
-                .orElseGet(() -> new TransmissionLogPayload(List.of(), "", UNKNOWN_DIRECTOR));
+                        directorName(server, charter, player),
+                        data.progress(charter.id()).continuityEvents(),
+                        crewNames(server, charter, player)))
+                .orElseGet(() -> new TransmissionLogPayload(List.of(), "", UNKNOWN_DIRECTOR, 0, List.of()));
     }
 
     /** Tries again the bonuses of {@code charter} that its account refused. Each is credited once and removed; a full account keeps them. */
@@ -264,8 +309,9 @@ public final class Transmissions {
     }
 
     /**
-     * Sends {@code player} each transmission after their place, in order. The last one sent carries {@code filed}, how
-     * many {@link #fileThenSend} filed before it. The place moves past a transmission only once it is sent, so a
+     * Sends {@code player} each transmission after their place, in order, but for those filed (#2752), which only move
+     * their place. The next one sent after filed ones carries how many, counting also the {@code filed} that
+     * {@link #fileThenSend} moved their place past. The place moves past a transmission only once it is sent, so a
      * failure sends it again later and loses nothing; a listener that throws is logged and does not stop the rest.
      */
     private static void sendUnsent(
@@ -277,6 +323,9 @@ public final class Transmissions {
         }
         int sent = progress.fired().size() - unsent.size();
         String director = directorName(server, charter, player);
+        List<String> crew = crewNames(server, charter, player);
+        int quiet = filed;
+        long quietBonus = 0;
         for (int i = 0; i < unsent.size(); i++) {
             Identifier id = unsent.get(i);
             Optional<Transmission> transmission = TransmissionCatalog.find(id);
@@ -288,14 +337,28 @@ public final class Transmissions {
                             id,
                             charter.name());
                 }
+            } else if (progress.filed().contains(id)) {
+                quiet++;
+                quietBonus += transmission.get().bonusDollars();
+                sent++;
+                data.markSent(charter.id(), player.getUUID(), sent);
+                continue;
             } else {
                 try {
                     if (ServerPlayNetworking.canSend(player, TransmissionPayload.TYPE)) {
                         ServerPlayNetworking.send(
                                 player,
                                 new TransmissionPayload(
-                                        id, charter.name(), director, i == latestListed(unsent) ? filed : 0));
+                                        id,
+                                        charter.name(),
+                                        director,
+                                        quiet,
+                                        progress.continuityEvents(),
+                                        crew,
+                                        quietBonus));
                     }
+                    quiet = 0;
+                    quietBonus = 0;
                 } catch (RuntimeException e) {
                     DeepCharter.LOGGER.error(
                             "Could not send transmission {} to {}: it is sent again on their next login",
@@ -324,23 +387,33 @@ public final class Transmissions {
         }
     }
 
-    /** The Director's name for {@code [DIRECTOR]}: from the player or an online member, else the server's name cache, else a plain stand-in. */
+    /** The Director's name for {@code [DIRECTOR]}, else a plain stand-in. */
     private static String directorName(MinecraftServer server, Charter charter, ServerPlayer recipient) {
-        Optional<UUID> director = charter.director();
-        if (director.isEmpty()) {
-            return UNKNOWN_DIRECTOR;
-        }
-        ServerPlayer online = recipient.getUUID().equals(director.get())
-                ? recipient
-                : server.getPlayerList().getPlayer(director.get());
-        if (online != null) {
-            return online.getGameProfile().name();
-        }
-        return server.services()
-                .nameToIdCache()
-                .get(director.get())
-                .map(NameAndId::name)
+        return charter.director()
+                .flatMap(director -> memberName(server, director, recipient))
                 .orElse(UNKNOWN_DIRECTOR);
+    }
+
+    /** The names for {@code [CREW]}: the recipient's first, then in roster order. A name not known is left out. */
+    private static List<String> crewNames(MinecraftServer server, Charter charter, ServerPlayer recipient) {
+        List<UUID> roster = new ArrayList<>(charter.roster());
+        if (roster.remove(recipient.getUUID())) {
+            roster.addFirst(recipient.getUUID());
+        }
+        return roster.stream()
+                .flatMap(member -> memberName(server, member, recipient).stream())
+                .toList();
+    }
+
+    /** A member's name: from the player or an online member, else the server's name cache. */
+    private static Optional<String> memberName(MinecraftServer server, UUID member, ServerPlayer recipient) {
+        ServerPlayer online = recipient.getUUID().equals(member)
+                ? recipient
+                : server.getPlayerList().getPlayer(member);
+        if (online != null) {
+            return Optional.of(online.getGameProfile().name());
+        }
+        return server.services().nameToIdCache().get(member).map(NameAndId::name);
     }
 
     /** True when both the transmission data and the saved charters can be read; logs once for each that cannot. Never throws. */

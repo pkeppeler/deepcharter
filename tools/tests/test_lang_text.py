@@ -3,7 +3,7 @@
 Two checks, pure Python so the CI `tool-tests` job (no JDK) runs them:
 
 - No string in a shipped lang fragment (`src/lang/**/*.json`) holds `[PLACEHOLDER`: a stand-in must never reach a player again.
-- The body of each transmission the script marks for the vertical slice (T01 to T18) is the player-facing quote block of
+- The body of each transmission the script marks for the vertical slice (T01 to T18), and of layer 6's (T34 to T38), is the player-facing quote block of
   `docs/lore/transmissions.md`, word for word. The framing lines in backticks (`▌INCOMING — …`, `▌SIGNAL LOST`) are the
   framing's, not the body's, and a rotating transmission ships its first block. A canon edit that is not ported, or a lang edit that
   rewrites canon, fails here.
@@ -20,9 +20,13 @@ TRANSMISSION_LANG = Path("src/lang/en_us/transmission.json")
 PLACEHOLDER = "[PLACEHOLDER"
 # T03 to T05 announced the repairs one fuse replaced (#2198, ADR 0204): their ids are retired.
 SLICE = [f"T{number:02d}" for number in range(1, 19) if number not in (3, 4, 5)]
+# Layer 6's (#930).
+LAYER_6 = [f"T{number}" for number in range(34, 39)]
 
 HEADING = re.compile(r"^\*\*(T\d\d[a-z]?|H\d) ·")
 FRAMING_LINE = re.compile(r"^`▌[^`]*`$")
+# The script stresses a word in italics; the panel has one hand for all of a message.
+EMPHASIS = re.compile(r"\*([^*]+)\*")
 
 
 def placeholders(root: Path) -> list[str]:
@@ -81,12 +85,12 @@ def canon_mismatches(root: Path) -> list[str]:
     canon = canon_bodies((root / SCRIPT).read_text(encoding="utf-8"))
     lang = json.loads((root / TRANSMISSION_LANG).read_text(encoding="utf-8"))
     found: list[str] = []
-    keys = {name: f"deepcharter.transmission.{name.lower()}.body" for name in SLICE}
+    keys = {name: f"deepcharter.transmission.{name.lower()}.body" for name in SLICE + LAYER_6}
     keys |= {f"H{number}": f"deepcharter.transmission.radio.{line}" for number, line in enumerate(RADIO, 1)}
     for name, key in keys.items():
         if name not in canon:
             found.append(f"{name}: no quote block in {SCRIPT}")
-        elif lang.get(key) != canon[name]:
+        elif lang.get(key) != EMPHASIS.sub(r"\1", canon[name]):
             found.append(f"{name}: {key} is {lang.get(key)!r}, the script says {canon[name]!r}")
     return found
 

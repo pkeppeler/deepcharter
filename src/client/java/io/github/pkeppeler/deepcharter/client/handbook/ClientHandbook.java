@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.handbook;
 
 import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
+import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -18,10 +19,21 @@ public final class ClientHandbook {
     /** Whether a sync has arrived in this world: the first one is everything done so far, not news. */
     private static boolean synced;
 
+    private static int revision = Revisions.FIRST;
+
     private ClientHandbook() {}
 
     public static Set<Identifier> completed() {
         return completed;
+    }
+
+    /** The revision of the handbook the server last sent. A screen reads it as it opens. */
+    public static int revision() {
+        return revision;
+    }
+
+    public static void setRevision(int newRevision) {
+        revision = newRevision;
     }
 
     /** Takes the set the server sent, and returns the steps it newly completes that deserve a popup, in id order. */
@@ -43,5 +55,6 @@ public final class ClientHandbook {
     public static void forget() {
         completed = Set.of();
         synced = false;
+        revision = Revisions.FIRST;
     }
 }

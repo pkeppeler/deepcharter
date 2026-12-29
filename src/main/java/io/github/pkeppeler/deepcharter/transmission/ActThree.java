@@ -14,6 +14,11 @@ public final class ActThree {
 
     private ActThree() {}
 
+    /** Whether act 3 begins with {@code transmission}. */
+    public static boolean beginsWith(Transmission transmission) {
+        return transmission.id().equals(FIRST_NOTICE);
+    }
+
     /** False for a charter whose messages cannot be read: what the Chairman sends stays away then. */
     public static boolean entered(MinecraftServer server, CharterId charter) {
         TransmissionData data = TransmissionData.get(server);

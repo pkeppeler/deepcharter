@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.creature.warden;
 
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -49,11 +51,15 @@ public final class Warden extends Entity {
 
     /** Heard where it refuses, 16 blocks off, and a little farther. */
     private static final float VOLUME = 1.5f;
+    /** Blocks within which all the posts of its hall are. */
+    private static final double HALL = 24;
 
     /** The way to the gate, by which it waves; at rest it looks the other way, to whoever comes. */
     private float gateYaw;
 
     private int since;
+    /** The game time at which the recording is over that plays to a crew the first time. */
+    private long playsUntil;
     /** Whom it has refused since they came near. */
     private final Set<UUID> refused = new HashSet<>();
 
@@ -143,7 +149,7 @@ public final class Warden extends Entity {
         switch (gesture()) {
             case RESTS -> halt(near);
             case REFUSES -> {
-                if (since >= tuning.refuseTicks()) {
+                if (since >= tuning.refuseTicks() && level.getGameTime() >= playsUntil) {
                     turn(Gesture.WAVES);
                 }
             }
@@ -163,12 +169,25 @@ public final class Warden extends Entity {
                 == HitResult.Type.MISS;
     }
 
+    /** The recording has begun: each warden of the hall that refuses keeps its palm up until it is over. */
+    private void plays(ServerLevel level) {
+        long until = level.getGameTime() + WardenTuning.DEFAULT.recordingTicks();
+        // entity-query: the other posts of its own hall, which tick with it
+        level.getEntities(CreatureRegistry.WARDEN, getBoundingBox().inflate(HALL), Warden::isAlive)
+                .forEach(warden -> warden.playsUntil = until);
+    }
+
     /** Refuses everybody who has come into its sight and reach since it last did, all at once. */
     private void halt(List<ServerPlayer> near) {
         double reach = WardenTuning.DEFAULT.haltBlocks();
         boolean comes = false;
         for (ServerPlayer person : near) {
-            comes |= person.distanceToSqr(this) <= reach * reach && isSeenBy(person) && refused.add(person.getUUID());
+            if (person.distanceToSqr(this) <= reach * reach && isSeenBy(person) && refused.add(person.getUUID())) {
+                comes = true;
+                if (TransmissionTriggers.onHalted(person.level().getServer(), person)) {
+                    plays(person.level());
+                }
+            }
         }
         if (comes) {
             turn(Gesture.REFUSES);

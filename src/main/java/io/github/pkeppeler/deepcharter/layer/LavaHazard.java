@@ -125,9 +125,10 @@ public final class LavaHazard {
         }
         ReadMarks.mark(player, FIRST_BURN_MARK);
         ReadMarks.mark(player, BRICK_OWED_MARK);
-        // A pod with a coolant system burns through the prime first: the line says so, or the part looks dead (#1666).
+        // A pod with coolant in its rack burns through the prime first: the line says so, or the part looks dead
+        // (#1666). A dry rack primes nothing (#2770).
         player.sendSystemMessage(Component.translatable(
-                PodCoolant.tier(pod) > 0
+                PodCoolant.quenches(pod) > 0
                         ? "deepcharter.layer.first_lava_burn_coolant"
                         : "deepcharter.layer.first_lava_burn"));
     }

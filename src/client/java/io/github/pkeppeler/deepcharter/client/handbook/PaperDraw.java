@@ -7,6 +7,7 @@ import java.util.Random;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -36,9 +37,31 @@ final class PaperDraw {
         graphics.fill(right - 1, top, right, bottom, color);
     }
 
-    /** {@code text} in italic ink of {@code color} (RGB; alpha is ignored): the vanilla italic font, coloured. */
+    /** What a revision puts before each passage it changed (#2753). */
+    private static final char MARK = '▸';
+
+    /**
+     * {@code text} in italic ink of {@code color} (RGB; alpha is ignored): the vanilla italic font, coloured. A
+     * revision's mark in it takes the red of NEW.
+     */
     static Component ink(Component text, int color) {
-        return text.copy().withStyle(style -> style.withItalic(true).withColor(Colors.rgb(color)));
+        return marked(text).copy().withStyle(style -> style.withItalic(true).withColor(Colors.rgb(color)));
+    }
+
+    private static Component marked(Component text) {
+        String line = text.getString();
+        if (line.indexOf(MARK) < 0) {
+            return text;
+        }
+        int red = Colors.rgb(HandbookScreenTuning.current().stampColor());
+        MutableComponent marked = Component.empty();
+        int from = 0;
+        for (int at = line.indexOf(MARK); at >= 0; at = line.indexOf(MARK, from)) {
+            marked.append(Component.literal(line.substring(from, at)))
+                    .append(Component.literal(String.valueOf(MARK)).withColor(red));
+            from = at + 1;
+        }
+        return marked.append(Component.literal(line.substring(from)));
     }
 
     /** Draws {@code text} wrapped to {@code width}. Returns the y below the last line. */

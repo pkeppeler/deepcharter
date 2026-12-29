@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.transmission;
 
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.server.MinecraftServer;
@@ -21,7 +22,24 @@ public final class TransmissionEvents {
                 }
             });
 
+    /**
+     * A charter has just got a transmission in play, once for each: also one that is filed for having been passed
+     * ({@link TransmissionTriggers#catchUp}). It fires before anybody is sent it. A later start's own story so far
+     * ({@link TransmissionTriggers#passTo}) fires nothing.
+     */
+    public static final Event<Fired> FIRED =
+            EventFactory.createArrayBacked(Fired.class, listeners -> (server, charter, transmission) -> {
+                for (Fired listener : listeners) {
+                    listener.onFired(server, charter, transmission);
+                }
+            });
+
     private TransmissionEvents() {}
+
+    @FunctionalInterface
+    public interface Fired {
+        void onFired(MinecraftServer server, CharterId charter, Transmission transmission);
+    }
 
     @FunctionalInterface
     public interface Delivered {

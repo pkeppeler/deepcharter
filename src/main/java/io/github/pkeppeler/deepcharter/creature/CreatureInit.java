@@ -32,5 +32,6 @@ public final class CreatureInit {
         RecoveryUnits.init();
         Wardens.init();
         MachineReadout.init();
+        HeldFlag.init();
     }
 }

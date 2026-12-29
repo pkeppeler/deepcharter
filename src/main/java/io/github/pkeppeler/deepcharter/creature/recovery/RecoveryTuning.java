@@ -126,7 +126,8 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
      *                    {@code RecoveryDiveTest} measures: half in the Cinder Crust, where a pod's own shaft is too
      *                    short for one to have come by, 81% in the Arteries and 95% in Checkpoint
      * @param checkTicks  ticks between two looks at who draws one
-     * @param gapTicks    ticks after a visit in which its charter, and everybody it was with, has no other
+     * @param gapTicks    ticks after a visit in which its charter, and everybody it was with, has no other; and as
+     *                    many after the notice that begins act 3
      * @param footGapTicks ticks after a visit on foot in which that person has no other on foot
      * @param mostInLevel the most units in a level at once
      * @param helpBlocks  blocks within which a crewmate can come to a person's help

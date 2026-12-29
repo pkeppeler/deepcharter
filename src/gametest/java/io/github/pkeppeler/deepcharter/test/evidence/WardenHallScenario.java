@@ -7,6 +7,12 @@ import io.github.pkeppeler.deepcharter.creature.warden.WardenTuning;
 import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden.Gesture;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -21,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Evidence scenario "warden-hall" (#930): Checkpoint's own hall by its own light, from where a crew comes in. Somebody
  * on foot sees its four wardens at rest from {@value #FAR} blocks before its middle, goes on to {@value #NEAR}, is
- * refused, and is waved through.
+ * refused, hears Checkpoint's recording, and is waved through; and is refused again without it.
  */
 public class WardenHallScenario extends EvidenceScenario {
     private static final int LAYER = 6;
@@ -47,6 +53,16 @@ public class WardenHallScenario extends EvidenceScenario {
                 player.setGameMode(GameType.CREATIVE);
                 BlockPos at = CheckpointSites.middle(TestLayers.level(minecraftServer, LAYER))
                         .orElseThrow();
+                Charters.found(minecraftServer, player.getUUID(), "Repossessed");
+                TransmissionTriggers.passTo(
+                        minecraftServer,
+                        Charters.readableCharterOf(minecraftServer, player.getUUID())
+                                .orElseThrow()
+                                .id(),
+                        LAYER,
+                        Zones.count(LAYER),
+                        true,
+                        List.of());
                 stand(minecraftServer, at, FAR);
                 return at;
             });
@@ -78,12 +94,25 @@ public class WardenHallScenario extends EvidenceScenario {
                 framesWithinTicks(context, 30, 1);
                 screenshot(context, "warden-2-refuses");
                 smallStill(context, "warden-2-refuses-320");
+                framesWithinTicks(context, 60, 1);
+                screenshot(context, "warden-3-the-recording");
+                ClientWait.until(
+                        context,
+                        "the recording off the screen and the wardens waving",
+                        client -> !TransmissionOverlay.active()
+                                && ClientSession.player(client).level().getEntitiesOfClass(
+                                        Warden.class, AABB.ofSize(Vec3.atCenterOf(middle), 48, 24, 32)).stream()
+                                        .allMatch(warden -> warden.gesture() == Gesture.WAVES));
                 framesWithinTicks(context, 30, 1);
-                screenshot(context, "warden-3-turns-to-the-gate");
-                framesWithinTicks(context, 18, 1);
                 screenshot(context, "warden-4-waves-through");
                 framesWithinTicks(context, WardenTuning.DEFAULT.waveTicks(), 1);
                 screenshot(context, "warden-5-rests-again");
+                // Gone for them and back: they refuse again, and the recording has been heard.
+                server.runOnServer(minecraftServer -> player(minecraftServer).setGameMode(GameType.SPECTATOR));
+                context.waitTicks(40); // tick-wait: they see that nobody is near
+                server.runOnServer(minecraftServer -> player(minecraftServer).setGameMode(GameType.CREATIVE));
+                framesWithinTicks(context, 30, 1);
+                screenshot(context, "warden-6-refuses-again");
             } finally {
                 context.runOnClient(client -> client.options.showSubtitles().set(false));
             }

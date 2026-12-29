@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.warden.Warden;
@@ -11,13 +13,17 @@ import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.List;
 import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -123,6 +129,59 @@ public class WardenTest {
             }
             return tick > back + 5 && gesture == Gesture.REFUSES;
         });
+    }
+
+    /**
+     * The first time a charter's member is refused, the recording is sent to it, and the palm stays up for as long as
+     * that is on the screen. The next time it is not sent again, and the palm is up as long as for anybody.
+     */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void theRecordingPlaysOnceForACharter(GameTestHelper helper) {
+        int near = 10;
+        int waves = near + TUNING.recordingTicks();
+        int back = waves + TUNING.waveTicks() + 20;
+        run(helper, 8, (post, tick) -> {
+            Gesture gesture = post.warden().gesture();
+            if (tick == 5) {
+                TestCharters.found(
+                        helper, post.level().getServer(), post.person().player());
+            }
+            if (tick <= 5) {
+                return false;
+            }
+            if (tick == near || tick == back + 5) {
+                expect(helper, halts(post) == (tick == near ? 0 : 1), "sent %s times by tick %s", halts(post), tick);
+                post.comes(TUNING.haltBlocks() - 2);
+            }
+            if (tick > near + 2 && tick < waves - 2) {
+                expect(helper, gesture == Gesture.REFUSES, "at %s of the recording it %s", tick - near, gesture);
+                expect(helper, halts(post) == 1, "sent %s times", halts(post));
+            } else if (tick > waves + 2 && tick < waves + TUNING.waveTicks() - 2) {
+                expect(helper, gesture == Gesture.WAVES, "after the recording it %s", gesture);
+            }
+            if (tick == back) {
+                post.comes(TUNING.watchBlocks() + 6);
+            }
+            if (tick < back + 5 + TUNING.refuseTicks() + 3) {
+                return false;
+            }
+            expect(helper, gesture == Gesture.WAVES, "the second time it is as short as for anybody, it %s", gesture);
+            expect(helper, halts(post) == 1, "sent %s times", halts(post));
+            return true;
+        });
+    }
+
+    /** How often the charter of whoever visits has been told to halt. */
+    private static long halts(Post post) {
+        MinecraftServer server = post.level().getServer();
+        CharterId charter = Charters.readableCharterOf(
+                        server, post.person().player().getUUID())
+                .orElseThrow()
+                .id();
+        Identifier halt = Identifier.fromNamespaceAndPath("deepcharter", "t38");
+        return TransmissionData.get(server).progress(charter).fired().stream()
+                .filter(halt::equals)
+                .count();
     }
 
     /** Its face follows whoever is nearest, a little at a time; with nobody there it looks away from the gate. */

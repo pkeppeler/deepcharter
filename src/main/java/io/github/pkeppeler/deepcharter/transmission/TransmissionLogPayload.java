@@ -15,8 +15,11 @@ import net.minecraft.resources.Identifier;
  *
  * @param charter  the charter's name, for {@code [CHARTER]}; empty with no charter
  * @param director the Director's name, for {@code [DIRECTOR]}
+ * @param deaths   the charter's Continuity Events, for {@code [DEATHS]}
+ * @param crew     the names of the members, the receiving player's first, for {@code [CREW]}
  */
-public record TransmissionLogPayload(List<Identifier> received, String charter, String director)
+public record TransmissionLogPayload(
+        List<Identifier> received, String charter, String director, int deaths, List<String> crew)
         implements CustomPacketPayload {
     public static final Type<TransmissionLogPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "transmission_log"));
@@ -27,15 +30,23 @@ public record TransmissionLogPayload(List<Identifier> received, String charter, 
             TransmissionLogPayload::charter,
             ByteBufCodecs.STRING_UTF8,
             TransmissionLogPayload::director,
+            ByteBufCodecs.VAR_INT,
+            TransmissionLogPayload::deaths,
+            ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()),
+            TransmissionLogPayload::crew,
             TransmissionLogPayload::new);
 
     public TransmissionLogPayload {
         received = List.copyOf(received);
+        crew = List.copyOf(crew);
+        if (deaths < 0) {
+            throw new IllegalArgumentException("deaths is a count: " + deaths);
+        }
     }
 
     /** One transmission of the log as the overlay takes it, to replay it. */
     public TransmissionPayload entry(Identifier transmission) {
-        return new TransmissionPayload(transmission, charter, director);
+        return new TransmissionPayload(transmission, charter, director, 0, deaths, crew, 0);
     }
 
     @Override

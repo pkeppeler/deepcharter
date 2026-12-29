@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.HeldFlag;
 import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryGrip;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
@@ -1079,6 +1080,7 @@ public class RecoveryUnitTest {
                 },
                 shaft -> {
                     if (shaft.held() == 20) {
+                        expect(helper, HeldFlag.on(shaft.pilot.player()), "messages do not wait for a clamp");
                         blast(shaft, shaft.sent().position());
                     }
                     if (shaft.freeAt < 0) {
@@ -1967,6 +1969,8 @@ public class RecoveryUnitTest {
                     PlayerHolds.any(person.player()) == holds,
                     "what can wait should %s",
                     holds ? "wait" : "not wait");
+            // What waits for a hold on the client is told, a tick or two behind.
+            expect(shaft.helper, held() < 5 || !holds || HeldFlag.on(person.player()), "messages do not wait");
             // A hold that lapses with its unit is taken off at the end of that tick.
             expect(shaft.helper, holds || walks() || shaft.age() == freeAt, "a free person cannot walk or jump");
         }

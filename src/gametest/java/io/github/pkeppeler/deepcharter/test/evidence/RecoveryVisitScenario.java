@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit.Act;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -23,6 +24,8 @@ import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -97,6 +100,16 @@ public class RecoveryVisitScenario extends EvidenceScenario {
                 ServerPlayer player = player(server.getPlayerList());
                 player.setGameMode(GameType.SURVIVAL);
                 Charters.found(server, player.getUUID(), "Repossessed");
+                // Else the bonuses of all it has passed come in as it is filmed.
+                TransmissionTriggers.passTo(
+                        server,
+                        Charters.readableCharterOf(server, player.getUUID())
+                                .orElseThrow()
+                                .id(),
+                        LAYER,
+                        Zones.count(LAYER),
+                        true,
+                        List.of());
                 // What a crew wears that comes this deep: a unit leaves a failing suit alone.
                 SuitTracks suit =
                         new SuitTracks(SuitTrack.HEAT.maxTier(), SuitTrack.PRESSURE.maxTier(), SuitTrack.AIR.maxTier());

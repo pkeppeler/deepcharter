@@ -829,8 +829,8 @@ final class TestSiteTable {
 
         // One block of stone with a shaft each, two chunks wide.
         row("RecoveryUnitTest", 0, 61008, 61039, 64, 90, 61008, 61039);
-        row("WardenTest", 0, 61008, 61023, 128, 8, 61232, 61279);
-        row("RecoveryDrawTest", 0, 61008, 61023, 64, 21, 61136, 61151);
+        row("WardenTest", 0, 61008, 61023, 128, 9, 61232, 61279);
+        row("RecoveryDrawTest", 0, 61008, 61023, 64, 22, 61136, 61151);
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);
 
@@ -932,10 +932,11 @@ final class TestSiteTable {
         claim("ColonyRoadTest", 0, 130040, 130131, 130000, 130031);
         // Each room is 83 blocks across with its shell, and its chunks are held 15 blocks further (TowerRoom).
         row("LightTowerTest", 1, 150000, 150127, 160, 12, 150000, 150127);
-        // The room past the edge-chunk claim below, which lies where the thirteenth would.
-        claim("LightTowerTest", 1, 152080, 152527, 150000, 150127);
-        // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
-        claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
+        // The rooms past the tower by unloaded chunks: far enough that their tickets load nothing it needs unloaded.
+        claim("LightTowerTest", 1, 152240, 152687, 150000, 150127);
+        // The tower by unloaded chunks: the forced chunk (9500, 9375), the three rings round it, and the two rings more
+        // that a neighbour's ticket loads, so no other class holds a chunk that reaches the third.
+        claim("LightTowerTest", 1, 151920, 152095, 149920, 150095);
         // Wherever the suite puts the test's own structure: they wait on the columns just past it, and change nothing.
         String pastStructure = "waits for the columns just past its own GameTest structure to take entities";
         exempt("OreProcessorTest", pastStructure);

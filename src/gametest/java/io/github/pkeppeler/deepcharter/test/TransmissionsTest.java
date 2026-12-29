@@ -3,14 +3,23 @@ package io.github.pkeppeler.deepcharter.test;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.HeldFlag;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.start.Stage;
+import io.github.pkeppeler.deepcharter.start.TestLaterStart;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -49,8 +58,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.SharedConstants;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -65,6 +76,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.Vec3;
 
@@ -186,7 +198,11 @@ public class TransmissionsTest {
     }
 
     private static Canon live(String sender, Transmission.Trigger trigger) {
-        return new Canon(sender, Transmission.Framing.LIVE, trigger, Optional.empty(), Optional.empty(), false);
+        return framed(Transmission.Framing.LIVE, sender, trigger);
+    }
+
+    private static Canon framed(Transmission.Framing framing, String sender, Transmission.Trigger trigger) {
+        return new Canon(sender, framing, trigger, Optional.empty(), Optional.empty(), false);
     }
 
     private static Canon relay(String pod, Transmission.Trigger trigger, int loop) {
@@ -194,9 +210,9 @@ public class TransmissionsTest {
     }
 
     /**
-     * The data file says what the script's trigger lines say: T01 to T18, then the surface arrival, each with its sender, framing, trigger,
-     * bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05 announced the later repairs
-     * and went with them (#2198).
+     * The data file says what the script's trigger lines say: T01 to T38, then the surface arrival, each with its
+     * sender, framing, trigger, bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05
+     * announced the later repairs and went with them (#2198).
      */
     @GameTest
     public void theCatalogMatchesTheScriptsTriggerLines(GameTestHelper helper) {
@@ -230,13 +246,36 @@ public class TransmissionsTest {
         expected.put("t17", live("personnel", event).paid(Transmission.Bonus.B3));
         expected.put(
                 "t18", live("personnel", new Transmission.Trigger.Breach(3)).paid(Transmission.Bonus.B3));
+        expected.put("t19", live("personnel", zone(3, 0, false)).paid(Transmission.Bonus.B3));
+        expected.put("t20", live("hal", zone(3, 0, false)));
+        expected.put("t21", relay("badger_0031", zone(3, 1, false), 15_157));
+        expected.put("t22", live("none", zone(3, 2, false)));
+        expected.put(
+                "t23", live("personnel", new Transmission.Trigger.Breach(4)).paid(Transmission.Bonus.B3));
+        expected.put("t24", live("personnel", zone(4, 0, false)));
+        expected.put("t25", framed(Transmission.Framing.CONVOY, "convoy_nine", zone(4, 1, false)));
+        expected.put("t26", relay("hauler_0009", zone(4, 1, false), 14_002));
+        expected.put("t27", live("hal", zone(4, 2, false)));
+        expected.put("t28", live("personnel", zone(4, 3, false)));
+        expected.put(
+                "t29", live("personnel", new Transmission.Trigger.Breach(5)).paid(Transmission.Bonus.B4));
+        expected.put("t30", live("personnel", zone(5, 0, false)).paid(Transmission.Bonus.B4));
+        expected.put("t31", live("many_sources", zone(5, 1, false)));
+        expected.put("t32", live("many_sources_hal", zone(5, 2, false)));
+        expected.put("t33", live("template_0", zone(5, 2, false)));
+        expected.put("t34", live("company", new Transmission.Trigger.Breach(6)));
+        expected.put("t35", live("chairman", zone(6, 0, false)));
+        expected.put("t36", framed(Transmission.Framing.UNKNOWN, "unknown", zone(6, 1, false)));
+        expected.put("t37", live("chairman", zone(6, 1, false)));
+        // By the wardens' recording, which is not all of the zone it stands in.
+        expected.put("t38", live("checkpoint_6", event));
         expected.put("surface_arrival", live("company", new Transmission.Trigger.Breach(LayerChain.SURFACE)));
 
         List<Identifier> order =
                 TransmissionCatalog.all().stream().map(Transmission::id).toList();
         if (!order.equals(expected.keySet().stream().map(TransmissionsTest::id).toList())) {
             throw helper.assertionException(
-                    "the catalog should list T01 to T18 in order, then the surface arrival, lists %s", order);
+                    "the catalog should list T01 to T38 in order, then the surface arrival, lists %s", order);
         }
         expected.forEach((name, canon) -> {
             Transmission transmission = TransmissionCatalog.require(id(name));
@@ -252,8 +291,15 @@ public class TransmissionsTest {
             }
         });
         // Written out here, not read from the tuning, so the test checks the amounts rather than repeating them.
-        Map<Transmission.Bonus, Long> amounts =
-                Map.of(Transmission.Bonus.B1, 100L, Transmission.Bonus.B2, 250L, Transmission.Bonus.B3, 500L);
+        Map<Transmission.Bonus, Long> amounts = Map.of(
+                Transmission.Bonus.B1,
+                100L,
+                Transmission.Bonus.B2,
+                250L,
+                Transmission.Bonus.B3,
+                500L,
+                Transmission.Bonus.B4,
+                10_000L);
         amounts.forEach((bonus, amount) -> {
             if (Entries.of("bonus/" + bonus.getSerializedName()).dollars() != amount) {
                 throw helper.assertionException(
@@ -290,12 +336,22 @@ public class TransmissionsTest {
                         event,
                         Optional.empty(),
                         Optional.empty(),
+                        Optional.empty(),
+                        false,
                         false));
         expectThrows(
                 helper,
                 "a live transmission with a loop counter",
                 () -> new Transmission(
-                        any, "personnel", Transmission.Framing.LIVE, event, Optional.of(1), Optional.empty(), false));
+                        any,
+                        "personnel",
+                        Transmission.Framing.LIVE,
+                        event,
+                        Optional.of(1),
+                        Optional.empty(),
+                        Optional.empty(),
+                        false,
+                        false));
         expectThrows(
                 helper,
                 "the loop of a live transmission",
@@ -324,12 +380,326 @@ public class TransmissionsTest {
                     transmission.framing().endKey(),
                     transmission.bodyKey(),
                     transmission.whenKey())) {
-                if (!lang.has(key) || lang.get(key).getAsString().isBlank()) {
+                // T22 is the script's empty message (#2752): no sender and no text, on purpose.
+                boolean emptyByScript = transmission.id().equals(id("t22"))
+                        && (key.equals(transmission.bodyKey()) || key.equals(transmission.senderKey()));
+                if (!lang.has(key) || (lang.get(key).getAsString().isBlank() != emptyByScript)) {
                     throw helper.assertionException("%s needs the lang key %s", transmission.id(), key);
                 }
             }
         }
+        // T19 is the misfire: the script prints its template's fields as they are.
+        String misfire =
+                lang.get(TransmissionCatalog.require(id("t19")).bodyKey()).getAsString();
+        for (String field :
+                List.of("[CREW_NAME]", "[DEPTH_MILESTONE]", "[BONUS_AMOUNT]", "[ACCOUNT]", "[SHIFT_TYPE]")) {
+            if (!misfire.contains(field)) {
+                throw helper.assertionException("T19 prints %s literally, reads %s", field, misfire);
+            }
+        }
         helper.succeed();
+    }
+
+    /** In layer 5 every Company header has an echo line; nothing else has one, there or above. */
+    @GameTest
+    public void onlyTheCompanysLayerFiveHeadersEcho(GameTestHelper helper) {
+        List<Identifier> echoing = TransmissionCatalog.all().stream()
+                .filter(Transmission::echoes)
+                .map(Transmission::id)
+                .toList();
+        if (!echoing.equals(ids("t29", "t30", "t33"))) {
+            throw helper.assertionException("T29, T30 and T33 echo, not %s", echoing);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * #2752: a crew whose deepest point is past many messages that never fired is not sent them all. The charter is
+     * paid for each, every one is in its log, and only the deepest plays, saying how many came. A member who was away
+     * hears the same at their login.
+     */
+    @GameTest
+    public void aCrewPastItsMessagesHearsOnlyTheDeepest(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        MockPlayer crew = joinListening(helper, "tx-catch-up");
+        UUID awayId = UUID.randomUUID();
+        List<Identifier> story = ids(
+                "t07", "t08", "t09", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t18", "t19", "t20", "t21", "t22",
+                "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33");
+        // T07 $100; T09, T11, T14 $250 each; T18, T19, T23 $500 each; T29, T30 $10,000 each.
+        long paid = 100 + 3 * 250 + 3 * 500 + 2 * 10_000;
+        helper.startSequence()
+                .thenExecute(() -> withFreshWorldData(helper, data -> {
+                    UUID director = crew.player().getUUID();
+                    CharterId charter = directCharter(helper, director, awayId);
+                    // The member who is away has been here before, and is behind by nothing.
+                    Transmissions.fire(server, charter, id("t02"));
+                    data.markSent(charter, awayId, 1);
+                    Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(5, 2));
+                    TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
+                    TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
+
+                    List<Identifier> log =
+                            Stream.concat(Stream.of(id("t02")), story.stream()).toList();
+                    expectLog(helper, server, crew, log, "everything passed is in the log");
+                    if (account(helper, charter) != paid) {
+                        throw helper.assertionException(
+                                "each bonus is paid once: %s, not %s", account(helper, charter), paid);
+                    }
+                    MockPlayer back = MockPlayers.join(helper, "tx-catch-away", awayId);
+                    expectDelivered(helper, back, ids("t33"), "a member who was away hears only the deepest");
+                    expectLog(helper, server, back, log, "and reads the rest in the log");
+                    // The charter outlives the swap, and the world's own zone poll would catch it up again.
+                    expectDone(helper, Charters.leave(server, director), "the director leaving");
+                    expectDone(helper, Charters.leave(server, awayId), "the other leaving");
+                }))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    int filed = story.size() - 1;
+                    expectSent(
+                            helper,
+                            crew,
+                            List.of(sent("t02", 0), sent("t33", filed)),
+                            "only the deepest of what was passed plays");
+                    long told =
+                            crew.payloadsOf(TransmissionPayload.class).getLast().filedBonus();
+                    // T33 pays nothing itself, so the sum of those filed is all the catch-up paid.
+                    if (told != paid) {
+                        throw helper.assertionException("the sum of what was filed is sent with it: %s", told);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A crew that is in the Arteries already as its messages come to its world has all of layer 6's so far, the
+     * Chairman's first notice among them, and hears his second. Checkpoint's own is left to its wardens.
+     */
+    @GameTest
+    public void aCrewInTheArteriesIsInActThreeAtOnce(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        TransmissionData data = new TransmissionData();
+        CharterId charter = directCharter(helper, UUID.randomUUID());
+        IntStream.rangeClosed(1, 5)
+                .boxed()
+                .flatMap(layer -> Stream.concat(
+                        TransmissionCatalog.forBreach(layer).stream(),
+                        IntStream.range(0, Zones.count(layer))
+                                .boxed()
+                                .flatMap(zone -> TransmissionCatalog.forZone(layer, zone, true).stream())))
+                .forEach(passed -> data.fire(charter, passed));
+        int before = data.progress(charter).fired().size();
+        Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(6, 1));
+        TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
+        TransmissionData.Progress now = data.progress(charter);
+        List<Identifier> added = now.fired().subList(before, now.fired().size());
+        if (!added.equals(ids("t34", "t35", "t36", "t37")) || !now.filed().containsAll(ids("t34", "t35", "t36"))) {
+            throw helper.assertionException("it is told %s, of which filed %s", added, now.filed());
+        }
+        if (now.filed().contains(id("t37"))) {
+            throw helper.assertionException("the second notice should play");
+        }
+        helper.succeed();
+    }
+
+    /** A crew that has passed only the place it is in is not caught up: its messages play as it stands there. */
+    @GameTest
+    public void aSinglePlaceIsLeftToPlayAsTheCrewStandsThere(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        TransmissionData data = new TransmissionData();
+        CharterId charter = directCharter(helper, UUID.randomUUID());
+        List<Identifier> before = ids("t07", "t08", "t09", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t18");
+        before.forEach(passed -> data.fire(charter, TransmissionCatalog.require(passed)));
+        Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(3, 0));
+        TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
+        if (!data.progress(charter).fired().equals(before)) {
+            throw helper.assertionException(
+                    "T19 and T20 share the place the crew is at, and are not filed: %s",
+                    data.progress(charter).fired());
+        }
+        helper.succeed();
+    }
+
+    /** A later start (#2345) has filed what its crew passed, so the catch-up has nothing to file or pay. */
+    @GameTest
+    public void aLaterStartLeavesNothingToCatchUp(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        for (Stage stage : Stage.values()) {
+            WorldData.with(server, TransmissionData.TYPE, new TransmissionData(), () -> {
+                TransmissionData data = TransmissionData.get(server);
+                CharterId charter = directCharter(helper, UUID.randomUUID());
+                TransmissionTriggers.passTo(
+                        server, charter, stage.layer(), stage.zone(), stage.bottom(), List.of(id("t17")));
+                // The depth the game records for the stage (LaterStart): the foot of its shaft.
+                Charters.recordDeepestPoint(
+                        server, charter, Depth.of(server.overworld(), TestLaterStart.foot(server.overworld(), stage)));
+                List<Identifier> passed = data.progress(charter).fired();
+                TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
+                if (!data.progress(charter).fired().equals(passed) || account(helper, charter) != 0) {
+                    throw helper.assertionException(
+                            "%s: the catch-up added to %s, giving %s, and paid %s",
+                            stage, passed, data.progress(charter).fired(), account(helper, charter));
+                }
+            });
+        }
+        helper.succeed();
+    }
+
+    /** The real zone poll catches a crew up, with no call of the test's own. */
+    @GameTest(maxTicks = TRIGGER_TICKS)
+    public void theZonePollCatchesACrewUp(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        MockPlayer crew = MockPlayers.join(helper, "tx-poll-catch");
+        CharterId charter = foundedCharter(helper, crew.player().getUUID());
+        Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(5, 2));
+        helper.succeedWhen(() -> {
+            List<Identifier> delivered = deliveredTo(crew);
+            if (!delivered.contains(id("t33")) || delivered.contains(id("t19"))) {
+                throw helper.assertionException("only T33 of what was passed is delivered: %s", delivered);
+            }
+        });
+    }
+
+    /**
+     * T28 counts the charter's Continuity Events: each death of a member from here on, in the payload every member is
+     * sent. Data saved before there was a count loads with none, and nothing filed.
+     */
+    @GameTest
+    public void theCharterCountsItsMembersDeaths(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        MockPlayer director = joinListening(helper, "tx-dies");
+        MockPlayer crew = joinListening(helper, "tx-lives");
+        helper.startSequence()
+                .thenExecute(() -> withFreshWorldData(helper, data -> {
+                    CharterId charter = directCharter(
+                            helper, director.player().getUUID(), crew.player().getUUID());
+                    director.player()
+                            .hurtServer(
+                                    director.player().level(),
+                                    director.player().damageSources().genericKill(),
+                                    Float.MAX_VALUE);
+                    if (data.progress(charter).continuityEvents() != 1) {
+                        throw helper.assertionException(
+                                "one death is one Continuity Event: %s", data.progress(charter));
+                    }
+                    Transmissions.fire(server, charter, id("t28"));
+                }))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    TransmissionPayload sent = sentTo(helper, crew);
+                    List<String> names = List.of(
+                            crew.player().getGameProfile().name(),
+                            director.player().getGameProfile().name());
+                    if (sent.deaths() != 1 || !sent.crew().equals(names)) {
+                        throw helper.assertionException(
+                                "a member is sent the count and the crew, their own name first: %s", sent);
+                    }
+                    expectSurvivesTheWire(helper, sent);
+                })
+                .thenSucceed();
+    }
+
+    /** The flag a player's client waits by (#2752) follows a hold on them: here a limpet on the suit, on and off. */
+    @GameTest(maxTicks = 60)
+    public void theHeldFlagFollowsAHold(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "tx-held");
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> expectHeld(helper, mock, false, "nothing holds one who has just joined"))
+                .thenWaitUntil(() -> awaitSuitSecondPast(helper, mock))
+                .thenExecute(() ->
+                        mock.player().setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0))))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectHeld(helper, mock, true, "a limpet on the suit holds");
+                    mock.player().removeAttached(SuitLimpet.STATE);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> expectHeld(helper, mock, false, "the hold is over"))
+                .thenSucceed();
+    }
+
+    /** A change of level takes the flag off at once, before the next look (#2752). */
+    @GameTest(maxTicks = 60)
+    public void theHeldFlagIsOffAtAChangeOfLevel(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "tx-held-away");
+        helper.startSequence()
+                .thenWaitUntil(() -> awaitSuitSecondPast(helper, mock))
+                .thenExecute(() ->
+                        mock.player().setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0))))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    expectHeld(helper, mock, true, "a limpet on the suit holds");
+                    ServerLevel nether = Objects.requireNonNull(server(helper).getLevel(Level.NETHER), "a nether");
+                    mock.teleportTo(nether, new Vec3(0.5, 64, 0.5), 0, 0);
+                    if (!PlayerHolds.any(mock.player())) {
+                        throw helper.assertionException("the hold should still be on in the other level");
+                    }
+                    expectHeld(helper, mock, false, "in another level, until the server has looked again");
+                    mock.player().removeAttached(SuitLimpet.STATE);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Passes in the tick after {@code mock}'s suit second. A limpet on a mock player ends at the next one, so one put
+     * on now holds for the ticks that follow.
+     */
+    private static void awaitSuitSecondPast(GameTestHelper helper, MockPlayer mock) {
+        int since = (server(helper).getTickCount() + mock.player().getId()) % SharedConstants.TICKS_PER_SECOND;
+        if (since != 1) {
+            throw helper.assertionException("the suit second is %s ticks past", since);
+        }
+    }
+
+    private static void expectHeld(GameTestHelper helper, MockPlayer mock, boolean held, String what) {
+        if (held && !PlayerHolds.any(mock.player())) {
+            throw helper.assertionException("%s: the hold has ended", what);
+        }
+        if (HeldFlag.on(mock.player()) != held) {
+            throw helper.assertionException("%s: the flag reads %s", what, !held);
+        }
+    }
+
+    /** The first saved form had neither a count nor filed marks: it loads with none, and is written as today's. */
+    @GameTest
+    public void theFirstSavedVersionLoads(GameTestHelper helper) {
+        CharterId charter = CharterId.random();
+        CompoundTag entry = new CompoundTag();
+        entry.put(
+                "charter", CharterId.CODEC.encodeStart(NbtOps.INSTANCE, charter).getOrThrow());
+        ListTag fired = new ListTag();
+        fired.add(StringTag.valueOf("deepcharter:t02"));
+        entry.put("fired", fired);
+        entry.put("cursors", new ListTag());
+        entry.put("pending_bonuses", new ListTag());
+        ListTag charters = new ListTag();
+        charters.add(entry);
+        CompoundTag saved = versioned(1);
+        saved.put("charters", charters);
+        saved.put("replays", new ListTag());
+
+        TransmissionData data =
+                TransmissionData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        TransmissionData.Progress progress = data.progress(charter);
+        if (!progress.fired().equals(ids("t02"))
+                || progress.continuityEvents() != 0
+                || !progress.filed().isEmpty()) {
+            throw helper.assertionException("version 1 loads with no count and nothing filed: %s", progress);
+        }
+        Tag written = TransmissionData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        if (!(written instanceof CompoundTag compound) || compound.getIntOr("version", 0) != TransmissionData.VERSION) {
+            throw helper.assertionException("it is written back as version %s: %s", TransmissionData.VERSION, written);
+        }
+        helper.succeed();
+    }
+
+    /** The depth of the lowest row of a zone of a layer: a crew's deepest point once that zone is dug through. */
+    private static int depthOfZoneFloor(int layer, int zone) {
+        CampaignBands.Band band = CampaignBands.layer(layer);
+        return LayerTuning.DEFAULT.seaLevel()
+                - Zones.span(Zones.count(layer), band.minY(), band.height(), zone)
+                        .low();
     }
 
     /**
@@ -803,6 +1173,8 @@ public class TransmissionsTest {
                 data.markSent(charter, member, 2);
                 requireFired(helper, data, charter, "t08", true);
                 data.addPending(charter, Transmission.Bonus.B2);
+                data.file(charter, id("t08"));
+                data.countContinuityEvent(charter);
                 first.saveAndJoin();
             }
             try (SavedDataStorage second = storage(server, dir)) {
@@ -810,7 +1182,9 @@ public class TransmissionsTest {
                 TransmissionData.Progress progress = data.progress(charter);
                 if (!progress.fired().equals(ids("t01", "t02", "t08"))
                         || !progress.unsent(member).equals(ids("t08"))
-                        || !progress.pending().equals(List.of(Transmission.Bonus.B2))) {
+                        || !progress.pending().equals(List.of(Transmission.Bonus.B2))
+                        || !progress.filed().equals(ids("t08"))
+                        || progress.continuityEvents() != 1) {
                     throw helper.assertionException("the state should load as saved: %s", progress);
                 }
                 List<Identifier> replayed = data.replayTo(CharterId.random());
@@ -872,21 +1246,11 @@ public class TransmissionsTest {
         CharterId other = directCharter(
                 helper, MockPlayers.join(helper, "tx-act-two").player().getUUID());
         TransmissionData data = TransmissionData.get(server);
-        Transmission last = TransmissionCatalog.require(id("t18"));
-        data.fire(charter, last);
+        data.fire(charter, TransmissionCatalog.require(id("t34")));
         if (ActThree.entered(server, charter)) {
             throw helper.assertionException("an earlier message begins act 3");
         }
-        data.fire(
-                charter,
-                new Transmission(
-                        id("t35"),
-                        last.sender(),
-                        last.framing(),
-                        last.trigger(),
-                        last.loop(),
-                        last.bonus(),
-                        last.replay()));
+        data.fire(charter, TransmissionCatalog.require(id("t35")));
         if (!ActThree.entered(server, charter) || ActThree.entered(server, other)) {
             throw helper.assertionException("the first notice should begin act 3 for its own charter alone");
         }

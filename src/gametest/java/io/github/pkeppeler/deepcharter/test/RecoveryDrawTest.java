@@ -37,9 +37,9 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
-import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -69,6 +69,7 @@ import net.minecraft.world.phys.Vec3;
  * pauses, the caps and the Tallies that call one. Each test asks with the zone's name.
  */
 public class RecoveryDrawTest {
+    private static final Identifier FIRST_NOTICE = Identifier.fromNamespaceAndPath("deepcharter", "t35");
     private static final RecoveryTuning.Draw DRAW = RecoveryTuning.DEFAULT.draw();
     private static final Identifier ARTERIES = Identifier.fromNamespaceAndPath("deepcharter", "arteries");
     private static final int LONGEST = 2_700;
@@ -139,18 +140,7 @@ public class RecoveryDrawTest {
         }
 
         void actThree() {
-            Transmission last = TransmissionCatalog.require(Identifier.fromNamespaceAndPath("deepcharter", "t18"));
-            TransmissionData.get(level.getServer())
-                    .fire(
-                            charter,
-                            new Transmission(
-                                    Identifier.fromNamespaceAndPath("deepcharter", "t35"),
-                                    last.sender(),
-                                    last.framing(),
-                                    last.trigger(),
-                                    last.loop(),
-                                    last.bonus(),
-                                    last.replay()));
+            TransmissionData.get(level.getServer()).fire(charter, TransmissionCatalog.require(FIRST_NOTICE));
         }
 
         int age() {
@@ -468,6 +458,24 @@ public class RecoveryDrawTest {
             Optional<RecoveryUnit> unit = crew.look(crew.pod, chance * 0.99);
             expect(helper, unit.isPresent(), "none comes on a good roll");
             unit.ifPresent(RecoveryUnit::discard);
+            return true;
+        });
+    }
+
+    /** The notice that begins act 3 leaves as long to read it as there is after a visit; then one may come. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void theFirstNoticeLeavesTimeToReadIt(GameTestHelper helper) {
+        run(helper, 21, crew -> {
+            if (crew.age() == SETTLED) {
+                Transmissions.fire(crew.level.getServer(), crew.charter, FIRST_NOTICE);
+            }
+            if (crew.age() >= SETTLED && crew.age() < SETTLED + DRAW.gapTicks() - 5) {
+                crew.waits(crew.pod, RecoveryDraw.Pause.RESTS);
+            }
+            if (crew.age() < SETTLED + DRAW.gapTicks() + 5) {
+                return false;
+            }
+            crew.comes(crew.pod);
             return true;
         });
     }

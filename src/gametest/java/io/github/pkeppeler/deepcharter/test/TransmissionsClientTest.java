@@ -135,7 +135,7 @@ public class TransmissionsClientTest extends TransmissionCases implements Fabric
                     + "|" + TransmissionOverlay.bodyFull());
             String[] parts = relay.split("\\|", 3);
             require(
-                    parts[0].equals("▌AUTOMATIC RELAY — POD MOLE-0388 — LOOP " + parts[1])
+                    parts[0].equals("▌AUTOMATIC RELAY — POD MOLE-0388 — LOOP\u00a0" + parts[1])
                             && parts[2].endsWith("\n\n▌RELAY RESTARTS"),
                     "A relay names its pod, counts its loops and restarts: " + relay);
             require(!(amberPixels(context.takeScreenshot("transmission-relay")) < 20), "A relay has an amber header");
