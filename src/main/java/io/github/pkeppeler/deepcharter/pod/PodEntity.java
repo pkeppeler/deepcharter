@@ -311,6 +311,15 @@ public class PodEntity extends Entity implements HasCustomInventoryScreen {
         PodEvents.AFTER_TICK.invoker().afterTick(this);
     }
 
+    /**
+     * No current moves a pod that flies on its own power with somebody at its controls (ADR 0331): vanilla's push, in
+     * water that falls down a shaft, is a fifth of what a laden rotor lifts, and no gauge counts it.
+     */
+    @Override
+    public boolean isPushedByFluid() {
+        return getControllingPassenger() == null || !PodEvents.isPowered(this);
+    }
+
     /** The downward pull this pod feels from {@code gravity}: none when {@link #isNoGravity()}, so movement and towing agree. */
     public double gravityPull(double gravity) {
         return isNoGravity() ? 0 : gravity;

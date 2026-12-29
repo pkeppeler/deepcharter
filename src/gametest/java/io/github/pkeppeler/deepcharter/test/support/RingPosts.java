@@ -1,0 +1,25 @@
+package io.github.pkeppeler.deepcharter.test.support;
+
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFootprint;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * A block on each side of a pod in the open, so that no side is a way out for it and the lining key rings the slab: a
+ * side open over the pod's whole face stays open (#2792).
+ */
+public final class RingPosts {
+    /** How many blocks {@link #stand} sets. */
+    public static final int COUNT = 4;
+
+    private RingPosts() {}
+
+    public static void stand(PodEntity pod, BlockState post) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos low = PodFootprint.of(pod).faceAhead(side)[0];
+            pod.level().setBlockAndUpdate(low, post);
+        }
+    }
+}

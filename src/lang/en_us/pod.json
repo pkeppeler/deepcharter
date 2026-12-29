@@ -54,6 +54,7 @@
   "deepcharter.pod.lining.out_press": "No slag brick: press some on the pod screen (%s)",
   "deepcharter.pod.lining.out_shut": "No slag brick: the Brickworks has no power",
   "deepcharter.pod.lining.progress": "Lining: %s placed, %s left",
+  "deepcharter.pod.lining.shuts_you_in": "A lid would shut you in: fly up past the lava",
   "deepcharter.pod.lining.stopped": "Lining stopped: %s slag brick placed, %s left",
   "deepcharter.pod.press.done": "Pressed %s slag brick to the rack. Spoil left: %s",
   "deepcharter.pod.press.done_full": "Pressed %s slag brick, %s to your pack. No room for more",

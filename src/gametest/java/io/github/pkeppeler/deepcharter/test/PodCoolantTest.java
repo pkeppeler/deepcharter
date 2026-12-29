@@ -198,8 +198,19 @@ public class PodCoolantTest {
         firstBurnSays(helper, PodCoolant.capacityAt(1), "deepcharter.layer.first_lava_burn_coolant");
     }
 
+    /** #2792: a pilot with brick aboard is told to lay it, coolant or not: up is the way that closes in layer 4. */
+    @GameTest(maxTicks = LAVA_TICKS + 20)
+    public void aPilotWithBrickIsToldToLayIt(GameTestHelper helper) {
+        firstBurnSays(helper, PodCoolant.capacityAt(1), 4, "deepcharter.layer.first_lava_burn_brick");
+    }
+
     private static void firstBurnSays(GameTestHelper helper, int quenches, String wanted) {
+        firstBurnSays(helper, quenches, 0, wanted);
+    }
+
+    private static void firstBurnSays(GameTestHelper helper, int quenches, int bricks, String wanted) {
         Scene scene = lavaScene(helper, 1, quenches);
+        PodLining.modify(scene.pod(), state -> state.racking(bricks));
         MockPlayer rider = scene.owner();
         rider.teleportTo(helper.getLevel(), scene.pod().position(), 0f, 0f);
         if (!rider.player().startRiding(scene.pod(), true, false)) {

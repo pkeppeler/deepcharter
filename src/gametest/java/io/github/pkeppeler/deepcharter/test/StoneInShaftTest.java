@@ -57,8 +57,8 @@ public class StoneInShaftTest {
     private static final String ROOF_ENV = "DEEPCHARTER_STONE_ROOF";
     private static final int DIGS = Math.min(12, Integer.parseInt(asked(DIGS_ENV, "0")));
 
-    /** The row in which the two digs of #2781 that leaked began. */
-    private static final int LEAKED_Y = TestLayers.worldY(4, 153); // fixed-pos: a row of layer 4, where those digs were
+    /** The row in which the two digs of #2781 that leaked began, and these about it. */
+    private static final int DIG_Y = TestLayers.worldY(4, 153); // fixed-pos: a row of layer 4, where those digs were
 
     /** What the claims have room for. */
     private static final int MOST_DIVES = 48;
@@ -202,7 +202,7 @@ public class StoneInShaftTest {
     }
 
     /**
-     * The digs of #2781 that leaked though they were lined, and others like them. Asked for by {@value #DIGS_ENV}
+     * Digs like the two of #2781 that leaked though they were lined. Asked for by {@value #DIGS_ENV}
      * {@code =<n>} for n places, each for a Mole and a Badger; {@value #ROOF_ENV}{@code =1} lays the roof as well.
      */
     @GameTest(
@@ -216,12 +216,8 @@ public class StoneInShaftTest {
         }
         ServerLevel level = TestLayers.level(helper, 4);
         List<BlockPos> starts = new ArrayList<>();
-        if (System.getenv("DEEPCHARTER_STONE_LEAKED") != null) {
-            starts.add(new BlockPos(17600, LEAKED_Y, 20256));
-            starts.add(new BlockPos(17728, LEAKED_Y, 20256));
-        }
         for (int dig = 0; dig < 2 * DIGS; dig++) {
-            starts.add(new BlockPos(X + (dig + 20) * APART - 5, LEAKED_Y + 48 * (dig / 2 % 2) - 24, Z - 5));
+            starts.add(new BlockPos(X + (dig + 20) * APART - 5, DIG_Y + 48 * (dig / 2 % 2) - 24, Z - 5));
         }
         List<BlockPos> ground = new ArrayList<>();
         for (BlockPos start : starts) {

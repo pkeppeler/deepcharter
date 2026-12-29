@@ -20,6 +20,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -580,6 +581,11 @@ public final class PodLining {
         Plan all = planned(pod, HAND_REACH, false);
         boolean whole = !all.lavaInReach();
         List<Cell> plan = whole ? all.cells() : covering(all.cells());
+        if (PodLavaWatch.lavaAbove(pod) && covering(all.cells()).isEmpty()) {
+            // Lava that falls down the pod's own way up: a brick there would shut it in, and a ring holds none of it.
+            player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.shuts_you_in"));
+            return;
+        }
         if (plan.isEmpty()) {
             // Lava in reach that no brick can go over (an unloaded edge, a stranger in the cell) starts no ring either:
             // the pilot waits or moves.
@@ -602,6 +608,11 @@ public final class PodLining {
     /** Whether {@code pilot} has a brick to line with, in the rack or the pack. */
     public static boolean hasBrick(PodEntity pod, ServerPlayer pilot) {
         return readable(pod).filter(state -> available(pod, pilot, state) > 0).isPresent();
+    }
+
+    /** Whether a press of the lining key now lays a brick over or beside lava. */
+    public static boolean canCover(PodEntity pod, ServerPlayer pilot) {
+        return hasBrick(pod, pilot) && !plan(pod, false).isEmpty();
     }
 
     static boolean mayUseStores(PodEntity pod, ServerPlayer pilot) {
@@ -714,9 +725,9 @@ public final class PodLining {
      * A hand lining's plan: the cells it lays a brick in, in the order it lays them, each with its part. The ring is
      * the open cells (air or any fluid) beside the pod's footprint from the slab below the pod to the top of its box.
      * The floor is the lava in the footprint's cells of the slab below (which the drill will not bore) and of the one
-     * under that (which the pod touches the moment it sinks into the slab below). The lid, while lava is over the
-     * pod, goes first after a cracked brick that holds lava back (#715), then lava, then open cells beside lava, then
-     * the rest, lowest first. Rock, ore, company rock and a cell in or beside an unloaded chunk are never in it. With
+     * under that (which the pod touches the moment it sinks into the slab below). The lid, lava over the
+     * pod where its way up does not go on, goes first after a cracked brick that holds lava back (#715), then lava,
+     * then open cells beside lava, then the rest, lowest first. A side the pod could drive out by stays open. Rock, ore, company rock and a cell in or beside an unloaded chunk are never in it. With
      * {@code whole} it is every such cell; otherwise only those cracked bricks, the lid and the lava with the open
      * cells beside it, which is empty once the lava is covered, where a covering lining stops (#1673).
      */
@@ -869,22 +880,28 @@ public final class PodLining {
      * starts that far down (the liner lines the stretch it is about to bore), and the floor reaches that far if it is
      * more than {@link #FLOOR_DEPTH}. With {@code lavaOnly} the ring keeps only the cells lava can reach: those joined
      * to lava by open cells ({@link #lavaReach}). The rest of the open ring is air that cannot flood, so a brick there
-     * is wasted. A hand lining (not {@code lavaOnly}) of a pod whose lava watch reads lava from above also takes the
-     * cells of the box's width over it, the lid, first: one brick for each cell of the bore ({@link
-     * Chassis#slabCells}). Each cell carries its part: the lid, lava or a cell beside it, or the rest of the ring.
+     * is wasted. A hand lining (not {@code lavaOnly}) takes them too, but for a side that the pod could drive out by:
+     * there it lays a brick only where lava can reach, or it would wall up the tunnel it came by.
+     *
+     * <p>Over the pod both take lava and the open cells beside it, and by hand every open cell while the lava watch
+     * reads lava from above, but never a cell of a way up as wide as its bore
+     * ({@link #waysUp}): no pod drills up, so a brick there shuts it in. Each cell carries its part: the roof is the
+     * lid, then lava or a cell beside it, then the rest of the ring.
      */
     private static Plan planned(PodEntity pod, int reach, boolean lavaOnly) {
         ServerLevel level = (ServerLevel) pod.level();
         LoadedBlocks blocks = new LoadedBlocks(level);
         PodFootprint foot = PodFootprint.of(pod);
-        Set<BlockPos> flooded = lavaOnly ? lavaReach(blocks, foot, Math.max(FLOOR_DEPTH, reach)) : Set.of();
-        // Lava that falls down the shaft from above (the lava watch sees it, the ring cannot reach it) is stopped by a
-        // cap over the box.
-        boolean cap = !lavaOnly && PodLavaWatch.lavaAbove(pod);
+        Set<Direction> ways = lavaOnly ? Set.of() : waysOut(blocks, foot);
+        Set<BlockPos> flooded =
+                lavaOnly || !ways.isEmpty() ? lavaReach(blocks, foot, Math.max(FLOOR_DEPTH, reach)) : Set.of();
+        // Lava on its way down to the pod (the lava watch sees it, no ring reaches it) is stopped before it is here.
+        boolean falls = !lavaOnly && PodLavaWatch.lavaAbove(pod);
         int capY = foot.feetY() + foot.height();
         List<Cell> cells = new ArrayList<>();
-        boolean lavaInReach = cap;
-        for (int y = foot.feetY() - Math.max(FLOOR_DEPTH, reach); y < capY + (cap ? 1 : 0); y++) {
+        List<Cell> roof = new ArrayList<>();
+        boolean lavaInReach = false;
+        for (int y = foot.feetY() - Math.max(FLOOR_DEPTH, reach); y <= capY; y++) {
             for (int x = foot.lowX() - 1; x <= foot.lowX() + foot.width(); x++) {
                 for (int z = foot.lowZ() - 1; z <= foot.lowZ() + foot.width(); z++) {
                     boolean insideX = x >= foot.lowX() && x < foot.lowX() + foot.width();
@@ -892,17 +909,21 @@ public final class PodLining {
                     boolean ring = insideX != insideZ && y >= foot.feetY() - reach && y < capY;
                     boolean floor = insideX && insideZ && y < foot.feetY();
                     boolean lid = insideX && insideZ && y == capY;
+                    if (!ring && !floor && !lid) {
+                        continue;
+                    }
                     BlockPos pos = new BlockPos(x, y, z);
-                    lavaInReach |= (ring || floor) && blocks.getFluidState(pos).is(FluidTags.LAVA);
+                    lavaInReach |= !lid && blocks.getFluidState(pos).is(FluidTags.LAVA);
                     // The pod's own riders do not block its lining, even in the cell under the pod (a low seat puts
                     // them there); a stranger does.
                     boolean cracked = ring && SlagBrickBlock.isCracked(blocks.getBlockState(pos));
-                    boolean reachedByLava = floor || !lavaOnly || cracked || flooded.contains(pos);
-                    if ((ring || floor || lid)
-                            && reachedByLava
+                    boolean onlyFlooded = lavaOnly || (y >= foot.feetY() && isOn(ways, foot, pos));
+                    boolean reachedByLava = floor || lid || !onlyFlooded || cracked || flooded.contains(pos);
+                    if (reachedByLava
                             && !level.isOutsideBuildHeight(pos)
                             && blocks.canChange(pos)
                             && (cracked || needsBrick(blocks.getBlockState(pos), floor))
+                            && (!lid || falls || urgency(blocks, foot, pos) < 2)
                             // entity-query: the cell is beside a ticking pod, and canChange above refuses a cell in or
                             // beside an unloaded chunk
                             && level.getEntities(
@@ -910,16 +931,73 @@ public final class PodLining {
                                             new AABB(pos),
                                             entity -> !entity.isSpectator() && !pod.hasPassenger(entity))
                                     .isEmpty()) {
-                        cells.add(new Cell(pos, lid ? Part.LID : partOf(urgency(blocks, foot, pos))));
+                        if (lid) {
+                            roof.add(new Cell(pos, Part.LID));
+                        } else {
+                            cells.add(new Cell(pos, partOf(urgency(blocks, foot, pos))));
+                        }
                     }
                 }
             }
+        }
+        if (!roof.isEmpty()) {
+            Set<BlockPos> up = waysUp(blocks, foot);
+            roof.removeIf(cell -> up.contains(cell.pos()));
+            cells.addAll(roof);
         }
         cells.sort(Comparator.comparingInt(
                         (Cell cell) -> cell.part() == Part.LID ? LID_URGENCY : urgency(blocks, foot, cell.pos()))
                 .thenComparingInt(cell -> cell.pos().getY())
                 .thenComparingLong(cell -> cell.pos().asLong()));
         return new Plan(cells, lavaInReach || !covering(cells).isEmpty());
+    }
+
+    /** The sides of {@code foot} that are open over its whole face: a pod could drive out there, or came in. */
+    private static Set<Direction> waysOut(LoadedBlocks blocks, PodFootprint foot) {
+        Set<Direction> ways = EnumSet.noneOf(Direction.class);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            BlockPos[] face = foot.faceAhead(side);
+            if (BlockPos.betweenClosedStream(face[0], face[1]).allMatch(cell -> isPassable(blocks, cell))) {
+                ways.add(side);
+            }
+        }
+        return ways;
+    }
+
+    /** Whether a cell of the ring lies on one of {@code sides} of {@code foot}. */
+    private static boolean isOn(Set<Direction> sides, PodFootprint foot, BlockPos cell) {
+        Direction side = cell.getX() < foot.lowX()
+                ? Direction.WEST
+                : cell.getX() >= foot.lowX() + foot.width()
+                        ? Direction.EAST
+                        : cell.getZ() < foot.lowZ() ? Direction.NORTH : Direction.SOUTH;
+        return sides.contains(side);
+    }
+
+    /**
+     * The cells of the row over {@code foot} that belong to a way up: a square as wide as its bore, over any part of
+     * it, that is open for as many rows as its bore is tall. The shaft a pod came down by is one, also from a tunnel
+     * a block beside it, and with lava or water falling in it.
+     */
+    private static Set<BlockPos> waysUp(LoadedBlocks blocks, PodFootprint foot) {
+        Set<BlockPos> up = new HashSet<>();
+        int width = foot.width();
+        int low = foot.feetY() + foot.height();
+        for (int x = foot.lowX() - width + 1; x < foot.lowX() + width; x++) {
+            for (int z = foot.lowZ() - width + 1; z < foot.lowZ() + width; z++) {
+                BlockPos from = new BlockPos(x, low, z);
+                BlockPos to = from.offset(width - 1, foot.height() - 1, width - 1);
+                if (BlockPos.betweenClosedStream(from, to).allMatch(cell -> isPassable(blocks, cell))) {
+                    BlockPos.betweenClosedStream(from, to.atY(low)).forEach(cell -> up.add(cell.immutable()));
+                }
+            }
+        }
+        return up;
+    }
+
+    /** Whether a pod's hull goes through {@code cell}: nothing solid is in it, whatever runs there. */
+    private static boolean isPassable(LoadedBlocks blocks, BlockPos cell) {
+        return blocks.getBlockState(cell).getCollisionShape(blocks, cell).isEmpty();
     }
 
     /**

@@ -169,6 +169,7 @@ deepcharter.pod.lining.out
 deepcharter.pod.lining.out_press  @key.keyboard.right.control
 deepcharter.pod.lining.out_shut
 deepcharter.pod.lining.progress  2300 | 2300
+deepcharter.pod.lining.shuts_you_in
 deepcharter.pod.lining.stopped  2300 | 2300
 deepcharter.pod.press.done  8 | 48
 deepcharter.pod.press.done_full  8 | 8

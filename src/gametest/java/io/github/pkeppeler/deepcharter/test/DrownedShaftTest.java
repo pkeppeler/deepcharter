@@ -213,7 +213,7 @@ public class DrownedShaftTest {
                 PodRegistry.POD,
                 scene -> {
                     tunnel(scene);
-                    scene.level.setBlock(scene.at(-1, 3, -1), Blocks.LAVA.defaultBlockState(), STILL);
+                    scene.level.setBlock(scene.at(1, 3, -1), Blocks.LAVA.defaultBlockState(), STILL);
                     ScannerPods.fit(scene.level.getServer(), scene.pilot.player(), scene.pod, ComponentTrack.LINER, 2);
                 },
                 scene -> {
@@ -221,9 +221,9 @@ public class DrownedShaftTest {
                     scene.pilot.setInput(scene.ticks < 60 ? facingEast(scene) : Input.EMPTY);
                     expect(
                             helper,
-                            scene.ticks < LINING_TICKS - 100 || scene.isBrick(scene.at(-1, 3, -1)),
+                            scene.ticks < LINING_TICKS - 100 || scene.isBrick(scene.at(1, 3, -1)),
                             "the liner left the lava in the roof");
-                    return scene.isBrick(scene.at(-1, 3, -1));
+                    return scene.isBrick(scene.at(1, 3, -1));
                 });
     }
 

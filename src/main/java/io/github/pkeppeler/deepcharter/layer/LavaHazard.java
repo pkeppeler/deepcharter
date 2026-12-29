@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -113,6 +114,12 @@ public final class LavaHazard {
         ReadMarks.mark(player, BRICK_OWED_MARK);
         // A pod with coolant in its rack burns through the prime first: the line says so, or the part looks dead
         // (#1666). A dry rack primes nothing (#2770).
+        // A pilot with brick to lay where they are stays and lines: up is the way that lava and water close (#2792).
+        if (pod.getControllingPassenger() == player && PodLining.canCover(pod, player)) {
+            player.sendSystemMessage(Component.translatable(
+                    "deepcharter.layer.first_lava_burn_brick", Component.keybind("key.deepcharter.line_slab")));
+            return;
+        }
         player.sendSystemMessage(Component.translatable(
                 PodCoolant.quenches(pod) > 0
                         ? "deepcharter.layer.first_lava_burn_coolant"

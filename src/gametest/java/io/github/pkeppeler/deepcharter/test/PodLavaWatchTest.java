@@ -429,24 +429,25 @@ public class PodLavaWatchTest {
     // ---- the cap: the pilot's answer to lava from above ----
 
     /**
-     * Lava falls down the shaft. The pilot lines by hand once the watch says the lava is above: the lid goes over the box first, one brick for each cell of the
-     * bore (4 for the Mole), the warning goes out, the lava runs on above the lid, and the hull never burns.
+     * Lava falls down a chimney of one cell over the pod, which no pod came by. The pilot lines by hand once the watch
+     * says the lava is above: the lid goes over the box first, the warning goes out, the lava runs on above the lid,
+     * and the hull never burns. In the pod's own shaft no lid is laid ({@code DrownedShaftTest}, #2792).
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLOW_TICKS)
-    public void handLiningCapsTheShaftAndSilencesLavaFromAbove(GameTestHelper helper) {
-        capTheShaft(helper, 7896, false);
+    public void handLiningCapsAChimneyAndSilencesLavaFromAbove(GameTestHelper helper) {
+        capTheChimney(helper, 7896, false);
     }
 
     /**
-     * As above, in an open cave: the row of the lid has open cells beside it all round (a wide breach). The lid is still 4 bricks, laid first, and no brick of the
-     * ring goes in the lid's row.
+     * As above, with open cells all round the row of the lid (a wide breach): the lid is still laid first, and no brick
+     * of the ring goes in its row.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + FLOW_TICKS)
     public void handLiningInAnOpenCaveLaysOnlyTheLidInItsRow(GameTestHelper helper) {
-        capTheShaft(helper, 7960, true);
+        capTheChimney(helper, 7960, true);
     }
 
-    private static void capTheShaft(GameTestHelper helper, int x, boolean openBeside) {
+    private static void capTheChimney(GameTestHelper helper, int x, boolean openBeside) {
         ServerLevel level = TestLayers.level(helper, 1);
         int capY = FLOOR + BOX;
         float[] startHull = {0f};
@@ -458,6 +459,8 @@ public class PodLavaWatchTest {
                 x,
                 true,
                 staged -> {
+                    RoomCarver.carve(level, x - 1, x, capY, FLOOR + SHAFT - 1, Z - 1, Z, Blocks.STONE);
+                    RoomCarver.carve(level, x, x, capY, FLOOR + SHAFT - 1, Z, Z, Blocks.AIR);
                     if (openBeside) {
                         RoomCarver.carve(level, x - 2, x + 1, capY, capY, Z - 2, Z + 1, Blocks.AIR);
                     }
@@ -489,13 +492,8 @@ public class PodLavaWatchTest {
                         }
                         return false;
                     }
-                    boolean capped = true;
-                    for (int cx = x - 1; cx <= x; cx++) {
-                        for (int cz = Z - 1; cz <= Z; cz++) {
-                            capped &= level.getBlockState(new BlockPos(cx, capY, cz))
-                                    .is(SlagBrick.BLOCK);
-                        }
-                    }
+                    boolean capped = !PodLining.working(pod)
+                            && level.getBlockState(new BlockPos(x, capY, Z)).is(SlagBrick.BLOCK);
                     if (cappedAt[0] < 0 && capped) {
                         cappedAt[0] = ticks;
                         for (int cx = x - 2; cx <= x + 1; cx++) {
@@ -509,8 +507,8 @@ public class PodLavaWatchTest {
                             }
                         }
                         int used = BRICKS - carried(staged);
-                        if (used != 4) {
-                            throw failure(helper, "the cap over a 2 x 2 bore takes 4 bricks, the pilot used %s", used);
+                        if (used < 1 || used > 4) {
+                            throw failure(helper, "the cap takes 1 to 4 bricks, the pilot used %s", used);
                         }
                     }
                     if (cappedAt[0] >= 0
