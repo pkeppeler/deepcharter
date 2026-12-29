@@ -95,14 +95,31 @@ public class LightTowerTest {
     private static final int EDGE_CHUNK_X = 9500;
 
     private static final int EDGE_CHUNK_Z = 9375;
-    /** The ring of chunks round a forced chunk that a forced ticket does not load. */
-    private static final int OUTER_RING = 3;
+    /** The rings of chunks that a forced ticket loads round its chunk. */
+    private static final int TICKET_RINGS = 2;
+    /** The first ring of chunks round a forced chunk that its ticket does not load. */
+    private static final int OUTER_RING = TICKET_RINGS + 1;
 
     private static final int FIRST_X = 150064;
     private static final int STEP_X = 160;
 
+    /**
+     * The middle of room {@code index}. Throws for a room whose held chunks' tickets would load the third ring of the
+     * tower by unloaded chunks: the site gate lets this class overlap itself, and the two tests run at once.
+     */
     private static int roomX(int index) {
-        return FIRST_X + index * STEP_X;
+        int x = FIRST_X + index * STEP_X;
+        int near = OUTER_RING + TICKET_RINGS;
+        if (spans(x, TowerRoom.HELD, EDGE_CHUNK_X, near) && spans(TowerRoom.Z, TowerRoom.HELD, EDGE_CHUNK_Z, near)) {
+            throw new IllegalStateException("room " + index + " at x " + x + " holds chunks too near chunk "
+                    + EDGE_CHUNK_X + ", " + EDGE_CHUNK_Z + ", which needs its third ring unloaded");
+        }
+        return x;
+    }
+
+    /** Whether the blocks {@code reach} round {@code middle} lie in a chunk within {@code near} of {@code chunk}. */
+    private static boolean spans(int middle, int reach, int chunk, int near) {
+        return (middle - reach) >> 4 <= chunk + near && (middle + reach) >> 4 >= chunk - near;
     }
 
     /** Places the tower and feeds it one coal by the person's hand; fails the test if either is refused. */
@@ -795,7 +812,7 @@ public class LightTowerTest {
         int[] freedAt = {-1};
         TowerRoom.start(
                 helper,
-                roomX(13),
+                roomX(14),
                 room -> {
                     ServerLevel level = room.level();
                     pod[0] = TestEntities.create(PodRegistry.POD, level);
@@ -844,7 +861,7 @@ public class LightTowerTest {
         @Nullable LightTowerBlockEntity[] tower = {null};
         TowerRoom.start(
                 helper,
-                roomX(14),
+                roomX(15),
                 room -> {
                     SuitLimpet.settle(room.person().player());
                     tower[0] = standWith(helper, room.level(), room.cell(0, 0, 0), 0.1f);
@@ -881,7 +898,7 @@ public class LightTowerTest {
         int[] leftAt = {-1};
         TowerRoom.start(
                 helper,
-                roomX(15),
+                roomX(16),
                 room -> {
                     back[0] = MockPlayers.join(helper, "tower-leaver");
                     back[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, 5)), 0f, 0f);
