@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -103,8 +104,21 @@ final class TowStage {
      */
     // seats-pod: adds the tower and towed pods and seats the mock pilot
     static UUID[] pair(ServerLevel level, TwoPlayerServer two, Vec3 at, Vec3 towedAt, boolean wreck) {
-        PodEntity tower = spawn(level, at, "TOWER");
-        PodEntity towed = spawn(level, towedAt, "TOWED");
+        return pair(level, two, Chassis.MOLE, at, Chassis.MOLE, towedAt, wreck);
+    }
+
+    /** As {@link #pair(ServerLevel, TwoPlayerServer, Vec3, Vec3, boolean)}, with a tower and a pod of these chassis. */
+    // seats-pod: adds the tower and towed pods and seats the mock pilot
+    static UUID[] pair(
+            ServerLevel level,
+            TwoPlayerServer two,
+            Chassis towing,
+            Vec3 at,
+            Chassis behind,
+            Vec3 towedAt,
+            boolean wreck) {
+        PodEntity tower = spawn(level, towing, at, "TOWER");
+        PodEntity towed = spawn(level, behind, towedAt, "TOWED");
         if (!two.mock().player().startRiding(tower)) {
             throw new AssertionError("the mock pilot could not mount the tower");
         }
@@ -116,8 +130,14 @@ final class TowStage {
         return new UUID[] {tower.getUUID(), towed.getUUID()};
     }
 
+    // seats-pod: adds a pod, for the caller to seat a rider in
     static PodEntity spawn(ServerLevel level, Vec3 at, String name) {
-        PodEntity pod = TestEntities.create(PodRegistry.POD, level);
+        return spawn(level, Chassis.MOLE, at, name);
+    }
+
+    // seats-pod: adds a pod, for the caller to seat a rider in
+    static PodEntity spawn(ServerLevel level, Chassis chassis, Vec3 at, String name) {
+        PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), level);
         pod.setPos(at);
         pod.setCustomName(Component.literal(name));
         pod.setCustomNameVisible(true);

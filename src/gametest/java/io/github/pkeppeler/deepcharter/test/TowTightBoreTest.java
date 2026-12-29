@@ -51,7 +51,7 @@ public class TowTightBoreTest {
     private static final int FLOOR = TestLayers.worldY(1, 60);
     /** Blocks from one lane to the next: the widest bore, 4, and the rock between two. */
     private static final int LANE = 6;
-    /** The lane's length along x, the shaft's first column in it, the rock over the tunnel's floor and the air above. */
+    /** The lane's length along x, its shaft's first column, the rock over the tunnel's floor and the air above. */
     private static final int LENGTH = 40;
 
     private static final int SHAFT_AT = 19;
@@ -68,7 +68,7 @@ public class TowTightBoreTest {
     /** Share of the room beside it that the tower leaves the middle by: none, half, all but a hair of it. */
     private static final double[] SHARES = {0, 0.5, 0.999};
 
-    /** Where the tower stands in the bore, as shares of the room it has: along x and z both ways, and up from the floor. */
+    /** Where the tower is in the bore, as shares of the room it has: along x and z both ways, and up from the floor. */
     private record Offset(double x, double y, double z) {
         String words() {
             double most = Math.max(Math.abs(x), Math.max(y, Math.abs(z)));
@@ -445,16 +445,7 @@ public class TowTightBoreTest {
             Vec3 top = foot.add(0, 22, 0);
             Vec3 inTheHall = top.add(0, 0, -2.5);
             Vec3 along = inTheHall.add(14, 0, 0);
-            List<Vec3> way = List.of(
-                    foot,
-                    held,
-                    top,
-                    inTheHall,
-                    along,
-                    inTheHall,
-                    top,
-                    foot,
-                    foot.add(-1.5, 0, 0));
+            List<Vec3> way = List.of(foot, held, top, inTheHall, along, inTheHall, top, foot, foot.add(-1.5, 0, 0));
             double flown = tick * SPEED;
             double wait = NARROW_WAIT * SPEED;
             double toHeld = held.y - foot.y;

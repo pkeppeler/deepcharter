@@ -126,9 +126,9 @@ public final class PodTowing {
     private static final int PICK_GRACE_TICKS = 5;
 
     private static final double EPSILON = 1e-7;
-    /** Blocks the room beside a point of the path is measured short of its walls, so that rounding puts no hull in one. */
+    /** Blocks the room beside a point of the path is measured short of its walls: rounding puts no hull in one. */
     private static final double ROOM_SKIN = 1e-4;
-    /** The order in which that room is measured: down to the floor first, so a taller pod stands where its tower flew. */
+    /** The order in which that room is measured: down first, so a taller pod stands where its tower flew. */
     private static final List<Direction.Axis> GROWTH = List.of(Direction.Axis.Y, Direction.Axis.X, Direction.Axis.Z);
 
     /** Blocks a tick the line must drag a towed pod, across the ground, for it to turn toward the drag. */
@@ -1095,9 +1095,7 @@ public final class PodTowing {
         return Optional.of(from.add(collide(pull, held, blocks)));
     }
 
-    /**
-     * The first open place {@link #beside} a point of the path that meets {@code near}, for a pod larger than its tower.
-     */
+    /** The first open place {@link #beside} a point of the path that meets {@code near}. */
     private static Optional<Vec3> besideThePath(PodEntity tower, PodEntity towed, List<Vec3> path, AABB near) {
         return path.stream()
                 .flatMap(point -> beside(tower, towed, point).stream())
