@@ -86,6 +86,9 @@ public final class NotePlacer {
     /** Pods are looked for when a crew is this near the line. */
     private static final int CONVOY_NEAR = 128;
 
+    /** Over 1 a sound carries farther: so it is heard, faint, from as far off as it plays for. */
+    private static final float RADIO_VOLUME = 2f;
+
     private static final int LAID = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     /** The placer of each level, server thread only. */
@@ -142,6 +145,15 @@ public final class NotePlacer {
                 PLACERS.computeIfAbsent(level, NotePlacer::new).look(level.players());
             }
         });
+    }
+
+    /** Whether MOLE-0117 lies within {@code blocks} of {@code at}: nothing hunts there. */
+    public static boolean isByMole(ServerLevel level, BlockPos at, double blocks) {
+        return PlacedNotesData.readable(level.getServer()).stream()
+                .flatMap(data -> data.places(PlacedNote.MOLE).stream())
+                .map(place -> place.sheet().at())
+                .anyMatch(mole ->
+                        mole.dimension().equals(level.dimension()) && mole.pos().closerThan(at, blocks));
     }
 
     /** One look, for the charters of {@code players}. A tick callback, so it never throws. */
@@ -335,7 +347,7 @@ public final class NotePlacer {
                     at.z,
                     DeepSound.POD_SIGNAL_CRACKLE.event(),
                     SoundSource.NEUTRAL,
-                    PlacedNotesTuning.DEFAULT.hearVolume(),
+                    RADIO_VOLUME,
                     1f);
         }
     }

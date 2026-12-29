@@ -408,8 +408,8 @@
     "pcm_sha256": "84691cfe3d7317c79a5648fcdc418f9421231cfcc2ec796620ca5a54aef5db6c"
   },
   "pod/signal_crackle": {
-    "ogg_sha256": "57e69ab59b9d0dab605134d2bf15cc93cf9b76b393e11bcf4108713bf8282ac7",
-    "pcm_sha256": "a87fd1793fce7dcb219c2a66f839e85cd544d0b32180e1197d79edc997359ebf"
+    "ogg_sha256": "181a5fd847a59759d442d006d8e5c5b9bd6eb676382923897519377edb6e914d",
+    "pcm_sha256": "36207d4f6173d5f26643713616c89937ced23283ce682e921d378dbb0add0026"
   },
   "pod/signal_lost": {
     "ogg_sha256": "5a5f2d50ef0e09636d5f90843a27bee868e6ba6afb917370ab75a0568cffb87c",

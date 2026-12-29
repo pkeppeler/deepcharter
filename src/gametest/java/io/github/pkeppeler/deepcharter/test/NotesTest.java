@@ -396,9 +396,16 @@ public class NotesTest {
                 "deepcharter:note/n09",
                 "deepcharter:note/n10",
                 "deepcharter:note/n11",
+                "deepcharter:note/n12",
+                "deepcharter:note/n13",
                 "deepcharter:note/n14",
                 "deepcharter:note/n15",
-                "deepcharter:note/n16");
+                "deepcharter:note/n16",
+                "deepcharter:note/n17",
+                "deepcharter:note/n18",
+                "deepcharter:note/n19",
+                "deepcharter:note/n20",
+                "deepcharter:note/n21");
         if (!Notes.id(1).toString().equals("deepcharter:note/n01")
                 || !Notes.id(11).toString().equals("deepcharter:note/n11")) {
             throw failure(helper, "Notes.id(1) and Notes.id(11) changed: %s, %s", Notes.id(1), Notes.id(11));
@@ -424,12 +431,8 @@ public class NotesTest {
     @GameTest
     public void everyShippedNoteHasATitleAndATextInTheLanguageFile(GameTestHelper helper) {
         List<Identifier> all = ShippedNotes.ids();
-        if (all.size() != 14) {
-            throw failure(
-                    helper,
-                    "N01 to N11 ship in M2, the Quiet's N14 and N15 (#2164), and the Drowned Road's N16 (#2550),"
-                            + " found %s notes",
-                    all.size());
+        if (all.size() != 21) {
+            throw failure(helper, "the script's Notes of layers 1 to 5 are 21, found %s", all.size());
         }
         for (Identifier note : all) {
             String title = Notes.titleKey(note);

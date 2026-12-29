@@ -21,7 +21,6 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param moleSolid    rows of whole rock under it
  * @param hearBlocks   its radio is heard from this far
  * @param hearAgain    ticks before it is heard again
- * @param hearVolume   how loud: over 1 a sound carries farther, so this is what lets it be heard so far off
  */
 // test-seam: tests hold what is placed to these numbers
 public record PlacedNotesTuning(
@@ -42,10 +41,9 @@ public record PlacedNotesTuning(
         double moleShared,
         int moleSolid,
         double hearBlocks,
-        int hearAgain,
-        float hearVolume) {
+        int hearAgain) {
     public static final PlacedNotesTuning DEFAULT =
-            new PlacedNotesTuning(5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 96, 3, 192, 6, 24, 6000, 2f);
+            new PlacedNotesTuning(5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 96, 3, 192, 6, 24, 6000);
 
     public PlacedNotesTuning {
         if (!(farthest < metBlocks) || !(metBlocks < awayBlocks)) {

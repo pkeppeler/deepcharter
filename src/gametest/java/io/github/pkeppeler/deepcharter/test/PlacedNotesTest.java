@@ -117,7 +117,7 @@ public class PlacedNotesTest {
                     mock.teleportTo(level, Vec3.atBottomCenterOf(middle.above(OVER)), 0f, 0f);
                     mock.player().setGameMode(GameType.SURVIVAL);
                     // They wait in the rock, which would choke them.
-                    mock.player().setInvulnerable(true);
+                    mock.player().setPermanentlyInvulnerable(true);
                     CharterId charter = TestCharters.found(helper, level.getServer(), mock.player());
                     body.accept(new Scene(level, middle, mock, charter, new NotePlacer(level)));
                 });

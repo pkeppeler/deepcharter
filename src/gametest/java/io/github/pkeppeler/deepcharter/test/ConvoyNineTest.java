@@ -441,8 +441,8 @@ public class ConvoyNineTest {
     }
 
     /** The drill stops on what it may not take, and says why each time the pilot holds it there (#2550). */
-    @GameTest(maxTicks = 300)
-    public void theDrillSaysWhyItTakesNeitherADrownedPodNorTheNode(GameTestHelper helper) {
+    @GameTest(maxTicks = 400)
+    public void theDrillSaysWhyItTakesNoDrownedPodNoMoleAndNoNode(GameTestHelper helper) {
         BlockPos under = new BlockPos(3, 1, 3);
         PodEntity pod = helper.spawn(PodRegistry.POD, new Vec3(3, 2, 3));
         MockPlayer pilot = MockPlayers.join(helper, "ConvoyDriller");
@@ -450,6 +450,7 @@ public class ConvoyNineTest {
         expect(helper, pilot.player().startRiding(pod), "the pilot boards");
         Map<Block, String> lines = Map.of(
                 LayerBlocks.DROWNED_POD, "message.deepcharter.convoy.drill",
+                LayerBlocks.MOLE_0117, "message.deepcharter.mole_0117.drill",
                 LayerBlocks.LYMPHIUM_NODE, "message.deepcharter.lymphium.drill");
         List<Block> blocks = List.copyOf(lines.keySet());
         for (int turn = 0; turn < blocks.size(); turn++) {

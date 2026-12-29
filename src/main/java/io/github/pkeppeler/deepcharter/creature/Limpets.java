@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature;
 import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+import io.github.pkeppeler.deepcharter.handbook.placed.NotePlacer;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -234,6 +235,10 @@ public final class Limpets {
         long coming = about.stream().filter(limpet -> limpet.comesFor(source)).count();
         long room = source instanceof PodEntity pod ? PodLimpets.free(pod).size() : 1;
         if (about.size() >= tuning.areaCap() || coming >= Math.min(tuning.coming(), room)) {
+            return;
+        }
+        // Hal's Mole is left in peace: nothing hunts near it (docs/CREATURES.md).
+        if (NotePlacer.isByMole(level, source.blockPosition(), tuning.areaBlocks())) {
             return;
         }
         List<Rock> rocks = rocks(level, source);

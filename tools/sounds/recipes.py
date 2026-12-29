@@ -1992,7 +1992,8 @@ def seep_hiss():
 
 
 def signal_crackle():
-    """The pod's signal breaking up (#2448): a loose contact on the line, a few dry snaps and a scrap of hiss."""
+    """The pod's signal breaking up (#2448): a loose contact on the line, a few dry snaps and a scrap of hiss. In mono: MOLE-0117 plays it
+    where it lies (#2760)."""
     rng = random.Random(2474)
     out = [0.0] * dsp.seconds(0.3)
     at = 0.0
@@ -2001,7 +2002,7 @@ def signal_crackle():
         at += 0.008 + 0.03 * rng.random()
     count = dsp.seconds(0.13)
     _place(out, 0.01, dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1300, 1.0), 0.01, 0.06), 0.3)
-    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.001, 0.03), 4), 0.45)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.001, 0.03), 0), 0.45)
 
 
 def signal_lost():
@@ -2270,6 +2271,7 @@ MONO = frozenset(
         "continuity/lamp_out",
         "light/out",
         "pod/coolant_quench",
+        "pod/signal_crackle",
         "pod/launcher_fire",
         "layer/cave_in",
         "surface/lander_fall",

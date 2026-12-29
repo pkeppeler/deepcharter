@@ -79,7 +79,7 @@ public class PlacedNotesCrewTest {
                 mock.teleportTo(level, Vec3.atBottomCenterOf(column), 0f, 0f);
                 mock.player().setGameMode(GameType.SURVIVAL);
                 // They wait in the rock, which would choke them.
-                mock.player().setInvulnerable(true);
+                mock.player().setPermanentlyInvulnerable(true);
                 going.add(new NoteCrewBot(
                         level,
                         mock.player(),
