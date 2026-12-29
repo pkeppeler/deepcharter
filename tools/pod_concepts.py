@@ -2110,11 +2110,11 @@ MATERIALS.update(tile=heat_tile, fin=copper_fin)
 
 
 def roz_lamp(m, x, y, z):
-    """A hand lamp on a hook, its lens turned forward."""
+    """A flat lamp on the back wall at z, its lens turned back: Roz left it burning for whoever comes through the gate behind her."""
     lamp = m.bone("lamps_roz", "body")
-    lamp.box(x - 1, y, z - 1, x + 1, y + 2, z, "lens")
-    lamp.box(x - 1.5, y - 1, z, x + 1.5, y + 3, z + 2, "brass")
-    lamp.box(x - 0.5, y + 3, z, x + 0.5, y + 5, z + 1, "frame")
+    lamp.box(x - 1.5, y - 1.5, z, x + 1.5, y + 1.5, z + 1, "lens")
+    lamp.box(x - 2.5, y - 2.5, z - 1 + 3 * HAIR, x + 2.5, y + 2.5, z + 3 * HAIR, "brass")
+    lamp.box(x - 0.5, y + 2.5, z - 1 + 2 * HAIR, x + 0.5, y + 4.5, z + 2 * HAIR, "frame")
 
 
 def crawler_screen(canopy, half, front, deck, pillars, sill):
@@ -2227,7 +2227,7 @@ def crawler():
     half, front, middle, back = CRAWLER_CAB
     wide, deck = CRAWLER_GALLERY[0], CRAWLER_DECK
     crawler_tub(m)
-    roz_lamp(m, -29, 30, middle - 2)
+    roz_lamp(m, -18, 30, back)
     canopy = m.bone("canopy", "body")
     crawler_screen(canopy, half, front, deck, (), CRAWLER_SILL)
     crawler_side_panes(canopy, half, deck, ((-5, 9),), CRAWLER_SILL + 6)
@@ -2318,6 +2318,35 @@ def wear_face(canvas, face, rng, kind):
                 if rng.random() < 0.05:
                     rgb = mix(rgb, EMBER, 0.6)
             canvas.set(x, y, rgb, a)
+
+
+# How far the lamp left burning on a wreck lights the plates round it, in pixels, and how strongly beside it (0 to 255). Only a lamp that
+# hangs against a back wall does: the Crawler's, which has to be found in a dark hall.
+SPILL = 24
+SPILL_ALPHA = 215
+
+
+def lamp_spill(model, worn, wreck):
+    """Lights the backs of the plates round Roz's lamp in the wreck's glowmask, fainter the farther from it, in their own worn colours."""
+    lens = next(cube for bone, cube in model.cubes() if bone.name == "lamps_roz" and cube.material == "lens")
+    lamp = tuple(o + s / 2 for o, s in zip(lens.origin, lens.size))
+    for _, cube in model.cubes():
+        if cube.rotation or cube.material in ("lens", "pane", "rubber"):
+            continue
+        (x, y, z), (w, h, d) = cube.origin, cube.size
+        ahead = lamp[2] - (z + d)
+        if not 0 <= ahead < SPILL:
+            continue
+        face = next(face for face in faces_of(cube) if face.kind == "back")
+        for j in range(face.h):
+            for i in range(face.w):
+                # Seen from behind, the texture runs from the pod's left to its right.
+                away = math.dist(lamp, (x + w - i - 0.5, y + h - j - 0.5, z + d))
+                if away < SPILL:
+                    near = (1 - away / SPILL) ** 1.4
+                    own = worn.get(face.x + i, face.y + j)[:3]
+                    lit = tuple(min(255, round(warm * (0.12 + 2.2 * c / 255))) for c, warm in zip(own, LAMP_GLOW[2]))
+                    wreck.set(face.x + i, face.y + j, lit, round(SPILL_ALPHA * near))
 
 
 def wreck_glow(model, glow, kind):
@@ -2437,7 +2466,10 @@ def build(name, model_dir, texture_dir):
         files[texture_dir / f"{name}_paint.png"] = paint_mask(model, base).png()
         files[texture_dir / f"{name}_hot.png"] = hot_mask(model, base).png()
         files[texture_dir / f"{name}_wreck.png"] = worn.png()
-        files[texture_dir / f"{name}_wreck_glowmask.png"] = wreck_glow(model, glow, kind).png()
+        wreck = wreck_glow(model, glow, kind)
+        if any(bone.name == "lamps_roz" for bone in model.bones):
+            lamp_spill(model, worn, wreck)
+        files[texture_dir / f"{name}_wreck_glowmask.png"] = wreck.png()
     return model, files
 
 
