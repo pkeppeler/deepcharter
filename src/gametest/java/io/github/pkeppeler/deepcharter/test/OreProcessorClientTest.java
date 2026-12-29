@@ -39,6 +39,7 @@ import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -141,8 +142,13 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                         prices.get(i).startsWith(names.get(i) + " "),
                         "price line " + i + " is " + names.get(i) + ", got " + prices);
             }
-            // #2162: layer 5's Ruby heads the list (#2563); Cicatrium leads the ores of layers 1 and 2.
-            require(prices.getFirst().startsWith("RUBY "), "Ruby heads the price list, got " + prices);
+            int dearest = Arrays.stream(OreType.values())
+                    .mapToInt(OreType::value)
+                    .max()
+                    .orElseThrow();
+            require(
+                    prices.getFirst().endsWith("  $" + Money.format(dearest)),
+                    "the dearest ore, at " + dearest + ", heads the price list, got " + prices);
             // The column writes a price as the ore's tooltip does, thousands separator and all.
             String cicatrium = "CICATRIUM  $" + Money.format(OreType.CICATRIUM.value());
             require(prices.contains(cicatrium), "a price line reads '" + cicatrium + "', got " + prices);

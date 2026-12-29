@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.MassTooltip;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.outpost.BlockRatings;
 import io.github.pkeppeler.deepcharter.outpost.Placements;
 import io.github.pkeppeler.deepcharter.outpost.Ratings;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
@@ -80,11 +81,15 @@ public class PlacementReadoutClientTest implements FabricClientGameTest {
 
             expectTheReadoutKeepsItsBoxClear(context, singleplayer);
 
+            // The line is read against the brick's own rating; which one that is, OutpostRatingsTest says.
+            Ratings held = context.computeOnClient(client -> BlockRatings.of(SlagBrick.BLOCK.defaultBlockState()));
+            require(!held.equals(Ratings.NONE), "slag brick should be rated for something");
             List<String> slag = tooltip(context, new ItemStack(SlagBrick.item()));
             require(
                     slag.equals(List.of(
                             new ItemStack(SlagBrick.item()).getHoverName().getString(),
-                            "Rated: heat 2, pressure 4, flooding 2, quake 3",
+                            "Rated: heat %s, pressure %s, flooding %s, quake %s"
+                                    .formatted(held.heat(), held.pressure(), held.flooding(), held.quake()),
                             massLine(context, new ItemStack(SlagBrick.item())))),
                     "slag brick's tooltip should state its ratings and its mass, listed " + slag);
             List<String> stone = tooltip(context, new ItemStack(Blocks.STONE));

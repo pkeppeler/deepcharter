@@ -9,8 +9,8 @@ import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts.Readout;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -334,7 +334,7 @@ public class LatticeCrewScenario extends EvidenceScenario {
                 OreType.NOBELIUM,
                 OreType.MENDELEVIUM,
                 OreType.LAWRENCIUM);
-        BlockPos eye = TestLayers.inLook(LatticeLook.SWITCHBOARD).offset(COLUMN + 60, 0, COLUMN);
+        BlockPos eye = TestLayers.inLook(ZoneLook.SWITCHBOARD).offset(COLUMN + 60, 0, COLUMN);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             player.stopRiding();

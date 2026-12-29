@@ -2,8 +2,11 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -46,6 +49,7 @@ record ZoneOre(
      * @param fallsPerRow drops into a cave that hurt with no rotor on, for each row gone down
      * @param fallBlocks  the blocks of one of those, on average
      * @param limpetChance the chance that one roll of the drilling draws a limpet, 0 where the caverns are dry
+     * @param hotRock     whether the layer's own rock is hot to cut ({@link HotRock}): it is in every slab
      * @param crystal     the crystal under a drill here and what it wakes
      */
     record Danger(
@@ -58,8 +62,9 @@ record ZoneOre(
             double fallsPerRow,
             double fallBlocks,
             double limpetChance,
+            boolean hotRock,
             Crystal crystal) {
-        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0, Crystal.NONE);
+        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0, false, Crystal.NONE);
 
         /** This where no limpet comes to a drill. */
         Danger withoutLimpets() {
@@ -73,6 +78,7 @@ record ZoneOre(
                     fallsPerRow,
                     fallBlocks,
                     0,
+                    hotRock,
                     crystal);
         }
 
@@ -88,6 +94,7 @@ record ZoneOre(
                     fallsPerRow,
                     fallBlocks,
                     limpetChance,
+                    hotRock,
                     new Crystal(crystal.share(), 0, 0));
         }
 
@@ -106,6 +113,7 @@ record ZoneOre(
                     met.falls() / rows,
                     met.falls() == 0 ? 0 : met.fallen() / (double) met.falls(),
                     chanceOfLimpet(zone),
+                    HotRock.is(LayerBlocks.layerGround(layerOf(zone)).defaultBlockState()),
                     Crystal.of(zone));
         }
     }
@@ -188,6 +196,15 @@ record ZoneOre(
 
     static Ware ware(OreType type, double share, Prices prices) {
         return new Ware(prices.of(type.sale()), type.mass(), type, type.sale(), share);
+    }
+
+    private static int layerOf(String zone) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            if (EarlyRunModel.zoneNames(layer).contains(zone)) {
+                return layer;
+            }
+        }
+        throw new IllegalArgumentException("no layer has a zone " + zone);
     }
 
     /** The chance that one roll of the drilling draws a limpet in {@code zone} (#921): the game's own, 0 where dry. */

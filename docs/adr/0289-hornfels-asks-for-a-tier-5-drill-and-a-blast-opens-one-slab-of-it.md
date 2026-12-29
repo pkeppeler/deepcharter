@@ -4,6 +4,8 @@ status: accepted
 
 # Hornfels asks for a tier 5 drill, and a blast opens one slab of it
 
+Amended by [ADR 0311](0311-lavas-burn-follows-the-layer-and-a-thin-hull-is-spared.md): scoria, layer 6's rock, follows the same rule for a drill under tier 4.
+
 The balance model said that whoever was ready for layer 4 was ready for layer 5 on the same day ([#2563](https://github.com/pkeppeler/deepcharter/issues/2563)). A Badger with tier 4 parts earned $8,750 a minute in the Lattice and $4,660 in the Drowned Deep, so layer 4 was a place to pass through. SPEC builds the Badger for layers down to 4 and the Hauler for layer 5.
 
 ## Decision

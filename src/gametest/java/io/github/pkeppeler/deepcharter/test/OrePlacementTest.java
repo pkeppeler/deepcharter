@@ -47,6 +47,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
@@ -267,20 +268,42 @@ public class OrePlacementTest {
         });
     }
 
+    /** The first layer whose cheapest ore takes the chance of the one that left (#2717, ADR 0310). */
+    private static final int FIRST_HANDED_ON = CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_6) + 1;
+
     /**
      * Each new ore of the ladder (#1685, ADR 0143) takes its chance in a zone's fill from its neighbours there: the
      * geometric mean of the ore below it and the original's ore above it, or half the one below where nothing above it
      * places, so a dearer ore is always the rarer. Layers 1 and 2 are also held to the original's rows by {@link
-     * #ladderChance}; this covers every fill, layer 3's too, from the tables alone.
+     * #ladderChance}; this covers every fill, layer 3's too, from the tables alone. From layer 6 down Einsteinium
+     * leaves (#2717, ADR 0310): the cheapest ore of a zone takes the chance the cheapest of the zone above has. No
+     * layer above that drops an ore of its window this way.
      */
     @GameTest
     public void everyNewOreTakesItsChanceFromItsNeighbours(GameTestHelper helper) {
-        for (String name : zoneNames(SAMPLED_LAYERS)) {
+        double handedOn = 0;
+        int zonesAbove = zoneNames(FIRST_HANDED_ON - 1).size();
+        List<String> names = zoneNames(SAMPLED_LAYERS);
+        for (String name : names) {
             Map<OreType, Double> chances = EarlyRunModel.Zone.load(name).chances();
+            OreType cheapest =
+                    LADDER.stream().filter(chances::containsKey).findFirst().orElseThrow();
+            double most = Objects.requireNonNull(chances.get(cheapest));
+            boolean handsOn = names.indexOf(name) >= zonesAbove;
+            if (handsOn && Math.abs(most - handedOn) > 1e-3 * handedOn) {
+                throw failure(
+                        helper,
+                        "%s gives %s, its cheapest ore, a chance of %s; the cheapest of the zone above has %s",
+                        name,
+                        cheapest.itemId(),
+                        most,
+                        handedOn);
+            }
+            handedOn = most;
             for (int index = 1; index < LADDER.size(); index++) {
                 OreType type = LADDER.get(index);
                 Double chance = chances.get(type);
-                if (ORIGINAL_TIER.containsKey(type) || chance == null) {
+                if (ORIGINAL_TIER.containsKey(type) || chance == null || (handsOn && type == cheapest)) {
                     continue;
                 }
                 double below = chances.getOrDefault(LADDER.get(index - 1), 0.0);
@@ -316,7 +339,9 @@ public class OrePlacementTest {
             4,
             "layer 4's find kind (#1659: each layer brings its own) has no issue yet; #2162 builds the band",
             5,
-            "layer 5's find kind (#1659: each layer brings its own) has no issue yet; #2563 builds the band");
+            "layer 5's find kind (#1659: each layer brings its own) has no issue yet; #2563 builds the band",
+            6,
+            "layer 6's find kind (#1659: each layer brings its own) has no issue yet; #2717 builds the band");
 
     /** A zone holds at least this many deep crates (#1653) in the sampled chunks: a crate cave holds 2 or 3. */
     private static final int MIN_CRATES_PER_ZONE = 4;

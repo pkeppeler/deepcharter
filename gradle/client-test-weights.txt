@@ -91,6 +91,8 @@ LaterStartLayerFiveCrewClientTest 102
 LaterStartLayerFiveSoloClientTest 46
 LaterStartLayerFourCrewClientTest 87
 LaterStartLayerFourSoloClientTest 56
+LaterStartLayerSixCrewClientTest 102 # first guess, no batch yet
+LaterStartLayerSixSoloClientTest 52 # first guess, no batch yet
 LaterStartLayerThreeCrewClientTest 63
 LaterStartLayerThreeSoloClientTest 26
 LaterStartLayerTwoCrewClientTest 71

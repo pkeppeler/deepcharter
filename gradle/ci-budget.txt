@@ -74,9 +74,9 @@ ci-again-jobs 6
 # 1.35 times their weight on a slow runner (#1730's budget run), and (82 + 107) * 1.35 = 255 s leaves 15 s of the deadline at that
 # factor. The suite's total holds the figure, not the heaviest class (LaterStartLayerFiveCrewClientTest, 102, whose
 # checks and dive share one world that a split would make twice): 9298 s of weight (measured on 12-28 and 12-29 (#2780),
-# with 1 s for each scenario and 60 s for each class that came since) need the 88 shards CLIENT_SHARDS is, and
-# spare-shards allows up to 91. A lower figure needs more shards, each paying the overhead again, and under 102 that
-# class must be split first (#2324, #2403).
+# with 1 s for each scenario and 60 s for each class that came since) need 88 shards, and
+# with #2717's two classes the 89 CLIENT_SHARDS is. spare-shards allows up to 92. A lower figure needs more shards, each
+# paying the overhead again, and under 102 that class must be split first (#2324, #2403).
 client-shard-seconds 107
 # Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Since #2636 a weight counts the
 # time a batch waits for its slow tests to the classes that make it wait. Over the 270 finished shard jobs of ten full

@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HotRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -31,6 +32,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 
 /**
@@ -140,8 +142,13 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context.runOnClient(client -> checkLayout(held, track));
                     if (track == ComponentTrack.DRILL) {
                         require(
-                                !context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                                !context.computeOnClient(client -> says(client, "HORNFELS")),
                                 "a Prospector, two tiers short of the drill for it, is told of hornfels");
+                    }
+                    if (track == ComponentTrack.RADIATOR) {
+                        require(
+                                context.computeOnClient(client -> says(client, "HOT ROCK:")),
+                                "a Prospector, a tier short of the drill for scoria, is not told that it is hot");
                     }
                 }
             }
@@ -172,8 +179,14 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             server.overworld().addFreshEntity(next);
             PodComponents.register(next, charter);
             PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.DRILL, 4, charter));
+            PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.RADIATOR, 4, charter));
+            PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.HULL, 4, charter));
             return next.getId();
         });
+        float hull = singleplayer
+                .getServer()
+                .computeOnServer(server -> TestEntities.require(server.overworld(), id, PodEntity.class)
+                        .maxHull());
         for (int width : new int[] {WIDTH, NARROW}) {
             context.setScreen(() -> null);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
@@ -192,16 +205,41 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             ClientWait.until(context, "the drill track", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
             context.runOnClient(client -> checkLayout(screen, ComponentTrack.DRILL));
             require(
-                    context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                    context.computeOnClient(client -> says(client, "HORNFELS")),
                     "the drill page of a pod with cap " + cap + " does not say what the tier 5 drill is for, " + width
                             + " wide");
+            // #2717: and of what a radiator is for in layer 6.
+            context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.RADIATOR));
+            context.clickScreenButton("RADIATOR  T4");
+            ClientWait.until(
+                    context, "the radiator track", client -> UpgradeShown.isChosen(screen, ComponentTrack.RADIATOR));
+            context.runOnClient(client -> checkLayout(screen, ComponentTrack.RADIATOR));
+            require(
+                    context.computeOnClient(client -> says(client, "HOT ROCK: " + slab(hull, 4) + " HULL"))
+                            // A Badger takes no better radiator than it has, so nothing is said of the next.
+                            && context.computeOnClient(client -> says(client, "T5: " + slab(hull, 5) + "."))
+                                    == (cap == 5)
+                            && context.computeOnClient(client -> says(client, "14X AS FAST")),
+                    "the radiator page of a pod with cap " + cap + " does not say what hot rock costs it, " + width
+                            + " wide: " + context.computeOnClient(client -> drawn(client)));
         }
         return id;
     }
 
-    private static boolean namesHornfels(Minecraft client) {
+    /** What a slab of hot rock costs a hull of {@code hull} with a radiator of {@code tier}, as the page writes it. */
+    private static int slab(float hull, int tier) {
+        return Mth.ceil(HotRockTuning.DEFAULT.cost(tier, hull));
+    }
+
+    private static List<String> drawn(Minecraft client) {
         return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
-                .anyMatch(line -> line.text().contains("HORNFELS"));
+                .map(DrawnText.Drawn::text)
+                .toList();
+    }
+
+    /** Whether the page says {@code words}, which may run on over a line: the smallest GUI wraps the longer notes. */
+    private static boolean says(Minecraft client, String words) {
+        return String.join(" ", drawn(client)).contains(words);
     }
 
     /** The locator's range and its unit stay on one line of the narrow window (#2736): "128 / M" reads as nothing. */

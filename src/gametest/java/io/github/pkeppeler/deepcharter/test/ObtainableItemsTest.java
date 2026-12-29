@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.colony.ColonyBuilder;
+import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.FuseSale;
 import io.github.pkeppeler.deepcharter.colony.TownFuse;
@@ -881,6 +882,8 @@ public class ObtainableItemsTest {
                 "lawrencium_ore",
                 "emerald_ore",
                 "ruby_ore",
+                "rutherfordium_ore",
+                "dubnium_ore",
                 "mendelevium_ore",
                 "nobelium_ore",
                 "platinium_ore",
@@ -1190,38 +1193,50 @@ public class ObtainableItemsTest {
      * fails. A block of ours left out counts in the deepest band ({@link #placeTheRest}), so one placed shallower is
      * listed for its band.
      */
-    private static final Map<String, List<Block>> UNNAMED_BLOCKS = Map.of(
-            "deepcharter:claim_shaft",
-            ClaimShaftFeature.VANILLA_PLACED,
+    private static final Map<String, List<Block>> UNNAMED_BLOCKS = Map.ofEntries(
+            Map.entry("deepcharter:claim_shaft", ClaimShaftFeature.VANILLA_PLACED),
             // Turns breach crust into grained crust, under the layers only.
-            "deepcharter:grained_crust_pass",
-            List.of(LayerBlocks.GRAINED_CRUST),
+            Map.entry("deepcharter:grained_crust_pass", List.of(LayerBlocks.GRAINED_CRUST)),
             // Grows giants of our own blocks only (parasols, spires, great stalks), in the deepest layer's biomes.
-            "deepcharter:giant_fungus",
-            List.of(),
+            Map.entry("deepcharter:giant_fungus", List.of()),
             // Carves a crate cave and sets our deep crates on its floor (#1653), in every layer.
-            "deepcharter:crate_cave",
-            List.of(LayerBlocks.CAVE_CRATE),
+            Map.entry("deepcharter:crate_cave", List.of(LayerBlocks.CAVE_CRATE)),
             // The Badger's shrine (#2164), once in layer 3's Quiet: the kneeling shapes, the prayer cards, the
             // glowcaps and the offering of the restore's catalyst ore.
-            "deepcharter:badger_shrine",
-            List.of(
-                    LayerBlocks.KNEELING_SHAPE,
-                    LayerBlocks.PRAYER_CARD,
-                    LayerBlocks.GLOWCAP,
-                    BadgerShrine.offering().getBlock()),
+            Map.entry(
+                    "deepcharter:badger_shrine",
+                    List.of(
+                            LayerBlocks.KNEELING_SHAPE,
+                            LayerBlocks.PRAYER_CARD,
+                            LayerBlocks.GLOWCAP,
+                            BadgerShrine.offering().getBlock())),
             // The Lattice's crystal (#2563), in layer 5 only.
-            "deepcharter:geodes",
-            List.of(LayerBlocks.CHALCEDONY, LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER),
-            "deepcharter:crystal_spires",
-            List.of(LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER),
-            "deepcharter:crystal_threads",
-            List.of(LayerBlocks.CRYSTAL_THREAD),
+            Map.entry(
+                    "deepcharter:geodes",
+                    List.of(LayerBlocks.CHALCEDONY, LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER)),
+            Map.entry("deepcharter:crystal_spires", List.of(LayerBlocks.LATTICE_CRYSTAL, LayerBlocks.CRYSTAL_CLUSTER)),
+            Map.entry("deepcharter:crystal_threads", List.of(LayerBlocks.CRYSTAL_THREAD)),
+            // The Magma Belt's pillars (#2717), in layer 6 only.
+            Map.entry("deepcharter:still_rivers", List.of(LayerBlocks.ARTERY, ColonyKit.PIPE, ColonyKit.PIPE_BRASS)),
+            Map.entry("deepcharter:lava_blisters", List.of()),
+            // The gate hall and its booths, of layer rock and the colony's kit.
+            Map.entry(
+                    "deepcharter:checkpoint",
+                    List.of(
+                            LayerBlocks.SCORIA,
+                            ColonyKit.HAZARD_BAND,
+                            ColonyKit.CONCRETE_FOOTING,
+                            ColonyKit.RIVETED_PLATE,
+                            ColonyKit.RIVETED_PLATE_RED,
+                            ColonyKit.WALL_LAMP,
+                            ColonyKit.WINDOW_GLASS,
+                            ColonyKit.ENAMEL_SIGN,
+                            ColonyKit.FLOODLIGHT)),
             // Convoy Nine (#2550), once on layer 4's Drowned Road, and the node under its head in the Basin.
-            "deepcharter:convoy_nine",
-            List.of(LayerBlocks.DROWNED_POD, HandbookRegistry.NOTE, LayerBlocks.SILTSTONE, Blocks.LIGHT),
-            "deepcharter:lymphium_node",
-            List.of(LayerBlocks.LYMPHIUM_NODE, LayerBlocks.SILTSTONE));
+            Map.entry(
+                    "deepcharter:convoy_nine",
+                    List.of(LayerBlocks.DROWNED_POD, HandbookRegistry.NOTE, LayerBlocks.SILTSTONE, Blocks.LIGHT)),
+            Map.entry("deepcharter:lymphium_node", List.of(LayerBlocks.LYMPHIUM_NODE, LayerBlocks.SILTSTONE)));
 
     /**
      * The blocks the campaign world's data names, each into the band it stands in: the blocks of its material rule by
