@@ -161,7 +161,7 @@ public class HandbookRevisionTest {
         helper.succeed();
     }
 
-    /** A sign-on is recorded before the handbook is sent: else the step reaches the client later, and pops up as new. */
+    /** A sign-on is recorded before the handbook is sent, or the step reaches the client later and pops up as new. */
     @GameTest
     public void theSyncAtADeliveryCarriesTheStepsItRecords(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
