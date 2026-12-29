@@ -66,6 +66,7 @@
   "creature.deepcharter.limpet_suit_cracks": "Seal cracked: air goes twice as fast. Pull it off: %s",
   "creature.deepcharter.limpet_suit_off": "The limpet lets go of your suit.",
   "entity.deepcharter.listener": "Listener",
+  "entity.deepcharter.great_listener": "The Great Listener",
   "creature.deepcharter.listener_woke_drill": "Crystal lifts and comes to the drill. Quiet for 10 s ends it.",
   "creature.deepcharter.listener_woke_ping": "Crystal lifts and comes to the ping. Quiet for 10 s ends it.",
   "creature.deepcharter.listener_woke_blast": "Crystal lifts and comes to the blast. Quiet for 10 s ends it.",

@@ -51,8 +51,6 @@ import org.jspecify.annotations.Nullable;
  */
 final class GreatListenerFight {
     private static final int TICKS_PER_SECOND = 20;
-    /** Ticks between two puffs of what stands in for its body. */
-    private static final int SHOWN_TICKS = 5;
     /** Ticks for which what rang once is gone to, so that one that ends between two strikes is not missed. */
     private static final int REMEMBERED_TICKS = 100;
 
@@ -81,6 +79,7 @@ final class GreatListenerFight {
 
     /** One of its legs, by where its foot stands. */
     private static final class Leg {
+        final BlockPos stand;
         final Vec3 foot;
         /** Where it hangs over, about to strike; null while it does not. */
         @Nullable
@@ -100,6 +99,7 @@ final class GreatListenerFight {
         Optional<CharterId> setter = Optional.empty();
 
         Leg(BlockPos foot) {
+            this.stand = foot;
             this.foot = Vec3.atBottomCenterOf(foot);
         }
 
@@ -152,11 +152,14 @@ final class GreatListenerFight {
     private final Map<UUID, Vec3> before = new HashMap<>();
     private List<Shoved> shoved = List.of();
     private final BossBlows blows = new BossBlows(GreatListenerData::in);
+    /** What its body shows of all this. */
+    private GreatListenerPose pose;
 
     GreatListenerFight(LairData.Lair lair) {
         this.lair = lair;
         this.middle = Vec3.atBottomCenterOf(lair.middle().pos());
         this.legs = lair.feet().stream().map(Leg::new).toList();
+        this.pose = GreatListenerPose.asleep(lair);
     }
 
     LairData.Lair lair() {
@@ -183,6 +186,15 @@ final class GreatListenerFight {
 
     /** One tick. False once it is over: it is driven off, or has slept. */
     boolean tick(ServerLevel level) {
+        boolean goesOn = goOn(level);
+        // With nobody there its legs stand still, and so does what it shows.
+        if (empty < GreatListenerTuning.DEFAULT.legs().emptyTicks()) {
+            pose = shown(level);
+        }
+        return goesOn;
+    }
+
+    private boolean goOn(ServerLevel level) {
         GreatListenerTuning tuning = GreatListenerTuning.DEFAULT;
         if (phase == Phase.LEAVES) {
             return ++since < tuning.will().leaveTicks();
@@ -272,9 +284,6 @@ final class GreatListenerFight {
             broken &= noises.isEmpty();
             lowerOrLift(level, crew);
             strikes(level, crew, noises);
-        }
-        if (since % SHOWN_TICKS == 0) {
-            show(level);
         }
     }
 
@@ -816,34 +825,58 @@ final class GreatListenerFight {
         }
     }
 
-    /** What stands in for its body until it has one: dust where a leg stands or is to strike, light on an open node. */
-    private void show(ServerLevel level) {
-        for (Vec3 at : struckNext()) {
-            double radius = GreatListenerTuning.DEFAULT.strike().radius() / 2;
-            level.sendParticles(crystal(), at.x, at.y + 6, at.z, 12, radius, 0.5, radius, 0);
+    /** What its body shows. */
+    GreatListenerPose pose() {
+        return pose;
+    }
+
+    /** How far over {@code at} the roof of a pod is that stands or flies there, to half a block; 0 without one. */
+    private static float roof(ServerLevel level, Vec3 at) {
+        AABB under = AABB.ofSize(at, 1, 0, 1).expandTowards(0, GreatListenerPose.ANKLE, 0);
+        return Math.round(2
+                        * level.getEntitiesOfClass(PodEntity.class, under).stream()
+                                .mapToDouble(pod -> pod.getBoundingBox().maxY - at.y)
+                                .max()
+                                .orElse(0))
+                / 2f;
+    }
+
+    /** What its body shows now, which goes on from what it showed last. */
+    private GreatListenerPose shown(ServerLevel level) {
+        long now = level.getGameTime();
+        if (phase != Phase.LISTENS) {
+            return new GreatListenerPose(
+                    phase == Phase.WARNS ? GreatListenerPose.Phase.WARNS : GreatListenerPose.Phase.LEAVES,
+                    pose.drop().up(now),
+                    0,
+                    lair.feet().stream().map(GreatListenerPose.Leg::new).toList());
         }
-        if (isDown()) {
-            for (Leg leg : legs) {
-                if (leg.stands()) {
-                    level.sendParticles(crystal(), leg.foot.x, leg.foot.y + 1, leg.foot.z, 4, 0.2, 1, 0.2, 0);
-                }
-            }
+        long held = stunned > 0 ? now + stunned : 0;
+        List<GreatListenerPose.Leg> shown = new ArrayList<>();
+        for (int i = 0; i < legs.size(); i++) {
+            shown.add(shown(level, legs.get(i), pose.legs().get(i), Math.max(now, held)));
         }
-        for (Leg leg : legs) {
-            if (leg.folded > 0
-                    && leg.folded <= GreatListenerTuning.DEFAULT.legs().riseTicks()) {
-                level.sendParticles(crystal(), leg.foot.x, leg.foot.y + 0.3, leg.foot.z, 10, 1, 0.1, 1, 0.1);
-            }
-        }
-        for (Vec3 node : openNodes()) {
-            level.sendParticles(ParticleTypes.END_ROD, node.x, node.y, node.z, 3, 0.4, 0.4, 0.4, 0);
-        }
-        for (Leg leg : legs) {
-            if (leg.fuse > 0) {
-                Vec3 node = leg.node();
-                level.sendParticles(ParticleTypes.SMOKE, node.x, node.y, node.z, 6, 0.2, 0.2, 0.2, 0.02);
-            }
-        }
+        return new GreatListenerPose(
+                GreatListenerPose.Phase.LISTENS, pose.drop().at(down, now), held, shown);
+    }
+
+    private GreatListenerPose.Leg shown(ServerLevel level, Leg leg, GreatListenerPose.Leg last, long from) {
+        long now = level.getGameTime();
+        Optional<GreatListenerPose.Strike> strike = leg.over == null
+                // One that has fallen is shown on its way back; one that was called off is not shown at all.
+                ? last.strike().filter(was -> was.falls() <= now)
+                : Optional.of(new GreatListenerPose.Strike(leg.over, roof(level, leg.over), from + leg.lifts));
+        Optional<GreatListenerPose.Fold> fold = leg.folded == 0
+                ? Optional.empty()
+                : Optional.of(new GreatListenerPose.Fold(
+                        last.fold().map(GreatListenerPose.Fold::since).orElse(now),
+                        leg.folded <= GreatListenerTuning.DEFAULT.legs().riseTicks()
+                                ? now + leg.folded
+                                : GreatListenerPose.Fold.LATER));
+        GreatListenerPose.Node node = leg.fuse > 0
+                ? GreatListenerPose.Node.BURNS
+                : whyNot(leg) == null ? GreatListenerPose.Node.LIT : GreatListenerPose.Node.SHUT;
+        return new GreatListenerPose.Leg(leg.stand, strike, fold, node, leg.fuse > 0 ? now + leg.fuse : 0);
     }
 
     private static ParticleOptions crystal() {

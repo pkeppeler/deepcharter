@@ -49,6 +49,7 @@ public final class GreatListener {
         Lairs.init();
         GreatListenerCall.init();
         GreatListenerSigns.init();
+        GreatListenerBodies.init();
         ServerLifecycleEvents.SERVER_STARTED.register(GreatListener::wakeAgain);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
@@ -57,6 +58,7 @@ public final class GreatListener {
                     end(level, fight);
                 }
             }
+            GreatListenerBodies.tick(level, awake(level));
         });
         PodDrill.CUTTING.register((pod, level, crystal) -> {
             if (crystal) {
@@ -169,7 +171,7 @@ public final class GreatListener {
     }
 
     /** The places in {@code lair} over which a leg hangs. */
-    // test-seam: as the nodes: a crew sees the dust fall there
+    // test-seam: as the nodes: a crew sees the claws hang there
     public static List<Vec3> struckNext(ServerLevel level, LairData.Lair lair) {
         return of(level, lair).map(GreatListenerFight::struckNext).orElse(List.of());
     }
