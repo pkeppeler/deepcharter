@@ -480,7 +480,7 @@ final class TestSiteTable {
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
         row("LiningStrainPassingTest", 5, 37638, 37656, 32, 3, 35598, 35616);
-        row("LiningStrainTest", 5, 35590, 35608, 32, 33, 35590, 35608);
+        row("LiningStrainTest", 5, 35590, 35608, 32, 34, 35590, 35608);
         row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
         row("HardRockTest", 1, 33593, 33607, 32, 8, 33593, 33607);
         claim("HardRockTest", 5, 33600, 33600, 33600, 33600);
@@ -812,7 +812,7 @@ final class TestSiteTable {
 
         // One block of stone with a shaft each, two chunks wide.
         row("RecoveryUnitTest", 0, 61008, 61039, 64, 80, 61008, 61039);
-        row("RecoveryDrawTest", 0, 61008, 61023, 64, 15, 61136, 61151);
+        row("RecoveryDrawTest", 0, 61008, 61023, 64, 20, 61136, 61151);
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);
 

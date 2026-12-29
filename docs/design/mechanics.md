@@ -4686,24 +4686,24 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **What brings one (A).** In act 3 each crewed pod with ore, and each person on foot with ore, has a chance of a visit every 5 s, by the zone it is in:
 
-| Zone | One visit in, on average |
-|---|---|
-| Cinder Crust | 5 min |
-| The Arteries | 3.5 min |
-| Checkpoint | 2.5 min |
+| Zone | Mean wait for a visit, once the pause is over | From visit to visit | By the Conduit |
+|---|---|---|---|
+| Cinder Crust | 5 min | 7.4 min | 4.1 min |
+| The Arteries | 3.5 min | 5.9 min | 3.9 min |
+| Checkpoint | 2.5 min | 4.9 min | 3.7 min |
 
-These are first figures, to be set by measured dives. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None comes, for a pod or a person:
+The first column is what is set. The other two are worked out from it, for a pilot who answers with the drill, by rolling 20,000 visits; the Conduit's has the Tallies that call one. These are first figures. What counts is the visits of a measured dive: about 0.4 in the Cinder Crust, 0.7 in the Arteries and 1 at Checkpoint, 2 to 4% of its time. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None comes, for a pod or a person:
 
-- within 2 minutes of the end of a visit to their charter or to anybody aboard; 10 minutes for a person who was visited on foot;
+- within 2 minutes of the end of a visit to their charter or to anybody aboard; 10 minutes on foot for a person who was visited on foot, which spares no pod they get into;
 - while three of them are in the level;
 - in the hall of an outpost;
-- to a pod whose tank would not last the climb to sea level;
+- to a pod whose tank would not last the climb to sea level. That is 7.4 L from the line and 8.8 L from layer 6's floor. A Hauler's best tank holds 50 L, and the balance model's lands with 47% of it, so an average dive never comes to this. A pod too heavy to climb is not short of fuel, or a full hold would keep every unit away;
 - to a person alone, unless an open way leads to a pod of their charter within 64 blocks. A crewmate within 32 blocks is help enough;
-- while another trouble asks for the crew: lava coming at the pod, a crack in the lining (`PodTroubles`), a cave-in warning, a limpet on the suit. One that starts while a unit holds ends the hold, with nothing taken.
+- while another trouble asks for the crew: lava coming at the pod, a crack in the lining (`PodTroubles`), a cave-in warning, a limpet on the suit. One that starts while a unit holds ends the hold, with nothing taken. Lava counts only while it comes nearer. Each trouble counts for a minute at most from when it began, so a crack that a crew leaves open does not keep units away for ever.
 
 Beside a lining that holds lava back, a held pod gathers no strain: it cannot move off.
 
-**Tallies as spotters (A).** Below the line, within 48 blocks of the Conduit, a Tally may come to a pod with ore, lit or not. It takes nothing. Its eye turns red, its clicks come faster, and after 15 s it calls: a unit sets out within 20 s, if one can come at all. One blow breaks it, and it calls nobody. It calls nobody either for a pod that leaves the Conduit or empties its hold.
+**Tallies as spotters (A).** Below the line, within 48 blocks of the Conduit, a Tally may come to a pod with ore, lit or not. It takes nothing. Its eye turns red, its clicks come faster, and after 15 s it calls: a unit sets out within 20 s, if one can come at all. One blow breaks it, and it calls nobody. It calls nobody either for a pod that leaves the Conduit or empties its hold. One comes after 2 minutes by the Conduit on average, and never during a pause, when its call could not be answered. A crew that breaks one has 2 minutes without another.
 
 **The line (A).** The authorised area ends at the floor of layer 5, for every charter and in every act, and never moves (`AuthorisedArea`): a line that rose would send units after a crewmate in layer 1. Below it two short lines under the altimeter say how far past it the player is ("137 m PAST / AUTHORISED AREA"), on foot and in a pod. The true depth stays above them. In the cockpit they give way to the SINK plate. **Act 3** begins for a charter with the Chairman's first notice, T35 (`ActThree`), which is saved with its messages. A charter whose messages cannot be read is not in act 3. The notice itself is not in the game yet.
 

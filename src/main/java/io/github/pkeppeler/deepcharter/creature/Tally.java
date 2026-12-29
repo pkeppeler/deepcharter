@@ -577,6 +577,9 @@ public final class Tally extends PathfinderMob {
             tell(held, Component.translatable("creature.deepcharter.tally_broken"));
         } else if (held != null && phase == Phase.WATCH) {
             tell(held, Component.translatable("creature.deepcharter.tally_watch_broken"));
+            if (held instanceof PodEntity pod) {
+                RecoveryDraw.broken(level, pod);
+            }
         }
         unclamp();
         mark = null;

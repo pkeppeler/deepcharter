@@ -10,30 +10,44 @@ import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryDraw;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
+import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
 import io.github.pkeppeler.deepcharter.layer.AuthorisedArea;
+import io.github.pkeppeler.deepcharter.layer.CaveIns;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData;
+import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLavaWatch;
+import io.github.pkeppeler.deepcharter.pod.PodLavaWatchTuning;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTroubles;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.SuitScenes;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -41,7 +55,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -63,6 +79,13 @@ public class RecoveryDrawTest {
     private static final int ROWS = 48;
     /** Ticks a pod takes to stand still on its floor. */
     private static final int SETTLED = 20;
+
+    /** The pods that are in a trouble of these tests' own. */
+    private static final Set<PodEntity> TROUBLED = Collections.newSetFromMap(new WeakHashMap<>());
+
+    static {
+        PodTroubles.register(TROUBLED::contains);
+    }
 
     /** One crew's pod with ore at the bottom of a shaft, in act 3. */
     private static final class Crew {
@@ -101,8 +124,12 @@ public class RecoveryDrawTest {
         }
 
         PodEntity pod(int x) {
-            PodEntity made = TestEntities.create(PodRegistry.POD, level);
-            made.setPos(Vec3.atLowerCornerOf(low).add(x, 0, 1));
+            return pod(PodRegistry.POD, x, 0);
+        }
+
+        PodEntity pod(EntityType<PodEntity> chassis, double x, int up) {
+            PodEntity made = TestEntities.create(chassis, level);
+            made.setPos(Vec3.atLowerCornerOf(low).add(x, up, chassis == PodRegistry.POD ? 1 : 2));
             PodComponents.register(made, charter);
             level.addFreshEntity(made);
             made.cargo().tryAdd(made, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
@@ -224,6 +251,185 @@ public class RecoveryDrawTest {
         });
     }
 
+    /** A trouble holds one off for a minute at most: a crew that lives with it is not spared for ever. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aTroubleKeepsOneAwayForAMinute(GameTestHelper helper) {
+        int[] began = {-1};
+        run(helper, 15, crew -> {
+            if (began[0] < 0) {
+                crew.actThree();
+                TROUBLED.add(crew.pod);
+                began[0] = crew.age();
+            }
+            boolean busy = RecoveryUnits.refusal(crew.level, crew.pod).equals(Optional.of(RecoveryUnits.Refusal.BUSY));
+            int since = crew.age() - began[0];
+            if (since < PodTroubles.MOST_TICKS - 2) {
+                expect(helper, busy, "it counts no more after %s ticks", since);
+                return false;
+            }
+            if (since < PodTroubles.MOST_TICKS + 2) {
+                return false;
+            }
+            expect(helper, !busy, "it still counts after %s ticks", since);
+            crew.comes(crew.pod);
+            // Over and begun anew it counts again.
+            TROUBLED.remove(crew.pod);
+            expect(helper, !PodTroubles.any(crew.pod), "it is over");
+            TROUBLED.add(crew.pod);
+            expect(helper, PodTroubles.any(crew.pod), "it has begun anew");
+            TROUBLED.remove(crew.pod);
+            return true;
+        });
+    }
+
+    /** A roof that is heard to come down over somebody on foot keeps one away. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aCaveInWarningKeepsOneAway(GameTestHelper helper) {
+        run(helper, 16, crew -> {
+            crew.actThree();
+            crew.lid(4, Blocks.STONE);
+            MockPlayer walker = crew.pilot;
+            walker.player().stopRiding();
+            walker.teleportTo(crew.level, Vec3.atBottomCenterOf(crew.low.offset(3, 0, 3)), 0f, 0f);
+            walker.player().getInventory().add(OreRegistry.stack(OreType.IRONIUM));
+            expect(helper, RecoveryUnits.refusal(crew.level, walker.player()).isEmpty(), "nothing keeps one away");
+            CaveIns.shake(crew.level, walker.player().blockPosition());
+            Optional<RecoveryUnits.Refusal> found = RecoveryUnits.refusal(crew.level, walker.player());
+            expect(helper, found.equals(Optional.of(RecoveryUnits.Refusal.BUSY)), "the roof creaks, it is %s", found);
+            return true;
+        });
+    }
+
+    /** None comes into the hall of an outpost. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void noneComesIntoAHall(GameTestHelper helper) {
+        run(helper, 17, crew -> {
+            crew.actThree();
+            Outpost hall = new Outpost(crew.charter, 1, crew.level.dimension(), crew.pod.blockPosition());
+            WorldData.with(
+                    crew.level.getServer(),
+                    OutpostData.TYPE,
+                    SuitScenes.dataWith(hall),
+                    () -> crew.waits(crew.pod, RecoveryDraw.Pause.OUTPOST));
+            crew.comes(crew.pod);
+            return true;
+        });
+    }
+
+    /**
+     * One look round: a pod has one chance however many ride in it, each walker one of their own. By the
+     * Conduit a pod has a second, of a Tally that comes to watch it; none comes while a call could not be
+     * answered, nor to a crew that has just broken one.
+     */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oneLookRoundEverybody(GameTestHelper helper) {
+        run(helper, 18, crew -> {
+            crew.actThree();
+            crew.lid(ROWS - 1, Blocks.STONE);
+            crew.pilot.player().stopRiding();
+            PodEntity badger = crew.pod(PodRegistry.BADGER, 2, ROWS);
+            MockPlayer mate = crew.person("DrawRider");
+            MockPlayer walker = crew.person("DrawOnFoot");
+            expect(helper, crew.pilot.player().startRiding(badger, true, false), "the pilot boards");
+            expect(helper, mate.player().startRiding(badger, true, false), "the mate boards");
+            List<ServerPlayer> people = List.of(crew.pilot.player(), mate.player(), walker.player());
+            Optional<BlockPos> casing = Optional.of(badger.blockPosition());
+
+            expect(helper, rolls(crew, people, Optional.empty(), 0.99) == 2, "one chance for the pod, one on foot");
+            expect(helper, rolls(crew, people, casing, 0.99) == 3, "and one of a Tally by the Conduit");
+            expect(helper, tallies(crew, badger).isEmpty(), "none comes on bad rolls");
+            expect(
+                    helper,
+                    rolls(crew, people, Optional.of(badger.blockPosition().east(60)), 0.99) == 2,
+                    "none away from the Conduit");
+
+            spots(crew, casing);
+            expect(helper, tallies(crew, badger).size() == 1, "a Tally comes to watch");
+            Tally tally = tallies(crew, badger).getFirst();
+            tally.hurtServer(crew.level, crew.level.damageSources().playerAttack(walker.player()), 1);
+            expect(helper, !tally.isAlive(), "one blow breaks it");
+            tally.discard();
+            spots(crew, casing);
+            expect(helper, tallies(crew, badger).isEmpty(), "no other comes so soon");
+            return true;
+        });
+    }
+
+    /** No Tally comes to watch a crew that has a pause: its call could not be answered. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void noTallyWatchesDuringAPause(GameTestHelper helper) {
+        run(helper, 19, crew -> {
+            crew.actThree();
+            crew.lid(ROWS - 1, Blocks.STONE);
+            crew.pilot.player().stopRiding();
+            PodEntity badger = crew.pod(PodRegistry.BADGER, 2, ROWS);
+            expect(helper, crew.pilot.player().startRiding(badger, true, false), "the pilot boards");
+            crew.comes(badger);
+            spots(crew, Optional.of(badger.blockPosition()));
+            expect(helper, tallies(crew, badger).isEmpty(), "a Tally comes to watch for a call that would lapse");
+            return true;
+        });
+    }
+
+    /** Looks round {@code people} in the Arteries, each roll {@code roll}, and says how many there were. */
+    private static int rolls(Crew crew, List<ServerPlayer> people, Optional<BlockPos> casing, double roll) {
+        int[] rolls = {0};
+        RecoveryDraw.lookAtAll(
+                crew.level,
+                people,
+                body -> Optional.of(ARTERIES),
+                () -> {
+                    rolls[0]++;
+                    return roll;
+                },
+                casing);
+        return rolls[0];
+    }
+
+    /**
+     * Many looks at the pilot's pod by the Conduit that bring no unit, and one Tally if one may come. A Tally
+     * comes in the dark, and no lamp is near: light that is not worked out yet reads the same.
+     */
+    private static void spots(Crew crew, Optional<BlockPos> casing) {
+        // It looks for a place at random and may find none, so one try says nothing.
+        for (int tries = 0; tries < 40; tries++) {
+            Iterator<Double> rolls = List.of(0.99, 0.0).iterator();
+            RecoveryDraw.lookAtAll(
+                    crew.level, List.of(crew.pilot.player()), body -> Optional.of(ARTERIES), rolls::next, casing);
+            expect(crew.helper, !rolls.hasNext(), "both are rolled");
+        }
+    }
+
+    private static List<Tally> tallies(Crew crew, PodEntity pod) {
+        return crew.level.getEntities(
+                CreatureRegistry.TALLY, pod.getBoundingBox().inflate(24), Tally::isAlive);
+    }
+
+    /** Each rate names a zone, once the layers below the line are there: a name nobody has would have no visits. */
+    @GameTest
+    public void eachRateNamesAZone(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        Set<String> names = new HashSet<>();
+        for (int layer = 1; layer <= LayerChain.layerCount(level); layer++) {
+            for (int zone = 0; zone < Zones.count(layer); zone++) {
+                names.add(Zones.of(
+                                level,
+                                Zones.span(TestLayers.band(level, layer), zone).low())
+                        .orElseThrow()
+                        .id()
+                        .getPath());
+            }
+        }
+        expect(
+                helper,
+                LayerChain.layerCount(level) < 6
+                        || names.containsAll(DRAW.minutes().keySet()),
+                "%s are not all among %s",
+                DRAW.minutes().keySet(),
+                names);
+        helper.succeed();
+    }
+
     /** A layer that is a level of its own, reached by a command, has no line: the row asks there every frame. */
     @GameTest
     public void aLayerOfItsOwnHasNoLine(GameTestHelper helper) {
@@ -284,7 +490,7 @@ public class RecoveryDrawTest {
         });
     }
 
-    /** A person who was visited on foot has a longer one, on whatever charter. */
+    /** A person who was visited on foot has a longer one, but only on foot. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aPersonHasALongerPauseAfterAVisitOnFoot(GameTestHelper helper) {
         run(helper, 3, crew -> {
@@ -300,12 +506,15 @@ public class RecoveryDrawTest {
                 return false;
             }
             crew.waits(crew.pilot.player(), RecoveryDraw.Pause.RESTS);
+            // The pod they get into is not spared by it.
+            expect(helper, crew.pilot.player().startRiding(crew.pod), "they climb in");
+            crew.comes(crew.pod);
             return true;
         });
     }
 
-    /** Three at once in a level, and no more. */
-    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    /** Three at once in a level, and no more. It runs by itself, as those of other tests would count. */
+    @GameTest(environment = "deepcharter-test:recovery_draw_alone", maxTicks = MAX_TICKS, skyAccess = true)
     public void aLevelHasThreeAtMost(GameTestHelper helper) {
         int crews = DRAW.mostInLevel() + 1;
         Crew[] made = new Crew[crews];
@@ -325,8 +534,7 @@ public class RecoveryDrawTest {
                 crew.look(crew.pod, 0).ifPresent(units::add);
             }
             units.forEach(RecoveryUnit::discard);
-            // Another test may have one of its own about.
-            expect(helper, units.size() <= DRAW.mostInLevel() && units.size() > 1, "%s came", units.size());
+            expect(helper, units.size() == DRAW.mostInLevel(), "%s came", units.size());
             expect(helper, last.equals(Optional.of(RecoveryDraw.Pause.CROWDED)), "the last is kept off: %s", last);
             for (Crew crew : made) {
                 crew.clear();
@@ -382,6 +590,13 @@ public class RecoveryDrawTest {
                     RecoveryUnits.refusal(crew.level, crew.pod).equals(Optional.of(RecoveryUnits.Refusal.BUSY)),
                     "lava comes at the pod");
             expect(helper, crew.look(crew.pod, 0).isEmpty(), "none comes beside it");
+            crew.pod.setAttached(
+                    PodLavaWatch.STATE,
+                    Versioned.of(new PodLavaWatch.State(3, false, 3, PodLavaWatchTuning.DEFAULT.quietScans())));
+            expect(
+                    helper,
+                    RecoveryUnits.refusal(crew.level, crew.pod).isEmpty(),
+                    "a fall of lava that stays where it is is no trouble");
             crew.pod.setAttached(PodLavaWatch.STATE, quiet);
             MockPlayer walker = crew.person("DrawWalker");
             TestCharters.join(helper, crew.level.getServer(), crew.charter, crew.pilot.player(), walker.player());
@@ -412,6 +627,12 @@ public class RecoveryDrawTest {
             low.setFuel(2);
             Optional<RecoveryDraw.Pause> dry = RecoveryDraw.pauseOf(deep, low);
             expect(helper, dry.equals(Optional.of(RecoveryDraw.Pause.LOW_TANK)), "it should be LOW_TANK, is %s", dry);
+            for (int ores = 0; ores < 14; ores++) {
+                HoldLoads.add(low, OreRegistry.stack(OreType.EINSTEINIUM));
+            }
+            expect(helper, ReturnGauge.litresToClimb(low, 100).isEmpty(), "it is too heavy to climb");
+            Optional<RecoveryDraw.Pause> heavy = RecoveryDraw.pauseOf(deep, low);
+            expect(helper, heavy.isEmpty(), "too heavy is not short of fuel, but %s", heavy);
             return true;
         });
     }

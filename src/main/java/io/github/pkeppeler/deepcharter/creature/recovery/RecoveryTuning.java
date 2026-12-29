@@ -118,15 +118,16 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
     /**
      * What brings one, and how often. A zone that is not named has none: only those below the authorised area are.
      *
-     * @param minutes     by the zone's name, the minutes between two visits on average for who draws one all the time.
-     *                    First figures, to be set by measured dives
+     * @param minutes     by the zone's name, the mean minutes until a visit for who draws one all the time, once the
+     *                    pause after the last is over: from visit to visit it is some 3 minutes more, the pause and
+     *                    the visit itself. First figures; what counts is the visits of a measured dive
      * @param checkTicks  ticks between two looks at who draws one
      * @param gapTicks    ticks after a visit in which its charter, and everybody it was with, has no other
-     * @param footGapTicks the same for a person who was visited on foot
+     * @param footGapTicks ticks after a visit on foot in which that person has no other on foot
      * @param mostInLevel the most units in a level at once
      * @param helpBlocks  blocks within which a crewmate can come to a person's help
      * @param podBlocks   blocks within which a lone person's pod counts as in reach
-     * @param spotChance  the chance of each look that a Tally comes to watch a pod by the Conduit
+     * @param spotMinutes the mean minutes until a Tally comes to watch a pod by the Conduit, where one could come
      * @param watchTicks  ticks a Tally watches a pod before it calls
      * @param callTicks   ticks after a call in which a unit sets out as soon as it can
      */
@@ -138,7 +139,7 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
             int mostInLevel,
             double helpBlocks,
             double podBlocks,
-            double spotChance,
+            double spotMinutes,
             int watchTicks,
             int callTicks) {
         private static final int MINUTE_TICKS = 1200;
@@ -152,11 +153,16 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
                     || mostInLevel < 1
                     || helpBlocks <= 0
                     || podBlocks <= 0
-                    || !(spotChance >= 0 && spotChance <= 1)
+                    || !(spotMinutes * MINUTE_TICKS >= checkTicks)
                     || watchTicks < 1
                     || callTicks < checkTicks) {
                 throw new IllegalArgumentException("a Recovery unit's draw is out of range: " + this);
             }
+        }
+
+        /** The chance of one look that a Tally comes to watch a pod by the Conduit. */
+        double spotChance() {
+            return checkTicks / (spotMinutes * MINUTE_TICKS);
         }
 
         /** The chance of one look in {@code zone} that a unit comes; 0 in a zone that has none. */
@@ -207,7 +213,7 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
                     3,
                     32,
                     64,
-                    0.1,
+                    2.0,
                     300,
                     400),
             1000);
