@@ -58,7 +58,7 @@ public class RecoveryVisitScenario extends EvidenceScenario {
     private static final int CHAT_FADE_TICKS = 220;
     private static final int LONGEST = 1400;
     /** Ticks into an act at which its still is taken. */
-    private static final int STILL = 18;
+    private static final int STILL = 16;
 
     /** Degrees down of the view from behind the pod. */
     private static final float BEHIND_PITCH = 20;
@@ -197,7 +197,11 @@ public class RecoveryVisitScenario extends EvidenceScenario {
             framesWithinTicks(context, 2, 1);
             frames += 2;
             if (since == STILL && act.isPresent()) {
-                screenshot(context, "visit-" + where + "-" + act.get().name().toLowerCase(Locale.ROOT));
+                String still = "visit-" + where + "-" + act.get().name().toLowerCase(Locale.ROOT);
+                screenshot(context, still);
+                if (act.get() == Act.SHACKLES || act.get() == Act.DRINKS) {
+                    smallStill(context, still + "-320");
+                }
             }
         }
         throw new AssertionError(where + ": the visit does not end");

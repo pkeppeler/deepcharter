@@ -55,7 +55,9 @@ def turnstile(name=NAME):
 # The hand's turn that brings its fingers in line with the arm.
 FLAT = 90
 # How far the wave begins to its own side of straight ahead, in degrees.
-SWEEP = -70
+SWEEP = -100
+# How far it is raised over straight out as it waves.
+RAISED = 14
 
 
 def animations():
@@ -73,7 +75,7 @@ def animations():
         "animation.warden.wave": (
             1.2,
             {
-                "arm": {"rotation": keys(1.2, (4, SWEEP, 0), (4, SWEEP * 0.4, 0), (4, 0, 0), (4, 0, 0), (4, SWEEP * 0.5, 0), (4, SWEEP, 0))},
+                "arm": {"rotation": keys(1.2, *((-RAISED, SWEEP * share, 0) for share in (1, 0.5, 0, 0, 0.5, 1)))},
                 "hand": {"rotation": keys(1.2, (FLAT, 0, 0))},
             },
         ),

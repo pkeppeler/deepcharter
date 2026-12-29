@@ -87,6 +87,9 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     private static final int WIDTH = 854;
 
     private static final int HEIGHT = 480;
+    private static final int SMALL_WIDTH = 320;
+    private static final int SMALL_HEIGHT = 240;
+    private static final int RESIZE_TICKS = 10;
     private static final float FLOAT_YAW_EAST = -90f;
     private static final float FLOAT_PITCH_DOWN = 85f;
     private static final int MINE_LIMIT_TICKS = 160;
@@ -396,6 +399,15 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     /** Take a named still screenshot. */
     protected final void screenshot(ClientGameTestContext context, String screenshotName) {
         shoot(context, screenshotName, screenshotsDir());
+    }
+
+    /** A still at the narrowest window, 320 by 240, and the window back at its size. It takes some ticks. */
+    protected final void smallStill(ClientGameTestContext context, String screenshotName) {
+        context.runOnClient(client -> client.getWindow().setWindowed(SMALL_WIDTH, SMALL_HEIGHT));
+        context.waitTicks(RESIZE_TICKS); // tick-wait: the window resizes over a few frames
+        resizedStill(context, screenshotName);
+        context.runOnClient(client -> client.getWindow().setWindowed(WIDTH, HEIGHT));
+        context.waitTicks(RESIZE_TICKS); // tick-wait: the window resizes back
     }
 
     /**
