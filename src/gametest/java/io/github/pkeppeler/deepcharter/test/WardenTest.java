@@ -107,6 +107,10 @@ public class WardenTest {
                 expect(helper, gesture == Gesture.REFUSES, "%s ticks on it %s", since, gesture);
             } else if (since > TUNING.refuseTicks() + 2 && since < GESTURES - 2) {
                 expect(helper, gesture == Gesture.WAVES, "%s ticks on it %s", since, gesture);
+                // Half a turn, from whoever came to the gate behind it.
+                if (since > TUNING.refuseTicks() + 180 / TUNING.turnDegrees() + 2) {
+                    expect(helper, off(post.warden().getYRot(), GATE) < 1, "it waves to %s", post.warden());
+                }
             } else if (since > GESTURES + 4 && tick < back) {
                 expect(helper, gesture == Gesture.RESTS, "it does so once: %s ticks on it %s", since, gesture);
             }
@@ -133,7 +137,7 @@ public class WardenTest {
             last[0] = yaw;
             if (tick == 10) {
                 expect(helper, off(yaw, 180) < 1, "with nobody there it looks to the north, at %s", yaw);
-                post.person().teleportTo(post.level(), post.at().add(10, 0, 0), 0f, 0f);
+                post.person().teleportTo(post.level(), post.at().add(TUNING.haltBlocks() + 4, 0, 0), 0f, 0f);
             }
             if (tick == 80) {
                 expect(helper, off(yaw, -90) < 1, "it looks to the east, at %s", yaw);

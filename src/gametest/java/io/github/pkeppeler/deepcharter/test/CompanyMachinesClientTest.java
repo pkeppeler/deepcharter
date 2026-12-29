@@ -7,9 +7,14 @@ import com.geckolib.cache.GeckoLibResources;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.creature.machine.MachineAssets;
 import io.github.pkeppeler.deepcharter.client.creature.machine.MachineRenderState;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit.Act;
 import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden.Gesture;
+import io.github.pkeppeler.deepcharter.creature.warden.WardenTuning;
+import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -33,10 +38,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for the bodies of the Company's machines (#930): in every tick of a visit, on foot and in a pod, a
- * Recovery unit is drawn as what the server has it do.
+ * Recovery unit is drawn as what the server has it do; and so is a warden in every tick of its two gestures.
  */
 public class CompanyMachinesClientTest implements FabricClientGameTest {
     /** Ticks for which the client may still draw what the server has just left. */
@@ -52,8 +58,12 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             TestServerContext server = singleplayer.getServer();
             OpenGround.prepare(context, server);
-            context.runOnClient(
-                    client -> MachineAssets.RECOVERY_UNIT.poses().forEach(CompanyMachinesClientTest::baked));
+            context.runOnClient(client -> {
+                for (MachineAssets assets : List.of(MachineAssets.RECOVERY_UNIT, MachineAssets.WARDEN)) {
+                    assets.poses().forEach(pose -> baked(assets, pose));
+                }
+            });
+            warden(context, server);
             server.runOnServer(minecraftServer -> {
                 ServerPlayer player = first(minecraftServer.getPlayerList().getPlayers());
                 player.setGameMode(GameType.SURVIVAL);
@@ -88,7 +98,52 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
         }
     }
 
-    private static ServerPlayer first(List<ServerPlayer> players) {
+    /** A warden refuses the player beside it, waves, and rests; then it is gone. */
+    private static void warden(ClientGameTestContext context, TestServerContext server) {
+        int id = server.computeOnServer(minecraftServer -> {
+            ServerPlayer player = first(minecraftServer.getPlayerList().getPlayers());
+            Vec3 at = player.position().add(0, 0, 8);
+            Wardens.place(player.level(), List.of(new Wardens.Post(at, 90)));
+            return first(player.level().getEntities(CreatureRegistry.WARDEN, Warden::isAlive))
+                    .getId();
+        });
+        Set<Gesture> seen = EnumSet.noneOf(Gesture.class);
+        int behind = 0;
+        for (int tick = 0; tick < WardenTuning.DEFAULT.refuseTicks() + WardenTuning.DEFAULT.waveTicks() + 40; tick++) {
+            Gesture now = server.computeOnServer(minecraftServer ->
+                    first(minecraftServer.getPlayerList().getPlayers()).level().getEntity(id) instanceof Warden warden
+                            ? warden.gesture()
+                            : Gesture.RESTS);
+            seen.add(now);
+            boolean right = context.computeOnClient(client -> {
+                if (client.level == null || !(client.level.getEntity(id) instanceof Warden warden)) {
+                    return false;
+                }
+                MachineRenderState state =
+                        (MachineRenderState) client.getEntityRenderDispatcher().extractEntity(warden, 1f);
+                String pose = switch (now) {
+                    case RESTS -> "rest";
+                    case REFUSES -> "refuse";
+                    case WAVES -> "wave";
+                };
+                return Objects.equals(RawAnimation.begin().thenLoop(MachineAssets.WARDEN.animation(pose)), state.pose)
+                        && state.alert == (now == Gesture.REFUSES);
+            });
+            behind = right ? 0 : behind + 1;
+            require(behind <= 2 * LAG, "a warden that " + now + " is not drawn so for " + behind + " ticks");
+            if (tick % PICTURE == PICTURE - 1) {
+                context.takeScreenshot("warden-" + tick);
+            }
+            context.waitTick(); // tick-wait: the gestures are followed tick by tick
+        }
+        require(seen.equals(EnumSet.allOf(Gesture.class)), "it refuses and waves, it did " + seen);
+        server.runOnServer(minecraftServer -> {
+            ServerPlayer player = first(minecraftServer.getPlayerList().getPlayers());
+            player.level().getEntities(CreatureRegistry.WARDEN, Warden::isAlive).forEach(Warden::discard);
+        });
+    }
+
+    private static <T> T first(List<? extends T> players) {
         return players.getFirst();
     }
 
@@ -162,8 +217,7 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                 && (state.up != null) == flat;
     }
 
-    private static void baked(String pose) {
-        MachineAssets assets = MachineAssets.RECOVERY_UNIT;
+    private static void baked(MachineAssets assets, String pose) {
         require(
                 !GeckoLibResources.getBakedModels().getModel(assets.resource()).isMissingno(),
                 "GeckoLib did not bake " + assets.resource());

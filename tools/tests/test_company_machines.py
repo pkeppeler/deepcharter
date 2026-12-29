@@ -1,6 +1,7 @@
-"""Tests tools/recovery_unit.py (#930): the committed files are what it writes, the poses the renderer asks for are in
+"""Tests tools/recovery_unit.py and tools/warden.py (#930): the committed files are what it writes, the poses the renderer asks for are in
 them, and the model keeps to its place."""
 import json
+import math
 import re
 import sys
 import unittest
@@ -11,10 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import company_machine  # noqa: E402
 import libm_nudge  # noqa: E402
 import recovery_unit  # noqa: E402
+import warden  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS_JAVA = ROOT / "src/client/java/io/github/pkeppeler/deepcharter/client/creature/machine/MachineAssets.java"
-MACHINES = {"recovery_unit": recovery_unit}
+MACHINES = {"recovery_unit": recovery_unit, "warden": warden}
 
 
 class CompanyMachines(unittest.TestCase):
@@ -76,6 +78,31 @@ class CompanyMachines(unittest.TestCase):
             pod = company_machine.pc.PODS[name]()
             frame = min(cube.origin[2] for bone, cube in pod.cubes() if bone.name == "canopy" and cube.size[0] > 5)
             self.assertEqual(-frame, at, f"the windscreen of the {name}")
+
+    def test_a_warden_keeps_to_its_box_and_its_arm_to_the_cull(self):
+        model = warden.turnstile()
+        across, up, _ = company_machine.bounds(model)
+        self.assertLessEqual(max(-across[0], across[1]), warden.HALF)
+        self.assertEqual(0, up[0])
+        self.assertLessEqual(up[1], warden.HEIGHT)
+        arm = next(bone for bone in model.bones if bone.name == "arm")
+        reach = max(math.dist(arm.pivot, point) for bone, cube in model.cubes() if bone.name in ("arm", "hand")
+                    for point in company_machine.pc.corners(model, bone, cube))
+        java = (ASSETS_JAVA.parent / "MachineRenderer.java").read_text()
+        cull = float(re.search(r"CULL_REACH = ([0-9.]+);", java).group(1))
+        self.assertLessEqual(arm.pivot[0] + reach, 16 * cull)
+
+    def test_its_arm_hangs_goes_up_and_waves_to_its_own_side(self):
+        model = warden.turnstile()
+        arm, hand = (next(bone for bone in model.bones if bone.name == name) for name in ("arm", "hand"))
+        fingers = (10.5, 49, -21)
+        places = {}
+        for pose, (_, bones) in warden.animations().items():
+            arm.rotation, hand.rotation = (tuple(bones[name]["rotation"]["0.00"]) for name in ("arm", "hand"))
+            places[pose.rsplit(".", 1)[1]] = company_machine.pc.world_point(model, hand, fingers)
+        self.assertLess(places["rest"][1], 16)
+        self.assertGreater(places["refuse"][1], 45)
+        self.assertGreater(places["wave"][0], 30, "the wave begins on the side of the arm, not through the coat")
 
 
 if __name__ == "__main__":

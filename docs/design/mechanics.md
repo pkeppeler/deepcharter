@@ -4719,7 +4719,9 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **Problem.** The Chairman orders a crew home, and his own checkpoint waves it through. LORE needs the two wills seen side by side, by something that asks nothing of the player.
 
-**What one does.** It stands at its post and turns to whoever is nearest within 24 blocks, 5 degrees a tick. Whoever comes within 16, in its sight, is refused, palm up, for 2.5 s, and then waved to the gate for 3.5 s. Once for each time they come: it does so again only for somebody who has gone past 24 blocks and returned. A crew that comes together is refused together.
+**What one does.** It stands at its post and turns to whoever is nearest within 24 blocks, 5 degrees a tick. Whoever comes within 16, in its sight, is refused, palm up, for 2.5 s, and then waved through for 3.5 s: it turns to the gate and sweeps its arm that way. Once for each time they come: it does so again only for somebody who has gone past 24 blocks and returned. A crew that comes together is refused together.
+
+**Its body.** A tall, narrow bronze coat with a speaker's grille for a face, a small amber lamp, and one long arm. A second lamp in its palm is red as it refuses, so that the hand is seen across the hall.
 
 **What it never does.** It harms nobody, says nothing yet and holds nothing. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
 
@@ -4727,9 +4729,9 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **Knobs.** `WardenTuning`.
 
-**Open.** T38, once for each charter, waits for the later messages. That no Recovery unit comes in the hall, and the altimeter's PLEASE PROCEED there, wait for the hall. Dust stands in for the body.
+**Open.** T38, once for each charter, waits for the later messages. That no Recovery unit comes in the hall, and the altimeter's PLEASE PROCEED there, wait for the hall.
 
-**Tests:** `WardenTest`.
+**Tests:** `WardenTest`, `CompanyMachinesClientTest`.
 
 ## Flare and decoy rounds (#2469, A)
 

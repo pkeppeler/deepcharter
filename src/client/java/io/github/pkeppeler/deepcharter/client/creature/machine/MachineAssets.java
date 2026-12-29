@@ -25,6 +25,8 @@ public record MachineAssets(String name, List<String> poses) {
     /** Written by {@code tools/recovery_unit.py}. */
     public static final MachineAssets RECOVERY_UNIT =
             new MachineAssets("recovery_unit", List.of("stand", "walk", "grip", "drink", "shackle", "carry"));
+    /** Written by {@code tools/warden.py}. */
+    public static final MachineAssets WARDEN = new MachineAssets("warden", List.of("rest", "refuse", "wave"));
 
     private static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, path);
