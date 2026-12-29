@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.test.support.LinedDig;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ShaftDive;
@@ -50,6 +51,10 @@ public class StoneInShaftTest {
     private static final String LAYER_ENV = "DEEPCHARTER_STONE_LAYER";
     private static final String LOAD_ENV = "DEEPCHARTER_STONE_LOAD";
     private static final String FIRST_ENV = "DEEPCHARTER_STONE_FIRST";
+
+    private static final String DIGS_ENV = "DEEPCHARTER_STONE_DIGS";
+    private static final String ROOF_ENV = "DEEPCHARTER_STONE_ROOF";
+    private static final int DIGS = Math.min(12, Integer.parseInt(asked(DIGS_ENV, "0")));
 
     /** What the claims have room for. */
     private static final int MOST_DIVES = 48;
@@ -189,6 +194,78 @@ public class StoneInShaftTest {
             force(helper, level, lane.dive);
             lane.deadline = FarChunks.deadline();
         }
+    }
+
+    /**
+     * The digs of #2781 that leaked though they were lined, and others like them. Asked for by {@value #DIGS_ENV}
+     * {@code =<n>} for n places, each for a Mole and a Badger; {@value #ROOF_ENV}{@code =1} lays the roof as well.
+     */
+    @GameTest(
+            environment = CampaignEnvironments.D,
+            dimension = SAMPLE,
+            maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 26_000)
+    public void aLinedDigWithTwoBendsTellsWhereLavaComesIn(GameTestHelper helper) {
+        if (DIGS == 0) {
+            helper.succeed();
+            return;
+        }
+        ServerLevel level = TestLayers.level(helper, 4);
+        List<BlockPos> starts = new ArrayList<>();
+        if (System.getenv("DEEPCHARTER_STONE_LEAKED") != null) {
+            starts.add(new BlockPos(17600, -871, 20256));
+            starts.add(new BlockPos(17728, -871, 20256));
+        }
+        for (int dig = 0; dig < 2 * DIGS; dig++) {
+            starts.add(new BlockPos(X + (dig + 20) * APART - 5, -871 + 48 * (dig / 2 % 2) - 24, Z - 5));
+        }
+        List<BlockPos> ground = new ArrayList<>();
+        for (BlockPos start : starts) {
+            for (int x = -8; x <= 24; x += 16) {
+                for (int z = -8; z <= 24; z += 16) {
+                    ground.add(start.offset(x, 0, z));
+                }
+            }
+        }
+        List<MockPlayer> pilots = new ArrayList<>();
+        for (int dig = 0; dig < starts.size(); dig++) {
+            pilots.add(MockPlayers.join(helper, "stone-dig-" + dig));
+        }
+        List<LinedDig> digs = new ArrayList<>();
+        FarChunks.awaitAllEntityTicking(helper, level, ground, () -> {
+            for (int dig = 0; dig < starts.size(); dig++) {
+                boolean mole = dig % 2 == 0;
+                BlockPos start = starts.get(dig);
+                digs.add(new LinedDig(
+                        helper,
+                        level,
+                        pilots.get(dig),
+                        mole ? PodRegistry.POD : PodRegistry.BADGER,
+                        (mole ? "mole " : "badger ") + start.toShortString(),
+                        start,
+                        System.getenv(ROOF_ENV) != null));
+            }
+        });
+        List<LinedDig> going = new ArrayList<>();
+        boolean[] begun = {false};
+        TestTicks.each(helper, () -> {
+            if (!begun[0] && !digs.isEmpty()) {
+                begun[0] = true;
+                going.addAll(digs);
+            }
+            going.removeIf(dig -> {
+                boolean done = dig.tick();
+                if (done) {
+                    LOGGER.info("[stone-dig] {}", dig.result());
+                }
+                return done;
+            });
+            if (begun[0] && going.isEmpty()) {
+                Map<String, Integer> ways = new TreeMap<>();
+                digs.forEach(dig -> dig.leaks().values().forEach(leak -> ways.merge(leak, 1, Integer::sum)));
+                LOGGER.info("[stone-dig] {} digs, lava in by {}", digs.size(), ways);
+                helper.succeed();
+            }
+        });
     }
 
     private static BlockPos column(int dive) {

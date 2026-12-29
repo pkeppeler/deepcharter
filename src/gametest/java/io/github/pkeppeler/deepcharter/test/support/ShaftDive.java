@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
-import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
@@ -28,8 +27,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
@@ -131,12 +128,11 @@ public final class ShaftDive {
     private final int layer;
     private final PodEntity pod;
     private final Map<BlockPos, Cell> passed = new HashMap<>();
-    private final Map<BlockPos, String> walls = new HashMap<>();
+    private final BoreWalls walls;
     private final List<Vec3> trail = new ArrayList<>();
     private final Map<String, Integer> kinds = new TreeMap<>();
     private final Map<Integer, Integer> zones = new TreeMap<>();
     private final List<Integer> delays = new ArrayList<>();
-    private final Map<BlockPos, String> leaks = new HashMap<>();
     private final Set<BoreBot.Side> refused = EnumSet.noneOf(BoreBot.Side.class);
 
     private Phase phase = Phase.DOWN;
@@ -172,6 +168,7 @@ public final class ShaftDive {
 
     public ShaftDive(GameTestHelper helper, ServerLevel level, MockPlayer pilot, Rig rig, String name, BlockPos room) {
         this.level = level;
+        this.walls = new BoreWalls(level);
         this.pilot = pilot;
         this.rig = rig;
         this.name = name;
@@ -525,22 +522,8 @@ public final class ShaftDive {
                 trail.add(at);
             }
             if (pod.onGround()) {
-                remember();
+                walls.remember(pod);
             }
-        }
-    }
-
-    /** The walls round the pod as it leaves them, for where lava came in later. */
-    private void remember() {
-        PodFootprint foot = PodFootprint.of(pod);
-        for (BlockPos at : BlockPos.betweenClosed(
-                foot.lowX() - 1,
-                foot.feetY() - 1,
-                foot.lowZ() - 1,
-                foot.lowX() + foot.width(),
-                foot.feetY() + foot.height(),
-                foot.lowZ() + foot.width())) {
-            walls.put(at.immutable(), idOf(level.getBlockState(at)));
         }
     }
 
@@ -555,40 +538,18 @@ public final class ShaftDive {
             }
             if (solid && !cell.solid) {
                 BlockState state = level.getBlockState(at);
-                kinds.merge(idOf(state), 1, Integer::sum);
+                kinds.merge(BoreWalls.idOf(state), 1, Integer::sum);
                 if (cell.shut < 0) {
                     cell.shut = ticks;
                     delays.add(ticks - cell.last);
                     zones.merge(zone(at.getY()), 1, Integer::sum);
                     if (!state.is(SlagBrick.BLOCK)) {
-                        findLeak(at);
+                        walls.findLeaks(at, passed::containsKey);
                     }
                 }
             }
             cell.solid = solid;
         }
-    }
-
-    /** Where lava stands beside the shaft within reach of new stone, and what stood there as the pod went by. */
-    private void findLeak(BlockPos stone) {
-        for (BlockPos at : BlockPos.betweenClosed(stone.offset(-7, 0, -7), stone.offset(7, 8, 7))) {
-            if (!passed.containsKey(at)
-                    && !leaks.containsKey(at)
-                    && level.getFluidState(at).is(FluidTags.LAVA)) {
-                for (Direction way : Direction.values()) {
-                    if (passed.containsKey(at.relative(way))) {
-                        leaks.put(at.immutable(), describeLeak(at.immutable(), way));
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    private String describeLeak(BlockPos at, Direction way) {
-        String inwards = way == Direction.DOWN ? "from over" : way == Direction.UP ? "from under" : "from beside";
-        return inwards + " " + walls.getOrDefault(at, "never beside the pod at rest")
-                + (level.getFluidState(at).isSource() ? " source" : " flowing");
     }
 
     private void stock() {
@@ -629,17 +590,8 @@ public final class ShaftDive {
 
     private Map<String, Integer> count(List<BlockPos> cells) {
         Map<String, Integer> count = new TreeMap<>();
-        cells.forEach(cell -> count.merge(idOf(level.getBlockState(cell)), 1, Integer::sum));
+        cells.forEach(cell -> count.merge(BoreWalls.idOf(level.getBlockState(cell)), 1, Integer::sum));
         return count;
-    }
-
-    private static String idOf(BlockState state) {
-        Block block = state.getBlock();
-        String id = BuiltInRegistries.BLOCK.getKey(block).getPath();
-        if (SlagBrickBlock.isCracked(state)) {
-            return id + "(cracked)";
-        }
-        return block == Blocks.LAVA && !state.getFluidState().isSource() ? "flowing_lava" : id;
     }
 
     // ---- what it found ----
@@ -665,7 +617,7 @@ public final class ShaftDive {
     public String result() {
         List<Integer> sorted = delays.stream().sorted().toList();
         Map<String, Integer> ways = new TreeMap<>();
-        leaks.values().forEach(leak -> ways.merge(leak, 1, Integer::sum));
+        walls.leaks().values().forEach(leak -> ways.merge(leak, 1, Integer::sum));
         return String.format(
                 Locale.ROOT,
                 "%s: %s%s; %d rows down in %d s, turned for %s, home leg %d s, asides %d (slow slabs %d in %s); set in the shaft %s by zone %s,"
@@ -697,7 +649,7 @@ public final class ShaftDive {
 
     /** Each place lava came in, for a lined shaft's leaks. */
     public List<String> leakLines() {
-        return leaks.entrySet().stream()
+        return walls.leaks().entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .map(leak -> name + " leak " + leak.getKey().toShortString() + " " + leak.getValue())
                 .toList();
