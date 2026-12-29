@@ -32,6 +32,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -40,6 +41,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
@@ -180,6 +183,39 @@ public class PodCoolantTest {
                         lost);
             }
             pod.discard();
+            helper.succeed();
+        });
+    }
+
+    /** #2770: the first burn's line says the coolant is priming only while the rack holds some. */
+    @GameTest(maxTicks = LAVA_TICKS + 20)
+    public void aDryRackIsNotSaidToBePriming(GameTestHelper helper) {
+        firstBurnSays(helper, 0, "deepcharter.layer.first_lava_burn");
+    }
+
+    @GameTest(maxTicks = LAVA_TICKS + 20)
+    public void aLoadedRackIsSaidToBePriming(GameTestHelper helper) {
+        firstBurnSays(helper, PodCoolant.capacityAt(1), "deepcharter.layer.first_lava_burn_coolant");
+    }
+
+    private static void firstBurnSays(GameTestHelper helper, int quenches, String wanted) {
+        Scene scene = lavaScene(helper, 1, quenches);
+        MockPlayer rider = scene.owner();
+        rider.teleportTo(helper.getLevel(), scene.pod().position(), 0f, 0f);
+        if (!rider.player().startRiding(scene.pod(), true, false)) {
+            throw failure(helper, "the rider could not board the pod");
+        }
+        helper.runAfterDelay(LAVA_TICKS / 2, () -> {
+            List<String> said = rider.chatMessages().stream()
+                    .map(Component::getContents)
+                    .filter(TranslatableContents.class::isInstance)
+                    .map(line -> ((TranslatableContents) line).getKey())
+                    .filter(key -> key.startsWith("deepcharter.layer.first_lava_burn"))
+                    .toList();
+            if (!said.equals(List.of(wanted))) {
+                throw failure(helper, "with %s quenches the first burn says %s, not %s", quenches, said, wanted);
+            }
+            scene.pod().discard();
             helper.succeed();
         });
     }

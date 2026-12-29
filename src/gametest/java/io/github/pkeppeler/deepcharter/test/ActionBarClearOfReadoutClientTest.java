@@ -32,11 +32,11 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.LimpetScene;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -296,11 +296,12 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         resize(context, 640, 480);
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
-            TransmissionOverlay.enqueue(new TransmissionPayload(
+            // Replayed, as from the comms log: a new one would wait while the readout warns (#2752).
+            TransmissionOverlay.replay(Payloads.transmission(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director"));
             client.gui.toastManager().addToast(StepToast.of(Component.literal("Buy a spoil hopper.")));
         });
-        ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.active());
+        ClientWait.until(context, "a transmission on screen", client -> TransmissionOverlay.drawn());
         context.waitTicks(20); // tick-wait: the popup slides in
         sendWidest(context);
         context.takeScreenshot("action-bar-transmission-and-popup-320");

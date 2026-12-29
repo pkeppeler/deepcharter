@@ -571,9 +571,10 @@ Left, in the row under chat's lowest line (#1919: `accountChatGap` 2 below it, s
 
 ### Transmission overlay
 
-A CRT panel in the middle of the screen that types a message out: a coloured header (green for live, red for an unknown sender, amber for a relay)
-and the body text. Source `client/transmission/TransmissionHud.java`, `TransmissionOverlay.java`; the messages are data
-(`data/deepcharter/transmissions.json`, 19 entries; the body text is placeholder). Vanilla: **no**.
+A CRT panel in the middle of the screen that types a message out: a coloured header (green for live, red for an unknown sender, amber for a relay),
+with an echo line under a Company header in layer 5, and the body text. It waits, undrawn, while the crew has a creature on it, lies wrecked or has a
+warning up that costs life or hull. Source `client/transmission/TransmissionHud.java`, `TransmissionOverlay.java`, `TransmissionWait.java`; the
+messages are data (`data/deepcharter/transmissions.json`, 34 entries). Vanilla: **no**.
 Swap **(b)** `transmissions.json` and `src/lang/en_us/transmission.json`; **(c)** `TransmissionOverlay.java:34-40` (colours), `TransmissionHud.java:36`
 (panel fill), `:52-88` (layout).
 

@@ -5,6 +5,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
+import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.CrewCellsProbe;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
@@ -16,7 +18,6 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
-import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -47,6 +48,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Server GameTests for the rule that nothing that works by itself closes the way up of a crew below (#2743): the
@@ -1142,7 +1144,11 @@ public class CrewBelowTest {
                 x,
                 site -> {
                     upper.add(liner(helper, site));
-                    SuitLimpet.settle(site.players.getFirst().player());
+                    // The Undertow's coil stays on a seated pilot; a limpet lets go at their next suit second.
+                    upper.getFirst()
+                            .setAttached(
+                                    UndertowSigns.SIGNS,
+                                    Versioned.of(new UndertowSigns.Signs(UndertowSigns.Does.COILS, Vec3.ZERO, 1, 0)));
                     crewBelow(helper, site, x - 1, 12);
                     site.lava(x - 1, FLOOR - 1);
                 },
@@ -1152,6 +1158,9 @@ public class CrewBelowTest {
                         return false;
                     }
                     MockPlayer pilot = site.players.getFirst();
+                    if (!PlayerHolds.any(pilot.player())) {
+                        throw failure(helper, "the hold on the pilot ended before the line was read");
+                    }
                     long chat = pilot.chatMessages().stream()
                             .map(Component::getContents)
                             .filter(line -> line instanceof TranslatableContents said

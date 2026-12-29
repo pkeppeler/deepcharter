@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.terminal.TerminalTypes;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
@@ -38,11 +39,13 @@ import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -65,6 +68,7 @@ import net.minecraft.util.Util;
  * evidence scenario).
  */
 public class TerminalAboutClientTest implements FabricClientGameTest {
+    private static final Pattern OFFERED_ROW = Pattern.compile("^(BUY |T\\d |TIER \\d )");
     private static final int[][] SIZES = {{427, 240}, {320, 240}};
 
     /** The wares a pod's soot adds to the repair station's list: no pod is parked in this test. */
@@ -146,6 +150,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             foundCharter(context, world);
             for (int[] size : SIZES) {
                 checkTierTooltips(context, size);
+                checkNeedsPowerUnderTooltips(context, size);
             }
             checkPaintShopInDebt(context, world);
             context.setScreen(() -> null);
@@ -221,11 +226,107 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                         .findFirst()));
     }
 
-    private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
-        DrawnText.Drawn line = DrawnText.of(screen).stream()
+    /**
+     * The same line with a charter that has no money, so each tier row for sale carries vanilla's tooltip, and one
+     * over a tier already held (#2770): no tooltip lies on the line, wherever on a row the pointer rests or with the
+     * keys.
+     */
+    private static void checkNeedsPowerUnderTooltips(ClientGameTestContext context, int[] size) {
+        String at = " at " + size[0] + " by " + size[1];
+        stillOfTheLineUnderATooltip(context, size);
+        for (int held : new int[] {0, 1}) {
+            UpgradeScreen screen = openNeedingBrickworks(context, size, held);
+            for (ComponentTrack track : List.of(
+                    ComponentTrack.SPOIL_HOPPER,
+                    ComponentTrack.BRICK_RACK,
+                    ComponentTrack.LINER,
+                    ComponentTrack.HEAT_SHIELD)) {
+                if (held < track.maxTier()) {
+                    chooseTrack(context, screen, track, held);
+                    ClientChecks.requireNone(
+                            "the brickworks line of " + track.id() + " over tier " + held + at,
+                            context.computeOnClient(client -> lineUnderTooltip(screen)));
+                }
+            }
+        }
+    }
+
+    /** The page of a pod with tier {@code held} of every track, the brickworks' fuse not yet bought. */
+    private static UpgradeScreen openNeedingBrickworks(ClientGameTestContext context, int[] size, int held) {
+        List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                .map(track -> new UpgradeView.Slot(track, held, held, 3))
+                .toList();
+        return openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+    }
+
+    /** A still with the pointer on the first tier row, in a window whose GUI is {@code size}. */
+    private static void stillOfTheLineUnderATooltip(ClientGameTestContext context, int[] size) {
+        context.getInput().resizeWindow(size[0] * 2, size[1] * 2);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+        UpgradeScreen screen = openNeedingBrickworks(context, size, 0);
+        chooseTrack(context, screen, ComponentTrack.LINER, 0);
+        int[] row = context.computeOnClient(client -> {
+            CrtButton first = tierRows(screen).getFirst();
+            return new int[] {first.getX() + first.getWidth() / 2, first.getY() + first.getHeight() / 2};
+        });
+        ClientCursor.moveTo(context, row[0], row[1]);
+        context.waitTicks(3); // tick-wait: vanilla shows a tooltip from the frame after the pointer rests
+        context.takeScreenshot("upgrade-power-line-" + size[0]);
+        context.getInput().resizeWindow(854, 480);
+        context.waitTicks(3); // tick-wait: the GUI takes the new window size on the next frame
+    }
+
+    private static Optional<String> lineUnderTooltip(UpgradeScreen screen) {
+        Minecraft client = Minecraft.getInstance();
+        DrawnText.Drawn line = needsPowerLine(screen);
+        AboutTip.Rect readout = new AboutTip.Rect(
+                line.box().x(), line.box().y(), line.box().width(), line.box().height());
+        List<String> plain =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        int tooltips = 0;
+        List<CrtButton> tiers = offeredRows(screen);
+        if (tiers.isEmpty()) {
+            return Optional.of("no tier row");
+        }
+        for (CrtButton row : tiers) {
+            AboutTip.Box tip = AboutTip.boxFor(
+                    client.font, screen.tipBounds(), screen, row, screen.tipReadouts(), Optional.empty());
+            List<List<DrawnText.Drawn>> frames = new ArrayList<>();
+            client.setLastInputType(InputType.MOUSE);
+            for (int x : new int[] {row.getX() + 1, row.getX() + row.getWidth() / 2, row.getRight() - 1}) {
+                for (int y : new int[] {row.getY(), row.getBottom() - 1}) {
+                    frames.add(withTooltip(screen, x, y));
+                }
+            }
+            client.setLastInputType(InputType.KEYBOARD_TAB);
+            screen.setFocused(row);
+            frames.add(withTooltip(screen, -1, -1));
+            screen.setFocused(null);
+            client.setLastInputType(InputType.MOUSE);
+            for (List<DrawnText.Drawn> frame : frames) {
+                List<DrawnText.Drawn> tooltip = tooltipLines(frame, plain, tip);
+                tooltips += tooltip.size();
+                Optional<DrawnText.Drawn> over = tooltip.stream()
+                        .filter(text -> tooltipBackground(text).overlaps(readout))
+                        .findFirst();
+                if (over.isPresent()) {
+                    return Optional.of("the tooltip '" + over.get().text() + "' at "
+                            + over.get().box() + " lies on the line at " + line.box() + ", row at y " + row.getY());
+                }
+            }
+        }
+        return tooltips == 0 ? Optional.of("no tier row showed a tooltip") : Optional.empty();
+    }
+
+    private static DrawnText.Drawn needsPowerLine(UpgradeScreen screen) {
+        return DrawnText.of(screen).stream()
                 .filter(text -> text.text().startsWith("NEEDS THE"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("no line says the part needs the brickworks"));
+    }
+
+    private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
+        DrawnText.Drawn line = needsPowerLine(screen);
         List<CrtButton> tiers = tierRows(screen);
         if (tiers.isEmpty()) {
             return Optional.of("no tier row");
@@ -384,6 +485,18 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                     "the upgrade terminal's tooltips, " + track.id() + " at " + size[0] + " by " + size[1],
                     context.computeOnClient(client -> tooltipOnTip(screen)));
         }
+    }
+
+    /**
+     * Every row of the tier column, however it is worded: "BUY TIER 1 ...", or over a tier held "T2 $... " and
+     * "TIER 3 ...". A track's row starts with its name.
+     */
+    private static List<CrtButton> offeredRows(UpgradeScreen screen) {
+        return ClientChecks.buttons(screen).stream()
+                .filter(button ->
+                        OFFERED_ROW.matcher(button.getMessage().getString()).find())
+                .map(CrtButton.class::cast)
+                .toList();
     }
 
     private static List<CrtButton> tierRows(UpgradeScreen screen) {

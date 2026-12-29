@@ -4,10 +4,12 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.outpost.OutpostRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -90,6 +92,8 @@ public final class OutpostScene {
             throw new AssertionError("the deposit should succeed");
         }
         TownPowers.switchOn(server);
+        // A crew this deep has had the story so far; unheard messages would fire at once and pay into the balance.
+        TransmissionTriggers.passTo(server, charter, layer, Zones.count(layer), true, List.of());
         player.teleportTo(one, floor.getX() + 1.0, floor.getY() + 1, floor.getZ() + 1.0, Set.of(), 0f, 0f, true);
         player.getInventory().setItem(player.getInventory().getSelectedSlot(), new ItemStack(OutpostRegistry.KIT));
         return new Scene(layer, floor, charter);

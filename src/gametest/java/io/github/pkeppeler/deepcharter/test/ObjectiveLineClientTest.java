@@ -21,11 +21,11 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
-import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -269,7 +269,7 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             popup[0] = StepToast.of(Component.literal("Sign on."));
             client.gui.toastManager().addToast(popup[0]);
-            TransmissionOverlay.enqueue(new TransmissionPayload(
+            TransmissionOverlay.enqueue(Payloads.transmission(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Line", "Director", 0));
         });
         ClientWait.until(context, "the transmission", client -> TransmissionOverlay.active());
