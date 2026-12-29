@@ -38,6 +38,9 @@ LAG = 1.35
 # Seconds of one loop: at its walking pace a loop stays where it is on the ground while the body goes on through it.
 WALK_SECONDS = 0.9
 LAY_SECONDS = 2.4
+# How high the wave stands that runs down it as it lays, and how far each segment is behind the one before it, in radians.
+PRESS_PX = 3
+PRESS_LAG = 0.8
 FRAMES = 8
 # How far out a rib stands, in degrees from straight down.
 RIB_LAID, RIB_WALKING = 78, 40
@@ -149,8 +152,15 @@ def _walking(turn):
 
 
 def _lying(turn):
-    """A slow swell from end to end: it is alive, and it presses."""
-    return {f"seg_{n}": ((0, 0, 0), (0, 0.4 + 0.4 * math.sin(n * 0.8 - turn), 0)) for n in range(SEGMENTS)}
+    """A wave that runs down it as it presses the crust in: a body at work, and no rail that was laid."""
+    moves = {}
+    for n in range(SEGMENTS):
+        phase = n * PRESS_LAG - turn
+        rise = PRESS_PX / 2 * (1 + math.sin(phase))
+        slope = math.degrees(math.atan(PRESS_PX / 2 * PRESS_LAG * math.cos(phase) / SEGMENT_PX))
+        moves[f"seg_{n}"] = ((-slope, 0, 0), (0, rise, 0))
+    moves["tail"] = ((0, 0, 0), moves[f"seg_{SEGMENTS - 1}"][1])
+    return moves
 
 
 MOVES = {"animation.scab.walk": (WALK_SECONDS, _walking), "animation.scab.lay": (LAY_SECONDS, _lying)}
