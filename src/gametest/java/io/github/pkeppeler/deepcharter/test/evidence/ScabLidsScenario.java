@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
@@ -19,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -31,7 +31,6 @@ import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.GameType;
@@ -41,7 +40,7 @@ import net.minecraft.world.level.block.Blocks;
  * Evidence scenario "scab-lids" (#931): what a crew reads of the Scabs, in a hall of layer 6 with a pool of lava. A
  * pair comes to a real drill and shuts the shaft; then staged lids: with a low tank, too much ore and a burning hull,
  * along a tunnel, in the middle of a push, from the other seats; the crust on foot; the lining of a mouth, over a
- * crew too; and the handbook's pages. The stills with {@code -320} are of a 320 x 240 GUI, the others of 427 x 240.
+ * crew too; and the handbook's sheet. The stills with {@code -320} are of a 320 x 240 GUI, the others of 427 x 240.
  */
 public class ScabLidsScenario extends EvidenceScenario {
     @Override
@@ -340,14 +339,9 @@ public class ScabLidsScenario extends EvidenceScenario {
         }
         int at = first;
         HandbookScreen screen = context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
-        context.runOnClient(client -> screen.goTo(at));
-        for (int turn = 1; turn <= 11; turn++) {
-            context.waitTicks(20); // tick-wait: the page has turned
-            if (turn >= 6) {
-                resizedStill(context, "9-handbook-320-" + turn);
-            }
-            context.runOnClient(client -> screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)));
-        }
+        context.runOnClient(client -> HandbookSheets.turnTo(screen, at, List.of("When Scabs come")));
+        context.waitTicks(20); // tick-wait: the sheet has turned
+        resizedStill(context, "9-handbook-320");
         context.setScreen(() -> null);
         context.getInput().resizeWindow(854, 480);
     }

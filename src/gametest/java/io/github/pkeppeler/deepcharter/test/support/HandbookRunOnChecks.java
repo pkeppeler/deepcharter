@@ -298,7 +298,7 @@ public final class HandbookRunOnChecks {
             clickRow(screen, pages, contents, page);
             String sheet = HandbookSheets.text(screen);
             require(
-                    screen.page() == page && sheet.contains("NEW Limpets crack seals"),
+                    screen.page() == page && sheet.contains("NEW When Scabs come"),
                     "its row opens the sheet with the new part, marked there: " + sheet);
             require(sheet.indexOf("NEW") == sheet.lastIndexOf("NEW"), "no other part is marked: " + sheet);
             int red = Colors.rgb(HandbookScreenTuning.current().stampColor());
