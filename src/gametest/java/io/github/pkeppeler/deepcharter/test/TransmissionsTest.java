@@ -534,6 +534,10 @@ public class TransmissionsTest {
                 Charters.recordDeepestPoint(
                         server, charter, Depth.of(server.overworld(), TestLaterStart.foot(server.overworld(), stage)));
                 List<Identifier> passed = data.progress(charter).fired();
+                // No stage begins past the Chairman's first notice: that one is still to come, by the zone.
+                if (ActThree.entered(server, charter)) {
+                    throw helper.assertionException("%s begins in act 3, with %s", stage, passed);
+                }
                 TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
                 if (!data.progress(charter).fired().equals(passed) || account(helper, charter) != 0) {
                     throw helper.assertionException(
@@ -1286,6 +1290,11 @@ public class TransmissionsTest {
         paths.put("act 3", () -> {
             if (ActThree.entered(server, charter)) {
                 throw helper.assertionException("nobody is in act 3 by data that cannot be read");
+            }
+        });
+        paths.put("a warden's palm", () -> {
+            if (TransmissionTriggers.onHalted(server, crew.player())) {
+                throw helper.assertionException("Checkpoint's recording is not sent by data that cannot be read");
             }
         });
         paths.put("login", () -> Transmissions.deliverOnLogin(server, crew.player()));

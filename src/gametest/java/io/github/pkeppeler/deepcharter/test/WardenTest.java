@@ -22,6 +22,7 @@ import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +37,9 @@ import net.minecraft.world.phys.Vec3;
  * each time they come, and does nothing else to anybody. Each stands in the open air over a far chunk of its own.
  */
 public class WardenTest {
+    /** Checkpoint's recording. */
+    private static final Identifier HALT = Identifier.fromNamespaceAndPath("deepcharter", "t38");
+
     private static final WardenTuning TUNING = WardenTuning.DEFAULT;
     private static final int GESTURES = TUNING.refuseTicks() + TUNING.waveTicks();
     private static final int LONGEST = 700;
@@ -140,21 +144,32 @@ public class WardenTest {
         int near = 10;
         int waves = near + TUNING.recordingTicks();
         int back = waves + TUNING.waveTicks() + 20;
+        MockPlayer[] mate = {null};
         run(helper, 8, (post, tick) -> {
             Gesture gesture = post.warden().gesture();
+            MinecraftServer server = post.level().getServer();
             if (tick == 5) {
-                TestCharters.found(
-                        helper, post.level().getServer(), post.person().player());
+                TestCharters.found(helper, server, post.person().player());
+                mate[0] = MockPlayers.join(helper, "WardenMate");
+                CharterId charter = Charters.readableCharterOf(
+                                server, post.person().player().getUUID())
+                        .orElseThrow()
+                        .id();
+                TestCharters.join(helper, server, charter, post.person().player(), mate[0].player());
+                // A second warden of the hall, which sees them in the same tick.
+                Wardens.place(post.level(), List.of(new Wardens.Post(beside(post), GATE, true)));
             }
             if (tick <= 5) {
                 return false;
             }
+            Warden second = wardens(post.level(), beside(post)).getFirst();
             if (tick == near || tick == back + 5) {
                 expect(helper, halts(post) == (tick == near ? 0 : 1), "sent %s times by tick %s", halts(post), tick);
                 post.comes(TUNING.haltBlocks() - 2);
             }
             if (tick > near + 2 && tick < waves - 2) {
                 expect(helper, gesture == Gesture.REFUSES, "at %s of the recording it %s", tick - near, gesture);
+                expect(helper, second.gesture() == Gesture.REFUSES, "the second one %s meanwhile", second.gesture());
                 expect(helper, halts(post) == 1, "sent %s times", halts(post));
             } else if (tick > waves + 2 && tick < waves + TUNING.waveTicks() - 2) {
                 expect(helper, gesture == Gesture.WAVES, "after the recording it %s", gesture);
@@ -167,8 +182,28 @@ public class WardenTest {
             }
             expect(helper, gesture == Gesture.WAVES, "the second time it is as short as for anybody, it %s", gesture);
             expect(helper, halts(post) == 1, "sent %s times", halts(post));
+            // Every member has it in their log, and it is saved with the charter's others.
+            TransmissionData data = TransmissionData.get(server);
+            TransmissionData saved = TransmissionData.CODEC
+                    .parse(NbtOps.INSTANCE, TransmissionData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow())
+                    .getOrThrow();
+            CharterId charter = Charters.readableCharterOf(server, mate[0].player().getUUID())
+                    .orElseThrow()
+                    .id();
+            for (TransmissionData each : List.of(data, saved)) {
+                expect(
+                        helper,
+                        each.progress(charter).received(mate[0].player().getUUID()).contains(HALT),
+                        "a crewmate elsewhere has %s",
+                        each.progress(charter));
+            }
+            second.discard();
             return true;
         });
+    }
+
+    private static Vec3 beside(Post post) {
+        return post.at().add(4, 0, 0);
     }
 
     /** How often the charter of whoever visits has been told to halt. */
@@ -178,9 +213,8 @@ public class WardenTest {
                         server, post.person().player().getUUID())
                 .orElseThrow()
                 .id();
-        Identifier halt = Identifier.fromNamespaceAndPath("deepcharter", "t38");
         return TransmissionData.get(server).progress(charter).fired().stream()
-                .filter(halt::equals)
+                .filter(HALT::equals)
                 .count();
     }
 

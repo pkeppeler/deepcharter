@@ -173,6 +173,8 @@ public class RecoveryUnitTest {
 
         private int clampedAt = -1;
         private int freeAt = -1;
+        /** Ticks in a row in which the flag of a hold was not what holds. */
+        private int flagBehind;
 
         private Shaft(GameTestHelper helper, int slot, int width, EntityType<PodEntity> chassis, Block floor) {
             this.helper = helper;
@@ -341,7 +343,20 @@ public class RecoveryUnitTest {
             expect(helper, pod.hull() == hull, "the hull went from %s to %s", hull, pod.hull());
         }
 
+        /**
+         * The client is told of every hold and of its end, a tick or two behind: what waits there for the end of one
+         * goes by that ({@code TransmissionWait}).
+         */
+        private void flagFollows(MockPlayer person) {
+            ServerPlayer player = person.player();
+            boolean online = level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
+            boolean same = !online || HeldFlag.on(player) == PlayerHolds.any(player);
+            flagBehind = same ? 0 : flagBehind + 1;
+            expect(helper, flagBehind <= 2, "the flag of a hold is %s", HeldFlag.on(player));
+        }
+
         private void tick() {
+            flagFollows(pilot);
             if (age() == SETTLED) {
                 stood = pod.position();
                 hull = pod.hull();
@@ -384,6 +399,9 @@ public class RecoveryUnitTest {
                 if (pilot.player().getVehicle() == pod) {
                     expect(helper, PlayerHolds.any(pilot.player()), "the clamp holds its pilot");
                 }
+            } else if (clampedAt < 0) {
+                // One on its way holds nobody: a message may open then.
+                expect(helper, !PlayerHolds.any(pilot.player()), "one that comes holds the pilot already");
             } else if (pod.tickCount > 0) {
                 // A pod sent to another level is a new one, which clears the grip in its first tick there.
                 expect(helper, RecoveryGrip.of(pod).isEmpty(), "the clients are told that the pod is free");
@@ -1969,8 +1987,7 @@ public class RecoveryUnitTest {
                     PlayerHolds.any(person.player()) == holds,
                     "what can wait should %s",
                     holds ? "wait" : "not wait");
-            // What waits for a hold on the client is told, a tick or two behind.
-            expect(shaft.helper, held() < 5 || !holds || HeldFlag.on(person.player()), "messages do not wait");
+            shaft.flagFollows(person);
             // A hold that lapses with its unit is taken off at the end of that tick.
             expect(shaft.helper, holds || walks() || shaft.age() == freeAt, "a free person cannot walk or jump");
         }

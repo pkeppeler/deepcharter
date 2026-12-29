@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
+import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -51,6 +55,35 @@ public class CheckpointTest {
             last = Math.max(last, far);
         }
         helper.succeed();
+    }
+
+    /** Each warden stands on the floor of the hall as it is drawn, with room for all of it: in no booth and no wall. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 20)
+    public void theWardensStandInTheOpen(GameTestHelper helper) {
+        ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_sample");
+        BlockPos middle = CheckpointSites.middle(level).orElseThrow();
+        List<AABB> bodies = Wardens.posts(middle).stream()
+                .map(post -> CreatureRegistry.WARDEN.getDimensions().makeBoundingBox(post.at()))
+                .toList();
+        List<FarChunks.At> chunks = bodies.stream()
+                .flatMap(body -> BlockPos.betweenClosedStream(body).map(cell -> ChunkPos.containing(cell)))
+                .distinct()
+                .map(chunk -> new FarChunks.At(level, chunk.x(), chunk.z()))
+                .toList();
+        FarChunks.whenBlocksLoaded(helper, chunks, () -> {
+            for (AABB body : bodies) {
+                BlockPos.betweenClosed(body)
+                        .forEach(cell -> expect(
+                                helper,
+                                level.getBlockState(cell).isAir(),
+                                "%s stands in the way of a warden at %s",
+                                level.getBlockState(cell),
+                                cell));
+                BlockPos floor = BlockPos.containing(body.getCenter().x, body.minY - 0.5, body.getCenter().z);
+                expect(helper, level.getBlockState(floor).isSolidRender(), "a warden hangs over %s", floor);
+            }
+            helper.succeed();
+        });
     }
 
     /** A saved chunk at a site, finished or not, is ground the hall would lie in with a piece missing. */

@@ -36,6 +36,7 @@ public class WardenHallScenario extends EvidenceScenario {
     private static final int FAR = 22;
     private static final int NEAR = 12;
     private static final int WARDENS = 4;
+    private static final int EMPTY_SLOT = 6;
     private static final int CHAT_FADE_TICKS = 220;
 
     @Override
@@ -86,6 +87,9 @@ public class WardenHallScenario extends EvidenceScenario {
                     TransmissionOverlay.reset();
                     client.gui.toastManager().clear();
                 });
+                // An empty hand: the book would cover the fourth warden.
+                context.runOnClient(
+                        client -> ClientSession.player(client).getInventory().setSelectedSlot(EMPTY_SLOT));
                 tickFrames(context, 20);
                 screenshot(context, "warden-1-rests");
                 server.runOnServer(minecraftServer -> stand(minecraftServer, middle, NEAR));
