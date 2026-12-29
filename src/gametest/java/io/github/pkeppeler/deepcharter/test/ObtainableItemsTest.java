@@ -186,6 +186,7 @@ import org.slf4j.LoggerFactory;
  */
 public class ObtainableItemsTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ObtainableItemsTest.class);
+    private static final int NERVIUM_LAYER = 5;
     /** The spacing cell of the layer structures to read; {@code LayerStructuresTest} generates the same one. */
     private static final int CELL = LayerStructuresTest.CELL;
     /** Seeds 1 to this: seed 0 means "no seed" to a loot context. A drop of under about 5 % a roll may go unseen. */
@@ -406,6 +407,8 @@ public class ObtainableItemsTest {
             bands.stream()
                     .filter(band -> band.blocks().contains(LayerBlocks.LYMPHIUM_NODE))
                     .forEach(band -> band.items().add(LayerItems.LYMPHIUM));
+            // No feature places the Nervium: the server sets its node in layer 5's Halls (GreatListenerLairTest).
+            bands.get(NERVIUM_LAYER).items().add(LayerItems.NERVIUM);
             placeTheRest(server, bands);
             Derivation derivation = new Derivation(helper, placers);
             for (int layer = LayerChain.SURFACE; layer <= deepest; layer++) {

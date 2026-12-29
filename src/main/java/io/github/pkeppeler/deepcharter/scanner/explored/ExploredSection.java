@@ -153,6 +153,19 @@ public final class ExploredSection {
         return false;
     }
 
+    /** Whether any block of the cube has the reading {@code number}, packed or not: it stays as it is. */
+    boolean holds(int number) {
+        if (open == null) {
+            return packedHolds(number);
+        }
+        for (short cell : open) {
+            if (cell == number) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The cube as it is now, which another thread may read and pack. */
     Snapshot snapshot() {
         if (open == null) {

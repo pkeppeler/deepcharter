@@ -9,6 +9,8 @@ import io.github.pkeppeler.deepcharter.colony.FuseFinds;
 import io.github.pkeppeler.deepcharter.colony.HaulRoadData;
 import io.github.pkeppeler.deepcharter.colony.WorldFormat;
 import io.github.pkeppeler.deepcharter.colony.plinth.FindSetData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.creature.hush.HushData;
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerLandings;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
@@ -103,7 +105,9 @@ public final class WorldDataGuard implements ModInitializer {
             CrashSiteData.TYPE,
             RecordsData.TYPE,
             FuseFinds.TYPE,
-            UndertowData.TYPE);
+            UndertowData.TYPE,
+            GreatListenerData.TYPE,
+            LairData.TYPE);
     private static final Map<SavedDataType<?>, SavedData> SEEN = new HashMap<>();
 
     @Override
