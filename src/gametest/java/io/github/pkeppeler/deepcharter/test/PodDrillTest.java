@@ -1299,8 +1299,8 @@ public class PodDrillTest {
 
     /**
      * A cable is put on the drilling pod, its tower flies off and pulls it from its slab, then flies over to the other
-     * side and pulls it back, and the cable comes off. The pod starts its slab over. Hooking alone moves no pod (#2781),
-     * so the tower has to fly.
+     * side and pulls it back, and the cable comes off. The pod starts its slab over. Hooking alone moves no pod
+     * (#2781), so the tower has to fly.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void progressIsLostWhenATowedPodIsPulledOffItsSlabAndBack(GameTestHelper helper) {

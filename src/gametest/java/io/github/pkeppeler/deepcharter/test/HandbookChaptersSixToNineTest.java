@@ -799,8 +799,8 @@ public class HandbookChaptersSixToNineTest {
 
     /**
      * The handbook credits a tow from the towed pod's position before {@code PodTowing.follow} moves it (#679). Here the pod sits
-     * just inside the pad's edge toward its tower, which is away at the test site, so one {@code follow} draws it off the pad: the
-     * credit exists only if the handbook's listener ran first.
+     * just inside the pad's edge toward its tower, which is away at the test site, so one {@code follow} draws it off
+     * the pad: the credit exists only if the handbook's listener ran first.
      */
     @GameTest
     public void aTowAtTheEdgeOfThePadIsCreditedBeforeTheLineDragsThePodOffIt(GameTestHelper helper) {
