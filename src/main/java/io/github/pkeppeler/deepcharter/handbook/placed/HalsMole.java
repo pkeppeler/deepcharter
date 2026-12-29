@@ -26,7 +26,8 @@ public final class HalsMole {
                 || Notes.hasFound(level.getServer(), charter, PlacedNote.MOLE.id())) {
             return Optional.empty();
         }
-        return PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.MOLE)
+        return PlacedNotesData.readable(level.getServer())
+                .flatMap(data -> data.place(charter, PlacedNote.MOLE))
                 .map(place -> place.sheet().at())
                 .filter(at -> at.dimension().equals(level.dimension()))
                 .map(at -> at.pos());

@@ -23,8 +23,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for the placed Notes (#2760) in a real world, by the server's own tick: a player who comes down on
- * the Garden and on Black Water has the memo and MOLE-0117 set there, and a click on the Mole opens its log. Its radio crackles from where
- * it lies, and is still once the log is filed.
+ * the Garden and on Black Water has the memo and MOLE-0117 set there, and a click on the Mole opens its log. Its radio
+ * crackles from where it lies, and is still once the log is filed.
  */
 public class PlacedNotesClientTest implements FabricClientGameTest {
     private static final int X = 420;

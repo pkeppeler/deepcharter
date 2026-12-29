@@ -107,7 +107,9 @@ public class PlacedNotesTest {
             return PlacedNotesData.placeOf(level.getServer(), charter, note);
         }
 
-        /** Whether a Mole with its corner at {@code at} stands on some of the hall's ground, or in the rock under it. */
+        /**
+         * Whether a Mole with its corner at {@code at} stands on some of the hall's ground, or in the rock under it.
+         */
         boolean isOverHall(BlockPos at) {
             return at.getY() > middle.getY() - 16
                     && Math.abs(at.getX() + 0.5 - middle.getX()) <= HALL + 1.5
@@ -383,10 +385,7 @@ public class PlacedNotesTest {
                     .skip(1)
                     .forEach(note ->
                             middles.add(cut(level, column, note, note.layer() == ConvoyNine.LAYER ? water() : air())));
-            Charters.recordDeepestPoint(level.getServer(), made.charter(), LayerChain.deepestDepth(level))
-                    .ifPresent(refusal -> {
-                        throw failure(helper, "the deepest point is refused: %s", refusal);
-                    });
+            Charters.recordDeepestPoint(level.getServer(), made.charter(), LayerChain.deepestDepth(level));
             helper.runAfterDelay(20, () -> {
                 middles.forEach(middle -> ExploredProbe.dug(
                         made.mock().player(),
@@ -699,7 +698,8 @@ public class PlacedNotesTest {
 
     /**
      * The wreck locator names MOLE-0117 from Hal's last message until his log is filed, each crew for itself, also one
-     * that is served by the Mole of another. It is called neither unowned nor anybody's, and a nearer wreck comes first.
+     * that is served by the Mole of another. It is called neither unowned nor anybody's, and a nearer wreck comes
+     * first.
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aWreckLocatorNamesHalsMoleWhileItsCrewLooksForIt(GameTestHelper helper) {

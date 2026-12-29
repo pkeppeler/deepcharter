@@ -489,8 +489,7 @@ public final class NotePlacer {
         }
         Zones.Span rows = rows(note);
         int low = way.down() ? rows.low() : Math.max(rows.low(), way.top() - 2 * tuning.wayRows());
-        // All of them for the Mole, the next few each time: it needs more ground than a sheet, and has to lie
-        // somewhere.
+        // The Mole needs more ground than a sheet and has to lie somewhere: all of them for it, the next few each time.
         List<BlockPos> columns = IntStream.range(0, mole ? tuning.moleColumns() : tuning.columns())
                 .mapToObj(one -> mole
                         ? moleRing.get((tried / 2 * tuning.moleColumns() + one) % moleRing.size())
@@ -505,7 +504,9 @@ public final class NotePlacer {
                 way.floor().orElse(way.top()));
     }
 
-    /** The floors in {@code columns} under {@code open} open rows or more, those nearest the row {@code wanted} first. */
+    /**
+     * The floors in {@code columns} under {@code open} open rows or more, those nearest the row {@code wanted} first.
+     */
     private List<BlockPos> floors(List<BlockPos> columns, int top, int low, int open, int wanted) {
         List<BlockPos> floors = new ArrayList<>();
         for (BlockPos at : columns) {

@@ -3,7 +3,8 @@ package io.github.pkeppeler.deepcharter.client.theme;
 import io.github.pkeppeler.deepcharter.theme.ThemeData;
 
 /**
- * The lamp that burns on MOLE-0117 ({@code theme/mole_lamp.json}, #2760), as it is seen through the dark of Black Water.
+ * The lamp that burns on MOLE-0117 ({@code theme/mole_lamp.json}, #2760), as it is seen through the dark of Black
+ * Water.
  *
  * @param color the light round the flame, ARGB
  * @param coreColor the flame itself

@@ -29,7 +29,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * A cell of MOLE-0117 (#2760, ADR 0326), made as Convoy Nine's pods are ({@link DrownedPodBlock}): two cells by two and
  * three high, one of which draws all of it. It is blocks and no pod, so nobody tows, restores, scraps or breaks it, and
- * nothing that looks for wrecks finds it but the wreck locator, by its name. Its log, Note N18, is in it: using any cell opens and files that.
+ * nothing that looks for wrecks finds it but the wreck locator, by its name. Its log, Note N18, is in it: using any
+ * cell opens and files that.
  */
 public final class Mole0117Block extends HorizontalDirectionalBlock implements UnscoopableWater, DrillProof {
     /** Hal's Mole log. */
@@ -86,7 +87,9 @@ public final class Mole0117Block extends HorizontalDirectionalBlock implements U
         return cells;
     }
 
-    /** Where the lamp of the Mole burns that {@code state} at {@code pos} draws; empty for a cell that draws nothing. */
+    /**
+     * Where the lamp of the Mole burns that {@code state} at {@code pos} draws; empty for a cell that draws nothing.
+     */
     public static Optional<Vec3> lamp(BlockPos pos, BlockState state) {
         if (!state.is(LayerBlocks.MOLE_0117) || state.getValue(PART) != DrownedPodBlock.Part.HULL) {
             return Optional.empty();
