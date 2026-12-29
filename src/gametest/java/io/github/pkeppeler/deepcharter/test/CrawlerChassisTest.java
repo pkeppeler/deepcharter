@@ -145,6 +145,18 @@ public class CrawlerChassisTest {
         }
     }
 
+    /** The hangar says "twice the hull" and "a third less harm", so the tuning has to be that. */
+    @GameTest
+    public void theLeansAreWhatTheHangarSays(GameTestHelper helper) {
+        CrawlerTuning tuning = CrawlerTuning.DEFAULT;
+        expect(
+                helper,
+                tuning.hullTimes() == 2f && Math.abs(tuning.heatShare() - 2 / 3f) < 0.01f,
+                "reword screen.deepcharter.hangar.about.restore_crawler: the leans are %s",
+                tuning);
+        helper.succeed();
+    }
+
     /** The lean, felt: a bare Crawler standing in lava loses its share of what lava takes from any other bare pod. */
     @GameTest(maxTicks = 100)
     public void lavaTakesItsShareOfABareCrawler(GameTestHelper helper) {

@@ -174,8 +174,18 @@ public class CompanyRockBiteTest {
 
     @GameTest(maxTicks = MAX_TICKS)
     public void aRadiatorCutsTheHeatOfTheBite(GameTestHelper helper) {
-        int x = 4464;
-        Bite bite = rig(helper, x, PodRegistry.PROSPECTOR, TUNING.minTier(), 3);
+        cutsTheHeat(helper, 4464, PodRegistry.PROSPECTOR, 3);
+    }
+
+    /** The cutter's heat is heat too (ADR 0314): a Crawler takes its share of it with no radiator. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aCrawlerTakesLessOfTheHeatOfTheBite(GameTestHelper helper) {
+        cutsTheHeat(helper, 4720, PodRegistry.CRAWLER, 0);
+    }
+
+    /** The bite costs the pod its share of the heat, {@link PodComponents#radiatorRatio}, which is under 1. */
+    private static void cutsTheHeat(GameTestHelper helper, int x, EntityType<PodEntity> type, int radiatorTier) {
+        Bite bite = rig(helper, x, type, TUNING.minTier(), radiatorTier);
         float[] start = {-1};
         int[] startTick = {-1};
         TestTicks.each(helper, () -> {
@@ -193,17 +203,13 @@ public class CompanyRockBiteTest {
             bite.pilot().releaseInput();
             float ratio = PodComponents.radiatorRatio(pod);
             if (ratio >= 1f) {
-                throw failure(helper, "the radiator should count, its ratio is %s", ratio);
+                throw failure(helper, "the radiator or the chassis should count, the ratio is %s", ratio);
             }
             double heat = start[0] - pod.hull();
             double wanted = TUNING.heatHullPerSecond() * (pod.tickCount - startTick[0]) / 20.0 * ratio;
             if (Math.abs(heat - wanted) > 0.5) {
                 throw failure(
-                        helper,
-                        "a radiator of ratio %.2f should cut the heat to %.2f hull, it cost %.2f",
-                        ratio,
-                        wanted,
-                        heat);
+                        helper, "a ratio of %.2f should cut the heat to %.2f hull, it cost %.2f", ratio, wanted, heat);
             }
             pod.discard();
             helper.succeed();

@@ -5092,7 +5092,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **The chassis.** `Chassis.CRAWLER`: 4 seats, parts up to tier 5 but a drill up to tier 4 ([ADR 0314](../adr/0314-a-chassis-place-on-the-ladder-is-not-its-part-cap-and-the-crawler-takes-no-tier-5-drill.md)), 3.9 wide and 2.9 tall: a Badger's box, a row lower than the Hauler. The fourth seat is the fitter's ([ADR 0260](../adr/0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)).
 
-**The lean.** Heat does 0.67 of the harm it does another chassis with the same radiator (`CrawlerTuning.heatShare`), and the hull is twice as thick with the same hull part (`CrawlerTuning.hullTimes`). It lifts and bores as any other pod with its parts, so it earns less than a Hauler and outlasts it.
+**The lean.** Heat does 0.67 of the harm it does another chassis with the same radiator (`CrawlerTuning.heatShare`), and the hull is twice as thick with the same hull part (`CrawlerTuning.hullTimes`). That is all heat: lava, gas, the cutter in Company rock and a skid on a hot crust. It lifts and bores as any other pod with its parts, so it earns less than a Hauler and outlasts it.
 
 **The restore.** $200,000 (`HangarTuning.restoreCosts`, "crawler"). It is to take 1 Nervium too, once the Great Listener's lair holds it (#929).
 

@@ -178,7 +178,8 @@ public final class PodComponents {
 
     /**
      * What the pod multiplies heat damage by: its radiator's share, 1.0 (stock) for none or a void or unreadable part
-     * and lower for a better one, and its chassis' ({@link PodCrawler#heatShare}). Lava and gas both read it.
+     * and lower for a better one, and its chassis' ({@link PodCrawler#heatShare}). All heat reads
+     * it: lava, gas, a cutter in Company rock and a skid on a hot crust.
      */
     public static float radiatorRatio(PodEntity pod) {
         return UpgradeTuning.DEFAULT.ratio(ComponentTrack.RADIATOR, effectiveTier(pod, ComponentTrack.RADIATOR))

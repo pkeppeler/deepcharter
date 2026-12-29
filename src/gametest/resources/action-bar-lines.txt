@@ -334,7 +334,8 @@ message.deepcharter.upgrade.fitting.swapped  @item.deepcharter.part_coolant | 3 
 message.deepcharter.upgrade.fitting.swapped_at_feet  @item.deepcharter.part_coolant | 3 | 2
 message.deepcharter.upgrade.fitting.refusal.no_navigator_seat  @item.deepcharter.part_listener
 message.deepcharter.upgrade.fitting.refusal.needs_tier_below  @item.deepcharter.part_locator | 2 | 3
-message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3
+message.deepcharter.upgrade.fitting.refusal.over_chassis_cap  @item.deepcharter.part_locator | 2 | 3 | - | @deepcharter.chassis.prospector
+message.deepcharter.upgrade.fitting.refusal.over_chassis_cap.none  @item.deepcharter.part_fuel_tank | 5 | 6
 
 # The town's power: the breaker and the fuse box
 message.deepcharter.power.*

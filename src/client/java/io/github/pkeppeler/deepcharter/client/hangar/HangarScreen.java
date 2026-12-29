@@ -20,7 +20,6 @@ import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.market.Money;
 import io.github.pkeppeler.deepcharter.pod.BadgerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
-import io.github.pkeppeler.deepcharter.pod.CrawlerTuning;
 import io.github.pkeppeler.deepcharter.pod.HaulerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
@@ -469,9 +468,7 @@ public final class HangarScreen extends TerminalViewScreen {
                             "screen.deepcharter.hangar.about.restore_crawler",
                             crawler.seats(),
                             crawler.tierCap(),
-                            crawler.cap(ComponentTrack.DRILL),
-                            Math.round((CrawlerTuning.DEFAULT.hullTimes() - 1f) * 100),
-                            Math.round((1f - CrawlerTuning.DEFAULT.heatShare()) * 100)));
+                            crawler.cap(ComponentTrack.DRILL)));
         }
         if (!near.chassis().equals(Chassis.BADGER)) {
             return about;

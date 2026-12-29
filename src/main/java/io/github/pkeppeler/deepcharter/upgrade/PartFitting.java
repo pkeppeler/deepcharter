@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.upgrade;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
@@ -76,17 +77,21 @@ public final class PartFitting {
 
         /**
          * The line for a unit of {@code tier}: the part, the tier below and the unit's tier, so a refusal of a tiered
-         * unit (#1653) names the tier it needs and how to fit it. For {@link #NOT_BETTER} the tier is the pod's.
+         * unit (#1653) names the tier it needs and how to fit it. For {@link #NOT_BETTER} the tier is the pod's. One
+         * over the chassis' cap names the smallest chassis that takes it.
          */
         public Component message(ComponentTrack track, int tier) {
+            Optional<Chassis> takes = this == OVER_CHASSIS_CAP ? Chassis.smallestTaking(track, tier) : Optional.empty();
             return Component.translatable(
-                    "message.deepcharter.upgrade.fitting.refusal." + name().toLowerCase(Locale.ROOT),
+                    "message.deepcharter.upgrade.fitting.refusal." + name().toLowerCase(Locale.ROOT)
+                            + (this == OVER_CHASSIS_CAP && takes.isEmpty() ? ".none" : ""),
                     Component.translatable("item.deepcharter.part_" + track.id()),
                     tier - 1,
                     tier,
                     track.needs()
                             .map(needs -> Component.translatable("item.deepcharter.part_" + needs.id()))
-                            .orElseGet(Component::empty));
+                            .orElseGet(Component::empty),
+                    takes.map(TierRefusal::chassisName).orElseGet(Component::empty));
         }
     }
 

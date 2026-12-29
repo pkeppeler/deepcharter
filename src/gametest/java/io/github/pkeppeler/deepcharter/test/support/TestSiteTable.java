@@ -145,7 +145,7 @@ final class TestSiteTable {
         claim("ColonyTest", 0, 9484, 9516, 9484, 9516);
         claim("ColonyTest", 0, 8910, 9090, 8910, 9090);
 
-        row("CompanyRockBiteTest", 1, 4391, 4409, 64, 5, 5591, 5609);
+        row("CompanyRockBiteTest", 1, 4391, 4409, 64, 6, 5591, 5609);
 
         claim("CompanyRockLookTest", 1, 7499, 7501, 3007, 3009);
         claim("CompanyRockLookTest", 1, 3441, 3471, 5285, 5315);

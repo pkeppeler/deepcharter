@@ -246,22 +246,23 @@ public class UpgradeOfferTest {
     }
 
     /**
-     * #2550: the hull, the ore's weight, the tank and the slots that the terminal shows are those of the pod parked at
-     * it, a chassis' own lean included, at every tier it takes.
+     * #2550: the hull, the ore's weight, the tank, the slots and the heat (#713) that the terminal shows are those of
+     * the pod parked at it, a chassis' own lean included, at every tier it takes.
      */
     @GameTest
     public void theFiguresAreTheParkedPodsOwn(GameTestHelper helper) {
-        Map<UpgradeStat, Function<PodStats, Float>> figures = Map.of(
-                UpgradeStat.HULL, PodStats::maxHull,
-                UpgradeStat.ORE_WEIGHT, PodStats::oreWeightShare,
-                UpgradeStat.TANK, PodStats::tankLitres,
-                UpgradeStat.CARGO, stats -> (float) stats.cargoSlots());
+        Map<UpgradeStat, Function<PodEntity, Float>> figures = Map.of(
+                UpgradeStat.HULL, pod -> PodStats.of(pod).maxHull(),
+                UpgradeStat.ORE_WEIGHT, pod -> PodStats.of(pod).oreWeightShare(),
+                UpgradeStat.TANK, pod -> PodStats.of(pod).tankLitres(),
+                UpgradeStat.CARGO, pod -> (float) PodStats.of(pod).cargoSlots(),
+                UpgradeStat.HEAT_DAMAGE, PodComponents::radiatorRatio);
         for (Chassis chassis : Chassis.drawn()) {
             PodEntity pod = helper.spawn(PodRegistry.typeOf(chassis), new Vec3(4, 2, 4));
             CharterId owner = CharterId.random();
             PodComponents.register(pod, owner);
-            for (ComponentTrack track :
-                    List.of(ComponentTrack.HULL, ComponentTrack.CARGO_BAY, ComponentTrack.FUEL_TANK)) {
+            for (ComponentTrack track : List.of(
+                    ComponentTrack.HULL, ComponentTrack.CARGO_BAY, ComponentTrack.FUEL_TANK, ComponentTrack.RADIATOR)) {
                 for (int tier = 0; tier <= chassis.cap(track); tier++) {
                     if (!chassis.takes(track)) {
                         continue;
@@ -272,10 +273,10 @@ public class UpgradeOfferTest {
                     }
                     for (UpgradeStat stat : UpgradeStat.of(track)) {
                         float real = Objects.requireNonNull(figures.get(stat), stat::name)
-                                .apply(PodStats.of(pod));
+                                .apply(pod);
                         float shown = stat.value(tier).orElseThrow()
                                 * ChassisLean.of(chassis.id()).of(stat);
-                        if (Math.abs(real - shown) > 0.01f * Math.max(1f, real)) {
+                        if (Math.abs(real - shown) > 0.01f * real) {
                             throw failure(
                                     helper,
                                     "a %s at tier %s has %s %s, the terminal says %s",
