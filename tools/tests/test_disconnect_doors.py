@@ -9,8 +9,8 @@ A server stop may run `LEAVE` for no one, so it also fails a field that a file's
 `SERVER_STOPPED` handler neither `clear()`s nor assigns (#2763): the next world of the same game would meet what was left.
 A field of an instance passes too when the handler assigns a static field whose type names the instance's class, which
 drops the instance. It follows the file's own methods from each handler, by name; from `SERVER_STOPPED` only a bare name or
-one after `this` or a class of the file, so that another object's `clear()` is not read as this file's. It does not see
-state that another file holds, or a field reached through a method's result.
+one after `this`, a class of the file or a static of such a class, so that another object's `clear()` is not read as this
+file's. It does not see state that another file holds, or a field reached through a method's result.
 """
 import re
 import tempfile
@@ -130,10 +130,15 @@ def fields_of(code: str) -> dict[str, tuple[bool, str, str]]:
     return fields
 
 
+def named(use: str, code: str, qualifiers: set[str]) -> bool:
+    """Whether `code` holds `use`, bare or after one of `qualifiers`."""
+    pattern = rf"(?:([\w)\]]+)\s*\.\s*)?\b{use}"
+    return any(match[1] is None or match[1] in qualifiers for match in re.finditer(pattern, code))
+
+
 def assigned(name: str, code: str, qualifiers: set[str]) -> bool:
     """Whether `code` assigns the field `name`, bare or after one of `qualifiers`."""
-    pattern = rf"(?:([\w)\]]+)\s*\.\s*)?\b{name}\s*=(?!=)"
-    return any(match[1] is None or match[1] in qualifiers for match in re.finditer(pattern, code))
+    return named(rf"{name}\s*=(?!=)", code, qualifiers)
 
 
 def left_at_stop(source: str) -> tuple[set[str], set[str]]:
@@ -147,11 +152,13 @@ def left_at_stop(source: str) -> tuple[set[str], set[str]]:
     own = {"this", *CLASS.findall(code)}
     holders = own | {name for name, (static, _, _) in fields.items() if static}
     removed = {name for name in REMOVAL.findall(reached(code, LEAVE_EVENT, methods)) if name in fields}
-    stop = reached(code, STOPPED_EVENT, methods, own)
+    instances = {name for name, (static, kind, _) in fields.items() if static and kind in own - {"this"}}
+    stop = reached(code, STOPPED_EVENT, methods, own | instances)
 
     def cleared(name: str) -> bool:
         static, _, owner = fields[name]
-        if re.search(rf"\b{name}\s*\.\s*clear\s*\(", stop) or assigned(name, stop, own if static else holders):
+        qualifiers = own if static else holders
+        if named(rf"{name}\s*\.\s*clear\s*\(", stop, qualifiers) or assigned(name, stop, qualifiers):
             return True
         return not static and any(
             held and re.search(rf"\b{owner}\b", kind) and assigned(holder, stop, own)
@@ -196,6 +203,7 @@ class DisconnectDoorsTest(unittest.TestCase):
         helper = "    private static void forget(ServerPlayer player) {\n        SEEN.remove(player.getUUID());\n    }\n"
         stopped = "    private static void stopped() {\n        SEEN.clear();\n    }\n"
         own_clear = stopped.replace("stopped()", "clear()")
+        reset = stopped.replace("stopped()", "reset()")
         cases = {
             "cleared": (mod(lambda_, clears), set()),
             "no stop": (mod(lambda_, clears).replace("SERVER_STOPPED", "SERVER_STARTING"), {"SEEN"}),
@@ -215,6 +223,11 @@ class DisconnectDoorsTest(unittest.TestCase):
             "the file's clear by its class": (mod(lambda_, "server -> A.clear()", own_clear), set()),
             "the file's clear by reference": (mod(lambda_, "A::clear", own_clear), set()),
             "another's reference": (mod(lambda_, "OTHER::clear", own_clear), {"SEEN"}),
+            "another's field of the name": (mod(lambda_, "server -> Other.SEEN.clear()"), {"SEEN"}),
+            "a method of the file's own instance": (
+                mod(lambda_, "server -> INSTANCE.reset()", "    private static final A INSTANCE = new A();\n" + reset),
+                set(),
+            ),
         }
         for name, (source, left) in cases.items():
             with self.subTest(name):
