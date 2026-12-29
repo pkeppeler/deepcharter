@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
@@ -40,8 +41,14 @@ public class HandbookRevisionTest {
     private static final Map<UUID, Set<Identifier>> AT_DELIVERY = new ConcurrentHashMap<>();
 
     static {
-        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) -> AT_DELIVERY.computeIfPresent(
-                player.getUUID(), (id, before) -> Set.copyOf(HandbookProgress.completedFor(server, id))));
+        // A phase of its own: the loader shuffles the mods in development, so the tests may be made before the mod
+        // has registered its listeners.
+        Identifier afterTheMod = id("after_the_mod");
+        TransmissionEvents.DELIVERED.addPhaseOrdering(Event.DEFAULT_PHASE, afterTheMod);
+        TransmissionEvents.DELIVERED.register(
+                afterTheMod,
+                (server, charter, player, transmission) -> AT_DELIVERY.computeIfPresent(
+                        player.getUUID(), (id, before) -> Set.copyOf(HandbookProgress.completedFor(server, id))));
     }
 
     @GameTest
