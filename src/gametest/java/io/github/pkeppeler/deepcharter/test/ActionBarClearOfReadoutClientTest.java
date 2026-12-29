@@ -296,7 +296,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         resize(context, 640, 480);
         context.runOnClient(client -> {
             client.gui.hud.setOverlayMessage(Component.empty(), false);
-            TransmissionOverlay.enqueue(Payloads.transmission(
+            // Replayed, as from the comms log: a new one would wait while the readout warns (#2752).
+            TransmissionOverlay.replay(Payloads.transmission(
                     Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t01"), "Clear Crew", "Director"));
             client.gui.toastManager().addToast(StepToast.of(Component.literal("Buy a spoil hopper.")));
         });
