@@ -1257,7 +1257,7 @@ public final class PodTowing {
         if (!line.round.isEmpty()) {
             return new Place(drawn(towed, held, line.round.getFirst(), pull), false);
         }
-        Vec3 slid = alongTheWall(towed, anchor, held, fallen, line.length, pull);
+        Vec3 slid = alongTheWall(towed, anchor, held, fallen, line.length, Math.min(pull, SLIDE_REACH));
         boolean follows = anchor.distanceTo(slid) <= line.length + SLIDE_SLACK
                 && fits(towed, tower.getBoundingBox().getCenter(), slid, true);
         return new Place(slid, follows);
@@ -1289,6 +1289,13 @@ public final class PodTowing {
             Map<BlockPos, Block> met = inTheWay(tower, towed, line, point);
             return !met.isEmpty() && met.values().stream().allMatch(PodTowing::isFormedStone);
         });
+    }
+
+    /** What the crew of a tower reads whose tow, a pod of {@code chassis}, is in too narrow a way: the one it needs. */
+    public static Component stuckLine(Chassis chassis) {
+        return chassis.boreWidth() == 1
+                ? Component.translatable("message.deepcharter.towing.stuck_one_wide", chassis.boreHeight())
+                : Component.translatable("message.deepcharter.towing.stuck", chassis.boreWidth(), chassis.boreHeight());
     }
 
     /**
@@ -1330,7 +1337,8 @@ public final class PodTowing {
                 if (line.stuckLine == null) {
                     line.stuckLine = stuckLine(tower, towed, line);
                 }
-                // action-bar: message.deepcharter.towing.stuck message.deepcharter.towing.stuck_on
+                // action-bar: message.deepcharter.towing.stuck message.deepcharter.towing.stuck_one_wide
+                // action-bar: message.deepcharter.towing.stuck_on
                 // action-bar: message.deepcharter.towing.stuck_on_lava message.deepcharter.towing.stuck_low
                 crew.sendOverlayMessage(line.stuckLine);
                 if (chime) {
@@ -1355,10 +1363,7 @@ public final class PodTowing {
             return Component.translatable("message.deepcharter.towing.stuck_low");
         }
         if (inTheWay.isEmpty() || inTheWay.size() > CAUSE_BLOCKS) {
-            return Component.translatable(
-                    "message.deepcharter.towing.stuck",
-                    towed.chassis().boreWidth(),
-                    towed.chassis().boreHeight());
+            return stuckLine(towed.chassis());
         }
         Set<Block> kinds = new HashSet<>(inTheWay.values());
         // Lava at one of them runs in as soon as it is broken, or makes it anew with water.

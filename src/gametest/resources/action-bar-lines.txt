@@ -196,6 +196,7 @@ message.deepcharter.towing.stuck  4 | 4
 message.deepcharter.towing.stuck_low
 message.deepcharter.towing.stuck_on  Repair Station Terminal
 message.deepcharter.towing.stuck_on_lava  Repair Station Terminal
+message.deepcharter.towing.stuck_one_wide  4
 message.deepcharter.towing.towing_now
 message.deepcharter.towing.refused.*
 message.deepcharter.towing.refused.grown_in

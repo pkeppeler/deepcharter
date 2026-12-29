@@ -131,11 +131,6 @@ final class TowStage {
     }
 
     // seats-pod: adds a pod, for the caller to seat a rider in
-    static PodEntity spawn(ServerLevel level, Vec3 at, String name) {
-        return spawn(level, Chassis.MOLE, at, name);
-    }
-
-    // seats-pod: adds a pod, for the caller to seat a rider in
     static PodEntity spawn(ServerLevel level, Chassis chassis, Vec3 at, String name) {
         PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), level);
         pod.setPos(at);

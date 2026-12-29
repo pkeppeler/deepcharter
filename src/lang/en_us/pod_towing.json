@@ -32,5 +32,6 @@
   "message.deepcharter.towing.stuck_on": "Tow stuck on %s. Clear it: the tow goes on",
   "message.deepcharter.towing.stuck_on_lava": "Stuck on %s: plug the lava, then clear it",
   "message.deepcharter.towing.rubble": "rubble",
+  "message.deepcharter.towing.stuck_one_wide": "Tow stuck: needs a way 1 block wide, %s tall. Go back for one",
   "message.deepcharter.towing.towing_now": "Your pod is towing another pod now"
 }
