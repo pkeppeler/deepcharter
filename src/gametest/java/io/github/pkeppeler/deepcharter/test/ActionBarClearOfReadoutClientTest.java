@@ -710,9 +710,11 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         return List.of("the line never stayed in one place for a picture of it over chat");
     }
 
-    /** With no readout the line is where vanilla draws it: in one row, its text 72 up from the bottom. */
+    /** With no readout and no chat the line is where vanilla draws it: in one row, its text 72 up from the bottom. */
     private static List<String> onFootProblems(Minecraft client) {
         Component line = widest(client);
+        // No chat: with rows of it in vanilla's row the line steps aside on foot too.
+        client.gui.hud.getChat().clearMessages(false);
         client.gui.hud.setOverlayMessage(line, false);
         int top = client.getWindow().getGuiScaledHeight() - VANILLA_TEXT_ABOVE;
         return drawn(client).stream()
@@ -740,6 +742,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             for (int rows : new int[] {0, 2, 3, 10}) {
                 context.runOnClient(client -> {
                     client.gui.toastManager().clear();
+                    // No line between cases: one sent anew with the same words keeps the place it was moved to.
+                    client.gui.hud.setOverlayMessage(Component.empty(), false);
                     client.gui.hud.getChat().clearMessages(false);
                     for (int row = 0; row < rows; row++) {
                         client.gui.hud.getChat().addClientSystemMessage(Component.literal("row " + row + " of chat"));
