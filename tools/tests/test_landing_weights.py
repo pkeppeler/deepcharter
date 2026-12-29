@@ -31,20 +31,23 @@ class JudgeTest(unittest.TestCase):
 
 class LinesTest(unittest.TestCase):
     def test_a_line_goes_in_its_place_and_every_other_byte_stays(self):
-        text = landing_weights.with_lines(FILE, {"ZetaTest": (9, [7]), "BetaTest": (4, [7, 8]), "AaTest": (1, [7]), "DeltaTest": (6, [])})
+        text = landing_weights.with_lines(FILE, {"ZetaTest": (9, [7]), "BetaTest": (4, [7, 8]), "AaTest": (1, [7]), "DeltaTest": (6, None), "GuessTest": (2, [])})
         self.assertEqual(
             text,
             "# a header\nAaTest 1 # measured in batches #7\nAlphaTest 3\nBetaTest 4 # measured in batches #7 #8\nDeltaTest 6\n"
-            "ZetaTest 9 # measured in batches #7\n",
+            "GuessTest 2 # first guess, no batch yet\nZetaTest 9 # measured in batches #7\n",
         )
+
+    def test_a_line_out_of_order_is_replaced_where_it_is(self):
+        self.assertEqual(landing_weights.with_lines("DeltaTest 5\nAlphaTest 3\n", {"AlphaTest": (4, None)}), "DeltaTest 5\nAlphaTest 4\n")
 
     def test_the_parser_reads_a_marked_line_and_the_budget_test_leaves_it_out(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "weights.txt"
-            path.write_text("# X 1 # measured in batches #1\n" + landing_weights.with_lines(FILE, {"BetaTest": (4, [7, 8])}))
-            self.assertEqual(ci_shards.parse_weights(path), {"AlphaTest": 3, "BetaTest": 4, "DeltaTest": 5})
+            path.write_text("# X 1 # measured in batches #1\n" + landing_weights.with_lines(FILE, {"BetaTest": (4, [7, 8]), "GuessTest": (9, [])}))
+            self.assertEqual(ci_shards.parse_weights(path), {"AlphaTest": 3, "BetaTest": 4, "DeltaTest": 5, "GuessTest": 9})
             self.assertEqual(ci_shards.settled_weights(path), {"AlphaTest": 3, "DeltaTest": 5})
-            self.assertEqual(ci_shards.provisional(path), {"BetaTest": [7, 8]})
+            self.assertEqual(ci_shards.provisional(path), {"BetaTest": [7, 8], "GuessTest": []})
 
     def test_a_simple_name_is_the_line_of_a_class_that_is_the_only_one_of_the_name(self):
         names = landing_weights.line_names(["a.AlphaTest", "b.BetaTest", "c.BetaTest", "d.GammaTest"])
@@ -183,25 +186,66 @@ class TreeTest(unittest.TestCase):
         with self.run_of({"NewClientTest": 120}):
             self.assertIn("NewClientTest (120 s) is over the 100 s a client shard holds: split it", self.add(tree)[1])
 
-    def test_a_third_batch_that_would_fail_a_judge_keeps_every_mark_and_names_the_red_test(self):
+    def test_a_third_batch_that_would_fail_a_judge_keeps_its_mark_and_the_other_line_loses_its(self):
         for judge in landing_weights.JUDGES:
-            with self.subTest(judge):
-                tree = self.tree({"AClientTest": 60, "BClientTest": "5 # measured in batches #5 #6", "NewClientTest": "80 # measured in batches #5 #6"}, 3)
-                (tree.root / "tools/tests" / judge).write_text(JUDGE.format(limit=140))
-                with self.run_of({"BClientTest": 5, "NewClientTest": 80}):
-                    said = self.add(tree)
-                marks = " # measured in batches #5 #6 #7\n"
-                self.assertEqual(self.text(tree), f"AClientTest 60\nBClientTest 5{marks}NewClientTest 80{marks}")
+            for heavy, light in (("BClientTest", "NewClientTest"), ("NewClientTest", "BClientTest")):
+                with self.subTest(judge=judge, heavy=heavy):
+                    old = {heavy: "80 # measured in batches #5 #6", light: "5 # measured in batches #5 #6"}
+                    tree = self.tree({"AClientTest": 60, **old}, 3)
+                    (tree.root / "tools/tests" / judge).write_text(JUDGE.format(limit=140))
+                    with self.run_of({heavy: 80, light: 5}):
+                        said = self.add(tree)
+                    lines = dict(line.split(" ", 1) for line in self.text(tree).splitlines())
+                    self.assertEqual(lines, {"AClientTest": "60", heavy: "80 # measured in batches #5 #6 #7", light: "5"})
+                    self.assertEqual(
+                        said[1:],
+                        [f"test weights (warning): {heavy} stays marked after 3 batches or more: without the mark {judge} would fail (test_the_bound)"],
+                    )
+
+    def test_two_lines_that_only_fail_together_leave_one_with_its_mark(self):
+        tree = self.tree({"AClientTest": 60, "BClientTest": "50 # measured in batches #5 #6", "NewClientTest": "50 # measured in batches #5 #6"}, 3)
+        (tree.root / "tools/tests" / landing_weights.JUDGES[0]).write_text(JUDGE.format(limit=140))
+        with self.run_of({"BClientTest": 50, "NewClientTest": 50}):
+            self.assertIn("NewClientTest stays marked", self.add(tree)[1])
+        self.assertEqual(self.text(tree), "AClientTest 60\nBClientTest 50\nNewClientTest 50 # measured in batches #5 #6 #7\n")
+
+    def test_a_single_line_that_is_refused_is_judged_once(self):
+        tree = self.tree({"AClientTest": 60, "NewClientTest": "80 # measured in batches #5 #6"}, 3)
+        with self.run_of({"NewClientTest": 80}), mock.patch.object(landing_weights, "red_test", return_value="it would fail") as judge:
+            self.assertEqual(len(self.add(tree)), 2)
+        self.assertEqual(judge.call_count, len(landing_weights.JUDGES))
+        self.assertIn("NewClientTest 80 # measured in batches #5 #6 #7\n", self.text(tree))
+
+    def test_when_the_time_runs_out_what_was_not_judged_keeps_its_mark_and_the_summary_says_so(self):
+        two = {"BClientTest": "5 # measured in batches #5 #6", "NewClientTest": "80 # measured in batches #5 #6"}
+        # Three judgements: all at once, then line by line. The clock passes the limit in the one named here.
+        for late, marked in ((1, {"BClientTest", "NewClientTest"}), (2, {"BClientTest", "NewClientTest"}), (3, {"NewClientTest"})):
+            with self.subTest(late):
+                tree = self.tree({"AClientTest": 60, **two}, 3)
+                asked = []
+
+                def red_test(_root: Path, judge: str, end: float) -> str | None:
+                    asked.append(judge)
+                    if len(asked) > (late - 1) * len(landing_weights.JUDGES):
+                        clock.return_value = end
+                        return f"{judge} did not end"
+                    return "red" if len(asked) <= len(landing_weights.JUDGES) else None
+
+                with self.run_of({"BClientTest": 5, "NewClientTest": 80}), mock.patch.object(landing_weights, "red_test", red_test):
+                    with mock.patch.object(landing_weights.time, "monotonic", return_value=0.0) as clock:
+                        said = self.add(tree)
+                self.assertEqual(set(ci_shards.provisional(tree.root / CLIENT.weights_file)), marked)
                 self.assertEqual(
                     said[1:],
-                    [f"test weights (warning): BClientTest, NewClientTest stays marked after 3 batches or more: without the mark {judge} would fail (test_the_bound)"],
+                    ["test weights (warning): test_ci_budget.py and test_ci_affected.py did not end within 180 s, so these lines keep their mark"
+                     f" unjudged: {', '.join(sorted(marked))}"],
                 )
 
     def test_a_judge_that_does_not_end_keeps_the_mark(self):
         tree = self.tree({"AClientTest": 60, "NewClientTest": "80 # measured in batches #5 #6"}, 2)
         with self.run_of({"NewClientTest": 80}), mock.patch.object(landing_weights, "JUDGE_LIMIT", 1):
             (tree.root / "tools/tests" / landing_weights.JUDGES[0]).write_text("import time\ntime.sleep(30)\n")
-            self.assertIn("did not end within 1 s", self.add(tree)[1])
+            self.assertIn("did not end within 1 s, so these lines keep their mark unjudged: NewClientTest", self.add(tree)[1])
         self.assertIn("NewClientTest 80 # measured in batches #5 #6 #7\n", self.text(tree))
 
     def test_no_judge_runs_while_no_mark_goes(self):
@@ -209,18 +253,65 @@ class TreeTest(unittest.TestCase):
         with self.run_of({"NewClientTest": 80}), mock.patch.object(landing_weights, "red_test", side_effect=AssertionError("ran")):
             self.assertEqual(len(self.add(tree)), 1)
 
-    def test_a_suite_that_did_not_lose_a_mark_is_not_written_again(self):
+    def test_a_suite_with_no_line_that_is_ready_is_not_written_again(self):
         tree = self.tree({"AClientTest": 60}, 1)
-        went = landing_weights.Said([], b"back\n", ["AClientTest"])
-        with mock.patch.object(landing_weights, "red_test", return_value="red"):
-            landing_weights.judge(tree, {CLIENT: went, SERVER: landing_weights.Said([], b"never\n")})
-        self.assertEqual((self.text(tree), (tree.root / SERVER.weights_file).read_text()), ("back\n", ""))
+        ready = landing_weights.Said([], "", {"AClientTest": (60, [5, 6, 7])}, ["AClientTest"])
+        landing_weights.judge(tree, {CLIENT: ready, SERVER: landing_weights.Said([], "never\n")})
+        self.assertEqual((self.text(tree), (tree.root / SERVER.weights_file).read_text()), ("AClientTest 60\n", ""))
+
+    def test_the_first_landing_puts_what_it_measured_in_the_place_of_a_guess(self):
+        tree = self.tree({"AClientTest": 60, "NewClientTest": "100 # first guess, no batch yet"}, 2)
+        with self.run_of({"NewClientTest": 40}):
+            self.assertEqual(self.add(tree), [f"test weights: added to {CLIENT.weights_file}: NewClientTest 40"])
+        self.assertEqual(self.text(tree), "AClientTest 60\nNewClientTest 40 # measured in batches #7\n")
+
+    def test_a_guess_is_written_as_a_marked_line(self):
+        tree = self.tree({"AClientTest": 60, "a.NewClientTest": None}, 2)
+        self.assertEqual(landing_weights.guess(tree, "NewClientTest", 95), [f"{CLIENT.weights_file}: NewClientTest 95 # first guess, no batch yet"])
+        self.assertEqual(self.text(tree), "AClientTest 60\nNewClientTest 95 # first guess, no batch yet\n")
+        self.assertEqual(ci_shards.settled_weights(tree.root / CLIENT.weights_file), {"AClientTest": 60})
+
+    def test_a_guess_for_a_server_class_goes_into_the_server_file(self):
+        tree = self.tree({"AClientTest": 60}, 1)
+        path = tree.root / "src/gametest/java/DiveTest.java"
+        path.write_text("class DiveTest { @GameTest public void first(GameTestHelper h) {} }")
+        (tree.root / ".github/workflows" / SERVER.workflow).write_text(f"env:\n  {SERVER.count_name}: 1\n")
+        landing_weights.guess(landing_weights.Tree(tree.root), "DiveTest", 59)
+        self.assertEqual((tree.root / SERVER.weights_file).read_text(), "DiveTest 59 # first guess, no batch yet\n")
+
+    def test_a_guess_is_refused(self):
+        classes: dict[str, int | str | None] = {
+            "AClientTest": 60, "MarkedClientTest": "9 # measured in batches #5", "NewClientTest": None, "TourScenario": None,
+            "a.TwinClientTest": None, "b.TwinClientTest": None,
+        }
+        cases = {
+            ("GoneClientTest", 50): "no test class GoneClientTest",
+            ("AClientTest", 50): "has a line",
+            ("MarkedClientTest", 50): "has a line",
+            ("NewClientTest", 0): "not between 1 and 100",
+            ("NewClientTest", 101): "not between 1 and 100",
+            ("TourScenario", 50): "is a scenario",
+            ("TwinClientTest", 50): "give the full name",
+            ("a.TwinClientTest", 50): "rename one",
+        }
+        tree = self.tree(classes, 5)
+        before = self.text(tree)
+        for (name, seconds), why in cases.items():
+            with self.subTest(name=name, seconds=seconds), self.assertRaisesRegex(ValueError, why):
+                landing_weights.guess(tree, name, seconds)
+        self.assertEqual(self.text(tree), before)
+
+    def test_two_classes_of_one_name_are_said_to_count_what_they_count(self):
+        tree = self.tree({"a.NewClientTest": None, "b.NewClientTest": None}, 3)
+        (tree.root / CLIENT.weights_file).write_text("NewClientTest 30\n")
+        self.assertIn("a.NewClientTest (30 s), b.NewClientTest (30 s) apart", self.add(landing_weights.Tree(tree.root))[0])
 
     def test_two_client_classes_of_one_name_are_named_and_read_nothing(self):
         tree = self.tree({"AClientTest": 60, "a.NewClientTest": None, "b.NewClientTest": None}, 3)
         with mock.patch.object(landing_weights.Tree, "measured", side_effect=AssertionError("read")):
             said = self.add(tree)
-        self.assertEqual(said, ["test weights (warning): a log cannot tell a.NewClientTest, b.NewClientTest apart: rename one, each counts 60 s until then"])
+        self.assertEqual(said, ["test weights (warning): a log cannot tell a.NewClientTest (60 s), b.NewClientTest (60 s) apart: rename one."
+                                " Until then each counts the seconds beside it"])
 
     def test_a_class_the_batch_did_not_run_gets_no_line_and_is_named(self):
         tree = self.tree({"AClientTest": 60, "NewClientTest": None}, 2)

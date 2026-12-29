@@ -9,6 +9,8 @@ add    writes a line for each test class of the tree that has none in gradle/cli
        measures a marked class again, takes the mean and adds its batch. With RUNS batches the mark goes, if the tests that bound
        something by these files (JUDGES) pass on the tree as it would land. Else it stays, and every landing says why. No other line
        and no header changes. No class without a line and no mark, no fetch.
+guess  writes a first line for a slow new class, so that its first full run does not count it as the default. The first landing puts what
+       it measured in its place.
 drift  names each class whose line is far below what the batch measured (FAR_BELOW). It reads every log, so the merge tool runs it
        after the landing.
 
@@ -16,6 +18,7 @@ A suite is measured from the logs of all its shards or not at all: a class left 
 one line of output and exit 0, never a stop. All fetches together end within DEADLINE seconds, the JUDGES within JUDGE_LIMIT.
 
 Usage: tools/py tools/landing_weights.py add|drift --batch N --sha SHA --logs DIR
+       tools/py tools/landing_weights.py guess CLASS SECONDS
   Run it from the tree the batch tested (it reads its own checkout). SHA is the batch's head; DIR keeps the logs from one call to the next.
 """
 
@@ -81,17 +84,22 @@ def scale(measured: dict[str, float], lines: dict[str, int]) -> float:
     return sum(shared.values()) / ran
 
 
-def with_lines(text: str, lines: dict[str, tuple[int, list[int]]]) -> str:
-    """The file's text with these lines (class to its seconds and the batches of its mark, none for no mark): each in place of the
-    class's own line, or before the first line of a later name. Every other byte stays."""
+# A line's seconds and the batches of its mark: an empty list for a first guess, None for no mark.
+Line = tuple[int, list[int] | None]
+
+
+def with_lines(text: str, lines: dict[str, Line]) -> str:
+    """The file's text with these lines, each in place of the class's own line, or before the first line of a later name. Every other
+    byte stays."""
     kept = text.splitlines(keepends=True)
     if kept and not kept[-1].endswith("\n"):
         kept[-1] += "\n"
     for name, (seconds, batches) in lines.items():
-        mark = f" # measured in batches {' '.join(f'#{n}' for n in batches)}" if batches else ""
-        entries = ((i, line.split("#")[0].split()) for i, line in enumerate(kept))
-        at, there = next(((i, entry[0]) for i, entry in entries if entry and entry[0] >= name), (len(kept), None))
-        kept[at : at + (there == name)] = [f"{name} {seconds}{mark}\n"]
+        mark = "" if batches is None else f" # measured in batches {' '.join(f'#{n}' for n in batches)}" if batches else f" {ci_shards.FIRST_GUESS}"
+        entries = {entry[0]: i for i, line in reversed(list(enumerate(kept))) if (entry := line.split("#")[0].split())}
+        own = entries.get(name)
+        at = next((i for i in sorted(entries.values()) if kept[i].split()[0] > name), len(kept)) if own is None else own
+        kept[at : at + (own is not None)] = [f"{name} {seconds}{mark}\n"]
     return "".join(kept)
 
 
@@ -216,11 +224,17 @@ class Tree:
 
 @dataclass
 class Said:
-    """What one suite has for the summary, and the file with every mark kept if the marks that went are not to go after all."""
+    """What one suite has for the summary, and what its file needs for the judges: its text before this landing, each line of this
+    landing with its mark, and the classes whose mark may go."""
 
     lines: list[str]
-    marked: bytes | None = None
-    settled: list[str] = field(default_factory=list)
+    text: str = ""
+    marked: dict[str, tuple[int, list[int]]] = field(default_factory=dict)
+    ready: list[str] = field(default_factory=list)
+
+    def without_marks(self, names: set[str]) -> bytes:
+        """The file with this landing's lines, those of `names` without their mark."""
+        return with_lines(self.text, {name: (seconds, None if name in names else batches) for name, (seconds, batches) in self.marked.items()}).encode()
 
 
 def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> Said:
@@ -232,7 +246,8 @@ def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> Said:
     new = {c: name for c, name in names.items() if c not in listed and not c.endswith("Scenario")}
     said = []
     if suite is ci_shards.CLIENT and (twins := sorted(c for c, name in new.items() if name != simple(c))):
-        said.append(f"test weights (warning): a log cannot tell {', '.join(twins)} apart: rename one, each counts {suite.default} s until then")
+        counted = ", ".join(f"{c} ({ci_shards.weight_of(c, weights, suite.default)} s)" for c in twins)
+        said.append(f"test weights (warning): a log cannot tell {counted} apart: rename one. Until then each counts the seconds beside it")
         new = {c: name for c, name in new.items() if c not in twins}
     # A mark whose class is gone stays as it is.
     again = {c: key for c, name in names.items() for key in (name, c) if key in marked}
@@ -248,27 +263,26 @@ def add(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> Said:
     weights = weights | {name: seconds for name, (seconds, _) in lines.items()}
     # The cheap first pass of the judges, one line after another, so that one that does not fit keeps no other from its place.
     blocked: list[str] = []
-    in_full: dict[str, tuple[int, list[int]]] = {}
+    ready: list[str] = []
     for name, (seconds, batches) in lines.items():
         if len(batches) >= RUNS:
             if problems := tree.fit(suite, settled | {name: seconds}):
                 blocked = problems
             else:
                 settled = settled | {name: seconds}
-                in_full[name] = (seconds, [])
-    kept = None
+                ready.append(name)
+    done = Said(said, path.read_text(), lines, ready)
     if lines:
-        text = path.read_text()
-        kept = with_lines(text, lines).encode()
-        write_whole(path, with_lines(text, lines | in_full).encode())
-        for what, which in (("added to", set(new.values())), ("measured again in", set(again.values()))):
-            if done := ", ".join(f"{name} {seconds}" for name, (seconds, _) in lines.items() if name in which):
-                said.append(f"test weights: {what} {suite.weights_file}: {done}")
+        write_whole(path, done.without_marks(set()))
+        first = {name for name, (_, batches) in lines.items() if batches == [batch]}
+        for what, which in (("added to", first), ("measured again in", lines.keys() - first)):
+            if entries := ", ".join(f"{name} {seconds}" for name, (seconds, _) in lines.items() if name in which):
+                said.append(f"test weights: {what} {suite.weights_file}: {entries}")
     unseen = [name for c, name in (new | again).items() if c not in measured]
     if unseen:
         said.append(f"test weights (warning): no seconds in batch #{batch} for {', '.join(unseen)}")
     said += [f"test weights (warning): {problem}" for problem in tree.fit(suite, weights) or blocked]
-    return Said(said, kept, list(in_full))
+    return done
 
 
 def red_test(root: Path, judge: str, end: float) -> str | None:
@@ -285,19 +299,67 @@ def red_test(root: Path, judge: str, end: float) -> str | None:
 
 
 def judge(tree: Tree, done: dict[ci_shards.Suite, Said]) -> list[str]:
-    """Runs JUDGES on the files as they would land. One that is not green gives every line of this landing its mark back."""
-    went = [name for said in done.values() for name in said.settled]
-    if not went:
+    """Takes the mark off each line that is ready and that JUDGES pass without it, on the files as they would land: all at once, and
+    where that is red, one line after another. So a file always holds what the judges passed, and one line they refuse holds up no other."""
+    ready = [(suite, name) for suite, said in done.items() for name in said.ready]
+    if not ready:
         return []
     end = time.monotonic() + JUDGE_LIMIT
-    with ThreadPoolExecutor(len(JUDGES)) as pool:
-        red = [why for why in pool.map(lambda name: red_test(tree.root, name, end), JUDGES) if why]
-    if not red:
+
+    def write(lines: list[tuple[ci_shards.Suite, str]]) -> None:
+        for suite in {suite for suite, _ in ready}:
+            write_whole(tree.root / suite.weights_file, done[suite].without_marks({name for of, name in lines if of is suite}))
+
+    def red(lines: list[tuple[ci_shards.Suite, str]]) -> str:
+        write(lines)
+        with ThreadPoolExecutor(len(JUDGES)) as pool:
+            return " and ".join(why for why in pool.map(lambda name: red_test(tree.root, name, end), JUDGES) if why)
+
+    why = red(ready)
+    if not why:
         return []
-    for suite, said in done.items():
-        if said.settled and said.marked is not None:
-            write_whole(tree.root / suite.weights_file, said.marked)
-    return [f"test weights (warning): {', '.join(went)} stays marked after {RUNS} batches or more: without the mark {' and '.join(red)}"]
+    passed: list[tuple[ci_shards.Suite, str]] = []
+    said = []
+    left = list(ready)
+    while left and time.monotonic() < end:
+        # Of a single line that is ready the first run has said it.
+        why = red([*passed, left[0]]) if len(ready) > 1 else why
+        if time.monotonic() >= end:
+            break
+        line = left.pop(0)
+        if why:
+            said.append(f"test weights (warning): {line[1]} stays marked after {RUNS} batches or more: without the mark {why}")
+        else:
+            passed.append(line)
+    write(passed)
+    if left:
+        names = ", ".join(name for _, name in left)
+        said.append(f"test weights (warning): {' and '.join(JUDGES)} did not end within {JUDGE_LIMIT} s, so these lines keep their mark unjudged: {names}")
+    return said
+
+
+def guess(tree: Tree, name: str, seconds: int) -> list[str]:
+    """Writes a first guess for a class of this checkout that has no line. Raises ValueError when it may not have one."""
+    found = [(suite, c) for suite in SUITES for c in tree.classes[suite.name] if name in (c, simple(c))]
+    if not found:
+        raise ValueError(f"no test class {name} in src/gametest/java")
+    if len(found) > 1:
+        raise ValueError(f"{name} is {' and '.join(c for _, c in found)}: give the full name")
+    suite, c = found[0]
+    entry = tree.names[suite.name][c]
+    if c.endswith("Scenario"):
+        raise ValueError(f"{name} is a scenario, which returns at once in the suite")
+    if suite is ci_shards.CLIENT and entry != simple(c):
+        raise ValueError(f"another client class is called {simple(c)} too, and a log cannot tell them apart: rename one")
+    if c in lines_of(tree.names[suite.name], tree.weights[suite.name]):
+        raise ValueError(f"{name} has a line in {suite.weights_file} already")
+    limit = int(tree.budgets[suite.budget_name])
+    if not 1 <= seconds <= limit:
+        raise ValueError(f"{seconds} s is not between 1 and {limit}, the most a {suite.name} shard holds")
+    path = tree.root / suite.weights_file
+    write_whole(path, with_lines(path.read_text(), {entry: (seconds, [])}).encode())
+    said = [f"{suite.weights_file}: {entry} {seconds} {ci_shards.FIRST_GUESS}"]
+    return said + [f"warning: {problem}" for problem in tree.fit(suite, tree.weights[suite.name] | {entry: seconds})]
 
 
 def drift(tree: Tree, suite: ci_shards.Suite, logs: Logs, batch: int) -> Said:
@@ -321,11 +383,22 @@ ACTIONS: dict[str, Callable[[Tree, ci_shards.Suite, Logs, int], Said]] = {"add":
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=ACTIONS)
-    parser.add_argument("--batch", type=int, required=True)
-    parser.add_argument("--sha", required=True)
-    parser.add_argument("--logs", type=Path, required=True)
+    actions = parser.add_subparsers(dest="action", required=True)
+    for name in ACTIONS:
+        action = actions.add_parser(name)
+        action.add_argument("--batch", type=int, required=True)
+        action.add_argument("--sha", required=True)
+        action.add_argument("--logs", type=Path, required=True)
+    action = actions.add_parser("guess")
+    action.add_argument("test_class", metavar="CLASS")
+    action.add_argument("seconds", metavar="SECONDS", type=int)
     args = parser.parse_args()
+    if args.action == "guess":
+        try:
+            print("\n".join(guess(Tree(ci_shards.REPO), args.test_class, args.seconds)))
+        except ValueError as e:
+            parser.error(str(e))
+        return
     args.logs.mkdir(parents=True, exist_ok=True)
     tree = Tree(ci_shards.REPO)
     logs = Logs(args.sha, args.logs)

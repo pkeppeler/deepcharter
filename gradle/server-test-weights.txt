@@ -10,8 +10,8 @@
 # ignored. Stale numbers only unbalance the shards, never drop a test. Classes that share a campaign environment share a shard,
 # whatever their weights. Refresh from build-shard job logs when the shard wall times drift apart, averaging several runs:
 # runner speed alone moved the suite from 16 to 31 minutes.
-# A line that ends in `# measured in batches #<n>...` is the mean of the landings of those batches (tools/landing_weights.py): the
-# shards are cut by it, and the tool tests that bound something by this file leave it out until the mark goes.
+# A line that ends in `# measured in batches #<n>...` is the mean of the landings of those batches (tools/landing_weights.py), and
+# one that ends in `# first guess, no batch yet` came with its class: the shards are cut by both, and the tool tests that bound something by this file leave them out until the mark goes.
 AbsoluteWritesTest 1
 ActiveStateTest 1
 AirCanisterTest 10

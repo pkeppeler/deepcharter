@@ -31,16 +31,18 @@ def parse_weights(path: Path) -> dict[str, int]:
     return weights
 
 
-# What ends a line that a landing measured from too few runs (tools/landing_weights.py), and the batches that went in.
-_MEASURED_IN = re.compile(r"# measured in batches((?: #\d+)+)\s*$")
+# What ends a line that a landing measured from too few runs (tools/landing_weights.py), with the batches that went in, or one that a PR
+# brought as a guess.
+FIRST_GUESS = "# first guess, no batch yet"
+_MARK = re.compile(rf"(?:# measured in batches((?: #\d+)+)|{FIRST_GUESS})\s*$")
 
 
 def provisional(path: Path) -> dict[str, list[int]]:
-    """The classes whose line a landing measured and no full count of runs bears out yet, with the batches that went in."""
+    """The classes whose line no full count of runs bears out yet, with the batches that went in: none for a first guess."""
     return {
-        line.split()[0]: [int(n) for n in mark[1].replace("#", "").split()]
+        line.split()[0]: [int(n) for n in (mark[1] or "").replace("#", "").split()]
         for line in path.read_text().splitlines()
-        if (mark := _MEASURED_IN.search(line)) and not line.startswith("#")
+        if (mark := _MARK.search(line)) and not line.startswith("#")
     }
 
 

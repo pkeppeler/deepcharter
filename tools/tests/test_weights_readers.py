@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -20,10 +21,11 @@ TESTS = REPO / "tools/tests"
 MODULES = {"ci_affected", "landing_weights", "server_weights", "client_weights", "test_ci_affected", "test_ci_budget"}
 FUNCTIONS = {"parse_weights", "settled_weights", "provisional", "weights_file", "checked_in_weights"}
 FILE_NAME = re.compile(r"(client|server)-test-weights\.txt")
-# Runs one test file and prints each weights file of the repo that it opened.
+SENTINEL = "opened weights files:"
+# Runs one test file and prints SENTINEL and each weights file of the repo that it opened, on a line of its own.
 WATCH = """
 import os, sys, unittest
-repo, tests, name = sys.argv[1:]
+repo, tests, name, sentinel = sys.argv[1:]
 files = {os.path.join(repo, "gradle", f"{suite}-test-weights.txt") for suite in ("client", "server")}
 opened = set()
 def watch(event, args):
@@ -33,7 +35,8 @@ sys.addaudithook(watch)
 sys.path[:0] = [tests, os.path.join(repo, "tools", "tests")]
 suite = unittest.defaultTestLoader.discover(tests, pattern=name)
 unittest.TextTestRunner(stream=open(os.devnull, "w")).run(suite)
-print(*sorted(opened))
+print()
+print(sentinel, *sorted(opened))
 """
 
 
@@ -57,14 +60,16 @@ def doors(source: str) -> set[str]:
 
 def unknown_readers(tests: Path) -> dict[str, str]:
     """The test files of this directory that open a weights file of the repo and are no judge, with what each opened."""
-    found = {}
-    for path in sorted(tests.glob("test_*.py")):
-        if path.name in landing_weights.JUDGES or path.name == Path(__file__).name or not doors(path.read_text()):
-            continue
-        ran = subprocess.run([sys.executable, "-I", "-c", WATCH, str(REPO), str(tests), path.name], capture_output=True, text=True, cwd=REPO)
-        if ran.returncode or ran.stdout.strip():
-            found[path.name] = ran.stdout.strip() or ran.stderr
-    return found
+
+    def opened(path: Path) -> str:
+        ran = subprocess.run([sys.executable, "-I", "-c", WATCH, str(REPO), str(tests), path.name, SENTINEL], capture_output=True, text=True, cwd=REPO)
+        said = [line.removeprefix(SENTINEL).strip() for line in ran.stdout.splitlines() if line.startswith(SENTINEL)]
+        return said[-1] if said else f"it did not run to its end: {ran.stderr}"
+
+    known = {*landing_weights.JUDGES, Path(__file__).name}
+    paths = [path for path in sorted(tests.glob("test_*.py")) if path.name not in known and doors(path.read_text())]
+    with ThreadPoolExecutor(4) as pool:
+        return {path.name: files for path, files in zip(paths, pool.map(opened, paths)) if files}
 
 
 class WeightsReadersTest(unittest.TestCase):
@@ -85,6 +90,7 @@ class WeightsReadersTest(unittest.TestCase):
             "test_plan.py": f"{head}import ci_affected\n{case}ci_affected.plan(['docs/a.md'], '1-x', set(), 16, 34)\n",
             "test_own.py": f"{head}import ci_shards, tempfile\n{case}ci_shards.parse_weights(Path(tempfile.mkstemp()[1]))\n",
             "test_none.py": f"{head}{case}pass\n",
+            "test_prints.py": f"{head}import ci_shards, tempfile\n{case}print('hello', ci_shards.parse_weights(Path(tempfile.mkstemp()[1])))\n",
         }
         with tempfile.TemporaryDirectory() as directory:
             for name, body in bodies.items():
