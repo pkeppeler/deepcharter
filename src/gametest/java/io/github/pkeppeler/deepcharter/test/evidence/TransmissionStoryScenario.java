@@ -1,20 +1,29 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogKeys;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
+import io.github.pkeppeler.deepcharter.client.ui.CrtButton;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -30,6 +39,9 @@ public class TransmissionStoryScenario extends EvidenceScenario {
     private static final int NARROW_WIDTH = 640;
     private static final int NARROW_HEIGHT = 480;
     private static final int NARROW_SCALE = 2;
+    private static final int DEFAULT_WIDTH = 854;
+    private static final int DEFAULT_HEIGHT = 480;
+    private static final int DEFAULT_SCALE = 2;
     /** Frames recorded of each message once it has typed out. */
     private static final int TAIL_FRAMES = 6;
 
@@ -87,8 +99,141 @@ public class TransmissionStoryScenario extends EvidenceScenario {
                 ClientWait.until(context, name + " typed", client -> TransmissionOverlay.typed());
                 narrowStill(context, name);
             }
-            context.runOnClient(client -> TransmissionOverlay.reset());
+            context.runOnClient(client -> {
+                TransmissionOverlay.reset();
+                client.getWindow().setGuiScale(DEFAULT_SCALE);
+            });
+            context.getInput().resizeWindow(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+            aCatchUpItsLogAndAWait(context, singleplayer);
         }
+    }
+
+    /**
+     * A second charter whose crew dug to the bottom of layer 5 before these messages existed: what it is shown, what
+     * its comms log then says, and a message that waits for a low hull and comes back.
+     */
+    private void aCatchUpItsLogAndAWait(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            if (Charters.leave(server, player.getUUID()).isPresent()
+                    || Charters.found(server, player.getUUID(), "Old Hands Co.").isPresent()) {
+                throw new AssertionError("founding the second charter should succeed");
+            }
+        });
+        ClientWait.until(context, "the second welcome", client -> TransmissionOverlay.active());
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
+                    .orElseThrow()
+                    .id();
+            // It has had everything down to the breach into layer 3, and has been to the floor of layer 5 since.
+            TransmissionTriggers.passTo(server, charter, 3, 0, true, List.of());
+            TransmissionTriggers.file(server, charter, player.getUUID());
+            CampaignBands.Band floor = CampaignBands.layer(5);
+            Charters.recordDeepestPoint(server, charter, LayerTuning.DEFAULT.seaLevel() - floor.minY());
+        });
+        ClientWait.until(context, "the catch-up", client -> onScreen("t33"));
+        ClientWait.until(context, "the catch-up typed", client -> TransmissionOverlay.typed());
+        screenshot(context, "catch-up-t33-in-a-pod");
+        narrow(context);
+        narrowStill(context, "catch-up-t33");
+        wide(context);
+        context.runOnClient(client -> TransmissionOverlay.reset());
+
+        // The founding's step popups would lie over the log.
+        context.runOnClient(client -> client.gui.toastManager().clear());
+        theLog(context, "Template 0", "log-t33");
+        theLog(context, "Convoy Nine", "log-t25");
+        // T29 again, from its row of the log.
+        openLog(context);
+        choose(context, "breaching into layer 5");
+        context.runOnClient(client -> {
+            if (client.gui.screen() != null) {
+                client.gui.screen().onClose();
+            }
+            TransmissionOverlay.replay(Payloads.transmission(id("t29"), "Old Hands Co.", "the Director"));
+        });
+        ClientWait.until(context, "t29 typed", client -> onScreen("t29") && TransmissionOverlay.typed());
+        screenshot(context, "t29-pay");
+        narrow(context);
+        narrowStill(context, "t29-pay");
+
+        context.runOnClient(client -> {
+            TransmissionOverlay.reset();
+            TransmissionOverlay.enqueue(Payloads.transmission(id("t24"), "Old Hands Co.", "the Director"));
+        });
+        ClientWait.until(context, "t24 on screen", client -> onScreen("t24"));
+        setHull(singleplayer, 0.05f);
+        ClientWait.until(context, "t24 waiting", client -> !TransmissionOverlay.drawn());
+        narrowStill(context, "waits");
+        setHull(singleplayer, 1f);
+        ClientWait.until(context, "t24 back", client -> onScreen("t24") && TransmissionOverlay.typed());
+        narrowStill(context, "back");
+        context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    private static boolean onScreen(String name) {
+        return TransmissionOverlay.drawn()
+                && TransmissionOverlay.transmission()
+                        .filter(shown -> shown.id().equals(id(name)))
+                        .isPresent();
+    }
+
+    private static void setHull(TestSingleplayerContext singleplayer, float share) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            pod.setHull(pod.maxHull() * share);
+        });
+    }
+
+    private static void narrow(ClientGameTestContext context) {
+        context.getInput().resizeWindow(NARROW_WIDTH, NARROW_HEIGHT);
+        context.runOnClient(client -> client.getWindow().setGuiScale(NARROW_SCALE));
+        context.waitTick();
+    }
+
+    private static void wide(ClientGameTestContext context) {
+        context.runOnClient(client -> client.getWindow().setGuiScale(DEFAULT_SCALE));
+        context.getInput().resizeWindow(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+        context.waitTick();
+    }
+
+    private static void openLog(ClientGameTestContext context) {
+        context.getInput().pressKey(TransmissionLogKeys.OPEN);
+        ClientWait.until(context, "the comms log", client -> client.gui.screen() instanceof TransmissionLogScreen);
+    }
+
+    /** Scrolls the open log up until a row reading {@code row} shows, and presses it. */
+    private static void choose(ClientGameTestContext context, String row) {
+        context.runOnClient(client -> {
+            if (!(client.gui.screen() instanceof TransmissionLogScreen log)) {
+                throw new AssertionError("the comms log is not open");
+            }
+            for (int turn = 0; turn < 60; turn++) {
+                for (var child : log.children()) {
+                    if (child instanceof CrtButton button
+                            && button.getMessage().getString().contains(row)) {
+                        button.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+                        return;
+                    }
+                }
+                log.mouseScrolled(log.width / 2.0, 0, 0, 1);
+            }
+            throw new AssertionError("no row reads " + row);
+        });
+    }
+
+    private void theLog(ClientGameTestContext context, String row, String still) {
+        openLog(context);
+        choose(context, row);
+        context.waitTick();
+        screenshot(context, still);
+        narrow(context);
+        narrowStill(context, still);
+        wide(context);
+        context.runOnClient(client -> client.gui.setScreen(null));
     }
 
     /** A still at the window's own size, which {@link #screenshot} refuses: it is not a frame's. */
