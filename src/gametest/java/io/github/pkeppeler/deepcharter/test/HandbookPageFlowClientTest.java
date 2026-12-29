@@ -8,17 +8,24 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.handbook.HandbookParts;
 import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.HandbookRunOnChecks;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -35,7 +42,7 @@ import net.minecraft.resources.Identifier;
  * Client GameTest for #1429: text that does not fit a handbook sheet runs on to the next sheet. The shipped handbook,
  * every chapter full, is walked sheet by sheet with Next at the GUI sizes real windows reach beyond the default one
  * (whose layout is {@code ScreenLayoutClientTest}'s), and no text may end below the top of Back and Next. At every size
- * the sheets of a text page draw its text once, in order, and the page counter, Back, the arrow keys, the contents, the
+ * the sheets of a chapter's text draw it once, in order, and the page counter, Back, the arrow keys, the contents, the
  * index card's page link and a resize all count the extra sheets. A world is loaded only for the synced chapter
  * registry; the screens are built by hand and read from the text they draw ({@link DrawnText}).
  */
@@ -96,14 +103,64 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                 }
                 ClientHandbook.setRevision(synced);
             });
+            context.runOnClient(HandbookRunOnChecks::all);
+            aThemeSwappedUnderAnOpenBookLaysItOutAgain(context);
         }
+    }
+
+    /**
+     * F3+T restyles an open book, and the game initialises it again: its sheets are laid out anew, what then ends on
+     * the sheet in view is read, and Next answers to the sheets there are now.
+     */
+    private static void aThemeSwappedUnderAnOpenBookLaysItOutAgain(ClientGameTestContext context) {
+        HandbookPage.ChapterText text =
+                context.computeOnClient(client -> ShippedHandbook.everyChapterFull(client).stream()
+                        .filter(HandbookPage.ChapterText.class::isInstance)
+                        .map(HandbookPage.ChapterText.class::cast)
+                        .findFirst()
+                        .orElseThrow());
+        List<Identifier> viewed = new ArrayList<>();
+        ClientPacks.enable(context, TestPacks.AIRY_HANDBOOK);
+        try {
+            context.setScreen(
+                    () -> new HandbookScreen(List.of(text), id -> false, viewed::add, List.of(), new HandbookMemory()));
+            ClientWait.screen(context, HandbookScreen.class);
+            context.runOnClient(client -> require(
+                    nextButton(ClientSession.screen(client, HandbookScreen.class)).active
+                            && partsOf(viewed) < text.parts().size(),
+                    "setup: with the wide gaps the text runs over sheets, the first of which ends before it does: "
+                            + viewed));
+        } finally {
+            ClientPacks.disable(context, TestPacks.AIRY_HANDBOOK);
+        }
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            require(
+                    !nextButton(ClientSession.screen(client, HandbookScreen.class)).active,
+                    "with the mod's gaps the text is one sheet, and Next turns nothing");
+            require(partsOf(viewed) == text.parts().size(), "every part on that sheet is read: " + viewed);
+        });
+        ClientPacks.enable(context, TestPacks.AIRY_HANDBOOK);
+        try {
+            context.waitTicks(2);
+            context.runOnClient(client -> require(
+                    nextButton(ClientSession.screen(client, HandbookScreen.class)).active,
+                    "with the wide gaps again there is a next sheet, and Next turns to it"));
+        } finally {
+            ClientPacks.disable(context, TestPacks.AIRY_HANDBOOK);
+            context.setScreen(() -> null);
+        }
+    }
+
+    private static long partsOf(List<Identifier> viewed) {
+        return viewed.stream().filter(id -> id.getPath().startsWith("passage/")).count();
     }
 
     private static void theBookFlows(List<HandbookPage> pages) {
         noTextRunsOffASheet(pages, id -> true);
         // Unread, so that what a revision shows for an unopened page is on its sheet too.
         noTextRunsOffASheet(pages, id -> false);
-        aContractParagraphThatFitsASheetIsWholeOnIt(pages);
+        aParagraphThatFitsASheetIsWholeOnIt(pages);
         theSheetsOfATextPageDrawItsTextOnce(pages);
         theCounterNumbersEverySheet(pages);
         backRetracesNext(pages);
@@ -111,7 +168,7 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
         theRightArrowStaysOnTheBooksLastSheet(pages);
         theContentsOpenAChaptersFirstSheet(pages);
         thePageLinkOpensAChaptersFirstSheet(pages);
-        aResizeKeepsTheSheetInTheBook(pages);
+        aResizeKeepsTheReaderAtTheirLine(pages);
     }
 
     /** Every sheet of every page, at each other size: no text the screen draws ends below the top of Back and Next. */
@@ -154,8 +211,10 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                     for (Stop stop : stops.subList(first, end)) {
                         body.addAll(bodyOf(text, stop, size));
                     }
-                    String expected = normal(
-                            HandbookScreen.chapterText(text.id(), text.part()).getString());
+                    String expected = normal(text.parts().stream()
+                            .map(part ->
+                                    HandbookScreen.chapterText(text.id(), part).getString())
+                            .collect(Collectors.joining(" ")));
                     String drawn = normal(String.join(" ", body));
                     require(
                             drawn.equals(expected),
@@ -271,12 +330,20 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
     private static void theContentsOpenAChaptersFirstSheet(List<HandbookPage> pages) {
         HandbookScreen screen = screen(pages, SMALLEST);
         List<Stop> stops = walk(screen);
-        for (int index = 0; index < pages.size(); index++) {
-            if (!(pages.get(index) instanceof HandbookPage.Contents contents)) {
-                continue;
-            }
-            for (HandbookScreen.ContentsEntry entry : screen.contentsEntries(contents)) {
-                screen.goTo(index);
+        List<Stop> contents = stops.stream()
+                .filter(stop -> pages.get(stop.page()) instanceof HandbookPage.Contents)
+                .toList();
+        require(contents.size() > 1, "setup: the contents run over several of the minimum sheets");
+        for (Stop stop : contents) {
+            List<HandbookScreen.ContentsEntry> rows =
+                    screen.contentsEntries((HandbookPage.Contents) pages.get(stop.page()), stop.sheet());
+            require(!rows.isEmpty(), "sheet " + stop.number() + " of the contents has rows");
+            for (HandbookScreen.ContentsEntry entry : rows) {
+                screen.goTo(stop.page());
+                for (int sheet = 0; sheet < stop.sheet(); sheet++) {
+                    settle(screen);
+                    press(screen, nextButton(screen));
+                }
                 settle(screen);
                 click(screen, entry.left() + 2, (entry.top() + entry.bottom()) / 2.0);
                 settle(screen);
@@ -325,35 +392,37 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
     }
 
     /**
-     * On the last sheet of a long page at the minimum sheet, a resize to the default window leaves the screen on that
-     * page's last sheet.
+     * On any sheet of a chapter's text at the minimum size, a resize to the default window leaves the first line that
+     * was in view in view, and back again too.
      */
-    private static void aResizeKeepsTheSheetInTheBook(List<HandbookPage> pages) {
-        List<Stop> wide = walk(screen(pages, DEFAULT));
-        HandbookScreen screen = screen(pages, SMALLEST);
-        List<Stop> narrow = walk(screen);
-        Stop longest = narrow.stream()
-                .max((a, b) -> Integer.compare(a.sheet(), b.sheet()))
-                .orElseThrow();
-        screen.goTo(longest.page());
-        for (int sheet = 0; sheet < longest.sheet(); sheet++) {
-            press(screen, nextButton(screen));
+    private static void aResizeKeepsTheReaderAtTheirLine(List<HandbookPage> pages) {
+        for (Stop stop : walk(screen(pages, SMALLEST))) {
+            if (!(pages.get(stop.page()) instanceof HandbookPage.ChapterText text)) {
+                continue;
+            }
+            HandbookScreen screen = screen(pages, SMALLEST);
+            screen.goTo(stop.page());
+            for (int sheet = 0; sheet < stop.sheet(); sheet++) {
+                press(screen, nextButton(screen));
+            }
+            settle(screen);
+            List<String> before = bodyOf(text, stop, SMALLEST);
+            screen.init(DEFAULT.width(), DEFAULT.height());
+            settle(screen);
+            Stop wide = new Stop(screen.page(), 0, 0, 0, DrawnText.of(screen));
+            // The wider column breaks lines elsewhere, so the words are looked for without the breaks.
+            String shown = normal(String.join(" ", bodyOf(text, wide, DEFAULT)));
+            String line = before.getFirst();
+            require(
+                    screen.page() == stop.page() && shown.contains(normal(line)),
+                    "after a resize from " + describe(pages, stop) + " the sheet shows '" + line + "': " + shown);
+            screen.init(SMALLEST.width(), SMALLEST.height());
+            settle(screen);
+            require(
+                    counter(DrawnText.of(screen))[0] == stop.number(),
+                    "and back at the old size it is on sheet " + stop.number() + " again, got "
+                            + counter(DrawnText.of(screen))[0]);
         }
-        settle(screen);
-        require(
-                counter(DrawnText.of(screen))[0] == longest.number(),
-                "setup: on the last sheet of " + describe(pages, longest));
-        screen.init(DEFAULT.width(), DEFAULT.height());
-        settle(screen);
-        Stop last = wide.stream()
-                .filter(stop -> stop.page() == longest.page())
-                .reduce((a, b) -> b)
-                .orElseThrow();
-        int[] shown = counter(DrawnText.of(screen));
-        require(
-                screen.page() == longest.page() && shown[0] == last.number() && shown[1] == wide.size(),
-                "after a resize the screen is on the last sheet of " + describe(pages, longest) + ", " + last.number()
-                        + " / " + wide.size() + ", got page " + screen.page() + " at " + shown[0] + " / " + shown[1]);
     }
 
     /** The default window, the other sizes and the minimum sheet. */
@@ -365,15 +434,16 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
     }
 
     /**
-     * Every clause of Appendix A is drawn whole on one sheet, at the default window and the 320 x 240 GUI: each fits a
-     * sheet there. A redacted clause is read up to its bars.
+     * Every text of a chapter and every clause of Appendix A is drawn whole on one sheet, at the default window and the
+     * 320 x 240 GUI: each fits a sheet there. A redacted clause is read up to its bars.
      */
-    private static void aContractParagraphThatFitsASheetIsWholeOnIt(List<HandbookPage> pages) {
+    private static void aParagraphThatFitsASheetIsWholeOnIt(List<HandbookPage> pages) {
         List<String> split = new ArrayList<>();
         for (Size size : List.of(DEFAULT, OTHER_SIZES.getFirst())) {
             List<Stop> stops = walk(screen(pages, size));
             for (int index = 0; index < pages.size(); index++) {
-                if (!(pages.get(index) instanceof HandbookPage.Contract contract)) {
+                List<String> paragraphs = paragraphs(pages.get(index));
+                if (paragraphs.isEmpty()) {
                     continue;
                 }
                 int page = index;
@@ -386,11 +456,7 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                                         .map(Drawn::text)
                                         .toList())))
                         .toList();
-                String key = Revisions.key(
-                        HandbookScreen.contractKey(contract.part()),
-                        ClientHandbook.revision(),
-                        Language.getInstance()::has);
-                for (String clause : I18n.get(key).lines().toList()) {
+                for (String clause : paragraphs) {
                     int bars = clause.indexOf("||");
                     String read = normal(bars < 0 ? clause : clause.substring(0, bars));
                     if (sheets.stream().noneMatch(sheet -> sheet.contains(read))) {
@@ -399,7 +465,25 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                 }
             }
         }
-        require(split.isEmpty(), "clauses of Appendix A split over two sheets:\n" + String.join("\n", split));
+        require(split.isEmpty(), "paragraphs split over two sheets:\n" + String.join("\n", split));
+    }
+
+    private static List<String> paragraphs(HandbookPage page) {
+        return switch (page) {
+            case HandbookPage.ChapterText text ->
+                text.parts().stream()
+                        .map(part -> HandbookScreen.chapterText(text.id(), part).getString())
+                        .toList();
+            case HandbookPage.Contract contract ->
+                IntStream.rangeClosed(1, contract.parts())
+                        .mapToObj(part -> Revisions.key(
+                                HandbookParts.contractKey(part),
+                                ClientHandbook.revision(),
+                                Language.getInstance()::has))
+                        .flatMap(key -> I18n.get(key).lines())
+                        .toList();
+            default -> List.of();
+        };
     }
 
     private static HandbookScreen screen(List<HandbookPage> pages, Size size) {
@@ -445,8 +529,7 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
     private static String describe(List<HandbookPage> pages, Stop stop) {
         String page = switch (pages.get(stop.page())) {
             case HandbookPage.ChapterText text ->
-                "chapter " + text.number() + " (" + text.id().getPath() + "), text page " + text.part() + " of "
-                        + text.parts();
+                "chapter " + text.number() + " (" + text.id().getPath() + "), its text";
             case HandbookPage.Chapter chapter ->
                 "chapter " + chapter.number() + " (" + chapter.id().getPath() + "), its map";
             case HandbookPage other -> other.toString();

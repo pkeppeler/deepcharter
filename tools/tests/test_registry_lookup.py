@@ -19,7 +19,7 @@ from java_scan import strip_comments
 
 MAIN = Path(__file__).resolve().parents[2] / "src/main/java"
 # The registries a data pack fills: made anew for each server, so the sync never empties them. Any other counts as built in.
-DATA_PACK = "BIOME|DAMAGE_TYPE|DIMENSION_TYPE|TIMELINE"
+DATA_PACK = "BIOME|DAMAGE_TYPE|DIMENSION_TYPE|FEATURE|TIMELINE"
 ASKS = r"(?:get(?:Value|Optional|OrThrow|ValueOrThrow|Any)?|containsKey)"
 LOOKUP = re.compile(
     rf"\bBuiltInRegistries\s*\.\s*\w+\s*(?:\.\s*{ASKS}\s*\(|::\s*{ASKS}\b)"

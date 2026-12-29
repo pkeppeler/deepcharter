@@ -72,6 +72,7 @@ test_json_duplicate_keys.py 1
 test_lambert_clock.py 11
 test_lampless_figure.py 1
 test_lander.py 1
+test_landing_weights.py 3
 test_lang_fit.py 1
 test_lang_repeat_gate.py 3
 test_lang_text.py 1
@@ -131,6 +132,7 @@ test_undertow.py 1
 test_unused_check.py 8
 test_vanilla_standins.py 1
 test_vorbis_guard.py 1
+test_weights_readers.py 13
 test_workflow_writes.py 1
 branch-sweep.test.sh 1
 build-audio-pack.test.sh 4
@@ -149,6 +151,7 @@ ci-tool-tests.test.sh 10
 client-lock.test.sh 46
 client-test-log.test.sh 1
 cost-comment.test.sh 7
+cost-long-list.test.sh 30
 cost-pair.test.sh 10
 cost-reach.test.sh 11
 cost-run.test.sh 8
@@ -163,6 +166,7 @@ handoff.test.sh 1
 install-ffmpeg.test.sh 1
 jdk25.test.sh 1
 mark-ready.test.sh 6
+merge-batch-weights.test.sh 8
 merge-batch.test.sh 56
 merge-pr-build.test.sh 31
 merge-pr-lines.test.sh 80

@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.layer;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Tunables for the layer feature. Add one component per tunable and give it its value in
@@ -14,7 +15,12 @@ import java.util.Arrays;
  * @param structureSpacing  each kind of structure has one site in every square of this many blocks (a multiple of 16)
  * @param structureFloorMargin  structures keep this many blocks above the floor of the layer, clear of the crust and the rock floor
  * @param structureCeilingMargin  structures keep this many blocks below the top of the layer, clear of the rock roof
- * @param lavaHullPerSecond hull points a pod loses each second while it is in or touching lava, before a radiator
+ * @param lavaHullPerSecond hull points a pod loses each second while it is in or touching lava, before a radiator,
+ *                        where lava burns as it does at the top
+ * @param lavaTimes how many times as fast lava burns a hull in each layer, layer 1 first (#2717, ADR 0311); at a
+ *                        depth with no entry it burns as in the last layer
+ * @param lavaLeastSeconds the seconds a full hull lasts in lava at least, before a radiator, however deep: a tug's thin
+ *                       hull has time to climb out
  * @param lavaCueTicks      ticks between the hiss that tells the crew the hull is burning
  * @param grainPulseTicks   ticks between two pulses of the grained crust (#746); 100 is 5 s, inside the 4 to 6 s of the design (#185)
  * @param grainSqueezeHull  hull a pod that is neither moving nor drilling loses to each pulse while it touches the grained crust
@@ -27,6 +33,7 @@ import java.util.Arrays;
  * @param crystalLight      the block light of layer 5's crystal block (#2563), read once when the block is registered
  * @param clusterLight      the block light of a cluster of its points
  * @param threadLight       the block light of the one thread block in {@link CrystalThreadBlock#SPAN} that gives any
+ * @param arteryLight       the block light of the wall of an artery in layer 6 (#2717), read once when it is registered
  * @param seamLeadPerRow    blocks of lead before a floor per row of the world below (#1159): the lead of a 2048-tall world is 656 blocks
  * @param seamFloorMargin   blocks above a floor inside which a vehicle always streams the area below, however slowly it moves
  * @param seamSpeedWindow   ticks over which a vehicle's descent speed is read
@@ -52,6 +59,8 @@ public record LayerTuning(
         int structureFloorMargin,
         int structureCeilingMargin,
         float lavaHullPerSecond,
+        List<Float> lavaTimes,
+        float lavaLeastSeconds,
         int lavaCueTicks,
         int grainPulseTicks,
         float grainSqueezeHull,
@@ -62,6 +71,7 @@ public record LayerTuning(
         int crystalLight,
         int clusterLight,
         int threadLight,
+        int arteryLight,
         double seamLeadPerRow,
         int seamFloorMargin,
         int seamSpeedWindow,
@@ -75,6 +85,9 @@ public record LayerTuning(
         int seamSwapRadius,
         int seamArrivalHoldTicks,
         HandBreakTuning handBreak) {
+    /** Layers 1 to 5 as the original has it, and layer 6 so that a thick hull has seconds to get out of its rivers. */
+    private static final List<Float> LAVA_TIMES = List.of(1f, 1f, 1f, 1f, 1f, 14f);
+
     public static final LayerTuning DEFAULT = new LayerTuning(
             63,
             3,
@@ -84,6 +97,8 @@ public record LayerTuning(
             24,
             56,
             10f,
+            LAVA_TIMES,
+            5f,
             15,
             100,
             5f,
@@ -94,6 +109,7 @@ public record LayerTuning(
             9,
             7,
             8,
+            10,
             0.32,
             160,
             10,
@@ -109,12 +125,21 @@ public record LayerTuning(
             HandBreakTuning.DEFAULT);
 
     public LayerTuning {
+        lavaTimes = List.copyOf(lavaTimes);
+        for (int i = 0; i < lavaTimes.size(); i++) {
+            if (!(lavaTimes.get(i) >= (i == 0 ? 1f : lavaTimes.get(i - 1)))) {
+                throw new IllegalArgumentException("lava burns no cooler deeper down, got " + lavaTimes);
+            }
+        }
+        if (lavaTimes.isEmpty() || !(lavaLeastSeconds > 0f)) {
+            throw new IllegalArgumentException("lava needs a burn for layer 1 and a least time above 0");
+        }
         if (glowcapLight < 0 || glowcapLight > 15) {
             throw new IllegalArgumentException("glowcapLight is a block light, 0 to 15, got " + glowcapLight);
         }
-        for (int light : new int[] {crystalLight, clusterLight, threadLight}) {
+        for (int light : new int[] {crystalLight, clusterLight, threadLight, arteryLight}) {
             if (light < 0 || light > 15) {
-                throw new IllegalArgumentException("a crystal's block light is 0 to 15, got " + light);
+                throw new IllegalArgumentException("a crystal's or an artery's block light is 0 to 15, got " + light);
             }
         }
         if (seamRefreshTicks < 1 || seamRefreshTicks >= seamTicketTimeout) {
@@ -162,5 +187,15 @@ public record LayerTuning(
             throw new IllegalArgumentException(
                     "structureSpacing " + structureSpacing + " leaves no room for a structure with margin " + widest);
         }
+    }
+
+    /**
+     * How many times as fast lava burns a hull of {@code maxHull} points in {@code layer} as it does at the top. The
+     * surface burns as layer 1 does, and a depth under the last entry as the last. A thin hull is spared what would
+     * take it whole in less than {@link #lavaLeastSeconds}.
+     */
+    public float lavaTimes(int layer, float maxHull) {
+        float times = lavaTimes.get(Math.clamp(layer, 1, lavaTimes.size()) - 1);
+        return Math.clamp(maxHull / lavaLeastSeconds / lavaHullPerSecond, 1f, times);
     }
 }

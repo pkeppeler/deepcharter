@@ -13,6 +13,7 @@ public final class SuitInit {
         Economy.load(SuitTrack.class);
         SuitRegistry.register();
         SuitTicker.init();
+        HeatBelow.init();
         OutpostRisks.init();
         SuitShop.init();
     }

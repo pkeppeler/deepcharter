@@ -46,7 +46,10 @@ public final class ProgressionModel {
         EVERYTHING,
         /** As {@link #EVERYTHING}, but for suits: it tells what those cost. */
         NO_SUITS,
-        /** Only a scanner and what takes them a layer deeper: the parts of {@link Buy#CORE} and the next chassis. */
+        /**
+         * Only a scanner and what takes them a layer deeper: the parts of {@link Buy#CORE}, the next chassis, and a
+         * radiator in the layer above hot rock.
+         */
         STRAIGHT_DOWN,
         /** As {@link #STRAIGHT_DOWN}, but what a dive brings home comes first. */
         HAUL_FIRST(ComponentTrack.CARGO_BAY, ComponentTrack.DRILL, ComponentTrack.ENGINE),
@@ -75,11 +78,22 @@ public final class ProgressionModel {
             return buy instanceof Buy.Part part && leads.contains(part.track()) && !buy.isAheadOfTheLayers();
         }
 
+        private boolean buysAll(Buy buy) {
+            return this == EVERYTHING || (this == NO_SUITS && !(buy instanceof Buy.Suit));
+        }
+
+        /**
+         * (A) The layer from which this pilot buys it. One who wants only what takes them deeper sees no use in a
+         * radiator until the last layer before hot rock ({@link Buy#HOT_FROM}).
+         */
+        private int fromLayer(Buy buy) {
+            return buysAll(buy) || !(buy instanceof Buy.Part part && part.track() == ComponentTrack.RADIATOR)
+                    ? buy.fromLayer()
+                    : Buy.HOT_FROM - 1;
+        }
+
         private boolean wants(Buy buy) {
-            return this == EVERYTHING
-                    || (this == NO_SUITS && !(buy instanceof Buy.Suit))
-                    || (buy.takesDeeper() && !buy.isAheadOfTheLayers())
-                    || leads(buy);
+            return buysAll(buy) || (buy.takesDeeper() && !buy.isAheadOfTheLayers()) || leads(buy);
         }
     }
 
@@ -356,7 +370,8 @@ public final class ProgressionModel {
 
     /**
      * The climb of a charter of {@code crew} pilots, a pod each. (A) A crew fits out one pod first: the others buy only
-     * what the first pilot has already.
+     * what the first pilot has already, but for a pod that is short of the next layer ({@link
+     * Assumption#READY_SHARES}).
      */
     public static Climb climb(int crew, Pilot pilot, Shopper shopper) {
         return climb(crew, pilot, shopper, WhatIf.AS_IT_IS);
@@ -497,9 +512,9 @@ public final class ProgressionModel {
             double spentBefore = spent;
             List<String> basket = new ArrayList<>();
             boolean home = Dive.outpost(layer) == 0;
-            for (Optional<Buy> want = next(pod, lead, wares);
-                    want.isPresent() && whatIf.price(want.get()) + hopperFor(pod, want.get()) <= account;
-                    want = next(pod, lead, wares)) {
+            for (Optional<Buy> want = buysNow(pod, pods, wares, account);
+                    want.isPresent();
+                    want = buysNow(pod, pods, wares, account)) {
                 if (!home) {
                     pod.clock += tripHome(pod);
                     home = true;
@@ -583,6 +598,41 @@ public final class ProgressionModel {
                 .or(() -> wanted.stream().min(cheapest(whatIf::price)));
     }
 
+    /**
+     * What the pilot buys at this stop with {@code account} dollars there; empty when they save on or want nothing. A
+     * pod that is ready for the next layer, or in the last one, gets more only while the account also holds what each
+     * crewmate is short of. A pod that is short of something the first pilot has not got yet buys it with what the
+     * first pilot leaves.
+     */
+    private Optional<Buy> buysNow(Pod pod, List<Pod> pods, List<Buy> wares, double account) {
+        Pod lead = pods.getFirst();
+        Optional<Buy> next = next(pod, lead, wares);
+        boolean shares = pilot.get(Assumption.READY_SHARES) > 0;
+        if (next.isPresent() || pod == lead || !shares) {
+            boolean served = shares && (pod.readyFor > pod.layer() || pod.layer() == whatIf.layers());
+            double kept = served
+                    ? pods.stream()
+                            .flatMap(mate -> shortOf(mate, wares).map(buy -> paid(mate, buy)).stream())
+                            .mapToDouble(dollars -> dollars)
+                            .sum()
+                    : 0;
+            return next.filter(buy -> paid(pod, buy) + kept <= account);
+        }
+        double leads = next(lead, lead, wares).map(buy -> paid(lead, buy)).orElse(0.0);
+        return shortOf(pod, wares).filter(buy -> paid(pod, buy) + leads <= account);
+    }
+
+    /** The cheapest of what {@code pod} is short of for the next layer, whether the first pilot has it or not. */
+    private Optional<Buy> shortOf(Pod pod, List<Buy> wares) {
+        return mending(pod, wares.stream().filter(buy -> wants(pod, buy)).toList()).stream()
+                .min(cheapest(buy -> paid(pod, buy)));
+    }
+
+    /** What {@code buy} takes off the account, with the hopper it is of no use without. */
+    private double paid(Pod pod, Buy buy) {
+        return whatIf.price(buy) + hopperFor(pod, buy);
+    }
+
     /** (A) Of two at one price the next chassis, which takes them deeper, before any part. */
     private static Comparator<Buy> cheapest(ToDoubleFunction<Buy> price) {
         return Comparator.comparingDouble(price).thenComparing(buy -> !(buy instanceof Buy.Restore));
@@ -638,7 +688,7 @@ public final class ProgressionModel {
                 && whatIf.unsold() == ComponentTrack.SPOIL_HOPPER) {
             return false;
         }
-        if (pod.owned.contains(buy.id()) || (buy.fromLayer() > pod.layer() && !shopper.leads(buy))) {
+        if (pod.owned.contains(buy.id()) || (shopper.fromLayer(buy) > pod.layer() && !shopper.leads(buy))) {
             return false;
         }
         if (buy.waitsForItsEngine(pilot, pod.tiers)) {

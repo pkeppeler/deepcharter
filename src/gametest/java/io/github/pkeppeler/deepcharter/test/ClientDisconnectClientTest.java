@@ -24,11 +24,15 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Client GameTest for the door every client clean-up at a disconnect goes through (#2434, ADR 0254). A dedicated
- * server kicks the player, so Fabric's own event comes from the network thread; the clean-ups still run once, on the
- * render thread, one that throws is logged by its feature's name and the one registered after it runs. A reconnect
+ * server kicks the player. Fabric's own event then comes from the network thread or from the render thread, whichever
+ * gets there first, so the kick is made again until it has come from the network thread once, a few times at most.
+ * Either way the clean-ups run once, on the render thread, one that throws is logged by its feature's name and the one
+ * registered after it runs. A reconnect
  * made after that runs nothing more, not even as its play connection is built, and keeps what it is sent. A leave
  * from the render thread has run them before the call returns. A singleplayer leave runs them too, and a world opened
  * after it keeps its own state. The test also pins why the door does not queue on {@code client.execute}: a task
@@ -43,6 +47,11 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
     private static final AtomicInteger AFTER_THE_THROWER = new AtomicInteger();
     private static final AtomicInteger OFF_THE_RENDER_THREAD = new AtomicInteger();
     private static final AtomicInteger EVENT_OFF_THE_RENDER_THREAD = new AtomicInteger();
+    private static final AtomicInteger EVENT_ON_THE_RENDER_THREAD = new AtomicInteger();
+    /** The kicks to try for one whose event the network thread fires. */
+    private static final int MOST_KICKS = 5;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ClientDisconnectClientTest.class);
     /** The clean-up runs that had happened when the latest play connection was built. */
     private static final AtomicInteger RUNS_AT_INIT = new AtomicInteger(-1);
 
@@ -79,9 +88,7 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
         });
         ClientDisconnect.onLeave("the last probe", AFTER_THE_THROWER::incrementAndGet);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            if (!client.isSameThread()) {
-                EVENT_OFF_THE_RENDER_THREAD.incrementAndGet();
-            }
+            (client.isSameThread() ? EVENT_ON_THE_RENDER_THREAD : EVENT_OFF_THE_RENDER_THREAD).incrementAndGet();
         });
         ClientPlayConnectionEvents.INIT.register((handler, client) -> RUNS_AT_INIT.set(AFTER_THE_THROWER.get()));
     }
@@ -95,53 +102,70 @@ public class ClientDisconnectClientTest implements FabricClientGameTest {
                     "the charter on the client",
                     client -> ClientCharter.view().isPresent());
 
+            int network = EVENT_OFF_THE_RENDER_THREAD.get();
+            int render = EVENT_ON_THE_RENDER_THREAD.get();
+            for (int kick = 1; kick <= MOST_KICKS && EVENT_OFF_THE_RENDER_THREAD.get() == network; kick++) {
+                kickAndComeBack(context, server);
+                int fromNetwork = EVENT_OFF_THE_RENDER_THREAD.get() - network;
+                int fromRender = EVENT_ON_THE_RENDER_THREAD.get() - render;
+                LOGGER.info("[kick-race] kick {}: network thread {}, render thread {}", kick, fromNetwork, fromRender);
+                require(
+                        fromNetwork + fromRender == kick,
+                        "a kick should fire Fabric's event once: " + kick + " kicks fired it " + fromNetwork
+                                + " times on the network thread and " + fromRender + " on the render thread");
+            }
+            require(
+                    EVENT_OFF_THE_RENDER_THREAD.get() > network,
+                    "positive control: none of " + MOST_KICKS + " kicks fired Fabric's event on the network thread, "
+                            + (EVENT_ON_THE_RENDER_THREAD.get() - render) + " fired it on the render thread");
             int runs = AFTER_THE_THROWER.get();
-            int events = EVENT_OFF_THE_RENDER_THREAD.get();
-            LogCapture log = LogCapture.start("The clean-up of ");
-            server.runOnServer(
-                    minecraft -> player(minecraft).connection.disconnect(Component.literal("kicked by the test")));
-            ClientWait.until(
-                    context,
-                    "the disconnected screen",
-                    client -> client.level == null && client.gui.screen() instanceof DisconnectedScreen);
-            require(
-                    EVENT_OFF_THE_RENDER_THREAD.get() == events + 1,
-                    "positive control: a kick should fire Fabric's event on the network thread");
-            requireRan(runs + 1, "a kick");
-            require(
-                    log.errors().size() == 1 && log.errors().getFirst().contains(THROWER),
-                    "only the throwing clean-up should fail, and be logged once, got " + log.errors());
-            require(
-                    context.computeOnClient(client -> ClientCharter.view().isEmpty()),
-                    "the kicked server's charter should be gone");
-
-            context.setScreen(TitleScreen::new);
-            server.connect();
-            require(
-                    RUNS_AT_INIT.get() == runs + 1,
-                    "a reconnect should run nothing more: only the kick's run should be there when its play connection is built, got "
-                            + (RUNS_AT_INIT.get() - runs));
-            ClientWait.until(
-                    context,
-                    "the charter sent again",
-                    client -> ClientCharter.view().isPresent());
-            context.waitTicks(20);
-            require(
-                    context.computeOnClient(client -> ClientCharter.view().isPresent()),
-                    "the new connection's state should be kept");
-            requireRan(runs + 1, "a reconnect");
 
             // As the pause menu leaves, read in the same task: the clean-ups ran in place.
             AtomicBoolean queuedRan = new AtomicBoolean();
             context.runOnClient(client -> {
                 queueFromAnotherThread(client, () -> queuedRan.set(true));
                 client.disconnectFromWorld(Component.literal("left by the test"));
-                requireRan(runs + 2, "a leave from a server, before the call returned");
+                requireRan(runs + 1, "a leave from a server, before the call returned");
                 require(ClientCharter.view().isEmpty(), "the title screen should see no charter");
             });
             context.waitTicks(5);
             require(!queuedRan.get(), "premise: Minecraft.disconnect drops a task queued for the render thread");
         }
+    }
+
+    /** One kick and the reconnect after it, with every check of both, whichever thread fired Fabric's event. */
+    private static void kickAndComeBack(ClientGameTestContext context, TestDedicatedServerContext server) {
+        int runs = AFTER_THE_THROWER.get();
+        LogCapture log = LogCapture.start("The clean-up of ");
+        server.runOnServer(
+                minecraft -> player(minecraft).connection.disconnect(Component.literal("kicked by the test")));
+        ClientWait.until(
+                context,
+                "the disconnected screen",
+                client -> client.level == null && client.gui.screen() instanceof DisconnectedScreen);
+        requireRan(runs + 1, "a kick");
+        require(
+                log.errors().size() == 1 && log.errors().getFirst().contains(THROWER),
+                "only the throwing clean-up should fail, and be logged once, got " + log.errors());
+        require(
+                context.computeOnClient(client -> ClientCharter.view().isEmpty()),
+                "the kicked server's charter should be gone");
+
+        context.setScreen(TitleScreen::new);
+        server.connect();
+        require(
+                RUNS_AT_INIT.get() == runs + 1,
+                "a reconnect should run nothing more: only the kick's run should be there when its play connection is built, got "
+                        + (RUNS_AT_INIT.get() - runs));
+        ClientWait.until(
+                context,
+                "the charter sent again",
+                client -> ClientCharter.view().isPresent());
+        context.waitTicks(20);
+        require(
+                context.computeOnClient(client -> ClientCharter.view().isPresent()),
+                "the new connection's state should be kept");
+        requireRan(runs + 1, "a reconnect");
     }
 
     private static void twoWorlds(ClientGameTestContext context) {

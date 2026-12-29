@@ -47,7 +47,8 @@ final class RockTints {
                 // Its columns are cast by ColumnFacesModel, so this colours only the bits that fly off it.
                 LayerBlocks.COLUMNAR_BASALT,
                 LayerBlocks.SILTSTONE,
-                LayerBlocks.HORNFELS);
+                LayerBlocks.HORNFELS,
+                LayerBlocks.SCORIA);
         // A find block (#1659) and buried scrap (#1959) sit in their host as an ore does, so take the wall's tint too.
         Block[] ores = Stream.concat(
                         Stream.concat(

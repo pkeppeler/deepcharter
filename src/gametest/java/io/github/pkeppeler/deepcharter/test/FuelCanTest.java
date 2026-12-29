@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.fuel.FuelLitres;
 import io.github.pkeppeler.deepcharter.fuel.FuelRegistry;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
+import io.github.pkeppeler.deepcharter.ore.OreTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuelItems;
@@ -221,6 +222,39 @@ public class FuelCanTest {
     public void theCanIsNotFuelForTheFuelSlot(GameTestHelper helper) {
         expect(helper, !FuelCan.full().is(PodFuelItems.TAG), "a can is not in the pod_fuel tag");
         expect(helper, PodFuelItems.litresOf(FuelCan.full()).isEmpty(), "and has no litres a slot could feed");
+        helper.succeed();
+    }
+
+    /**
+     * What the hangar tells a crew whose wreck lies under layer 5 (#2717): one person carries two full cans, still
+     * walks, and pours both into a rescue tug, the second once the first has burned.
+     */
+    @GameTest
+    public void onePersonCarriesAndPoursTwoCans(GameTestHelper helper) {
+        PodEntity tug = pod(helper, PodRegistry.TUG);
+        MockPlayer pourer = holding(helper, "can-carrier", FuelCan.full());
+        expect(helper, pourer.player().getInventory().add(FuelCan.full()), "the pack takes no second can");
+        double slowed = OreTuning.DEFAULT.slowdown(OreEncumbrance.carriedMass(pourer.player()));
+        expect(helper, slowed < 0.6, "two full cans slow a person by %s", slowed);
+        float poured = 0f;
+        for (int trip = 0; trip < 4; trip++) {
+            tug.setFuel(0);
+            if (FuelCan.litres(held(pourer)) == 0f) {
+                ItemStack other = pourer.player().getInventory().getNonEquipmentItems().stream()
+                        .filter(stack -> FuelCan.litres(stack) > 0f)
+                        .findFirst()
+                        .orElse(ItemStack.EMPTY);
+                if (other.isEmpty()) {
+                    break;
+                }
+                ItemStack inHand = other.copy();
+                other.setCount(0);
+                pourer.player().setItemInHand(InteractionHand.MAIN_HAND, inHand);
+            }
+            use(pourer, tug);
+            poured += tug.fuel() / FULL * PodStats.of(tug).tankLitres();
+        }
+        expect(helper, Math.abs(poured - 2 * CAN) < 10 * NEAR, "two cans poured %s L into the tug", poured);
         helper.succeed();
     }
 

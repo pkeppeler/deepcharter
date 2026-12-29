@@ -9,5 +9,6 @@ public final class LayerClientInit {
 
     public static void init() {
         LayerClientRegistry.register();
+        RiverLook.init();
     }
 }

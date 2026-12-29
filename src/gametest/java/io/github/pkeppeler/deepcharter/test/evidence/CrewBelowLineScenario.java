@@ -74,7 +74,8 @@ public class CrewBelowLineScenario extends EvidenceScenario {
                     "the player in the pod",
                     client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
             context.waitTicks(40);
-            for (String line : List.of("crew_below", "crew_below_boiled")) {
+            // The beside lines take no number (#2785).
+            for (String line : List.of("crew_below", "crew_below_boiled", "crew_beside", "crew_beside_boiled")) {
                 singleplayer
                         .getServer()
                         .runOnServer(server -> server.getPlayerList()

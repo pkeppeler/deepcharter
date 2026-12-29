@@ -46,6 +46,9 @@ public class UnderwaterPoolClientTest implements FabricClientGameTest {
             Map.entry("switchboard", 8.5),
             Map.entry("quiet", 4.2),
             Map.entry("spore_fields", 11.9),
+            Map.entry("cinder_crust", 4.2),
+            Map.entry("arteries", 6.2),
+            Map.entry("checkpoint", 6.2),
             Map.entry("unbuilt_depth", 0.0));
 
     @Override

@@ -12,6 +12,7 @@ public enum HullCause {
     CRUST_SKATE("grained crust skate"),
     CRUST_BORE("boring floor crust"),
     CUTTER_HEAT("rock cutter heat"),
+    HOT_ROCK("boring hot rock"),
     SPORES("drifter spores"),
     CHARGE("charge blast"),
     HUSH("the Hush's grip"),
