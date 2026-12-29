@@ -39,7 +39,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param cardMinY highest the card's top may sit on the screen
  * @param cardRightInset how far in from the sheet's right edge the card's right edge sits
  * @param cardInset space between the card's edge and its text
- * @param cardHeadTop distance from the card's top to its head line, "Step n" and the link to the chapter's page
+ * @param cardHeadTop distance from the card's top to its head line, "Step n" and the link to the step's own text
  * @param cardHeadRule distance from the card's top to the red rule under its head line
  * @param cardTextTop distance from the card's top to the step's instruction
  * @param cardRuleTop distance from the card's top to its first ruled line
