@@ -23,6 +23,8 @@ Each look is one texgen op in [tools/textures/ore_shapes.py](../../tools/texture
 | lawrencium | `coral` | A branching red-orange coral with a lit knob at every tip. |
 | emerald | `gem` | An emerald-cut gem in a dark setting, step facets, two table glints. |
 | ruby | `cabochons` | Two domed rubies, each with a white sparkle on its lit side. |
+| rutherfordium | `shards` | Broken shards of ice-blue glass, each a lit facet and a dark one. |
+| dubnium | `net` | A woven net of magenta threads with bright diamond knots. |
 | cicatrium | `scar` | A stitched scar: a dark crack, raised lips, pale stitches. No glint, no nugget. |
 
 The later layers' ores are drawn and wait for their layers: [ore-looks/](ore-looks/README.md) holds their approved pixels.

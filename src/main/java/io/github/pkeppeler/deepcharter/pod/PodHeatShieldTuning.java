@@ -12,7 +12,8 @@ public record PodHeatShieldTuning(List<Tier> tiers) {
     /**
      * What one tier of the shield does.
      *
-     * @param hullPerBrick lava hull one slag brick absorbs before it is spent, above 0 (after the radiator has cut the lava's rate)
+     * @param hullPerBrick lava hull one slag brick absorbs before it is spent, above 0 (after the radiator has cut the
+     *                     lava's rate) where lava burns as at the top; where it burns hotter, as many times more
      * @param gasShare     share of a gas blast that the shield soaks with its bricks, 0 for none (#2267)
      * @param packFirst    true when the brick comes from the seated pilot's pack before the rack, so the rack stays for lining
      */

@@ -47,6 +47,7 @@ FONT = {
     "&": ["01100", "10010", "10100", "01000", "10101", "10010", "01101"],
     ".": ["00000", "00000", "00000", "00000", "00000", "01100", "01100"],
     "!": ["00100", "00100", "00100", "00100", "00100", "00000", "00100"],
+    "?": ["01110", "10001", "00001", "00010", "00100", "00000", "00100"],
     " ": ["000", "000", "000", "000", "000", "000", "000"],
 }
 
@@ -54,6 +55,7 @@ FONT = {
 STYLES = {
     "enamel": {"plate": ["enamel.2", "enamel.3"], "border": "company.1", "inner": "company.2", "ink": "company.2", "shadow": "enamel.1", "lit": False},
     "lit": {"plate": ["steel.1", "steel.2"], "border": "brass.3", "inner": "steel.0", "ink": "sodium.2", "shadow": "steel.0", "lit": True},
+    "red_lit": {"plate": ["company.1", "company.2"], "border": "enamel.1", "inner": "company.0", "ink": "sodium.4", "shadow": "company.0", "lit": True},
     "brass": {"plate": ["brass.4", "brass.5"], "border": "brass.2", "inner": "brass.6", "ink": "brass.1", "shadow": "brass.3", "lit": False},
 }
 
@@ -140,6 +142,9 @@ SIGN_TEXTS = {
     "road_name": ("PROSPERITY", "enamel"),
     "road_distance": ("^ 770 M", "enamel"),
     **{f"bay_{n}": (str(n), "enamel") for n in range(1, 9)},
+    # Over the gate of layer 6's Checkpoint (#2717), in two rows: CheckpointFeature counts on their tiles.
+    "checkpoint_have": ("HAVE YOU BEEN", "red_lit"),
+    "checkpoint_authorised": ("AUTHORISED?", "red_lit"),
 }
 
 

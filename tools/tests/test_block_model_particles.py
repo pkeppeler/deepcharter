@@ -97,7 +97,7 @@ def blockstate_models():
                 # A deepcharter:column_faces variant (layer 3's basalt, ADR 0259) names two looks, each one model or a list.
                 if variant.get("fabric:type") == COLUMN_FACES:
                     parts = [variant["plain"], variant["columns"]]
-                # A deepcharter:zone_look variant (layer 5, #2563) names a look for each zone, each one model or a list.
+                # A deepcharter:zone_look variant (layers 5 and 6, #2563) names a look for each zone, each one model or a list.
                 elif variant.get("fabric:type") == ZONE_LOOK:
                     parts = [part for key, part in variant.items() if key != "fabric:type"]
                 looks = [look for part in parts for look in (part if isinstance(part, list) else [part])]

@@ -1,9 +1,12 @@
 {
   "replace": false,
   "values": [
+    "deepcharter:arteries",
     "deepcharter:basalt_field",
     "deepcharter:basin",
     "deepcharter:black_water",
+    "deepcharter:checkpoint",
+    "deepcharter:cinder_crust",
     "deepcharter:deep_claim",
     "deepcharter:drowned_road",
     "deepcharter:garden",

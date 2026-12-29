@@ -259,7 +259,7 @@ public class ConduitCrateCaveTest {
         }
         LayerChain.Band band = LayerChain.layerAt(chunk.getLevel(), at.getY())
                 .orElseThrow(() -> failure(helper, "row %s is in no layer", at.getY()));
-        if (!CrateCaveFeature.carve(chunk, RandomSource.create(seed), at, LARGEST, band)) {
+        if (!CrateCaveFeature.carve(chunk, RandomSource.create(seed), at, LARGEST, band, List.of())) {
             throw failure(helper, "the feature would not carve its largest cave at %s", at);
         }
     }

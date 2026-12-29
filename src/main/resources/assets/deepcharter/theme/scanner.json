@@ -38,6 +38,8 @@
   "lawrenciumOreMarkColor": "#FF7444",
   "emeraldOreMarkColor": "#12B850",
   "rubyOreMarkColor": "#FF2A4A",
+  "rutherfordiumOreMarkColor": "#A6F6FF",
+  "dubniumOreMarkColor": "#FF50F6",
   "findGlintTintColor": "#A09B30FF",
   "findGlintColor": "#FFFFFFFF",
   "claim_tools_findMarkColor": "#FF5FBF8F",

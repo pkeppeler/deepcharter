@@ -102,8 +102,8 @@ Mechanics invented under the creative liberty of the `designing-mechanics` skill
 | 4 | the Basin | Lawrencium | 12,500 | 6 | built |
 | 5 | Singing Halls | Emerald | 20,000 | 6 | built |
 | 5 | the Switchboard | Ruby | 32,000 | 7 | built |
-| 6 | the Arteries | Rutherfordium | 50,000 | 8 | with layer 6 |
-| 6 | Checkpoint | Dubnium | 80,000 | 9 | with layer 6 |
+| 6 | the Arteries | Rutherfordium | 50,000 | 8 | built |
+| 6 | Checkpoint | Dubnium | 80,000 | 9 | built |
 | 7 | the Watching Wall | Seaborgium | 125,000 | 10 | with layer 7 |
 | 7 | Floor of Bones | Amazonite | 250,000 | 12 | with layer 7 |
 
@@ -133,7 +133,7 @@ A dropped ore's chance is not handed on: the zone's rock simply holds less of th
 
 **Looks.** Every ore has a shape of its own ([ores.md](ores.md)); value reads in the art, ore pixels and glints rising with price. The scanner draws a flat mark of the ore's colour in cells under 6 screen pixels (`oreMarkBelowPixels`, 4 before), where the shrunk texture under the ore lift washed every ore out.
 
-**The processor's price list.** It lists every ore of the ladder, dearest first. With layers 1 to 3's ten ores the lines sat in the right column at the default window, at the font's own pitch, with the work order heading and its pager under them, clear of the bottom row (#1685); layer 4's two more (#2162) do not fit there, so from layer 4 on the default window shows PRICES. The left column keeps its standard width, narrowed only as far as the right column needs and no narrower than its own widest label. Where the list does not fit there (the smallest GUI, a notice line taking the room, or the twelve ores since layer 4), a PRICES button takes its place and opens the list as a sheet of its own, in as many columns as the width holds, with BACK (A, #1885). `OreProcessorScreen.layoutFits`, checked by `OreProcessorClientTest` at the default window, GUI scale 4 and 320 x 240, fails when a label outgrows its button, a price the right column, or the heading the room above the bottom row.
+**The processor's price list.** It lists every ore of the ladder, dearest first. With layers 1 to 3's ten ores the lines sat in the right column at the default window, at the font's own pitch, with the work order heading and its pager under them, clear of the bottom row (#1685); layer 4's two more (#2162) do not fit there, so from layer 4 on the default window shows PRICES. The left column keeps its standard width, narrowed only as far as the right column needs and no narrower than its own widest label. Where the list does not fit there (the smallest GUI, a notice line taking the room, or the twelve ores since layer 4), a PRICES button takes its place and opens the list as a sheet of its own, in as many columns as the width holds, each as wide as its own longest line, with BACK (A, #1885, #2717). `OreProcessorScreen.layoutFits`, checked by `OreProcessorClientTest` at the default window, GUI scale 4 and 320 x 240, fails when a label outgrows its button, a price the right column, or the heading the room above the bottom row.
 
 **Trade-offs.** A deep hold is worth more per ore and fills more slowly: the Quiet's run carries 6 ores where the Garden's carries 11. The new ores are heavy (mass 3 to 5), so a full bay of them slows the climb as Einsteinium does.
 
@@ -3704,7 +3704,7 @@ The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/
 | the Singing Halls | plain | pale ice-blue | `#d6e8ff` |
 | the Switchboard | dark and chipped | threads only | `#8fc6ff` |
 
-The client picks the look from a block's place (`LatticeLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
+The client picks the look from a block's place (`ZoneLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
 
 The light of a zone is its block light, so a lamp or a torch placed there takes the colour too. The ores beside a torch and a floodlight in the Switchboard still tell apart (evidence scenario `lattice-crew`).
 
@@ -3719,6 +3719,44 @@ The light of a zone is its block light, so a lamp or a torch placed there takes 
 **Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is where the Listeners (#928) hear and stand, and what the Great Listener (#929) will go by. Crystal, clusters and threads are the block tag `deepcharter:ringing_crystal`: what rings under a drill.
 
 **Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog, light and tint of block light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
+
+## The Magma Belt (#2717, A)
+
+Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0309](../adr/0309-layer-6-is-a-band-with-rivers-of-still-lava-and-one-checkpoint-for-each-world.md) has the rivers and the hall, [ADR 0311](../adr/0311-lavas-burn-follows-the-layer-and-a-thin-hull-is-spared.md) the burn, [ADR 0310](../adr/0310-from-layer-6-down-the-cheapest-ore-takes-the-chance-of-the-one-that-left.md) the ore.
+
+**The shape (A), zone by zone:**
+
+- **The Cinder Crust:** burnt rock with narrow tubes through it. Blisters of lava, 2 to 4 blocks across, lie sealed in the rock. The first rows under the breach hold none, so its shaft is dry.
+- **The Arteries:** three wide halls, one over another, each with a river of still lava along its middle, one block deep. Closed pillars with lava in them, the arteries, join a river to the rock over its hall. The Company's siphon pipes stand in the rivers and go up through the roof.
+- **Checkpoint:** dense rock with few openings, and one hall in each world: a clear floor of 48 by 32 with 22 rows over it, a gate with a booth to each side and a sign, and an empty bay behind the gate. The floor west of the gate is #932's, the bay #713's.
+
+**The pulse.** A bright front runs along each river, and up each artery, twelve times a minute. It is animated textures picked by a block's place, so it costs no tick and moves no light. The Arteries' drone has the same beat in it, as a double stroke every 5 s. The two are not in step: a front is at another place of the river each moment. Up an artery the front fades over two to three blocks, and one picture of the lava covers three blocks each way, so neither blinks nor shows its blocks.
+
+**The looks (A, the user has not chosen).** Each zone's scoria has textures of its own, picked by a block's place as layer 5's are (`ZoneLook`): ash in thin beds in the Cinder Crust, the rock the ores were approved on in the Arteries, dense plain stone at Checkpoint. An ore or a find wears the rock it sits in. Another look is another set of pictures and a tint, with no change to a block or to the world.
+
+**Ore and hazards ([ADR 0310](../adr/0310-from-layer-6-down-the-cheapest-ore-takes-the-chance-of-the-one-that-left.md)).** Rutherfordium ($50,000, mass 8) starts in the Arteries and Dubnium ($80,000, mass 9) in Checkpoint. The cheapest ore of each zone is as common as the cheapest of the zone above.
+
+| Zone | Sale ores | Company Rock | Lava in the rock | Gas |
+|---|---|---|---|---|
+| the Cinder Crust | Fermium to Ruby | 7% | 0.5%, and blisters | 1.5% |
+| the Arteries | Fermium to Rutherfordium (0.012%) | 10% | 0.5% | 2% |
+| Checkpoint | Nobelium to Dubnium (0.023%) | 12% | 0.5% | 2% |
+
+**The burn.** Lava takes 140 hull a second here, 14 times what it takes higher up. A tier 5 Hauler has 24 s in it with no radiator, 61 with radiator 4 and 122 with radiator 5. A thin hull is spared: none goes from full to nothing in under 5 s. A heat shield's brick buys the seconds it always bought. **Knobs:** `LayerTuning.lavaTimes`, `lavaLeastSeconds`.
+
+**The rock (A).** Scoria is hard: a drill under tier 4 cuts it seven times as slowly. Hornfels asks for tier 5; the Crawler (#713), found down here, takes no more than tier 4. It is hot too: each slab a pod bores costs hull, by its radiator's tier.
+
+| Radiator | none | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Hull a slab | 110 | 106 | 102 | 96 | 80 | 20 |
+
+It costs no more than a tenth of a whole hull before a radiator, and it can take the last of one: from four slabs left the bar says how much hull there is. Flying, standing and parking cost nothing. So a crew does not walk out of layer 5 the day it arrives: layer 6 is ready for one player after about 420 minutes, 65 after layer 5, once their Hauler has hull 5 and radiator 5 ($165,000). An earlier pod can go down, look round by the open halls and tubes, and pay for each slab. **Knobs:** `HotRockTuning`, `HardRockTuning`.
+
+**How a crew knows.** Over the last crust, in the Switchboard, each player reads two lines once. The first says that the rock below is hot to bore and lava burns so much faster, and which part their own pod lacks for it (radiator tier 5, drill tier 4), or that it lacks none, or which pod takes the radiator. The second says what heat the ground asks of a suit and what theirs has. Every hot slab sears: a sizzle at the pod, under every alarm, and the heat gauge jumps and falls back (`heatHotSlab` in the cockpit's theme). The first one also says in chat why the hull drops, and from then on the bar names the cost every ten seconds while a pilot bores, or once a dive for a pod whose chassis takes no better radiator. A hull that will not outlast the slab is warned while the drill is still in it. The radiator's page at the upgrade terminal says what a slab costs this pod now and at the next tier. Lava lies in the open and lights the hall round it, or in the rock, where the thermal line of a tier 2 scanner marks it.
+
+**Ratings.** Heat 3, pressure 4, flooding 2, quake 3. Heat is the axis that steps up. Slag brick and the Company's kit go up to heat 3 with it, so an outpost can stand here. A suit with heat tier 2 lasts 60 s on foot in a dry pocket; a stock suit lasts less, and the line over the breach says which part to buy.
+
+**Light, fog and sound.** An artery gives light 10 (`LayerTuning.arteryLight`), and lava 15. The layer has two drones, `ambient.layer_6_loop` and the Arteries' `ambient.layer_6_pulse_loop`: a low roar and two tones half a step apart.
 
 ## Suit timer and habitable outposts (#993, A)
 
@@ -4235,9 +4273,9 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **The rule.** The hangar console sells a tug for $100, the price of a Mole restore: a solo recovery, tug and restore, is $200, twice a restore after a crewmate's tow. The tug is a pod of its own chassis: one seat, no drill, one block wide and two long (a square 0.95 hitbox, ADR 0129). It tows any pod a Mole can tow, wreck or working, at one fixed load whatever that pod holds (#2276), under the same rules on whose pod it is. A member may buy any number of tugs (#2271), but a tug never keeps a due Mole out: four Mole places are kept from sales, and a Mole with no place moves a parked tug off one or takes it back for its price. A working pod loaded past its own climb limit is refused, so a tug is no freight lift. Landing back in the bay after a trip uses it up a moment later, drops what it carries there and leaves the wreck by the console. A wrecked tug is lost and leaves nothing. It never holds a Mole place. A tow falls behind only where it does not fit: while a loaded tow in the tug's own level is out of the cable's reach, the tug does not dock. It waits in the bay, and once it is on the ground it says how far back the tow is, with a chime and then again every ten seconds, until the pilot flies back for it or gets out and takes the cable off it (#2578). So a wide wreck never comes home through a bore only the tug fits.
 
-**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.75 of a Mole's at each tier: 7.5 L stock, 9.8 (tier 1, crafted), 12.8 (tier 2, $1,100), 18.8 (tier 3, $3,800, its cap). It was 0.7 until layer 5 (#2563), whose floor takes 17.1 L. Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L; layer 5: 1,343 m, 17.1 L). **A full fuel can does the same for $10:** 7.5 L and the can's 10 cover the round trip to every built layer's floor, and the can (8) with the tow (30) stays under the climb limit (50). So the console's write-off screen says to take one below layer 1, and the tow is the tenth it promises (`RescueTugTest`).
+**Fuel (A).** The tug burns as a Mole does and strands when dry. Its one kind of part is the fuel tank, on the Mole's own ladder and prices, and its tank is 0.82 of a Mole's at each tier: 8.2 L stock, 10.7 (tier 1, crafted), 13.9 (tier 2, $1,100), 20.5 (tier 3, $3,800, its cap). It was 0.7 until layer 5 (#2563), whose floor takes 17.1 L, and 0.75 until layer 6 (#2717), whose floor takes 19.9 L. Modelled from a measured climb with a wreck in tow (about 0.0055 L a metre) and a minute of driving to find the wreck: a stock tug makes the round trip to layer 1's floor (319 m, about 5.8 L) and not layer 2's (575 m, about 8.6 L); a tier 2 tank makes layer 2's, a tier 3 tank every built layer's (layer 3: 831 m, about 11.5 L; layer 5: 1,343 m, 17.1 L). **A full fuel can does the same for $10:** 8.2 L and the can's 10 cover the round trip to layer 5's floor, and two cans the one to layer 6's (19.9 L); two (16) with the tow (30) stay under the climb limit (50). So the console's write-off screen says to take one below layer 1 and two below layer 5, and the tow is the tenth it promises (`RescueTugTest`).
 
-**The way home (#2276, A).** A tug has the tier 2 return gauge built in: its FUEL gauge marks the climb to the pad plus the drive straight across to the hangar bay, chimes as the tank nears it, and the pilot is told once in words. In the playtest a tug dropped most of the shaft with a wreck in tow. A towing tug falls only when its rotor stops, which is a dry tank or a released key: the 30 load is under the climb limit (50) and the brake limit (59). A stock tank covers the trip when flown directly: 319 m down, 100 blocks across and back and the climb with the tow leave 2.9 of 7.5 L (`TugTripTest`), so the tank and thrust are unchanged.
+**The way home (#2276, A).** A tug has the tier 2 return gauge built in: its FUEL gauge marks the climb to the pad plus the drive straight across to the hangar bay, chimes as the tank nears it, and the pilot is told once in words. In the playtest a tug dropped most of the shaft with a wreck in tow. A towing tug falls only when its rotor stops, which is a dry tank or a released key: the 30 load is under the climb limit (50) and the brake limit (59). A stock tank covers the trip when flown directly: 319 m down, 100 blocks across and back and the climb with the tow leave 3.6 of 8.2 L (`TugTripTest`), so the tank and thrust are unchanged.
 
 **The ladder.** By hand: a crewmate and a tow cable (#425). Bought: the tug, for a solo player or a crew whose pods are down, its range bought tier by tier. Mastery: none; a wreck is still the player's to fetch.
 
@@ -4247,7 +4285,7 @@ The last row is the one new gain. The player who lost the Mole has none, and the
 
 **A tow left behind (#2578, #2590, A).** A tug whose tow is out of the cable's reach waits in the bay and says how far back it is, whether the tow's ground is loaded or not ([ADR 0293](../adr/0293-a-tow-cable-is-on-record-from-the-towers-end-too.md)); the objective line points to it on the way and on foot, also while the tug is not loaded. The pilot flies to it or takes the cable off it on foot, then boards the tug to dock it. A pod whose tug went while its ground was not loaded comes off the cable once that ground ticks, and if it is dry in a layer its crew are told where it is (`PodRescueHint`).
 
-**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.75); the tug's part cap (3) in `Chassis.TUG`.
+**Knobs.** `HangarTuning.tugPrice` ($100), `dockSettleTicks` (40); `TugTuning.towLoad` (30), `tankShare` (0.82); the tug's part cap (3) in `Chassis.TUG`.
 
 **Open questions.**
 - Should a tug tow another charter's pod? Today the cable's access rule decides, as for any tow.
@@ -4486,7 +4524,8 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 **Decisions (A).**
 - The arm takes the limpet that has been on longest and needs no aim. From the chase view a limpet is behind the pod's own hull as often as not, so an aim would ask for a camera and not a decision. The operator's choice is the seat, the moment and the order against a shot.
 - The panel is the arm's while there is something on the hull, even with a charge in hand. The use button still fires it.
-- They come to drilling alone. Convoy Nine and Hal's Mole are not built yet: whoever builds them keeps limpets from appearing there, in `Limpets.rocks`, as nothing hunts near them.
+- They come to drilling alone.
+- **None near the dead (#2785).** No limpet is set out on rock, and none takes hold of a hull or a suit, within 36 blocks across of a wreck of Convoy Nine, at any height of the Drowned Road (`LimpetTuning.convoyBlocks`). 36 blocks is where the Road's water fog ends, so no limpet comes where one view holds it and a wreck's lamps. None is sent to a drill or a digger that near, so none is heard to stir that cannot arrive. One on its way shuts and sinks when its mark comes that near, and turns to no swimmer there. One already on a hull keeps its hold when the pod drives up. Hal's Mole (#2760) joins `Limpets.keptOff`.
 - A limpet does not raise the Sleeper's alarm. Nothing kills one, and the alarm is for killing.
 
 **Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.

@@ -325,6 +325,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "glaze_spent",
                         "coolant_dry",
                         "coolant_low",
+                        "coolant_low_one",
                         "coolant_priming",
                         "drifter_alarm",
                         "lattice_alarm",
@@ -1746,6 +1747,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("void_below_heavy", VoidBelowTuning.DEFAULT.scanBlocks(), deepest),
                 line("coolant_dry"),
                 line("coolant_low", "0.5", 3),
+                line("coolant_low_one", "0.5", 1),
                 line("coolant_priming"),
                 // The widest tier and share the seals name (#2163).
                 line("leak_depth", ComponentTrack.HULL.maxTier()),
@@ -1789,6 +1791,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         Math.round((EngineSoot.burn(soot) - 1) * 100)),
                 line("sprint", PodSprint.boostPercent()),
                 line("coolant", "1.5", 3),
+                line("coolant_one", "1.0", 1),
                 line("water_drag", Math.round(PodWaterTuning.DEFAULT.driveShare() * 100)),
                 // The count of the warnings a short plate has no room for, at its widest (#2557).
                 line("more", PodStatusHud.URGENCY.size()));
