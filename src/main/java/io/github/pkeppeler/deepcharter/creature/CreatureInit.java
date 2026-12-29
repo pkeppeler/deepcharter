@@ -24,5 +24,6 @@ public final class CreatureInit {
         Limpets.init();
         Listeners.init();
         Undertow.init();
+        HeldFlag.init();
     }
 }

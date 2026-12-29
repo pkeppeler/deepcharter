@@ -12,6 +12,7 @@ import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CataloguePanel;
 import io.github.pkeppeler.deepcharter.client.theme.CatalogueLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -20,6 +21,8 @@ import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionLogPayload;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,6 +31,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -149,6 +153,7 @@ public class LangFitClientTest implements FabricClientGameTest {
                         SHORTEN));
         panels.put("catalogue_name", new Panel(LangFitClientTest::catalogueName, SHORTEN));
         panels.put("upgrade_track", new Panel(LangFitClientTest::upgradeTrack, SHORTEN));
+        panels.put("log_row", new Panel(LangFitClientTest::logRow, SHORTEN));
         return panels;
     }
 
@@ -322,6 +327,18 @@ public class LangFitClientTest implements FabricClientGameTest {
             }
         }
         return Pattern.compile(regex.toString());
+    }
+
+    /** The widest row of the comms log whose sender's short name {@code key} is: the place comes first in it. */
+    private static TextFit logRow(Room room, String key) {
+        TransmissionLogScreen screen =
+                new TransmissionLogScreen(new TransmissionLogPayload(List.of(), "", "", 0, List.of()));
+        screen.init(room.size().width(), room.size().height());
+        return TransmissionCatalog.all().stream()
+                .filter(transmission -> transmission.shortSenderKey().equals(key))
+                .map(screen::rowFit)
+                .max(Comparator.comparingInt(TextFit::over))
+                .orElseThrow(() -> new Unmeasurable("the short name of no sender the catalog has"));
     }
 
     /** The Notes row of the Note whose title {@code key} is, with that Note's own label. */
