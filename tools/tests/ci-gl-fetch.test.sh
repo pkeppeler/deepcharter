@@ -150,7 +150,7 @@ for deb in libegl1_1 libegl-mesa0_2 libgl1-mesa-dri_2; do head -c 2000 /dev/uran
 cat >"$c/bin/apt-get" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-list= parts=$STUB_PARTS mode= nodl= print= pkgs=()
+list= parts=$STUB_PARTS mode= nodl= print= again= pkgs=()
 for a in "$@"; do
   case $a in
     Dir::Etc::SourceList=*) list=${a#*=} ;;
@@ -158,6 +158,7 @@ for a in "$@"; do
     update | install) mode=$a ;;
     --no-download) nodl=1 ;;
     --print-uris) print=1 ;;
+    --reinstall) again=1 ;;
     lib*) pkgs+=("$a") ;;
   esac
 done
@@ -183,7 +184,7 @@ if [[ $mode == update ]]; then
   done < <(view)
   exit 0
 fi
-echo "apt-get install${print:+ --print-uris}${nodl:+ --no-download}" >>"$CHAIN_LOG"
+echo "apt-get install${print:+ --print-uris}${nodl:+ --no-download}${again:+ --reinstall ${pkgs[*]}}" >>"$CHAIN_LOG"
 for p in "${pkgs[@]}"; do
   best= from=
   while read -r uri suite; do
@@ -201,6 +202,7 @@ for p in "${pkgs[@]}"; do
     # Cut off at its bound, with its dpkg left at work for STUB_HELD seconds (`ever`: it never ends).
     if [[ -n ${STUB_HELD:-} ]]; then
       : >"$STUB_STATE/lock"
+      echo "iHR|libegl-mesa0" >"$STUB_STATE/half"
       [[ $STUB_HELD == ever ]] || { sleep "$STUB_HELD" && rm "$STUB_STATE/lock"; } >/dev/null 2>&1 &
       exit 124
     fi
@@ -217,6 +219,15 @@ if [[ -f $STUB_STATE/lock ]]; then
   echo "dpkg: error: dpkg database lock was locked by /usr/bin/dpkg process with pid 3084" >&2
   exit 2
 fi
+if [[ -n ${STUB_DPKG_BROKEN:-} ]]; then
+  echo "dpkg: error processing package libegl1 (--configure):" >&2
+  exit 1
+fi
+EOF
+cat >"$c/bin/dpkg-query" <<'EOF'
+#!/usr/bin/env bash
+echo "ii |libegl1"
+cat "$STUB_STATE/half" 2>/dev/null || true
 EOF
 cp "$work/bin/sudo" "$c/bin/"
 chmod +x "$c/bin/"* "$c/repo/tools/"*
@@ -232,8 +243,8 @@ install() {
   (cd "$c/repo" && PATH="$c/bin:$work/bin:$PATH" CHAIN_LOG=$c/log STUB_LOG=$c/curl.log STUB_STATE=$c/state \
     STUB_PARTS=$c/etc STUB_FRESH=$c/fresh STUB_SRV=$c/srv STUB_ARCHIVES=$c/archives STUB_DOWN=$1 \
     STUB_CURL_FAIL=${2:-} GL_SOURCES=$c/etc/ubuntu.sources GL_SOURCE_PARTS=$c/etc GL_FETCH_ARCHIVES=$c/archives \
-    GL_FETCH_ATTEMPTS=2 JOB_START=$(($(date +%s) - ${3:-0})) RUNNER_TEMP=$c/rt bash -c "$script" >"$c/out" 2>&1)
-  cat "$c/rt/apt.status"
+    GL_FETCH_ATTEMPTS=2 JOB_START=$(($(date +%s) - ${3:-0})) RUNNER_TEMP=$c/rt timeout 30 bash -c "$script" >"$c/out" 2>&1)
+  cat "$c/rt/apt.status" 2>/dev/null || echo "no status: the script ran past 30 s"
 }
 # shellcheck disable=SC2329 # check calls it
 calls() { [[ $(paste -sd'|' "$c/log") == "$1" ]]; }
@@ -265,20 +276,31 @@ status=$(install "mirror archive.ubuntu.com")
 check "with every update down the stale index still 404s, and the status says so" [ "$status" = 100 ]
 check "the fallback was tried" grep -q "apt phase: fallback: install from the mirror" "$c/out"
 
-STUB_HELD=1
+STUB_HELD=3
 export STUB_HELD
 status=$(install "")
 check "an install cut off while its dpkg holds the lock waits for it, and installs" [ "$status" = 0 ]
 check "the log says how long it waited" grep -qE "apt phase: lock wait ended after [1-9][0-9]* s at" "$c/out"
-check "the install after the wait is the last call" [ "$(tail -n 2 "$c/log" | paste -sd'|')" = "dpkg|apt-get install" ]
+check "the install after the wait asks for what the killed dpkg left half installed" [ "$(tail -n 2 "$c/log" \
+  | paste -sd'|')" = "dpkg|apt-get install --reinstall libegl-mesa0 libegl1 libegl-mesa0 libgl1-mesa-dri" ]
 
-# 138 s into the job, so the wait ends within seconds.
+# Three seconds before the bound, so the wait ends soon.
+lock_deadline=$(sed -n 's/^ *lock_deadline=//p' "$root/.github/actions/client-gametest/action.yml")
 STUB_HELD=ever
-status=$(install "" "" 138)
+status=$(install "" "" $((lock_deadline - 3)))
 check "a lock that is never let go fails" [ "$status" = 2 ]
 check "with an error that says the lock was held" grep -q "::error::The package database lock was still held" "$c/out"
 check "and dpkg naming the lock and its holder" grep -q "database lock was locked by /usr/bin/dpkg process with pid" "$c/out"
 check "nothing is installed over the lock" [ "$(tail -n 1 "$c/log")" = dpkg ]
 unset STUB_HELD
+
+STUB_DPKG_BROKEN=1
+export STUB_DPKG_BROKEN
+status=$(install "" fail)
+check "a dpkg that fails for another reason ends the fallback with its status" [ "$status" = 1 ]
+check "after one call" [ "$(grep -c '^dpkg$' "$c/log")" = 1 ]
+check "and no wait for a lock" bash -c "! grep -q 'wait for the package database lock' '$c/out'"
+check "and no install over it" [ "$(tail -n 1 "$c/log")" = dpkg ]
+unset STUB_DPKG_BROKEN
 
 exit "$fail"

@@ -59,6 +59,7 @@ A new or tightened gate can fail open review-passed PRs that never touched it (t
 
 ## GitHub and CI gotchas
 
+- A CI script that relies on what a killed process leaves behind is checked once against the real tool in a scratch root; a stub only plays what the author expects.
 - The merge proxy refuses (HTTP 403) a commit title or message with a URL of 150+ characters after `://` or an 80-character run after `?`, `/`, `=` or `#`. `merge-pr.sh` sends the title and body through `tools/merge_message.py`, which turns a long blob URL into its backticked path and drops other long URLs (keeping link text); the PR body is not edited, and `--check` warns when a rewrite will happen (#1007). A failed merge request prints the API's error text.
 - A push from a blobless clone uses `--no-thin`: a thin pack fetches the old blob of each replaced file first.
 - The gate reads the closing set from the PR body with `tools/closing_refs.py` (grammar in its docstring; `tools/roadmap.py` uses it too). The closing set is exactly the branch's issue (`<issue>-<slug>`): mention any other issue in prose, never after a closing keyword, and close it by hand after the merge. Prose such as "the same fix #252 verified" counts as a reference too, so phrase it another way. A link made by hand in the sidebar is not seen.
