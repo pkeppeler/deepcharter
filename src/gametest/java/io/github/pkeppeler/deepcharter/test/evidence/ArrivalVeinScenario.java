@@ -74,7 +74,12 @@ public class ArrivalVeinScenario extends EvidenceScenario {
             PodEntity mole) {
         BlockPos shaft = road.shaft();
         shots.cutPod(mole, shaft.getX() + 1.0, shaft.getY(), shaft.getZ() + 1.0, ArrivalShots.EAST);
-        context.waitTicks(40); // tick-wait: the pod comes to rest on the shaft's mouth, which holds it
+        context.waitTicks(40); // tick-wait: the fall to the pit floor
+        // Before the drill starts: on sprint a pod that never left the road would dig its own way down.
+        if (mole.getY() > shaft.getY() - 2) {
+            throw new AssertionError("the pod should have fallen into the pit, it is at y " + mole.getY()
+                    + " and the shaft's mouth is at " + shaft.getY());
+        }
         context.getInput().holdKey(options -> options.keySprint);
         for (int tick = 0;
                 tick < ArrivalShots.LEG_LIMIT && worth(singleplayer, mole) < 100;
@@ -83,10 +88,6 @@ public class ArrivalVeinScenario extends EvidenceScenario {
             frame(context);
         }
         context.getInput().releaseKey(options -> options.keySprint);
-        if (mole.getY() > shaft.getY() - 2) {
-            throw new AssertionError("the pod should have gone down the shaft, it is at y " + mole.getY()
-                    + " and the shaft's mouth is at " + shaft.getY());
-        }
         screenshot(context, "vein");
         context.getInput().holdKey(options -> options.keyJump);
         for (int tick = 0;
