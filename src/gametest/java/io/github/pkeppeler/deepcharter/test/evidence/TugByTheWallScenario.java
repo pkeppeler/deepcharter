@@ -51,7 +51,6 @@ public class TugByTheWallScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
             UUID[][] pods = {null};
-            // By the east wall, a hair off it.
             double byTheWall = X + BORE - Chassis.TUG.width() / 2.0 - 0.02;
             Vec3 tugAt = new Vec3(byTheWall, FLOOR_Y, Z + 6);
             Vec3 wreckAt = new Vec3(X + BORE / 2.0, FLOOR_Y, Z + BORE / 2.0);

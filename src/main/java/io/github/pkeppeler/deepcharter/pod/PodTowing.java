@@ -25,6 +25,7 @@ import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -901,10 +902,9 @@ public final class PodTowing {
 
     /**
      * Moves the towed pod as a weight on the line. Where the pod or the line to the tower is not in open space it goes
-     * along the tower's path, beside that path ({@link #beside}), along the wall, or failing these to the nearest open
-     * place on the line, so that the line never drags it into rock; with none of them it is stuck, and its tower's crew
-     * is told. A pod below its tower in open space is the exception: the line drapes over the lip that blocks it
-     * ({@link #drape}) and the pod hangs below the lip.
+     * where {@link #placeFor} says, so that the line never drags it into rock, and {@link #tellStuck} tells the tower's
+     * crew of a tow that is stuck. A pod below its tower in open space is the exception: the line drapes over the lip
+     * that blocks it ({@link #drape}) and the pod hangs below the lip.
      */
     private static void follow(PodEntity towed) {
         Optional<PodEntity> found = tower(towed);
@@ -991,8 +991,9 @@ public final class PodTowing {
 
     /**
      * Where a pod goes that does not fit at {@code swung}, where its line would swing it from {@code held}: the first
-     * open point of the {@code path}, else beside one, along the wall, or on the straight line to its tower. A pod out
-     * of its line with none of these does not follow: it is dragged along the wall as far as the wall lets it.
+     * open point of the {@code path}; else beside a point of it, then along the wall, or the other way round for a path
+     * of one point; else, out of its line, the nearest open place on the straight line to its tower. With none of these
+     * it does not follow: a pod out of its line is dragged along the wall as far as the wall lets it.
      */
     private static Place placeFor(
             PodEntity tower, PodEntity towed, List<Vec3> path, Vec3 held, Vec3 swung, double rope) {
@@ -1004,22 +1005,16 @@ public final class PodTowing {
         Vec3 anchor = tower.position();
         // Less than a block from the hull where it was, so that no wall is between it and a place in there.
         AABB near = hullAt(towed, held).inflate(1 - EPSILON);
-        // A path shorter than the line ends at the tower's heels, a leap ahead: the slide comes before it.
-        boolean whole = path.size() > 1;
-        Optional<Vec3> beside = whole ? besideThePath(tower, towed, path, near) : Optional.empty();
-        if (beside.isPresent()) {
-            return Place.following(beside.get());
-        }
         Vec3 slid = alongTheWall(towed, held, swung);
-        if (anchor.distanceTo(slid) <= rope + SLIDE_SLACK
-                && fits(towed, tower.getBoundingBox().getCenter(), slid, true)) {
-            return Place.following(slid);
-        }
-        if (!whole) {
-            beside = besideThePath(tower, towed, path, near);
-            if (beside.isPresent()) {
-                return Place.following(beside.get());
-            }
+        Supplier<Optional<Vec3>> beside = () -> besideThePath(tower, towed, path, near);
+        Supplier<Optional<Vec3>> slide = () -> Optional.of(slid)
+                .filter(at -> anchor.distanceTo(at) <= rope + SLIDE_SLACK
+                        && fits(towed, tower.getBoundingBox().getCenter(), at, true));
+        // A path shorter than the line ends at the tower's heels, a leap ahead: the slide comes before it.
+        Optional<Vec3> open =
+                path.size() > 1 ? beside.get().or(slide) : slide.get().or(beside);
+        if (open.isPresent()) {
+            return Place.following(open.get());
         }
         if (held.distanceToSqr(anchor) <= rope * rope) {
             return new Place(held, false);

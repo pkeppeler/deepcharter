@@ -192,8 +192,8 @@ public class TowTightBoreTest {
                 way = way(now.route, now.offset);
                 double middle = z + 1 + width / 2.0;
                 double start = now.route == Route.SHAFT ? X + SHAFT_AT + width / 2.0 : X + 1.05 + wreck.width() / 2.0;
-                PodEntity towing = spawn(tower, way.getFirst());
-                PodEntity hanging = spawn(wreck, new Vec3(start, FLOOR, middle));
+                PodEntity towing = spawn(level, tower, way.getFirst());
+                PodEntity hanging = spawn(level, wreck, new Vec3(start, FLOOR, middle));
                 // A tug with no hull is lost, not a wreck: it is towed as it is.
                 if (!wreck.isTug()) {
                     hanging.damageHull(hanging.maxHull());
@@ -263,10 +263,6 @@ public class TowTightBoreTest {
             return "";
         }
 
-        private PodEntity spawn(Chassis chassis, Vec3 at) {
-            return TowTightBoreTest.spawn(level, chassis, at);
-        }
-
         void clear() {
             if (tug != null) {
                 tug.discard();
@@ -307,6 +303,21 @@ public class TowTightBoreTest {
         if (!pilot.player().startRiding(pod, true, false)) {
             throw new IllegalStateException("the pilot could not board " + pod);
         }
+    }
+
+    /**
+     * Fills {@code pods} with a tug at {@code at}, {@code pilot} aboard, and the wrecked Hauler it tows, at
+     * {@code lies}. Both pods go with the test.
+     */
+    private static void hookAWreck(
+            GameTestHelper helper, ServerLevel level, PodEntity[] pods, Vec3 at, Vec3 lies, MockPlayer pilot) {
+        pods[0] = spawn(level, Chassis.TUG, at);
+        pods[1] = spawn(level, Chassis.HAULER, lies);
+        TestCleanups.onFinish(helper, pods[0]::discard);
+        TestCleanups.onFinish(helper, pods[1]::discard);
+        pods[1].damageHull(pods[1].maxHull());
+        PodTowing.attach(pods[0], pods[1]);
+        board(pilot, pods[0]);
     }
 
     /** How often {@code pilot} was told that the tow is stuck. */
@@ -459,13 +470,7 @@ public class TowTightBoreTest {
             RoomCarver.carve(level, X + 3, X + 3, FLOOR + 4, FLOOR + 20, NARROW_Z + 3, NARROW_Z + 4, Blocks.AIR);
             RoomCarver.carve(level, X + 5, X + 9, FLOOR + 5, FLOOR + 18, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
             RoomCarver.carve(level, X + 3, X + 19, FLOOR + 21, FLOOR + 31, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
-            pods[0] = spawn(level, Chassis.TUG, foot);
-            pods[1] = spawn(level, Chassis.HAULER, lies);
-            TestCleanups.onFinish(helper, pods[0]::discard);
-            TestCleanups.onFinish(helper, pods[1]::discard);
-            pods[1].damageHull(pods[1].maxHull());
-            PodTowing.attach(pods[0], pods[1]);
-            board(pilot, pods[0]);
+            hookAWreck(helper, level, pods, foot, lies, pilot);
         });
         int[] age = {0};
         double[] stuckAt = {Double.NaN};
@@ -547,13 +552,7 @@ public class TowTightBoreTest {
             RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, CORNER_Z, CORNER_Z + 20, Blocks.STONE);
             RoomCarver.carve(level, X + 1, X + 23, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 19, Blocks.AIR);
             RoomCarver.carve(level, wall, wall + 1, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 9, Blocks.STONE);
-            pods[0] = spawn(level, Chassis.TUG, start);
-            pods[1] = spawn(level, Chassis.HAULER, lies);
-            TestCleanups.onFinish(helper, pods[0]::discard);
-            TestCleanups.onFinish(helper, pods[1]::discard);
-            pods[1].damageHull(pods[1].maxHull());
-            PodTowing.attach(pods[0], pods[1]);
-            board(pilot, pods[0]);
+            hookAWreck(helper, level, pods, start, lies, pilot);
         });
         int[] age = {0};
         TestTicks.each(helper, () -> {
@@ -661,13 +660,7 @@ public class TowTightBoreTest {
             RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, z, z + 20, Blocks.STONE);
             RoomCarver.carve(level, X + 1, wall - 1, FLOOR, FLOOR + 5, z + 1, z + 19, Blocks.AIR);
             RoomCarver.carve(level, wall + 2, X + 23, FLOOR, FLOOR + 2, z + 1, z + 19, Blocks.AIR);
-            pods[0] = spawn(level, Chassis.TUG, start);
-            pods[1] = spawn(level, Chassis.HAULER, lies);
-            TestCleanups.onFinish(helper, pods[0]::discard);
-            TestCleanups.onFinish(helper, pods[1]::discard);
-            pods[1].damageHull(pods[1].maxHull());
-            PodTowing.attach(pods[0], pods[1]);
-            board(pilot, pods[0]);
+            hookAWreck(helper, level, pods, start, lies, pilot);
         });
         int[] age = {0};
         TestTicks.each(helper, () -> {
