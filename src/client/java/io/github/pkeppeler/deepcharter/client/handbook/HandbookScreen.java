@@ -315,6 +315,7 @@ public final class HandbookScreen extends Screen {
      * as bound, the hull's defences page the cells a coolant canister quenches (#1888), and the light tower's page
      * its burn and radius (#1614).
      */
+    // test-seam: a test reads a page as the client prints it now, and an open screen at the revision it opened at
     public static Component chapterText(Identifier chapter, int part) {
         return chapterText(chapter, part, ClientHandbook.revision());
     }
