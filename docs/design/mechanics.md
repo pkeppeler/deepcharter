@@ -3661,7 +3661,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 | N20, Roz's page | the Singing Halls | a lamp |
 | N21, Template printout | the Switchboard | a lamp |
 
-**MOLE-0117.** A Mole on the floor of the hall, worn by still water, every lamp out, nobody in it. It has no light, so its radio crackles once, faint, as a crew comes within 24 blocks. Using it opens the log. It is a grave: nothing takes or breaks it, and no gauge, marker or line speaks of it.
+**MOLE-0117.** A Mole on the floor of the hall, worn by still water, every lamp out, nobody in it. It has no light, so its radio crackles as a crew comes within 40 blocks: five times, three seconds apart, faint at first and louder the nearer they are. While they stay the five come again each minute, up to three rounds, so that somebody who turns, drills and listens again still has something to go by; then it is silent for five minutes. Once N18 is filed it is silent for good. Using it opens the log. It is a grave: nothing takes or breaks it, and no gauge, marker or line speaks of it.
 
 **How many a crew meets** (measured by `PlacedNotesCrewTest`, `DEEPCHARTER_NOTE_CREWS=5`, the sample world, places 2,000 blocks apart; met is within 16 blocks and in view; the hymn sheet is out of the count, as no crew there comes by the convoy):
 

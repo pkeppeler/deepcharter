@@ -22,7 +22,9 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param moleShared   blocks within which one MOLE-0117 serves two charters
  * @param moleSolid    rows of whole rock under it
  * @param hearBlocks   its radio is heard from this far
- * @param hearAgain    ticks before it is heard again
+ * @param hearRound    ticks from one round of its crackles to the next, while somebody stays in reach
+ * @param hearRounds   rounds in one visit, at most
+ * @param hearAgain    ticks from the last round to the first of another visit
  */
 // test-seam: tests hold what is placed to these numbers
 public record PlacedNotesTuning(
@@ -44,9 +46,11 @@ public record PlacedNotesTuning(
         double moleShared,
         int moleSolid,
         double hearBlocks,
+        int hearRound,
+        int hearRounds,
         int hearAgain) {
     public static final PlacedNotesTuning DEFAULT =
-            new PlacedNotesTuning(5, 40, 48, 5, 13, 16, 24, 6, 6, 5, 16, 40, 16, 96, 3, 192, 6, 40, 6000);
+            new PlacedNotesTuning(5, 40, 48, 5, 13, 16, 24, 6, 6, 5, 16, 40, 16, 96, 3, 192, 6, 40, 1200, 3, 6000);
 
     public PlacedNotesTuning {
         if (!(farthest < metBlocks) || !(metBlocks < awayBlocks)) {

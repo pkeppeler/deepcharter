@@ -16,15 +16,15 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The radio in MOLE-0117 (#2760): a few crackles where it lies, some seconds apart and louder the nearer the player is,
- * so that they can turn toward it. It keeps still while a transmission or Hal's radio plays or
- * waits, and crackles after it, if the player is still near.
+ * The radio in MOLE-0117 (#2760): one round of crackles where it lies, some seconds apart and louder the nearer the
+ * player is, so that they can turn toward it. The server says when a round begins. It keeps still while a transmission
+ * or Hal's radio plays or waits, and crackles after it, if the player is still near.
  */
 public final class MoleRadio {
     /** Over 1 a sound carries farther: so it is heard, faint, from as far off as it starts for. */
     private static final float VOLUME = 3f;
 
-    /** How often it crackles each time, and the ticks between two. */
+    /** The crackles of a round, and the ticks between two. */
     private static final int CRACKLES = 5;
 
     private static final int APART = 60;

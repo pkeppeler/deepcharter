@@ -46,6 +46,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
@@ -85,7 +86,7 @@ public class PlacedNotesTest {
     /** A hall and the one who is over it. */
     private record Scene(ServerLevel level, BlockPos middle, MockPlayer mock, CharterId charter, NotePlacer placer) {
         void look() {
-            placer.look(List.of(mock.player()));
+            placer.look(List.of(mock.player()), level.getGameTime());
         }
 
         Optional<PlacedNotesData.Place> place(PlacedNote note) {
@@ -540,7 +541,7 @@ public class PlacedNotesTest {
         neverSet(helper, scene, PlacedNote.HALLS, "it is the Great Listener's");
     }
 
-    /** MOLE-0117 whole on the floor, dark; its log opens from any side, it is heard once, and then no more. */
+    /** MOLE-0117 whole on the floor, dark; its log opens from any side. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void halsMoleLiesInTheDarkWithItsLogInIt(GameTestHelper helper) {
         Scene[] scene = {null};
@@ -576,33 +577,89 @@ public class PlacedNotesTest {
                 expect(helper, there.level().getBlockState(at).is(LayerBlocks.MOLE_0117), "%s has come down", at);
             }
             MockPlayer mock = there.mock();
-            mock.announceChannel(MoleRadioPayload.TYPE);
             // arrived-ok: as in inHall
             mock.teleportTo(there.level(), Vec3.atBottomCenterOf(corner.offset(-3, 0, 0)), 0f, 0f);
-            for (int look = 0; look < 20; look++) {
-                there.look();
-            }
-            helper.startSequence()
-                    .thenIdle(5)
-                    .thenExecute(() -> {
-                        expect(helper, crackles(mock) == 1, "it is heard once, not %s times", crackles(mock));
-                        BlockPos side = cells.getLast();
-                        there.level()
-                                .getBlockState(side)
-                                .useWithoutItem(
-                                        there.level(),
-                                        mock.player(),
-                                        new BlockHitResult(Vec3.atCenterOf(side), Direction.UP, side, false));
-                        expect(
-                                helper,
-                                Notes.foundFor(
-                                                there.level().getServer(),
-                                                mock.player().getUUID())
-                                        .equals(List.of(Notes.id(18))),
-                                "its log is filed");
-                    })
-                    .thenSucceed();
+            openLog(helper, there, cells.getLast());
+            helper.succeed();
         });
+    }
+
+    private static void openLog(GameTestHelper helper, Scene scene, BlockPos side) {
+        scene.level()
+                .getBlockState(side)
+                .useWithoutItem(
+                        scene.level(),
+                        scene.mock().player(),
+                        new BlockHitResult(Vec3.atCenterOf(side), Direction.UP, side, false));
+        expect(
+                helper,
+                Notes.foundFor(scene.level().getServer(), scene.mock().player().getUUID())
+                        .equals(List.of(Notes.id(18))),
+                "its log is filed");
+    }
+
+    /**
+     * The Mole's radio, by a clock of the test's own: three rounds a minute apart while somebody is near, silence for
+     * five minutes, whoever leaves and comes back, then again; and none once its log is filed.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void halsRadioComesInRoundsUntilHisLogIsFiled(GameTestHelper helper) {
+        PlacedNotesTuning tuning = PlacedNotesTuning.DEFAULT;
+        Scene[] scene = {null};
+        inHall(helper, 18, PlacedNote.MOLE, water(), made -> scene[0] = made);
+        lookUntil(helper, scene, PlacedNote.MOLE, there -> {
+            MockPlayer mock = there.mock();
+            BlockPos corner = there.at(PlacedNote.MOLE);
+            Vec3 by = Vec3.atBottomCenterOf(corner.offset(-3, 0, 0));
+            Vec3 away = by.add(0, tuning.hearBlocks() + 8, 0);
+            // The look in which they meet the Mole does nothing else.
+            mock.player().snapTo(by);
+            there.look();
+            // A placer that has heard of nobody yet: who came down here was near already.
+            NotePlacer placer = new NotePlacer(there.level());
+            mock.announceChannel(MoleRadioPayload.TYPE);
+            GameTestSequence steps = helper.startSequence();
+            Rounds rounds = new Rounds(helper, there, placer, steps);
+            int minute = tuning.hearRound();
+            int silence = tuning.hearAgain();
+
+            rounds.at(away, 0, 0, "out of its reach");
+            rounds.at(by, 100, 1, "as they come near");
+            rounds.at(by, 100 + minute - 1, 1, "within the minute");
+            rounds.at(by, 100 + minute, 2, "after a minute");
+            rounds.at(by, 100 + 2L * minute, 3, "after another");
+            long last = 100 + 2L * minute;
+            rounds.at(by, last + minute, 3, "three are all of one visit");
+            rounds.at(by, last + silence - 1, 3, "in the five minutes");
+            rounds.at(by, last + silence, 4, "after them");
+
+            long cut = last + silence;
+            rounds.at(away, cut + 20, 4, "they leave after one round");
+            rounds.at(by, cut + 40, 4, "and are back at once");
+            rounds.at(by, cut + minute, 4, "the visit was over");
+            rounds.at(by, cut + silence, 5, "a new one after the five minutes");
+
+            steps.thenExecute(() -> openLog(helper, there, corner));
+            rounds.at(by, cut + silence + 60, 5, "filed in the middle of a round");
+            rounds.at(by, cut + silence + minute, 5, "no second round after that");
+            rounds.at(by, cut + 2L * silence, 5, "nor another visit");
+            steps.thenSucceed();
+        });
+    }
+
+    /** One look at a time of the test's own, and how many rounds the crew has heard by then. */
+    private record Rounds(GameTestHelper helper, Scene scene, NotePlacer placer, GameTestSequence steps) {
+        void at(Vec3 place, long now, int heard, String when) {
+            steps.thenExecute(() -> {
+                        scene.mock().player().snapTo(place);
+                        placer.look(List.of(scene.mock().player()), now);
+                    })
+                    .thenIdle(3) // tick-wait: the mock reads what it was sent on its own tick
+                    .thenExecute(() -> {
+                        int rounds = crackles(scene.mock());
+                        expect(helper, rounds == heard, "%s: %s rounds, not %s", when, rounds, heard);
+                    });
+        }
     }
 
     private static int crackles(MockPlayer mock) {
@@ -662,7 +719,7 @@ public class PlacedNotesTest {
                 PlacedNotesData.TYPE,
                 Map.of(
                         "look",
-                        () -> placer.look(List.of(mock.player())),
+                        () -> placer.look(List.of(mock.player()), 0),
                         "place",
                         () -> expect(
                                 helper,

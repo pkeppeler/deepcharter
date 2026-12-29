@@ -102,6 +102,9 @@ public final class NotePlacer {
 
     private record Key(CharterId charter, PlacedNote note) {}
 
+    /** The rounds of crackles in this visit, and when the last began. A visit that is over has no round left. */
+    private record Heard(int rounds, long last) {}
+
     /** A crew's way past a place: the column, and the floor it comes down to there, if there is one. */
     private record Way(BlockPos column, Optional<Integer> floor, boolean down, int top) {}
 
@@ -114,10 +117,9 @@ public final class NotePlacer {
     private final Map<UUID, Deque<Vec3>> trails = new HashMap<>();
     /** Looks in vain, by what they were for. */
     private final Map<Key, Integer> looks = new HashMap<>();
-    /** When the radio in a charter's MOLE-0117 was last heard, and whether somebody has been near it since. */
-    private final Map<CharterId, Long> heard = new HashMap<>();
+    /** What each charter has heard of the radio in its MOLE-0117. */
+    private final Map<CharterId, Heard> heard = new HashMap<>();
 
-    private final Map<CharterId, Boolean> near = new HashMap<>();
     private int turn;
 
     // test-seam: a test runs one of its own in the level all tests share
@@ -146,7 +148,7 @@ public final class NotePlacer {
                     && LayerChain.isCampaign(level)
                     && level.getServer().getTickCount() % PlacedNotesTuning.DEFAULT.lookTicks() == 0
                     && !level.players().isEmpty()) {
-                PLACERS.computeIfAbsent(level, NotePlacer::new).look(level.players());
+                PLACERS.computeIfAbsent(level, NotePlacer::new).look(level.players(), level.getGameTime());
             }
         });
     }
@@ -160,9 +162,9 @@ public final class NotePlacer {
                         mole.dimension().equals(level.dimension()) && mole.pos().closerThan(at, blocks));
     }
 
-    /** One look, for the charters of {@code players}. A tick callback, so it never throws. */
+    /** One look at the tick {@code now}, for the charters of {@code players}. A tick callback, so it never throws. */
     // test-seam: a test's players are in a level that the tick leaves alone
-    public void look(List<ServerPlayer> players) {
+    public void look(List<ServerPlayer> players, long now) {
         try {
             MinecraftServer server = level.getServer();
             Optional<PlacedNotesData> data = PlacedNotesData.readable(server);
@@ -174,7 +176,7 @@ public final class NotePlacer {
             }
             crew.forEach(this::follow);
             List<Due> due = new ArrayList<>();
-            byCharter(server, crew).forEach((charter, members) -> tend(data.get(), charter, members, due));
+            byCharter(server, crew).forEach((charter, members) -> tend(data.get(), charter, members, now, due));
             if (!due.isEmpty() && explorers.isReady()) {
                 search(data.get(), due.get(Math.floorMod(turn++, due.size())));
             }
@@ -207,7 +209,7 @@ public final class NotePlacer {
     }
 
     /** Looks after what is set for {@code charter}, and adds what is due to it now to {@code due}. */
-    private void tend(PlacedNotesData data, Charter charter, List<ServerPlayer> crew, List<Due> due) {
+    private void tend(PlacedNotesData data, Charter charter, List<ServerPlayer> crew, long now, List<Due> due) {
         Set<Identifier> found =
                 Set.copyOf(Notes.foundFor(level.getServer(), crew.getFirst().getUUID()));
         for (PlacedNote note : PlacedNote.values()) {
@@ -226,7 +228,7 @@ public final class NotePlacer {
                 continue;
             }
             if (note.by() == By.MOLE) {
-                place.ifPresent(known -> sound(charter.id(), known.sheet(), crew));
+                place.ifPresent(known -> sound(charter.id(), known.sheet(), crew, now));
             }
             List<ServerPlayer> there =
                     crew.stream().filter(player -> isComing(note, player)).toList();
@@ -352,19 +354,26 @@ public final class NotePlacer {
         data.place(charter, note).ifPresent(place -> data.put(charter, note, place.without(old)));
     }
 
-    /** The radio in MOLE-0117: a crackle as somebody of a crew that has not found its log comes near, now and then. */
-    private void sound(CharterId charter, Sheet mole, List<ServerPlayer> crew) {
+    /**
+     * The radio in MOLE-0117, for a crew that has not found its log: a round of crackles as somebody comes near, and
+     * again each minute while anybody stays, a few times. Then it is silent for some minutes, and so it is for one who
+     * leaves and comes back.
+     */
+    private void sound(CharterId charter, Sheet mole, List<ServerPlayer> crew, long now) {
         Vec3 at = middle(PlacedNote.MOLE, mole.at().pos());
-        boolean here = crew.stream().anyMatch(player -> player.position().closerThan(at, tuning.hearBlocks()));
-        boolean came = here && !near.getOrDefault(charter, false);
-        near.put(charter, here);
-        long now = level.getGameTime();
-        Long last = heard.get(charter);
-        if (came && (last == null || now - last >= tuning.hearAgain())) {
-            heard.put(charter, now);
-            crew.stream()
-                    .filter(player -> player.position().closerThan(at, tuning.hearBlocks()))
-                    .forEach(player -> MoleRadioPayload.send(player, at));
+        List<ServerPlayer> near = crew.stream()
+                .filter(player -> player.position().closerThan(at, tuning.hearBlocks()))
+                .toList();
+        Heard before = heard.getOrDefault(charter, new Heard(0, now - tuning.hearAgain()));
+        long since = now - before.last();
+        if (near.isEmpty()) {
+            heard.put(charter, new Heard(tuning.hearRounds(), before.last()));
+        } else if (since >= tuning.hearAgain()) {
+            heard.put(charter, new Heard(1, now));
+            near.forEach(player -> MoleRadioPayload.send(player, at));
+        } else if (since >= tuning.hearRound() && before.rounds() < tuning.hearRounds()) {
+            heard.put(charter, new Heard(before.rounds() + 1, now));
+            near.forEach(player -> MoleRadioPayload.send(player, at));
         }
     }
 

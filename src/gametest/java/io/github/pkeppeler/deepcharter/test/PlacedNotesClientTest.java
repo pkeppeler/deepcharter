@@ -8,19 +8,23 @@ import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.PlacedNoteScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Client GameTest for the placed Notes (#2760) in a real world, by the server's own tick: a player who comes down on
- * the Garden and on Black Water has the memo and MOLE-0117 set there, and a click on the Mole opens its log.
+ * the Garden and on Black Water has the memo and MOLE-0117 set there, and a click on the Mole opens its log. Its radio crackles from where
+ * it lies, and is still once the log is filed.
  */
 public class PlacedNotesClientTest implements FabricClientGameTest {
     private static final int X = 420;
@@ -38,37 +42,56 @@ public class PlacedNotesClientTest implements FabricClientGameTest {
                             .getBlockState(memo)
                             .is(HandbookRegistry.NOTE));
             require(there, "the memo lies at " + memo);
-            BlockPos mole = PlacedNoteScene.comeDown(context, singleplayer, PlacedNote.MOLE, X, Z);
-            singleplayer.getServer().runOnServer(server -> {
-                Vec3 feet = PlacedNoteScene.standBy(
-                        TestLayers.level(server, PlacedNote.MOLE.layer()),
-                        Vec3.atLowerCornerWithOffset(mole, 1, 3.1, 1),
-                        0.6,
-                        1.8,
-                        1.62,
-                        2.5,
-                        4);
-                // arrived-ok: across the hall the player is in, whose chunks they hold
-                server.getPlayerList().getPlayers().getFirst().teleportTo(feet.x, feet.y, feet.z);
-            });
-            ClientWait.until(
+            try (HeardSounds radio = HeardSounds.listen(
                     context,
-                    "MOLE-0117 before the player",
-                    client -> ClientSession.player(client)
-                                    .level()
-                                    .getBlockState(mole)
-                                    .is(LayerBlocks.MOLE_0117)
-                            && ClientSession.player(client).position().closerThan(Vec3.atCenterOf(mole), 6));
-            context.getInput().lookAt(mole.offset(0, 2, 0));
-            context.waitTicks(3); // tick-wait: the crosshair picks the block
-            context.getInput().pressKey(options -> options.keyUse);
-            ClientWait.screen(context, HandbookScreen.class);
-            ClientWait.until(
-                    context,
-                    "Hal's log filed",
-                    client -> ClientNotes.entries().stream()
-                            .anyMatch(note -> note.id().equals(Notes.id(PlacedNote.MOLE.number()))));
-            context.setScreen(() -> null);
+                    sound -> sound.getIdentifier()
+                            .equals(DeepSound.POD_SIGNAL_CRACKLE.event().location()))) {
+                checkMole(context, singleplayer, radio);
+            }
         }
+    }
+
+    private static void checkMole(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, HeardSounds radio) {
+        BlockPos mole = PlacedNoteScene.comeDown(context, singleplayer, PlacedNote.MOLE, X, Z);
+        singleplayer.getServer().runOnServer(server -> {
+            Vec3 feet = PlacedNoteScene.standBy(
+                    TestLayers.level(server, PlacedNote.MOLE.layer()),
+                    Vec3.atLowerCornerWithOffset(mole, 1, 3.1, 1),
+                    0.6,
+                    1.8,
+                    1.62,
+                    2.5,
+                    4);
+            // arrived-ok: across the hall the player is in, whose chunks they hold
+            server.getPlayerList().getPlayers().getFirst().teleportTo(feet.x, feet.y, feet.z);
+        });
+        ClientWait.until(
+                context,
+                "MOLE-0117 before the player",
+                client ->
+                        ClientSession.player(client).level().getBlockState(mole).is(LayerBlocks.MOLE_0117)
+                                && ClientSession.player(client).position().closerThan(Vec3.atCenterOf(mole), 6));
+        ClientWait.until(context, "the Mole's radio", client -> !radio.started().isEmpty());
+        SoundInstance crackle = radio.started().getFirst();
+        require(
+                new Vec3(crackle.getX(), crackle.getY(), crackle.getZ()).closerThan(Vec3.atCenterOf(mole), 4),
+                "it crackles from the Mole, not from " + crackle.getX() + " " + crackle.getY() + " " + crackle.getZ());
+        context.getInput().lookAt(mole.offset(0, 2, 0));
+        context.waitTicks(3); // tick-wait: the crosshair picks the block
+        context.getInput().pressKey(options -> options.keyUse);
+        ClientWait.screen(context, HandbookScreen.class);
+        ClientWait.until(
+                context,
+                "Hal's log filed",
+                client -> ClientNotes.entries().stream()
+                        .anyMatch(note -> note.id().equals(Notes.id(PlacedNote.MOLE.number()))));
+        context.setScreen(() -> null);
+        int heard = radio.started().size();
+        context.waitTicks(80); // tick-wait: longer than the time between two crackles of a round
+        require(
+                radio.started().size() == heard,
+                "nothing crackles once the log is filed, though "
+                        + (radio.started().size() - heard) + " did");
     }
 }

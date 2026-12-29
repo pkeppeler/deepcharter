@@ -469,7 +469,7 @@ public class ConvoyNineTest {
             if (!there[0]) {
                 return;
             }
-            placer.look(List.of(crew.player()));
+            placer.look(List.of(crew.player()), level.getGameTime());
             PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.HYMN).ifPresent(place -> {
                 BlockPos at = place.sheet().at().pos();
                 TestCleanups.onFinish(
