@@ -109,7 +109,7 @@ public class CampaignCostTest {
     private static final List<Ratchet> RATCHETS = List.of(
             new Ratchet(CampaignBands.LAYER_2, 1.597, 1132),
             new Ratchet(CampaignBands.LAYER_5, 2.356, 233),
-            new Ratchet(CampaignBands.LAYER_6, 2.09, 233));
+            new Ratchet(CampaignBands.LAYER_6, 1.993, 233));
 
     /** The only bands a ratchet may hold. */
     private static final Set<CampaignBands.Band> RATCHETED =

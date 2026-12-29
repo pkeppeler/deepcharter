@@ -171,6 +171,7 @@ public final class Hangar {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             tellOwedMove(handler.getPlayer());
             tellOwedTow(handler.getPlayer());
+            tellOwedPacks(handler.getPlayer());
         });
         WreckEvents.WRECKED.register(pod -> markWrecked(pod, true));
         WreckEvents.RESTORED.register(Hangar::onRestored);
@@ -234,7 +235,7 @@ public final class Hangar {
                         })));
     }
 
-    private static String nameOf(MinecraftServer server, UUID player) {
+    static String nameOf(MinecraftServer server, UUID player) {
         ServerPlayer online = server.getPlayerList().getPlayer(player);
         if (online != null) {
             return online.getGameProfile().name();
@@ -362,6 +363,14 @@ public final class Hangar {
         return pod.stranded() || PodFuel.isLow(pod.fuel());
     }
 
+    /** Tells a joining player of the packs that went home from wrecks they paid for. Never throws. */
+    private static void tellOwedPacks(ServerPlayer player) {
+        HangarData.readable(player.level().getServer())
+                .ifPresent(data -> data.takePackNotices(player.getUUID())
+                        .forEach(notice ->
+                                player.sendSystemMessage(HangarTerminal.wentHome(notice.pilot(), notice.serial()))));
+    }
+
     /** Tells a joining player of their Mole that was towed home while they were away. Never throws. */
     private static void tellOwedTow(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
@@ -435,11 +444,12 @@ public final class Hangar {
      *
      * @param writer the owner of a Mole, handed a pack whose pilot is away; empty for a crew's pod, which waits for
      * them
+     * @param payer who gave it up, told when a pilot's pack goes home from it
      */
-    static void destroyWreck(MinecraftServer server, HangarData data, UUID id, Optional<UUID> writer) {
+    static void destroyWreck(MinecraftServer server, HangarData data, UUID id, Optional<UUID> writer, UUID payer) {
         Optional<PodEntity> pod = podOf(server, id);
         Optional<GlobalPos> at = wreckPosition(server, id);
-        data.condemn(id, writer);
+        data.condemn(id, writer, Optional.of(payer));
         LostPods.readable(server).ifPresent(lost -> at.ifPresent(place -> lost.waitAt(id, place)));
         PodTowing.letGo(server, id);
         pod.ifPresent(loaded -> finishCondemned(server, data, loaded));
@@ -463,7 +473,7 @@ public final class Hangar {
             return false;
         }
         Optional<UUID> writer = data.writerOf(pod.getUUID());
-        HangarTerminal.handBackPack(server, pod, writer);
+        HangarTerminal.handBackPack(server, pod, writer, data.payerOf(pod.getUUID()));
         if (Wrecks.packHasNoRecipient(server, pod, writer)) {
             return true;
         }
@@ -696,7 +706,7 @@ public final class Hangar {
         // Before it retires: retiring drops the hold in the bay.
         boolean givenBack = !towing && TowJob.returnTug(server, pod, crew);
         pod.ejectPassengers();
-        PodTug.retire(pod, PodReason.TAKEN_BACK);
+        boolean left = PodTug.retire(pod, PodReason.TAKEN_BACK);
         TowJob.tugDocked(server, brought);
         // A wreck stays where it fell, in the console's reach.
         List<PodEntity> working =
@@ -707,15 +717,22 @@ public final class Hangar {
         for (Entity member : crew) {
             if (member instanceof ServerPlayer player) {
                 // action-bar: deepcharter.hangar.tug_docked deepcharter.hangar.tug_docked_empty
-                // action-bar: deepcharter.hangar.tug_docked_free
-                player.sendOverlayMessage(Component.translatable(
-                        towing
-                                ? "deepcharter.hangar.tug_docked"
-                                : givenBack
-                                        ? "deepcharter.hangar.tug_docked_free"
-                                        : "deepcharter.hangar.tug_docked_empty"));
+                // action-bar: deepcharter.hangar.tug_docked_free deepcharter.hangar.tug_left
+                // action-bar: deepcharter.hangar.tug_left_free
+                player.sendOverlayMessage(Component.translatable(dockedKey(towing, givenBack, left)));
             }
         }
+    }
+
+    /** The key of a docking's line. One that left something in the bay says to pick it up, before it despawns. */
+    private static String dockedKey(boolean towing, boolean givenBack, boolean left) {
+        if (left) {
+            return givenBack ? "deepcharter.hangar.tug_left_free" : "deepcharter.hangar.tug_left";
+        }
+        if (towing) {
+            return "deepcharter.hangar.tug_docked";
+        }
+        return givenBack ? "deepcharter.hangar.tug_docked_free" : "deepcharter.hangar.tug_docked_empty";
     }
 
     /** Makes a docking tug's settle wait {@code ticks} older, as if it had waited. */

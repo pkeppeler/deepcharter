@@ -642,6 +642,8 @@
   "deepcharter.objective.tug.unhook_out": "Get out (%s), then %s the pod the wreck tows with the cable",
   "deepcharter.objective.tug.unhook_land": "Land, get out (%s), then %s the pod the wreck tows with the cable",
   "deepcharter.objective.mole.town": "Your Mole is parked in town",
+  "deepcharter.objective.crew_pod.board": "Your crew's %s is near: %s to board it",
+  "deepcharter.objective.crew_pod.board_cable": "Your crew's %s is near: put the cable away, then %s it",
   "deepcharter.objective.scanner.fetch": "Fetch your Mole for the upgrade terminal",
   "deepcharter.objective.earn": "Earn $%s for a scanner: drill more ore",
   "deepcharter.objective.earn_debt": "Earn $%s for a scanner: drill more ore (up to half pays debt)",

@@ -28,6 +28,7 @@ check "loom-assets action change runs" true 0 .github/actions/loom-assets/action
 check "compile output download change runs" true 0 .github/actions/download-compiled/action.yml
 check "compile output upload change runs" true 0 .github/actions/upload-compiled/action.yml
 check "GL fetch change runs" true 0 tools/ci-gl-fetch.sh
+check "gradle/actions pin change runs" true 0 tools/ci-gradle-actions.sh
 check "GL update sources change runs" true 0 tools/ci-gl-sources.sh
 check "shard weights change runs" true 0 gradle/client-test-weights.txt
 check "gametest scan change runs" true 0 gradle/gametest.gradle.kts
