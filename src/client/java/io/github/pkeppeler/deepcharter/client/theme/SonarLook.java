@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param gasColor a gas echo, a hollow square
  * @param caveColor an empty cave echo, a small dot
  * @param movedColor a contact that moved, a cross
+ * @param nodeColor a node of the Great Listener (#929), a cross on its corners
  * @param heardColor a contact the passive listener hears (#1028), a hollow diamond
  * @param chargeColor the bar under the scope while the sonar clears for the next ping
  * @param chargeBackColor the bar's track
@@ -39,6 +40,7 @@ public record SonarLook(
         int gasColor,
         int caveColor,
         int movedColor,
+        int nodeColor,
         int heardColor,
         int chargeColor,
         int chargeBackColor,
@@ -54,6 +56,7 @@ public record SonarLook(
             case GAS -> gasColor;
             case CAVE -> caveColor;
             case MOVED -> movedColor;
+            case NODE -> nodeColor;
         };
     }
 
@@ -83,6 +86,7 @@ public record SonarLook(
                 d.color("gasColor"),
                 d.color("caveColor"),
                 d.color("movedColor"),
+                d.color("nodeColor"),
                 d.color("heardColor"),
                 d.color("chargeColor"),
                 d.color("chargeBackColor"),

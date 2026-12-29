@@ -66,6 +66,7 @@ ForceSendRateClientTest 59
 FrontCameraClientTest 46
 FuelPumpClientTest 34
 GiantFungiClientTest 1
+GreatListenerClientTest 58 # first guess, no batch yet
 HandBreakClientTest 49
 HandBreakIronClientTest 51
 HandbookControlsClientTest 18

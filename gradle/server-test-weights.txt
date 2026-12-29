@@ -387,6 +387,7 @@ TowChainTest 3
 TowJobTest 35
 TowOutOfSightTest 10
 TowRescueHintTest 15
+TowTightBoreTest 70 # first guess, no batch yet
 TowingTest 40
 TownBayGuardTest 7
 TownPowerTest 4

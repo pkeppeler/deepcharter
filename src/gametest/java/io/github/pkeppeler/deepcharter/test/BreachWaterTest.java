@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
@@ -270,7 +271,7 @@ public class BreachWaterTest {
                     said.equals(List.of("creature.deepcharter.undertow_wakes", "deepcharter.layer.dry_breach")),
                     "on the way down the pilot read %s",
                     said);
-            UndertowData.Record record = UndertowData.of(level.getServer(), charter);
+            BossData.Record record = UndertowData.of(level.getServer(), charter);
             expect(helper, record.heard() && !record.isBeaten(), "it was woken and not driven down: %s", record);
             expect(
                     helper,

@@ -55,6 +55,13 @@ public final class BlockReadouts {
         Optional<Component> hint(BlockState state, Level level, BlockPos pos, Player viewer);
     }
 
+    /** Names what stands before the block, and is no block; empty where nothing does. */
+    @FunctionalInterface
+    public interface Before {
+        Optional<Component> name(Level level, HitResult hit, Player viewer);
+    }
+
+    private final List<Before> before = new CopyOnWriteArrayList<>();
     private final List<HintProvider> hints = new CopyOnWriteArrayList<>();
     private final Map<Block, Function<BlockState, Component>> names = new ConcurrentHashMap<>();
     private final Map<Block, Block> disguises = new ConcurrentHashMap<>();
@@ -62,6 +69,11 @@ public final class BlockReadouts {
     /** Adds a hint provider, behind every provider added before it. */
     public void addHint(HintProvider provider) {
         hints.add(provider);
+    }
+
+    /** Adds what may stand before a block: its name is read in place of the block's, with no hint. */
+    public void addBefore(Before provider) {
+        before.add(provider);
     }
 
     /** Makes {@code block} read by the name that {@code name} gives its state, for states that differ to the eye. */
@@ -79,10 +91,16 @@ public final class BlockReadouts {
     }
 
     /**
-     * The readout for what a crosshair hit: empty for a miss or an entity, and otherwise the readout of the one block hit. The hit's
-     * position is the only one read.
+     * The readout for what a crosshair hit: what stands before it, if anything does; empty for a miss or an entity, and
+     * otherwise the readout of the one block hit. The hit's position is the only one read.
      */
     public Optional<Readout> resolve(Level level, HitResult hit, Player viewer) {
+        for (Before provider : before) {
+            Optional<Component> name = provider.name(level, hit, viewer);
+            if (name.isPresent()) {
+                return Optional.of(new Readout(name.get(), Optional.empty()));
+            }
+        }
         if (!(hit instanceof BlockHitResult blockHit) || blockHit.getType() != HitResult.Type.BLOCK) {
             return Optional.empty();
         }
