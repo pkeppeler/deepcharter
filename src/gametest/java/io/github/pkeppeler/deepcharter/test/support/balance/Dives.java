@@ -94,6 +94,29 @@ public final class Dives {
     }
 
     /**
+     * What the typical pilot nets a minute on a dive into each zone of {@code layer}, top first, in the layer's own pod
+     * with every part it takes: a pod with the main ones alone has no radiator, and layer 6 asks for one (#2717).
+     */
+    public static Map<String, Double> netWithEveryPart(int layer) {
+        Chassis chassis = CaveSurvey.podOf(layer);
+        Map<ComponentTrack, Integer> parts = new EnumMap<>(ComponentTrack.class);
+        for (ComponentTrack track : ComponentTrack.values()) {
+            if (track.source() == ComponentTrack.Source.SOLD) {
+                parts.put(track, chassis.cap(track));
+            }
+        }
+        RealPods.Fit fit = RealPods.fit(chassis, parts);
+        Map<String, Double> net = new LinkedHashMap<>();
+        List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
+        List<String> zones = EarlyRunModel.zoneNames(layer);
+        for (int index = 0; index < zones.size(); index++) {
+            Dive dive = typical(fit, layer, index, load(zones.get(index), survey));
+            net.put(zones.get(index), (dive.gross() - dive.costs()) * 60 / dive.seconds());
+        }
+        return net;
+    }
+
+    /**
      * The typical pilot's dive into each zone under water, in the layer's own pod with the best main parts and a
      * radiator of tier {@code radiator}, 0 for none.
      *

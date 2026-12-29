@@ -31,7 +31,9 @@ public enum OreType {
     NOBELIUM("nobelium", 8000, 5),
     LAWRENCIUM("lawrencium", 12500, 6),
     EMERALD("emerald", 20000, 6),
-    RUBY("ruby", 32000, 7);
+    RUBY("ruby", 32000, 7),
+    RUTHERFORDIUM("rutherfordium", 50000, 8),
+    DUBNIUM("dubnium", 80000, 9);
 
     /** Read from the values, so a price change reorders it; a tie keeps the declaration order. */
     private static final List<OreType> BY_PRICE = Arrays.stream(values())

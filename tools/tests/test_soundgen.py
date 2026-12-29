@@ -1103,8 +1103,8 @@ class LayerDroneTest(unittest.TestCase):
     """#2304: with every slider at 100% each layer's drone sits under the pod's loops and over the surface wind, and ducked under a voice or a
     terminal's hum it sits under those too. Levels are measured as SurfaceWindTest measures them."""
 
-    LAYERS = (1, 2, 5)
-    SHOTS = {5: ("chime",)}
+    LAYERS = (1, 2, 5, 6, "6_pulse")  # Layer 6 has two: the Arteries' own has the rivers' beat in it.
+    SHOTS = {5: ("chime",), 6: (), "6_pulse": ()}
     VOICES = ("radio.hal", "music.terminal")
     SMALL_SPEAKERS = "highpass=f=120,"
 

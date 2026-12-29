@@ -67,7 +67,7 @@ public final class Stakes {
         losses.add(new Loss("a dry tank", prices.of(Entries.of("item/reserve_fuel_tank")) / minute, ""));
         losses.add(new Loss("a lost hold", work.dollarsADive() / minute, ""));
         losses.add(new Loss("a gas pocket", Hazards.gasHit(pod, middle, 1) * point / minute, ""));
-        losses.add(new Loss("lava", Hazards.lavaHit(pod, inLava) * point / minute, ""));
+        losses.add(new Loss("lava", Hazards.lavaHit(pod, middle, inLava) * point / minute, ""));
         return losses;
     }
 

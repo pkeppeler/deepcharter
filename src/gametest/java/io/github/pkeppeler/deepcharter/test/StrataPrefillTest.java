@@ -40,7 +40,7 @@ public class StrataPrefillTest {
         expect(helper, StrataPrefill.of(settings(full)) != null, "the shipped campaign generator does not prefill");
         expect(helper, StrataPrefill.of(settings(sample)) == null, "campaign_sample prefills, so it is no control");
         int top = CampaignBands.SURFACE.minY() + 32;
-        int bottom = CampaignBands.LAYER_5.minY();
+        int bottom = CampaignBands.LAYER_6.minY();
         for (ChunkPos pos : CHUNKS) {
             // sync-load: the case counts the writes of one chunk's generation (SurfaceWrites.watch), which must
             // run on this thread inside the watch; the test has the sync-chunk-load batch to itself

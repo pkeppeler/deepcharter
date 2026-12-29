@@ -1,6 +1,9 @@
 package io.github.pkeppeler.deepcharter.layer.gen;
 
+import io.github.pkeppeler.deepcharter.layer.gen.DrawsAfterLining.Cell;
+import io.github.pkeppeler.deepcharter.layer.gen.DrawsAfterLining.Drawn;
 import java.util.BitSet;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.ChunkPos;
@@ -30,20 +33,25 @@ public abstract sealed class OpenCells {
     public abstract boolean near(int x, int y, int z, int distance);
 
     /** The cheaper way to ask once for each of {@code seals} blocks of the rows {@code low} to {@code high}. */
-    static OpenCells forSeals(int seals, WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach) {
+    static OpenCells forSeals(
+            int seals, WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach, List<Drawn> later) {
         return seals >= MAP_FROM_SEALS_PER_ROW * (high - low + 1)
-                ? map(level, chunk, low, high, reach)
-                : each(level, chunk);
+                ? map(level, chunk, low, high, reach, later)
+                : each(level, chunk, later);
     }
 
-    /** Reads every cell up to {@code reach} blocks from the chunk's rows {@code low} to {@code high}, now. */
-    public static OpenCells map(WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach) {
-        return Mapped.read(level, chunk, low, high, reach);
+    /**
+     * Reads every cell up to {@code reach} blocks from the chunk's rows {@code low} to {@code high}, now. A cell of
+     * {@code later} is as that will leave it.
+     */
+    public static OpenCells map(
+            WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach, List<Drawn> later) {
+        return Mapped.read(level, chunk, low, high, reach, later);
     }
 
-    /** Reads the cells around a block when it is asked for. */
-    public static OpenCells each(WorldGenLevel level, ChunkAccess chunk) {
-        return new Each(level, chunk);
+    /** Reads the cells around a block when it is asked for. A cell of {@code later} is as that will leave it. */
+    public static OpenCells each(WorldGenLevel level, ChunkAccess chunk, List<Drawn> later) {
+        return new Each(level, chunk, later);
     }
 
     /**
@@ -53,9 +61,11 @@ public abstract sealed class OpenCells {
     private static final class Each extends OpenCells {
         private final WorldGenLevel level;
         private final ChunkAccess chunk;
+        private final List<Drawn> later;
         private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
 
-        private Each(WorldGenLevel level, ChunkAccess chunk) {
+        private Each(WorldGenLevel level, ChunkAccess chunk, List<Drawn> later) {
+            this.later = later;
             this.level = level;
             this.chunk = chunk;
         }
@@ -72,13 +82,19 @@ public abstract sealed class OpenCells {
                     if (chunk.isOutsideBuildHeight(cell.getY())) {
                         break;
                     }
-                    boolean home = ((atX | atZ) & ~15) == 0;
-                    if (AirFaceLiningFeature.isOpen(home ? chunk.getBlockState(cell) : level.getBlockState(cell))) {
+                    if (isOpen(((atX | atZ) & ~15) == 0)) {
                         return true;
                     }
                 }
             }
             return false;
+        }
+
+        private boolean isOpen(boolean home) {
+            Cell drawn = DrawsAfterLining.at(later, cell.getX(), cell.getY(), cell.getZ());
+            return drawn == Cell.LEFT
+                    ? AirFaceLiningFeature.isOpen(home ? chunk.getBlockState(cell) : level.getBlockState(cell))
+                    : drawn == Cell.OPEN;
         }
     }
 
@@ -106,7 +122,7 @@ public abstract sealed class OpenCells {
             this.open = new BitSet(width * width * rows);
         }
 
-        static Mapped read(WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach) {
+        static Mapped read(WorldGenLevel level, ChunkAccess chunk, int low, int high, int reach, List<Drawn> later) {
             Mapped cells = new Mapped(reach, low - reach, high - low + 1 + 2 * reach);
             ChunkPos home = chunk.getPos();
             for (int chunkX = home.x() - 1; chunkX <= home.x() + 1; chunkX++) {
@@ -116,7 +132,27 @@ public abstract sealed class OpenCells {
                     cells.readFrom(source, (chunkX - home.x()) * 16, (chunkZ - home.z()) * 16);
                 }
             }
+            for (Drawn drawn : later) {
+                cells.redraw(drawn, home, chunk);
+            }
             return cells;
+        }
+
+        /** Takes the cells of {@code drawn} as it will leave them; one outside the level stays closed. */
+        private void redraw(Drawn drawn, ChunkPos home, ChunkAccess chunk) {
+            for (int y = Math.max(low, chunk.getMinY()); y < low + rows && !chunk.isOutsideBuildHeight(y); y++) {
+                if (!drawn.hasRow(y)) {
+                    continue;
+                }
+                for (int x = -reach; x < 16 + reach; x++) {
+                    for (int z = -reach; z < 16 + reach; z++) {
+                        Cell cell = drawn.at(home.getMinBlockX() + x, y, home.getMinBlockZ() + z);
+                        if (cell != Cell.LEFT) {
+                            open.set(index(x, y, z), cell == Cell.OPEN);
+                        }
+                    }
+                }
+            }
         }
 
         /**

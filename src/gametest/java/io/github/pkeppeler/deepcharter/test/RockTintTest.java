@@ -3,9 +3,9 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
@@ -476,24 +476,24 @@ public class RockTintTest {
         List<BlockState> crystal = List.of(
                 LayerBlocks.LATTICE_CRYSTAL.defaultBlockState(), LayerBlocks.CRYSTAL_CLUSTER.defaultBlockState());
         for (int zone = 0; zone < 3; zone++) {
-            LatticeLook look = LatticeLook.values()[zone];
+            ZoneLook look = ZoneLook.LAYERS.getFirst().zones().get(zone);
             BlockPos at = new BlockPos(40, middle(band, zone), -7);
             for (BlockState state : inRock) {
-                expect(helper, LatticeLook.of(state, at) == look, "%s in the middle of %s", state, look);
+                expect(helper, ZoneLook.of(state, at) == look, "%s in the middle of %s", state, look);
             }
             for (BlockState state : crystal) {
                 for (int y : new int[] {
                     TestLayers.zoneSpan(band, zone).low(),
                     TestLayers.zoneSpan(band, zone).high()
                 }) {
-                    expect(helper, LatticeLook.of(state, at.atY(y)) == look, "%s at row %s of %s", state, y, look);
+                    expect(helper, ZoneLook.of(state, at.atY(y)) == look, "%s at row %s of %s", state, y, look);
                 }
             }
             expect(
                     helper,
-                    LatticeLook.of(LayerBlocks.CRYSTAL_THREAD.defaultBlockState(), at) == LatticeLook.HOME
-                            && LatticeLook.of(LayerBlocks.CHALCEDONY.defaultBlockState(), at) == LatticeLook.HOME
-                            && LatticeLook.of(LayerBlocks.SILTSTONE.defaultBlockState(), at) == LatticeLook.HOME,
+                    ZoneLook.of(LayerBlocks.CRYSTAL_THREAD.defaultBlockState(), at) == ZoneLook.HOME
+                            && ZoneLook.of(LayerBlocks.CHALCEDONY.defaultBlockState(), at) == ZoneLook.HOME
+                            && ZoneLook.of(LayerBlocks.SILTSTONE.defaultBlockState(), at) == ZoneLook.HOME,
                     "a block with one look has another in %s",
                     look);
         }
@@ -502,21 +502,71 @@ public class RockTintTest {
                     Stream.concat(inRock.stream(), crystal.stream()).toList()) {
                 expect(
                         helper,
-                        LatticeLook.of(state, new BlockPos(3, y, 3)) == LatticeLook.HOME,
+                        ZoneLook.of(state, new BlockPos(3, y, 3)) == ZoneLook.HOME,
                         "%s at height %s, outside the layer, changes its look",
                         state,
                         y);
             }
         }
-        latticeContact(helper, 0, 16);
-        latticeContact(helper, 1, 48);
+        lookContact(helper, ZoneLook.LAYERS.getFirst(), 0, 16);
+        lookContact(helper, ZoneLook.LAYERS.getFirst(), 1, 48);
+        helper.succeed();
+    }
+
+    /**
+     * #2717: the same for layer 6's rock, and an ore or a find in it. Its textures as they are named are the
+     * Arteries'.
+     */
+    @GameTest
+    public void eachZoneOfTheMagmaBeltHasItsLook(GameTestHelper helper) {
+        ZoneLook.Layer layer = ZoneLook.LAYERS.getLast();
+        expect(
+                helper,
+                layer.band() == CampaignBands.LAYER_6 && layer.home() == ZoneLook.ARTERIES,
+                "the last layer with looks is %s, at home in %s",
+                layer.band(),
+                layer.home());
+        BlockState rock = LayerBlocks.SCORIA.defaultBlockState();
+        List<BlockState> inRock = List.of(
+                rock,
+                ((OreBlock) OreBlocks.of(OreType.RUTHERFORDIUM)).in(rock),
+                FindBlocks.of(FindKind.FOSSILS).in(rock));
+        for (int zone = 0; zone < layer.zones().size(); zone++) {
+            BlockPos at = new BlockPos(40, middle(layer.band(), zone), -7);
+            for (BlockState state : inRock) {
+                expect(
+                        helper,
+                        ZoneLook.of(state, at) == layer.zones().get(zone),
+                        "%s in the middle of zone %s",
+                        state,
+                        zone);
+            }
+            expect(
+                    helper,
+                    ZoneLook.of(LayerBlocks.HORNFELS.defaultBlockState(), at) == ZoneLook.HOME,
+                    "hornfels takes a look of layer 6");
+        }
+        for (BlockState state : inRock) {
+            for (int y : new int[] {layer.band().maxY() + 1, layer.band().minY() - 1, 100}) {
+                expect(
+                        helper,
+                        ZoneLook.of(state, new BlockPos(3, y, 3)) == ZoneLook.HOME,
+                        "%s at height %s, outside the layer, changes its look",
+                        state,
+                        y);
+            }
+        }
+        lookContact(helper, layer, 0, 16);
+        lookContact(helper, layer, 1, 16);
         helper.succeed();
     }
 
     /** The line between the looks of zones {@code upper} and the next, over the rows their colours meet in. */
-    private static void latticeContact(GameTestHelper helper, int upper, int rows) {
-        BlockState rock = LayerBlocks.HORNFELS.defaultBlockState();
-        int edge = edge(CampaignBands.LAYER_5, upper);
+    private static void lookContact(GameTestHelper helper, ZoneLook.Layer layer, int upper, int rows) {
+        BlockState rock = layer.rock().defaultBlockState();
+        ZoneLook above = layer.zones().get(upper);
+        ZoneLook below = layer.zones().get(upper + 1);
+        int edge = edge(layer.band(), upper);
         int side = 96;
         int[][] line = new int[side][side];
         int least = Integer.MAX_VALUE;
@@ -524,7 +574,7 @@ public class RockTintTest {
         for (int x = 0; x < side; x++) {
             for (int z = 0; z < side; z++) {
                 int y = edge + rows;
-                while (LatticeLook.of(rock, new BlockPos(x, y, z)).ordinal() == upper) {
+                while (ZoneLook.of(rock, new BlockPos(x, y, z)) == above) {
                     y--;
                 }
                 line[x][z] = y;
@@ -534,7 +584,7 @@ public class RockTintTest {
                 for (int under = y; under > edge - rows; under--) {
                     expect(
                             helper,
-                            LatticeLook.of(rock, new BlockPos(x, under, z)).ordinal() == upper + 1,
+                            ZoneLook.of(rock, new BlockPos(x, under, z)) == below,
                             "the look turns back at %s, %s, %s",
                             x,
                             under,

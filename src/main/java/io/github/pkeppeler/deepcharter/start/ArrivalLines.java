@@ -9,7 +9,6 @@ import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
 import io.github.pkeppeler.deepcharter.pod.HardRock;
-import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -77,7 +76,7 @@ final class ArrivalLines {
         if (slows == 1) {
             return Optional.empty();
         }
-        int asked = HardRockTuning.DEFAULT.drillTier();
+        int asked = HardRock.asks(ground.defaultBlockState());
         if (pod.chassis().cap(ComponentTrack.DRILL) < asked) {
             return Optional.of(words("rock.never_fits", ground.getName(), layer, slows, asked));
         }

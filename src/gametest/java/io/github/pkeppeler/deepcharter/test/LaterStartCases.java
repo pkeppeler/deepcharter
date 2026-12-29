@@ -157,7 +157,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return switch (stage) {
             case LAYER_2 -> Optional.of("handbook/first_breach/breach_workings");
             case WRECK_FOUND -> Optional.of("handbook/company_property/find_prospector");
-            case LAYER_3, LAYER_4, LAYER_4_BOTTOM, LAYER_5 -> Optional.empty();
+            case LAYER_3, LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6 -> Optional.empty();
         };
     }
 
@@ -445,7 +445,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return switch (stage) {
             case LAYER_2 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS);
             case WRECK_FOUND, LAYER_3 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS, Building.PERSONNEL_OFFICE);
-            case LAYER_4, LAYER_4_BOTTOM, LAYER_5 -> List.of(Building.values());
+            case LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6 -> List.of(Building.values());
         };
     }
 
@@ -713,9 +713,8 @@ abstract class LaterStartCases implements FabricClientGameTest {
         UndertowData.Record record =
                 UndertowData.of(server, started(server).charter().orElseThrow());
         require(
-                stage == Stage.LAYER_5 ? record.isBeaten() : record.equals(UndertowData.Record.NONE),
-                "the Undertow should " + (stage == Stage.LAYER_5 ? "be driven down" : "not have been met") + ": "
-                        + record);
+                stage.layer() >= 5 ? record.isBeaten() : record.equals(UndertowData.Record.NONE),
+                "the Undertow should " + (stage.layer() >= 5 ? "be driven down" : "not have been met") + ": " + record);
     }
 
     /** Open air all the way down the shaft, and the {@link #outposts} on it. */
@@ -793,7 +792,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
     /** The lowest open row of the shaft. */
     private int foot(ServerLevel level) {
         return switch (stage) {
-            case LAYER_2, LAYER_3, LAYER_4, LAYER_5 -> over(stage.layer() - 1);
+            case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6 -> over(stage.layer() - 1);
             case WRECK_FOUND ->
                 LayerStructures.prospector(level).orElseThrow().origin().getY();
             // The top row of the Basin.
@@ -808,7 +807,9 @@ abstract class LaterStartCases implements FabricClientGameTest {
     }
 
     private List<Integer> outposts() {
-        return stage.layer() < 4 ? List.of(1) : stage.layer() < 5 ? List.of(1, 3) : List.of(1, 3, 4);
+        return stage.layer() < 4
+                ? List.of(1)
+                : stage.layer() < 5 ? List.of(1, 3) : stage.layer() < 6 ? List.of(1, 3, 4) : List.of(1, 3, 4, 5);
     }
 
     /**
@@ -830,7 +831,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
                             && !line.getString().contains("joined the game")
                             && !line.getString().startsWith("Signed on with"))
                     .toList();
-            boolean rock = stage == Stage.LAYER_5;
+            boolean rock = theRockIsHardFor(pod);
             boolean lacksProspector = stage.layer() > 2 && chassis.equals(Chassis.MOLE);
             int lines = rock || lacksProspector || stage == Stage.WRECK_FOUND ? 4 : 3;
             require(said.size() == lines, "a player should read " + lines + " lines: " + said);
@@ -878,13 +879,20 @@ abstract class LaterStartCases implements FabricClientGameTest {
         require(tooLong.isEmpty(), "over two rows of chat: " + tooLong);
     }
 
-    /** The drill that layer 5's rock takes, with what the terminal asks {@code pod} for it, or whose it is. */
-    private static boolean saysWhatTheRockAsks(String line, PodEntity pod) {
+    /** Whether {@code pod}'s drill is short of what the stage's layer asks: tier 5 in layer 5 and tier 4 in layer 6. */
+    private boolean theRockIsHardFor(PodEntity pod) {
         int held = PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
-        String price = "$" + Money.format(UpgradeTuning.DEFAULT.priceOver(ComponentTrack.DRILL, 5, held));
-        boolean takesIt = pod.chassis().equals(Chassis.HAULER);
-        return line.startsWith("Hornfels, layer 5's rock")
-                && line.contains(" tier 5 drill")
+        return stage == Stage.LAYER_5 || (stage == Stage.LAYER_6 && held < 4);
+    }
+
+    /** The drill that the layer's rock takes, with what the terminal asks {@code pod} for it, or whose it is. */
+    private boolean saysWhatTheRockAsks(String line, PodEntity pod) {
+        int held = PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
+        int asked = stage == Stage.LAYER_5 ? 5 : 4;
+        String price = "$" + Money.format(UpgradeTuning.DEFAULT.priceOver(ComponentTrack.DRILL, asked, held));
+        boolean takesIt = pod.chassis().cap(ComponentTrack.DRILL) >= asked;
+        return line.startsWith(stage == Stage.LAYER_5 ? "Hornfels, layer 5's rock" : "Scoria, layer 6's rock")
+                && line.contains(" tier " + asked + " drill")
                 && line.contains(price) == takesIt
                 && line.contains("Your crew's Hauler can take a") != takesIt;
     }

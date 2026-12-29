@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData;
 import io.github.pkeppeler.deepcharter.outpost.OutpostData.Outpost;
 import io.github.pkeppeler.deepcharter.outpost.RatingTuning;
@@ -69,19 +70,30 @@ public class SuitPacingTest {
     }
 
     /**
-     * Why {@code row} breaks the floor, when it leaves a stock suit under {@value #FLOOR_SECONDS} s dry; empty when it does not. Every built
-     * row that asks something is held to it: ratings start at layer 3, so today that is layer 3 and down.
+     * Why {@code row} breaks the floor, when it leaves {@code suit} under {@value #FLOOR_SECONDS} s dry; empty when
+     * it does not. Every built row that asks something is held to it: ratings start at layer 3.
      */
-    private static Optional<String> floorBreach(Ratings row) {
-        int seconds = modelled(row, false);
+    private static Optional<String> floorBreach(Ratings row, SuitTracks suit) {
+        int seconds = modelled(row, false, suit);
         return seconds >= FLOOR_SECONDS
                 ? Optional.empty()
                 : Optional.of(String.format(
                         Locale.ROOT,
-                        "row %s leaves a stock suit %s s dry, under the %s s floor: lower the row or raise the capacity",
+                        "row %s leaves a suit with %s %s s dry, under the %s s floor: lower the row or raise the capacity",
                         row,
+                        suit,
                         seconds,
                         FLOOR_SECONDS));
+    }
+
+    /**
+     * The suit the floor is read for in layer {@code layer}: the stock one down to layer 5, and from layer 6, which is
+     * hot (#2717, ADR 0311), one with heat tier 2. {@code HeatBelow} tells a crew so before the breach.
+     */
+    private static SuitTracks floorSuit(int layer) {
+        return layer < CampaignBands.LAYERS.indexOf(CampaignBands.LAYER_6) + 1
+                ? SuitTracks.STOCK
+                : new SuitTracks(2, 0, 0);
     }
 
     /** Dry in the unbuilt depth, in an unrated hall there, and the rest that follows: the suit run as it is. */
@@ -349,10 +361,11 @@ public class SuitPacingTest {
         expect(helper, one == 120 && two == 72 && wet == 30 && hot == 40, "modelled %s %s %s %s", one, two, wet, hot);
 
         int checked = 0;
-        for (Ratings row : RatingTuning.DEFAULT.layers()) {
+        for (int layer = 1; layer <= RatingTuning.DEFAULT.layers().size(); layer++) {
+            Ratings row = RatingTuning.DEFAULT.layers().get(layer - 1);
             if (SuitDrain.asks(row)) {
                 print("built row " + row, "modelled", modelled(row, false));
-                Optional<String> breach = floorBreach(row);
+                Optional<String> breach = floorBreach(row, floorSuit(layer));
                 expect(helper, breach.isEmpty(), "%s", breach.orElse(""));
                 checked++;
             }
@@ -363,11 +376,14 @@ public class SuitPacingTest {
         Ratings breaking = SuitTuning.DEFAULT.uncharted();
         expect(
                 helper,
-                floorBreach(breaking).isPresent(),
+                floorBreach(breaking, SuitTracks.STOCK).isPresent(),
                 "the floor check should refuse %s, which leaves a stock suit %s s dry",
                 breaking,
                 modelled(breaking, false));
-        expect(helper, floorBreach(new Ratings(1, 1, 1, 0)).isEmpty(), "a row (1,1,1) leaves 120 s, over the floor");
+        expect(
+                helper,
+                floorBreach(new Ratings(1, 1, 1, 0), SuitTracks.STOCK).isEmpty(),
+                "a row (1,1,1) leaves 120 s, over the floor");
         helper.succeed();
     }
 }

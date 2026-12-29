@@ -150,8 +150,9 @@ public class CampaignTerrainTest {
         expect(helper, CampaignBands.LAYER_2.minY() == -512 && CampaignBands.LAYER_2.maxY() == -257, "layer 2");
         expect(helper, CampaignBands.LAYER_3.minY() == -768 && CampaignBands.LAYER_3.maxY() == -513, "layer 3");
         expect(helper, CampaignBands.LAYER_4.minY() == -1024 && CampaignBands.LAYER_4.maxY() == -769, "layer 4");
-        expect(helper, CampaignBands.UNBUILT.minY() == -2032 && CampaignBands.UNBUILT.maxY() == -1281, "unbuilt depth");
+        expect(helper, CampaignBands.UNBUILT.minY() == -2032 && CampaignBands.UNBUILT.maxY() == -1537, "unbuilt depth");
         expect(helper, CampaignBands.LAYER_5.minY() == -1280 && CampaignBands.LAYER_5.maxY() == -1025, "layer 5");
+        expect(helper, CampaignBands.LAYER_6.minY() == -1536 && CampaignBands.LAYER_6.maxY() == -1281, "layer 6");
         for (int i = 0; i < CampaignBands.ALL.size(); i++) {
             Band band = CampaignBands.ALL.get(i);
             expect(helper, Math.floorMod(band.minY(), 16) == 0, "%s starts on a section edge", band.name());
@@ -303,6 +304,12 @@ public class CampaignTerrainTest {
         expectOnly(helper, found, CampaignBands.LAYER_4, Set.of(SILTSTONE, BASALT_CORE, "minecraft:water"));
         // Layer 5 (#2563): hornfels, layer 4's siltstone in its top beds, and what its geodes, halls and wells hold.
         expectOnly(helper, found, CampaignBands.LAYER_5, LAYER_5_BLOCKS);
+        // Layer 6 (#2717): scoria, layer 5's hornfels in its top beds, and the pillars its lava runs down in.
+        expectOnly(
+                helper,
+                found,
+                CampaignBands.LAYER_6,
+                Set.of("deepcharter:scoria", "deepcharter:hornfels", "deepcharter:artery"));
         // Unbuilt depth is plain rock, the generator's default.
         expectOnly(helper, found, CampaignBands.UNBUILT, Set.of(GREEN_SHALE));
         expect(
@@ -330,6 +337,11 @@ public class CampaignTerrainTest {
                 found.getOrDefault(CampaignBands.LAYER_5.name(), Set.of()).contains("deepcharter:hornfels"),
                 "layer 5 has no hornfels: %s",
                 found.get(CampaignBands.LAYER_5.name()));
+        expect(
+                helper,
+                found.getOrDefault(CampaignBands.LAYER_6.name(), Set.of()).contains("deepcharter:scoria"),
+                "layer 6 has no scoria: %s",
+                found.get(CampaignBands.LAYER_6.name()));
         expect(
                 helper,
                 found.getOrDefault(CampaignBands.SURFACE.name(), Set.of()).contains("deepcharter:regolith"),
@@ -395,7 +407,7 @@ public class CampaignTerrainTest {
                 }
             }
         }
-        for (int y : new int[] {CampaignBands.UNBUILT.minY(), -1500, CampaignBands.UNBUILT.maxY()}) {
+        for (int y : new int[] {CampaignBands.UNBUILT.minY(), -1700, CampaignBands.UNBUILT.maxY()}) {
             expect(
                     helper,
                     biomeAt(level, column.atY(y)).equals("deepcharter:unbuilt_depth"),

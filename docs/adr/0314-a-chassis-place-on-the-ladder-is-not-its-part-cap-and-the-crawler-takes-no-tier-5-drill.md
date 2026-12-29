@@ -29,6 +29,6 @@ One number, `tierCap`, said two things: the best part a chassis takes, and which
 ## Consequences
 
 - The Crawler is the one shipped chassis held to less on a track (`ChassisLadderTest`). It is as wide as the Hauler before it and a row lower, so on the ladder it is bigger by what it bears and not by its box (`ShippedChassisTest`).
-- One method says what the chassis takes of heat (`PodCrawler.heatShare`). Lava and gas read it through the radiator's share; hot rock does once layer 6 is on main.
+- One method says what the chassis takes of heat (`PodCrawler.heatShare`). Lava and gas read it through the radiator's share, and hot rock beside it (`HotRock.hullPerSlab`).
 - The upgrade terminal's view carries the cap of each track. Its head line still says the chassis' own.
 - The figures are the balance model's, on layer 6 as [#2717](https://github.com/pkeppeler/deepcharter/issues/2717) had it on 2026-12-28 (5d8910bd7), where scoria asks for a tier 4 drill. The one for a tier 5 drill is of the same day, with scoria at tier 5. Nobody has flown them. They are read again when the Crawler is built.
