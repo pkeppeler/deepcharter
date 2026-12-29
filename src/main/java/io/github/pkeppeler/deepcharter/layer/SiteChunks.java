@@ -66,8 +66,8 @@ final class SiteChunks {
     }
 
     /**
-     * A read that fails answers empty, and the chunk is not read again until it has loaded, which drops the answer:
-     * until then the site is not shown.
+     * A read that fails answers empty, and the chunk is not read again until it has loaded, which drops the
+     * answer: until then the site is not shown.
      */
     private static CompletableFuture<Optional<Boolean>> read(ServerLevel level, ChunkPos chunk) {
         return level.getChunkSource()
