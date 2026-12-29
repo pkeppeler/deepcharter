@@ -40,9 +40,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 /**
  * Evidence scenario "crawler-lead" for #713: Roz's chalk as it is read beside the siphon pipes that the world stood in
@@ -71,7 +74,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
                                     .orElseThrow()));
             fromTheCockpit(context, world, charter, pipe(world, place, away -> away > 150 && away < 400));
             atAPipe(context, world, pipe(world, place, away -> away > 560), "chalk-far");
-            atAPipe(context, world, pipe(world, place, away -> away < 90), "chalk-close");
+            atAPipe(context, world, pipeStoodNear(world, place), "chalk-close");
             theWreck(context, world, charter, place);
         }
     }
@@ -100,7 +103,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         Vec3 beside = Vec3.atBottomCenterOf(pipe.offset(-9, 3, 2));
         look(context, world, beside.add(-14, 4, 0), Vec3.atCenterOf(pipe.above(4)));
         settled(context);
-        clear(context);
+        foot(world, pipe, false);
         world.getServer().runOnServer(server -> {
             ServerPlayer player = player(server);
             PodEntity pod =
@@ -108,16 +111,22 @@ public class CrawlerLeadScenario extends EvidenceScenario {
             pod.setNoGravity(true);
             player.startRiding(pod, true, false);
         });
-        said(context);
+        ClientWait.until(
+                context,
+                "the pilot seated",
+                client -> ClientSession.player(client).isPassenger());
         context.runOnClient(client -> {
             client.options.setCameraType(CameraType.FIRST_PERSON);
             ClientSession.player(client).setYRot(-90f);
         });
-        context.waitTicks(3); // tick-wait: the view turns
+        settled(context);
+        clear(context);
+        foot(world, pipe, true);
+        said(context);
         screenshot(context, "chalk-cockpit-427");
         context.getInput().resizeWindow(640, 480);
         context.waitTicks(2); // tick-wait: the GUI takes the new window size on the next frame
-        screenshot(context, "chalk-cockpit-320");
+        resizedStill(context, "chalk-cockpit-320");
         context.getInput().resizeWindow(854, 480);
         context.waitTicks(90); // tick-wait: the line fades, and the objective line keeps it
         clear(context);
@@ -136,11 +145,12 @@ public class CrawlerLeadScenario extends EvidenceScenario {
     }
 
     private void atAPipe(ClientGameTestContext context, TestSingleplayerContext world, BlockPos pipe, String still) {
-        // From past its reach first: the line fades before a cold world is drawn.
-        look(context, world, Vec3.atCenterOf(pipe.offset(-21, 5, 3)), Vec3.atCenterOf(pipe.above(4)));
+        Vec3 eye = clearView(world, pipe);
+        foot(world, pipe, false);
+        look(context, world, eye, Vec3.atCenterOf(pipe.above(3)));
         settled(context);
         clear(context);
-        look(context, world, Vec3.atCenterOf(pipe.offset(-9, 5, 3)), Vec3.atCenterOf(pipe.above(4)));
+        foot(world, pipe, true);
         said(context);
         screenshot(context, still);
     }
@@ -256,6 +266,70 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         });
     }
 
+    /** The pipe speaks once its foot stands: put in after its room is drawn, or the line fades before that. */
+    private static void foot(TestSingleplayerContext world, BlockPos pipe, boolean stands) {
+        world.getServer()
+                .runOnServer(server -> TestLayers.level(server, Checkpoint.LAYER)
+                        .setBlockAndUpdate(pipe, (stands ? ColonyKit.PIPE_BRASS : Blocks.AIR).defaultBlockState()));
+    }
+
+    /** Eyes in the open a few blocks from {@code pipe} with the whole lower pipe in sight. */
+    private static Vec3 clearView(TestSingleplayerContext world, BlockPos pipe) {
+        return world.getServer().computeOnServer(server -> {
+            ServerLevel level = TestLayers.level(server, Checkpoint.LAYER);
+            for (int away = 9; away >= 4; away--) {
+                for (int turn = 0; turn < 16; turn++) {
+                    double angle = turn * Math.PI / 8;
+                    Vec3 eye = Vec3.atCenterOf(pipe).add(away * Math.cos(angle), 3, away * Math.sin(angle));
+                    if (level.getBlockState(BlockPos.containing(eye)).isAir()
+                            && isSeen(level, eye, pipe)
+                            && isSeen(level, eye, pipe.above(4))) {
+                        return eye;
+                    }
+                }
+            }
+            throw new AssertionError("no clear view of the pipe at " + pipe);
+        });
+    }
+
+    private static boolean isSeen(ServerLevel level, Vec3 eye, BlockPos length) {
+        BlockPos hit = level.clip(new ClipContext(
+                        eye,
+                        Vec3.atCenterOf(length),
+                        ClipContext.Block.VISUAL,
+                        ClipContext.Fluid.NONE,
+                        CollisionContext.empty()))
+                .getBlockPos();
+        return hit.getX() == length.getX() && hit.getZ() == length.getZ();
+    }
+
+    /** This world has no pipe so near the wreck: one is stood on the river there as the world stands them. */
+    private static BlockPos pipeStoodNear(TestSingleplayerContext world, Vec3 place) {
+        return world.getServer().computeOnServer(server -> {
+            ServerLevel level = TestLayers.level(server, Checkpoint.LAYER);
+            BlockPos from = BlockPos.containing(place)
+                    .atY(SiphonChalk.rivers(level).getFirst().surface() + 1);
+            for (BlockPos at : BlockPos.spiralAround(from, 60, Direction.EAST, Direction.SOUTH)) {
+                boolean open = !level.getFluidState(at.below()).isEmpty();
+                for (int up = 0; open && up < 7; up++) {
+                    open = level.getBlockState(at.above(up)).isAir();
+                }
+                if (!open) {
+                    continue;
+                }
+                BlockPos foot = at.immutable();
+                BlockPos.MutableBlockPos next = foot.mutable();
+                while (level.getBlockState(next).isAir() && next.getY() < foot.getY() + 40) {
+                    level.setBlockAndUpdate(
+                            next, (next.equals(foot) ? ColonyKit.PIPE_BRASS : ColonyKit.PIPE).defaultBlockState());
+                    next.move(Direction.UP);
+                }
+                return foot;
+            }
+            throw new AssertionError("no river within 60 blocks of the wreck");
+        });
+    }
+
     private static void said(ClientGameTestContext context) {
         ClientWait.until(context, "the chalk on the action bar", client -> {
             Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
@@ -268,6 +342,7 @@ public class CrawlerLeadScenario extends EvidenceScenario {
     private static void clear(ClientGameTestContext context) {
         context.runOnClient(client -> {
             TransmissionOverlay.reset();
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
             client.gui.hud.getChat().clearMessages(false);
             client.gui.toastManager().clear();
             StepToast.dismissShown();
