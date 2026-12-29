@@ -317,7 +317,7 @@ cost_pr_untouched() {
 # $body.
 COST_PAIR_FIRST_PR=1738
 check_cost_pair() {
-  local path previous line measured verdict answer status cost_doubt="" cost_note=""
+  local path previous line measured verdict answer status listed cost_doubt="" cost_note=""
   local -a cost_files=() later=()
   [[ $pr -ge $COST_PAIR_FIRST_PR ]] || return 0
   while IFS=$'\t' read -r _ path previous; do
@@ -348,12 +348,17 @@ check_cost_pair() {
     || refuse "has a 'Cost pair ($measured)' line for a commit that is not an ancestor of the head $sha (compare: $status): run tools/cost-pair.sh again at the head and update the line"
   cost_line_covers "$verdict" "$measured" \
     || refuse "has a 'Cost pair ($measured)' line that does not cover what the change reaches: $cost_doubt"
-  # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change.
-  [[ $(sed -n 2p <<<"$answer") -lt 300 ]] \
-    || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it to verify: run tools/cost-pair.sh again at the head and update the line"
+  listed=$(tail -n +3 <<<"$answer")
+  # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change: git has them all (#2797). The two
+  # commits are here, fetched by cost_pr_untouched. No glob would match a name git quotes, so one is a doubt too.
+  if [[ $(sed -n 2p <<<"$answer") -ge 300 ]]; then
+    listed=$(git -c core.quotePath=false diff --name-only --no-renames "$measured" "$sha" -- 2>/dev/null) || listed=
+    [[ -n $listed && $'\n'$listed != *$'\n"'* ]] \
+      || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it for GitHub's compare, and git could not list them whole: retry, and if it persists run tools/cost-pair.sh again at the head and update the line"
+  fi
   while IFS= read -r path; do
     ! is_cost_path "$path" || later+=("$path")
-  done < <(tail -n +3 <<<"$answer")
+  done <<<"$listed"
   [[ ${#later[@]} -gt 0 ]] || return 0
   cost_code_untouched "$measured" "$sha" "${later[@]}" \
     || refuse "has a 'Cost pair ($measured)' line, but the worldgen path ${later[0]} changed after it: run tools/cost-pair.sh again at the head and update the line (not proved to be something no generating chunk reads: $cost_doubt)"

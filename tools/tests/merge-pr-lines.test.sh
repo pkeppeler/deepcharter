@@ -172,10 +172,115 @@ for who in mark merge preflight; do
     if [[ $n == 299 ]]; then
       cp_allowed "$who: $n files after the measurement are all read"
     else
-      cp_refused "$who: a full compare list of $n files is refused" "too many files since it to verify"
+      cp_refused "$who: a full compare list of $n files is refused when git lists nothing" "git could not list them whole"
     fi
   done
 done
+# From 300 files on, the names come from git (#2797). Real git here, with only gh stubbed: an origin with refs/pull/7/head, whose
+# compare lists 300 names that are never the worldgen path.
+mkdir "$work/gh-only"
+ln -s "$work/bin/gh" "$work/gh-only/gh"
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+long=$work/long
+wg_dir=src/main/resources/data/deepcharter/worldgen/noise
+wg_java=src/main/java/io/github/pkeppeler/deepcharter/ore/ZoneFillFeature.java
+git init -q --bare -b main "$work/long.git"
+git clone -q "$work/long.git" "$long" 2>/dev/null
+long_git() { git -C "$long" "$@"; }
+mkdir -p "$long/$wg_dir" "$long/$(dirname "$wg_java")" "$long/tools"
+echo '{"a": 1}' >"$long/$wg_dir/x.json"
+echo '{"b": 1}' >"$long/$wg_dir/y.json"
+printf 'class ZoneFillFeature {\n    int rows = 1; // the rows\n}\n' >"$long/$wg_java"
+long_git add -A && long_git commit -qm base && long_git push -q origin HEAD:main
+echo '{"a": 2}' >"$long/$wg_dir/x.json"
+long_git commit -qam "the PR's worldgen change"
+long_measured=$(long_git rev-parse HEAD)
+# long_head [command...]: a PR head 305 files past the measured commit, one of them not ASCII, with the command run in its tree.
+long_head() {
+  local n
+  long_git checkout -q -B pr "$long_measured"
+  mkdir -p "$long/docs"
+  for n in {1..304} é; do echo "$n" >"$long/docs/$n.md"; done
+  [[ $# -eq 0 ]] || (cd "$long" && "$@")
+  long_git add -A && long_git commit -qm later && long_git push -qf origin pr:refs/pull/7/head
+  long_sha=$(long_git rev-parse HEAD)
+}
+# long_gate [VAR=value ...]: check_cost_pair in $long on the PR at $long_sha, measured at $long_measured; sets rc and out.
+long_gate() {
+  rc=0
+  # shellcheck disable=SC2034,SC2030,SC2031 # the sourced lib reads them
+  out=$(
+    cd "$long"
+    export PATH="$work/gh-only:$PATH" STUB_COMPARE_FILES="${long_listed-$(seq -s ' ' 300)}" ${1+"$@"}
+    repo=pkeppeler/deepcharter
+    # shellcheck source=/dev/null
+    source "$tools/lib/pr-body-checks.sh"
+    pr=7 COST_PAIR_FIRST_PR=1 sha=$long_sha pr_files="modified"$'\t'"$wg_dir/x.json"$'\t'
+    body="Cost pair (${long_measured:0:12}): every band within, 10 pairs against 3310c5fe73a3"
+    check_cost_pair 2>&1
+  ) || rc=$?
+}
+long_allowed() { if [[ $rc -eq 0 ]]; then pass "$1"; else fail "$1 (rc=$rc out=$out)"; fi; }
+long_unlisted="git could not list them whole"
+
+long_head
+long_gate
+long_allowed "long list: no worldgen path among 305 files keeps the measurement"
+long_gate STUB_COMPARE=diverged
+cp_refused "long list: a sha that is not an ancestor of the head is refused" "not an ancestor of the head"
+long_gate STUB_COMPARE_FAIL=1
+cp_refused "long list: an unreadable compare is refused" "could not be verified"
+# A clone without the PR's commits gets them from origin; when origin cannot be read, the line is refused.
+git clone -q --single-branch --branch main "file://$work/long.git" "$work/fresh"
+long=$work/fresh long_gate
+long_allowed "long list: a clone without the PR's commits fetches them"
+git clone -q --single-branch --branch main "file://$work/long.git" "$work/cut-off"
+git -C "$work/cut-off" remote set-url origin "$work/gone.git"
+long=$work/cut-off long_gate
+cp_refused "long list: commits that cannot be fetched are refused" "could not read the measured commit"
+long_sha=$(printf 'f%.0s' {1..40}) long_gate
+cp_refused "long list: a head git does not have is refused" "$long_unlisted"
+git() { # a diff that fails midway
+  [[ $* != *" diff "* ]] || { echo docs/1.md; return 128; }
+  command git "$@"
+}
+long_gate
+unset -f git
+cp_refused "long list: a list git broke off is refused" "$long_unlisted"
+long_sha=$long_measured long_gate
+cp_refused "long list: an empty list is refused" "$long_unlisted"
+
+touch_last() { echo '{"b": 2}' >"$wg_dir/y.json"; }
+long_head touch_last
+if [[ $(long_git diff --name-only "$long_measured" "$long_sha" | tail -1) == "$wg_dir/y.json" ]]; then
+  pass "long list: the worldgen path is the last one"
+else
+  fail "long list: the worldgen path is the last one"
+fi
+long_gate
+cp_refused "long list: a worldgen change that is the last file is refused" "the worldgen path $wg_dir/y.json changed after it"
+long_head git mv "$wg_dir/y.json" docs/y.json
+long_gate
+cp_refused "long list: a worldgen file moved away is refused" "the worldgen path $wg_dir/y.json changed after it"
+long_head git rm -q "$wg_dir/y.json"
+long_gate
+cp_refused "long list: a deleted worldgen file is refused" "the worldgen path $wg_dir/y.json changed after it"
+long_head touch "$wg_dir/a\"b.json"
+long_gate
+cp_refused "long list: a name git quotes, which no glob matches, is refused" "$long_unlisted"
+reword() { sed -i.bak 's/the rows/how many rows/' "$wg_java" && rm "$wg_java.bak"; }
+long_head reword
+long_gate
+long_allowed "long list: a comment-only worldgen change keeps the measurement"
+# The bands are still checked: a commit that has tools/cost_reach.py prints them.
+long_git checkout -q --detach "$long_measured"
+echo "# the tool" >"$long/tools/cost_reach.py"
+long_git add -A && long_git commit -qm "with the tool"
+long_measured=$(long_git rev-parse HEAD)
+long_head
+long_gate
+cp_refused "long list: a line that does not cover the bands is refused" "names no bands"
+
 cp_run mark "$cp_first" "" "$wg_files"
 not_logged "mark refuses a worldgen PR with no Cost pair line before writing anything" "^gh api -X POST"
 # The balance (#2294): a PR that changes balance/snapshot.txt carries `Balance change: <what and why>`.
