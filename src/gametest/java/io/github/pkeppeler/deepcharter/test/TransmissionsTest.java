@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.CharterRefusal;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.HeldFlag;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
@@ -58,6 +59,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.SharedConstants;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -559,15 +561,15 @@ public class TransmissionsTest {
     }
 
     /** The flag a player's client waits by (#2752) follows a hold on them: here a limpet on the suit, on and off. */
-    @GameTest
+    @GameTest(maxTicks = 60)
     public void theHeldFlagFollowsAHold(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "tx-held");
         helper.startSequence()
                 .thenIdle(2)
-                .thenExecute(() -> {
-                    expectHeld(helper, mock, false, "nothing holds one who has just joined");
-                    mock.player().setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0)));
-                })
+                .thenExecute(() -> expectHeld(helper, mock, false, "nothing holds one who has just joined"))
+                .thenWaitUntil(() -> awaitSuitSecondPast(helper, mock))
+                .thenExecute(() ->
+                        mock.player().setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0))))
                 .thenIdle(2)
                 .thenExecute(() -> {
                     expectHeld(helper, mock, true, "a limpet on the suit holds");
@@ -579,10 +581,11 @@ public class TransmissionsTest {
     }
 
     /** A change of level takes the flag off at once, before the next look (#2752). */
-    @GameTest
+    @GameTest(maxTicks = 60)
     public void theHeldFlagIsOffAtAChangeOfLevel(GameTestHelper helper) {
         MockPlayer mock = MockPlayers.join(helper, "tx-held-away");
         helper.startSequence()
+                .thenWaitUntil(() -> awaitSuitSecondPast(helper, mock))
                 .thenExecute(() ->
                         mock.player().setAttached(SuitLimpet.STATE, Versioned.of(new SuitLimpet.State(true, 0, 0, 0))))
                 .thenIdle(2)
@@ -590,13 +593,30 @@ public class TransmissionsTest {
                     expectHeld(helper, mock, true, "a limpet on the suit holds");
                     ServerLevel nether = Objects.requireNonNull(server(helper).getLevel(Level.NETHER), "a nether");
                     mock.teleportTo(nether, new Vec3(0.5, 64, 0.5), 0, 0);
+                    if (!PlayerHolds.any(mock.player())) {
+                        throw helper.assertionException("the hold should still be on in the other level");
+                    }
                     expectHeld(helper, mock, false, "in another level, until the server has looked again");
                     mock.player().removeAttached(SuitLimpet.STATE);
                 })
                 .thenSucceed();
     }
 
+    /**
+     * Passes in the tick after {@code mock}'s suit second. A limpet on a mock player ends at the next one, so one put
+     * on now holds for the ticks that follow.
+     */
+    private static void awaitSuitSecondPast(GameTestHelper helper, MockPlayer mock) {
+        int since = (server(helper).getTickCount() + mock.player().getId()) % SharedConstants.TICKS_PER_SECOND;
+        if (since != 1) {
+            throw helper.assertionException("the suit second is %s ticks past", since);
+        }
+    }
+
     private static void expectHeld(GameTestHelper helper, MockPlayer mock, boolean held, String what) {
+        if (held && !PlayerHolds.any(mock.player())) {
+            throw helper.assertionException("%s: the hold has ended", what);
+        }
         if (HeldFlag.on(mock.player()) != held) {
             throw helper.assertionException("%s: the flag reads %s", what, !held);
         }
