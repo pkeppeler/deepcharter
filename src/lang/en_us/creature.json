@@ -117,6 +117,7 @@
   "creature.deepcharter.recovery_first_rider": "A Recovery unit takes ore from a pod it finds below its authorised depth. It holds the pod and draws off the cheapest ore first, but it never harms the hull. The pilot's drill cuts its clamp, and so do three blows from someone on foot. Your lights do not keep it away; a light tower does.",
   "creature.deepcharter.recovery_gives_up": "The Recovery unit gives up and turns back.",
   "creature.deepcharter.recovery_less": "Less ore in the hold: the hose takes only %s.",
+  "creature.deepcharter.recovery_takes": "It leaves with ore: %s. Break it within %s s.",
   "creature.deepcharter.recovery_off": "The clamp lets go. All your ore is aboard.",
   "creature.deepcharter.recovery_broken": "The Recovery unit comes apart. It drops nothing.",
   "creature.deepcharter.recovery_won_back": "The Recovery unit breaks. Ore back in the hold: %s",

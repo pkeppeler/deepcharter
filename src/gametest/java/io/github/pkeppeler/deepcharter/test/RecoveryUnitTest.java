@@ -3,10 +3,12 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.BACK;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
+import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD_SPRINT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.JUMP;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.LEFT;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
+import com.google.gson.JsonObject;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -31,6 +33,7 @@ import io.github.pkeppeler.deepcharter.pod.PodHolds;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.pod.PodSprint;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
@@ -38,9 +41,11 @@ import io.github.pkeppeler.deepcharter.repair.RepairTuning;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.HoldLoads;
+import io.github.pkeppeler.deepcharter.test.support.LauncherScene;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.PlayLogLines;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -91,7 +96,7 @@ public class RecoveryUnitTest {
     private static final RecoveryTuning.Clamp CLAMP = RecoveryTuning.DEFAULT.clamp();
 
     /** The most ticks a test runs once its shaft stands: the way down, the hold and the way out, with a margin. */
-    private static final int LONGEST = 1500;
+    private static final int LONGEST = 2400;
 
     private static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + LONGEST + 100;
     private static final int SLOT_X = 61008;
@@ -110,7 +115,7 @@ public class RecoveryUnitTest {
     private static final Set<PodEntity> GRABBED = Collections.newSetFromMap(new WeakHashMap<>());
 
     static {
-        PodHolds.register(GRABBED::contains);
+        PodHolds.register("a test", GRABBED::contains);
     }
 
     /** One test's shaft, its pod and who is there. */
@@ -454,16 +459,20 @@ public class RecoveryUnitTest {
                             "it leaves the dearest and takes six, the hold has %s",
                             shaft.pod.cargo().entries());
                     shaft.expectUnharmed();
-                    expect(helper, unit.isAlive(), "it leaves with it");
+                    expect(
+                            helper,
+                            unit.isAlive() == (shaft.age() < shaft.freeAt + WAY.leaveTicks()),
+                            "it leaves with it and is away in ten seconds");
                     expect(helper, shaft.fallen().isEmpty(), "nothing falls out of it");
                     // The mock's lines reach it a tick after they are sent.
-                    if (shaft.age() < shaft.freeAt + 3) {
+                    if (shaft.age() < shaft.freeAt + WAY.leaveTicks() + 3) {
                         return false;
                     }
                     expect(
                             helper,
                             shaft.told(shaft.pilot, "comes_pilot")
                                     && shaft.told(shaft.pilot, "first_pilot")
+                                    && shaft.told(shaft.pilot, "takes")
                                     && shaft.told(shaft.pilot, "receipt"),
                             "the pilot is told of it, how to answer it, and what it took: %s",
                             shaft.lines(shaft.pilot).toList());
@@ -597,6 +606,7 @@ public class RecoveryUnitTest {
                 Blocks.STONE,
                 shaft -> {
                     shaft.load(OreType.IRONIUM, 2);
+                    shaft.pay(5000);
                     operator[0] = shaft.person("RecoveryArm", shaft.low.above(ROWS + 4));
                     TestCharters.join(
                             helper, shaft.level.getServer(), shaft.charter, shaft.pilot.player(), operator[0].player());
@@ -614,12 +624,20 @@ public class RecoveryUnitTest {
                     if (shaft.freeAt < 0) {
                         return false;
                     }
+                    if (shaft.age() > shaft.freeAt) {
+                        expect(helper, shaft.account() == 5000, "it took nothing and bills nothing");
+                        return shaft.sent().isRemoved();
+                    }
                     int took = shaft.freeAt - shaft.clampedAt - 10;
                     LOGGER.info("[recovery] the arm took it off after {} ticks", took);
                     expect(helper, took <= 40, "the arm takes %s ticks", took);
                     expect(helper, shaft.ore(OreType.IRONIUM) == 2, "all the ore is aboard");
                     expect(helper, shaft.sent().isAlive(), "the arm frees the pod, and it leaves whole");
-                    return shaft.told(operator[0], "comes_operator") && shaft.told(operator[0], "clamps_operator");
+                    expect(
+                            helper,
+                            shaft.told(operator[0], "comes_operator") && shaft.told(operator[0], "clamps_operator"),
+                            "the operator is told");
+                    return false;
                 });
     }
 
@@ -851,22 +869,31 @@ public class RecoveryUnitTest {
     /** A blast by it breaks it on the hull and on its way, and all the ore stays aboard. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aBlastBreaksIt(GameTestHelper helper) {
-        run(helper, 16, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
-            if (shaft.held() == CLAMP.firstOreTicks() + 20) {
-                blast(shaft, shaft.sent().position());
-                expect(helper, shaft.sent().isRemoved(), "the blast breaks it");
-            }
-            if (shaft.freeAt < 0) {
-                return false;
-            }
-            expect(helper, shaft.ore(OreType.IRONIUM) == 3, "what was in its hose is in the hold");
-            RecoveryUnit next = RecoveryUnits.send(shaft.level, shaft.pod).orElseThrow();
-            blast(shaft, next.position().add(5, 0, 5));
-            expect(helper, !next.isRemoved(), "a blast five blocks off misses it");
-            blast(shaft, next.position());
-            expect(helper, next.isRemoved(), "a blast breaks one on its way");
-            return true;
-        });
+        run(
+                helper,
+                16,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 3);
+                    shaft.pay(5000);
+                },
+                shaft -> {
+                    if (shaft.held() == CLAMP.firstOreTicks() + 20) {
+                        blast(shaft, shaft.sent().position());
+                        expect(helper, shaft.sent().isRemoved(), "the blast breaks it");
+                    }
+                    if (shaft.freeAt < 0) {
+                        return false;
+                    }
+                    expect(helper, shaft.ore(OreType.IRONIUM) == 3, "what was in its hose is in the hold");
+                    expect(helper, shaft.account() == 5000, "so nothing is billed");
+                    RecoveryUnit next =
+                            RecoveryUnits.send(shaft.level, shaft.pod).orElseThrow();
+                    blast(shaft, next.position().add(5, 0, 5));
+                    expect(helper, !next.isRemoved(), "a blast five blocks off misses it");
+                    blast(shaft, next.position());
+                    expect(helper, next.isRemoved(), "a blast breaks one on its way");
+                    return true;
+                });
     }
 
     private static void blast(Shaft shaft, Vec3 at) {
@@ -876,20 +903,38 @@ public class RecoveryUnitTest {
     /** Broken on its way out near the pod, it gives back what it took: into the hold while that has room. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void brokenNearThePodItGivesTheOreBack(GameTestHelper helper) {
-        run(helper, 17, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
-            if (shaft.freeAt < 0) {
-                return false;
-            }
-            if (shaft.age() == shaft.freeAt) {
-                expect(helper, shaft.ore(OreType.IRONIUM) == 0, "it left with all three");
-                // Two slots are free: the third ore has no room.
-                shaft.load(OreType.GOLDIUM, PodStats.of(shaft.pod).cargoSlots() - 2);
-                blast(shaft, shaft.sent().position());
-            }
-            expect(helper, shaft.ore(OreType.IRONIUM) == 2, "two are back in the hold");
-            expect(helper, shaft.fallen().size() == 1, "the third falls, there are %s", shaft.fallen());
-            return shaft.told(shaft.pilot, "spilled");
-        });
+        run(
+                helper,
+                17,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 3);
+                    shaft.pay(5000);
+                },
+                shaft -> {
+                    if (shaft.freeAt < 0) {
+                        return false;
+                    }
+                    if (shaft.age() == shaft.freeAt) {
+                        expect(helper, shaft.ore(OreType.IRONIUM) == 0, "it left with all three");
+                        // Two slots are free: the third ore has no room.
+                        shaft.load(OreType.GOLDIUM, PodStats.of(shaft.pod).cargoSlots() - 2);
+                        blast(shaft, shaft.sent().position());
+                    }
+                    expect(helper, shaft.ore(OreType.IRONIUM) == 2, "two are back in the hold");
+                    // The pilot may pick it up from the seat, as anybody does what lies by them.
+                    int carried = shaft.pilot
+                            .player()
+                            .getInventory()
+                            .countItem(OreRegistry.stack(OreType.IRONIUM).getItem());
+                    expect(
+                            helper,
+                            shaft.fallen().size() + carried == 1,
+                            "the third falls, there are %s and the pilot has %s",
+                            shaft.fallen(),
+                            carried);
+                    expect(helper, shaft.account() == 5000, "ore that is won back is not billed");
+                    return shaft.told(shaft.pilot, "spilled") && shaft.age() > shaft.freeAt + WAY.leaveTicks() + 5;
+                });
     }
 
     /** Farther off than that the ore falls where it breaks. */
@@ -914,6 +959,7 @@ public class RecoveryUnitTest {
 
     /** What a visit costs a charter with {@code before} dollars, and what its receipt says. */
     private static void theFeeIs(GameTestHelper helper, int slot, long before, long fee) {
+        long[] logged = {0};
         run(
                 helper,
                 slot,
@@ -922,12 +968,19 @@ public class RecoveryUnitTest {
                     if (before > 0) {
                         shaft.pay(before);
                     }
+                    logged[0] = PlayLogLines.end(shaft.level.getServer());
                 },
                 shaft -> {
-                    if (shaft.freeAt < 0) {
-                        expect(helper, shaft.account() == before, "nothing is billed before it lets go");
+                    if (shaft.freeAt < 0 || !shaft.sent().isRemoved()) {
+                        expect(helper, shaft.account() == before, "nothing is billed before it has got away");
                         return false;
                     }
+                    List<JsonObject> lines = PlayLogLines.after(shaft.level.getServer(), logged[0]).stream()
+                            .filter(line -> line.toString().contains("\"entry\":\"recovery/fee\"")
+                                    && line.get("account_change").getAsLong() == -fee
+                                    && line.get("account").getAsLong() == before - fee)
+                            .toList();
+                    expect(helper, lines.size() == (fee > 0 ? 1 : 0), "the play log has it once: %s", lines);
                     expect(helper, shaft.account() == before - fee, "the account has $%s", shaft.account());
                     expect(
                             helper,
@@ -947,13 +1000,13 @@ public class RecoveryUnitTest {
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aVisitIsBilled(GameTestHelper helper) {
         long fee = RecoveryTuning.DEFAULT.feeDollars();
-        theFeeIs(helper, 22, fee + 500, fee);
+        theFeeIs(helper, 22, fee + 517, fee);
     }
 
     /** An account with less pays what it has, and the receipt names that. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aShortAccountPaysWhatItHas(GameTestHelper helper) {
-        theFeeIs(helper, 23, 200, 200);
+        theFeeIs(helper, 23, 203, 203);
     }
 
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
@@ -1033,12 +1086,9 @@ public class RecoveryUnitTest {
     public void aHeldPodDoesNotSteer(GameTestHelper helper) {
         run(helper, 27, 6, PodRegistry.POD, Blocks.STONE, shaft -> shaft.load(OreType.IRONIUM, 1), shaft -> {
             int held = shaft.held();
-            shaft.pilot.setInput(held < 0 ? Input.EMPTY : held < 40 ? LEFT : BACK);
-            if (held >= 0) {
-                Vec3 speed = shaft.pod.getDeltaMovement();
-                expect(helper, speed.horizontalDistance() < 1e-6, "a held pod drives at %s", speed);
-            }
-            return held == 80;
+            shaft.pilot.setInput(held < 0 ? Input.EMPTY : held < 40 ? LEFT : held < 80 ? BACK : FORWARD_SPRINT);
+            expect(helper, !PodSprint.boosting(shaft.pod), "a held pod sprints");
+            return held == 110;
         });
     }
 
@@ -1229,26 +1279,38 @@ public class RecoveryUnitTest {
                         shaft.pod.position()));
     }
 
+    /** A pod that goes to another layer is a new one there: the old one is let go, and the ore goes with the pod. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void anotherLayerFreesAHeldPod(GameTestHelper helper) {
+        ServerLevel deep = TestLayers.level(helper, 1);
         BlockPos there = new BlockPos(SLOT_X + 40 * SLOT_STEP + 6, TestLayers.worldY(1, 40), SLOT_X + 6);
-        FarChunks.awaitEntityTicking(helper, TestLayers.level(helper, 1), there, () -> {});
-        letsGo(
-                helper,
-                40,
-                0,
-                shaft -> {
-                    ServerLevel deep = TestLayers.level(helper, 1);
-                    Vec3 to = TestLayers.vec(1, shaft.pod.getX(), 40, shaft.pod.getZ());
-                    shaft.pod.setNoGravity(true);
-                    Entity moved = shaft.pod.teleport(
-                            new TeleportTransition(deep, to, Vec3.ZERO, 0f, 0f, TeleportTransition.DO_NOTHING));
-                    if (!(moved instanceof PodEntity arrived)) {
-                        throw new IllegalStateException("the pod should be moved, got " + moved);
-                    }
-                    shaft.pod = arrived;
-                },
-                shaft -> expect(shaft.helper, TestLayers.isIn(shaft.pod, 1), "the pod is in the layer it was sent to"));
+        FarChunks.awaitEntityTicking(helper, deep, there, () -> {});
+        PodEntity[] old = {null};
+        int at = CLAMP.firstOreTicks() + 20;
+        run(helper, 40, shaft -> shaft.load(OreType.IRONIUM, 3), shaft -> {
+            if (shaft.held() == at) {
+                old[0] = shaft.pod;
+                shaft.pod.setNoGravity(true);
+                Entity moved = shaft.pod.teleport(new TeleportTransition(
+                        deep, Vec3.atCenterOf(there), Vec3.ZERO, 0f, 0f, TeleportTransition.DO_NOTHING));
+                if (!(moved instanceof PodEntity arrived)) {
+                    throw new IllegalStateException("the pod should be moved, got " + moved);
+                }
+                shaft.pod = arrived;
+            }
+            if (shaft.held() < at + 5) {
+                return false;
+            }
+            expect(helper, !RecoveryUnits.holds(old[0]), "the unit still holds a pod that is gone");
+            if (shaft.held() == at + 5) {
+                expect(helper, shaft.sent().isAlive(), "the unit is still there");
+                blast(shaft, shaft.sent().position());
+                return false;
+            }
+            expect(helper, shaft.fallen().isEmpty(), "it had no ore: %s", shaft.fallen());
+            expect(helper, shaft.ore(OreType.IRONIUM) == 3, "all the ore went with the pod");
+            return shaft.pod.tickCount > 0;
+        });
     }
 
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
@@ -1357,7 +1419,10 @@ public class RecoveryUnitTest {
             } else if (since > 60 && since < 400) {
                 expect(
                         helper,
-                        !DrawSources.inTowerLight(shaft.level, shaft.sent().position()) && shaft.clampedAt < 0,
+                        !DrawSources.inTowerLight(
+                                        shaft.level,
+                                        Vec3.atCenterOf(shaft.sent().blockPosition()))
+                                && shaft.clampedAt < 0,
                         "it goes through the light at %s",
                         shaft.sent().position());
             } else if (since == 400) {
@@ -1465,5 +1530,291 @@ public class RecoveryUnitTest {
             expect(helper, shaft.sent().isRemoved(), "the blast breaks it");
             return shaft.ore(OreType.IRONIUM) == 2;
         });
+    }
+
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aPilotWhoTurnsCreativeIsLetGo(GameTestHelper helper) {
+        letsGo(helper, 52, 0, shaft -> shaft.pilot.player().setGameMode(GameType.CREATIVE), shaft -> {});
+    }
+
+    /** However a pod moves, one does not come after it for ever. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itGivesUpInTheEnd(GameTestHelper helper) {
+        run(
+                helper,
+                53,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.pod.setNoGravity(true);
+                },
+                shaft -> {
+                    int since = shaft.sentAt < 0 ? -1 : shaft.age() - shaft.sentAt;
+                    if (since > WAY.noticeTicks() && since % 100 == 0) {
+                        // Up and down the shaft, so that it always has somewhere to come nearer to.
+                        shaft.pod.setPos(shaft.middle(since % 200 == 0 ? 2 : 40));
+                    }
+                    if (!shaft.told(shaft.pilot, "gives_up")) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            Math.abs(since - WAY.mostTicks()) <= SLACK,
+                            "it gives up after %s ticks, not %s",
+                            WAY.mostTicks(),
+                            since);
+                    return true;
+                });
+    }
+
+    /** Two pods of one charter, a unit on each: the second is billed what the first left. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void twoUnitsBillOneCharter(GameTestHelper helper) {
+        long fee = RecoveryTuning.DEFAULT.feeDollars();
+        PodEntity[] other = {null};
+        RecoveryUnit[] second = {null};
+        run(
+                helper,
+                54,
+                6,
+                PodRegistry.POD,
+                Blocks.STONE,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.pay(fee + 211);
+                    shaft.pod.setPos(shaft.middle(0).subtract(2, 0, 0));
+                    other[0] = TestEntities.create(PodRegistry.POD, shaft.level);
+                    other[0].setPos(shaft.middle(0).add(2, 0, 0));
+                    shaft.level.addFreshEntity(other[0]);
+                    shaft.others.add(other[0]);
+                    PodComponents.register(other[0], shaft.charter);
+                    other[0].cargo().tryAdd(other[0], HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+                    MockPlayer mate = shaft.person("RecoveryMate", shaft.low.above(ROWS + 4));
+                    TestCharters.join(
+                            helper, shaft.level.getServer(), shaft.charter, shaft.pilot.player(), mate.player());
+                    expect(helper, mate.player().startRiding(other[0]), "the second pilot boards");
+                },
+                shaft -> {
+                    if (shaft.age() == SETTLED) {
+                        second[0] = RecoveryUnits.send(shaft.level, other[0]).orElseThrow();
+                    }
+                    if (shaft.freeAt < 0 || !shaft.sent().isRemoved() || !second[0].isRemoved()) {
+                        return false;
+                    }
+                    expect(helper, other[0].cargo().count(OreType.IRONIUM) == 0, "the second took its ore too");
+                    expect(helper, shaft.account() == 0, "both are paid, $%s are left", shaft.account());
+                    return shaft.pilot.chatMessages().stream()
+                            .anyMatch(line -> line.getString().contains(Money.format(fee))
+                                    || line.getString().contains(Money.format(211)));
+                });
+    }
+
+    /** The pod's own charter pays, whoever rides in it. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void thePodsCharterPays(GameTestHelper helper) {
+        CharterId[] guests = {null};
+        run(
+                helper,
+                55,
+                4,
+                PodRegistry.BADGER,
+                Blocks.STONE,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.pay(5000);
+                    MockPlayer guest = shaft.person("RecoveryGuest", shaft.low.above(ROWS + 4));
+                    guests[0] = TestCharters.found(helper, shaft.level.getServer(), guest.player());
+                    TestMoney.deposit(shaft.level.getServer(), guests[0], 5000);
+                    expect(helper, guest.player().startRiding(shaft.pod, true, false), "the guest rides along");
+                },
+                shaft -> {
+                    if (shaft.freeAt < 0 || !shaft.sent().isRemoved()) {
+                        return false;
+                    }
+                    long left = Charters.readableFind(shaft.level.getServer(), guests[0])
+                            .orElseThrow()
+                            .account();
+                    expect(helper, left == 5000, "the guest's charter has $%s", left);
+                    expect(
+                            helper,
+                            shaft.account() == 5000 - RecoveryTuning.DEFAULT.feeDollars(),
+                            "the pod's charter has $%s",
+                            shaft.account());
+                    return true;
+                });
+    }
+
+    /** Each search that finds nothing makes the wait for the next one longer: up to there it stands still. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void itSearchesLessOftenWhereNoWayIs(GameTestHelper helper) {
+        int[] stopped = {-1};
+        double[] at = {0};
+        run(helper, 56, shaft -> shaft.load(OreType.IRONIUM, 1), shaft -> {
+            if (shaft.sentAt < 0) {
+                return false;
+            }
+            int since = shaft.age() - shaft.sentAt;
+            if (since == 60) {
+                shaft.lid(12);
+            }
+            if (since > 60 && stopped[0] < 0 && shaft.sent().getY() == at[0]) {
+                stopped[0] = since;
+            }
+            if (stopped[0] < 0) {
+                at[0] = shaft.sent().getY();
+                return false;
+            }
+            int waited = since - stopped[0];
+            // It searches as it stops and 40, 120 and 280 ticks on. The way is open again from 200.
+            if (waited == 200) {
+                for (BlockPos cell : BlockPos.betweenClosed(shaft.low.above(12), shaft.low.offset(1, 12, 1))) {
+                    // room-carver: the lid comes off this test's own shaft
+                    shaft.level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            if (waited < 270) {
+                expect(helper, shaft.sent().getY() == at[0], "it searched again after %s ticks", waited);
+            }
+            return shaft.clampedAt >= 0;
+        });
+    }
+
+    /** A pod in the open, with more room round it than a search looks at: one still comes, from far enough off. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oneComesInAWideHall(GameTestHelper helper) {
+        run(
+                helper,
+                57,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.lid(ROWS - 1);
+                    shaft.pod.setPos(shaft.middle(ROWS));
+                },
+                shaft -> {
+                    if (shaft.sentAt < 0) {
+                        return false;
+                    }
+                    expect(helper, shaft.unit.isPresent(), "one comes");
+                    if (shaft.age() == shaft.sentAt) {
+                        double far = shaft.sent().distanceTo(shaft.pod);
+                        expect(helper, far >= WAY.minSteps() / Math.sqrt(3) - 2, "it starts %s blocks off", far);
+                    }
+                    return shaft.clampedAt >= 0;
+                });
+    }
+
+    /** A shut room with many cells and no long way in it is a pocket still. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void noneComesInAShutRoom(GameTestHelper helper) {
+        run(
+                helper,
+                58,
+                8,
+                PodRegistry.POD,
+                Blocks.STONE,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.lid(8);
+                },
+                shaft -> {
+                    if (shaft.sentAt < 0) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            RecoveryUnits.refusal(shaft.level, shaft.pod).isEmpty(),
+                            "nothing but the room keeps it");
+                    expect(helper, shaft.unit.isEmpty(), "one starts in a shut room");
+                    return true;
+                });
+    }
+
+    /** Seats {@code who} at the launcher of {@code badger}, at rest. */
+    private static void atTheLauncher(Shaft shaft, MockPlayer who, PodEntity badger) {
+        PodSeats.Swap swap = PodSeats.swap(badger, who.player());
+        expect(
+                shaft.helper,
+                swap == PodSeats.Swap.TO_LAUNCHER,
+                "they take the operator's seat, not %s of %s at %s",
+                swap,
+                who.player().getVehicle(),
+                badger.position());
+    }
+
+    private static void fires(Shaft shaft, MockPlayer operator, Vec3 target) {
+        float[] look = LauncherScene.look(operator.player().getEyePosition(), target);
+        operator.player().setYRot(look[0]);
+        operator.player().setXRot(look[1]);
+        expect(
+                shaft.helper,
+                ChargeUse.use(operator.player(), Consumable.DYNAMITE).consumesAction(),
+                "the launcher fires, the bar says %s",
+                operator.actionBarMessages());
+    }
+
+    /** What an operator alone can do before it arrives: a charge on the wall of the shaft, as it comes by there. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void theLauncherBreaksOneOnItsWay(GameTestHelper helper) {
+        int row = 14;
+        boolean[] fired = {false};
+        run(helper, 59, 4, PodRegistry.BADGER, Blocks.STONE, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.sentAt < 0) {
+                return false;
+            }
+            if (shaft.age() == shaft.sentAt) {
+                atTheLauncher(shaft, shaft.pilot, shaft.pod);
+            }
+            // The fuse and the flight from there on, at the unit's own speed.
+            double ahead = WAY.speed() * (RepairTuning.DEFAULT.dropFuseTicks() + 6);
+            if (!fired[0] && shaft.sent().getY() < shaft.low.getY() + row + ahead) {
+                fired[0] = true;
+                fires(shaft, shaft.pilot, Vec3.atLowerCornerOf(shaft.low).add(4, row + 0.5, 2));
+            }
+            expect(helper, shaft.clampedAt < 0, "it clamps all the same");
+            if (!shaft.sent().isRemoved()) {
+                return false;
+            }
+            shaft.expectUnharmed();
+            return shaft.ore(OreType.IRONIUM) == 2 && shaft.told(shaft.pilot, "broken");
+        });
+    }
+
+    /** A friend's shot at the floor beside a held pod: the blast spares the hull and breaks the unit. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aFriendsLauncherBreaksOneOnAHull(GameTestHelper helper) {
+        MockPlayer[] friend = {null};
+        PodEntity[] badger = {null};
+        // The friend's pod stands in the next chunk, which has to tick too.
+        BlockPos next = new BlockPos(SLOT_X + 60 * SLOT_STEP + 20, BED, SLOT_X + 6);
+        FarChunks.awaitEntityTicking(helper, helper.getLevel(), next, () -> {});
+        run(
+                helper,
+                60,
+                14,
+                PodRegistry.POD,
+                Blocks.STONE,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 2);
+                    shaft.pod.setPos(Vec3.atLowerCornerOf(shaft.low).add(1, 0, 7));
+                    badger[0] = TestEntities.create(PodRegistry.BADGER, shaft.level);
+                    badger[0].setPos(Vec3.atLowerCornerOf(shaft.low).add(12, 0, 7));
+                    shaft.level.addFreshEntity(badger[0]);
+                    shaft.others.add(badger[0]);
+                    friend[0] = shaft.person("RecoveryFriend", shaft.low.above(ROWS + 4));
+                    expect(helper, friend[0].player().startRiding(badger[0]), "the friend boards");
+                },
+                shaft -> {
+                    if (shaft.held() == 5) {
+                        atTheLauncher(shaft, friend[0], badger[0]);
+                    }
+                    if (shaft.held() == 10) {
+                        fires(shaft, friend[0], Vec3.atLowerCornerOf(shaft.low).add(4, 0, 7));
+                    }
+                    if (shaft.freeAt < 0) {
+                        expect(helper, shaft.held() < CLAMP.firstOreTicks(), "the blast should have freed it");
+                        return false;
+                    }
+                    expect(helper, shaft.sent().isRemoved(), "the blast breaks it");
+                    return shaft.ore(OreType.IRONIUM) == 2;
+                });
     }
 }

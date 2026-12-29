@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.creature.recovery;
 
+import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodCargo;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodDrill;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -34,6 +37,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A Recovery unit (#930, CREATURES section 5): a Company machine that comes to a pod through open space, clamps it,
@@ -44,6 +49,8 @@ import org.jspecify.annotations.Nullable;
  * <p>It is in nobody's way: no pod and no person collides with it.
  */
 public final class RecoveryUnit extends PathfinderMob {
+    private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryUnit.class);
+
     private enum Phase {
         /** On its way, or waiting for the pod to come down. */
         COMES,
@@ -58,6 +65,8 @@ public final class RecoveryUnit extends PathfinderMob {
     private static final int LOOK_TICKS = 20;
 
     private static final int MOST_LOOK_TICKS = 160;
+    /** Cells from its pod within which it is by it: a pod that bobs in the air there gives it nothing to gain. */
+    private static final int BY_IT = 3;
     /** Blocks a held pod may be from where it was clamped: one farther off was taken there, by a teleporter say. */
     private static final double SLACK_BLOCKS = 2;
     /** Blocks from the hull at which it takes hold. */
@@ -102,6 +111,8 @@ public final class RecoveryUnit extends PathfinderMob {
     private int blows;
     /** What it took, once it has let go. */
     private final List<ItemStack> carried = new ArrayList<>();
+    /** The charter of the pod it took that from. */
+    private Optional<CharterId> payer = Optional.empty();
 
     public RecoveryUnit(EntityType<? extends RecoveryUnit> type, Level level) {
         super(type, level);
@@ -179,12 +190,12 @@ public final class RecoveryUnit extends PathfinderMob {
         walk(way);
         int left = way.size() - step;
         // One that comes nearer goes on; one that is shut out, or kept waiting by a pod in the air, does not for long.
-        boolean gains = !way.isEmpty() && left < nearest;
+        boolean gains = !way.isEmpty() && left < nearest && left > BY_IT;
         nearest = gains ? left : nearest;
         lost = gains ? 0 : lost + 1;
         if (isBeside(target) && since >= tuning.noticeTicks() && mayClamp(level, target)) {
             clamp(level, target);
-        } else if (lost > tuning.patience()) {
+        } else if (lost > tuning.patience() || since >= tuning.mostTicks()) {
             RecoveryUnits.tellCrew(target, Component.translatable("creature.deepcharter.recovery_gives_up"));
             goHome();
         }
@@ -236,8 +247,9 @@ public final class RecoveryUnit extends PathfinderMob {
             letGo(level);
             return true;
         }
-        if (target.position().distanceToSqr(heldAt) > SLACK_BLOCKS * SLACK_BLOCKS
-                || RecoveryUnits.isHeldByOther(target)) {
+        Optional<String> other = RecoveryUnits.otherHolder(target);
+        if (other.isPresent() || target.position().distanceToSqr(heldAt) > SLACK_BLOCKS * SLACK_BLOCKS) {
+            other.ifPresent(holder -> LOGGER.info("[recovery] a unit gives its pod up to {}", holder));
             drop(level);
             return true;
         }
@@ -346,8 +358,16 @@ public final class RecoveryUnit extends PathfinderMob {
         PodEntity target = pod;
         if (target != null && hose > 0) {
             take(target);
+        }
+        if (target != null && !carried.isEmpty()) {
+            payer = PodComponents.ownerCharter(target).map(Charter::id);
             cry(level, DeepSound.CREATURE_TALLY_TAKE);
-            RecoveryUnits.bill(target, carried);
+            RecoveryUnits.tellCrew(
+                    target,
+                    Component.translatable(
+                            "creature.deepcharter.recovery_takes",
+                            carried.size(),
+                            seconds(RecoveryTuning.DEFAULT.way().leaveTicks())));
         } else if (target != null) {
             RecoveryUnits.tellCrew(target, Component.translatable("creature.deepcharter.recovery_off"));
         }
@@ -388,9 +408,13 @@ public final class RecoveryUnit extends PathfinderMob {
         }
     }
 
+    /** Until it has got away it can be broken and the ore won back, so only then is the visit billed. */
     private void leave() {
         walk(way);
         if (since >= RecoveryTuning.DEFAULT.way().leaveTicks()) {
+            if (pod != null && !carried.isEmpty()) {
+                RecoveryUnits.bill(pod, payer, carried);
+            }
             discard();
         }
     }

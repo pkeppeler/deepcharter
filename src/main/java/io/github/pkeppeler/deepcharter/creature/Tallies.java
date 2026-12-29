@@ -46,7 +46,7 @@ public final class Tallies {
 
     public static void init() {
         ServerTickEvents.END_LEVEL_TICK.register(Tallies::tick);
-        PodHolds.register(Tallies::holds);
+        PodHolds.register("a Tally", Tallies::holds);
     }
 
     /** Whether a Tally is on the hatch of {@code pod}. */

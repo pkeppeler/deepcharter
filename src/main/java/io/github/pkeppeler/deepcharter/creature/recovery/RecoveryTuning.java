@@ -5,19 +5,26 @@ package io.github.pkeppeler.deepcharter.creature.recovery;
  *
  * @param way   how one comes and goes
  * @param clamp what it does on a hull, and what ends it
- * @param feeDollars what the Company bills for a visit that took something
+ * @param feeDollars what the Company bills for a visit that got away with something
  */
 public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
+    public RecoveryTuning {
+        if (feeDollars < 1) {
+            throw new IllegalArgumentException("a Recovery unit's fee is out of range: " + feeDollars);
+        }
+    }
+
     /**
      * How one comes and goes.
      *
      * @param noticeTicks  the least ticks from the chime until it can clamp
      * @param speed        blocks a tick it goes
-     * @param minSteps     the fewest cells of open way it comes by: a pod with less open space than that is shut in
+     * @param minSteps     the fewest cells of way it comes by: a pod with less way than that is shut in
      * @param maxSteps     the most cells it comes by
-     * @param mostCells    the most cells one search looks at
+     * @param mostCells    the most cells one search looks at all round, and then again outward where there are more
      * @param clearBlocks  the least blocks from anybody to where it starts
      * @param hiddenBlocks blocks beyond which it may start in somebody's plain sight, in the dark
+     * @param mostTicks    ticks after the chime at which it gives up, however near it is
      * @param patience     ticks it goes without gaining on a pod before it gives up
      * @param leaveTicks   ticks it can still be broken as it leaves
      * @param crewBelow    rows under a pod in which another crew's pod keeps it away: a held pod would shut them in
@@ -30,6 +37,7 @@ public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
             int mostCells,
             double clearBlocks,
             double hiddenBlocks,
+            int mostTicks,
             int patience,
             int leaveTicks,
             int crewBelow) {
@@ -42,6 +50,7 @@ public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
                     || clearBlocks <= 0
                     || hiddenBlocks < clearBlocks
                     || patience < 1
+                    || mostTicks < noticeTicks + patience
                     || leaveTicks < 1
                     || crewBelow < 1) {
                 throw new IllegalArgumentException("a Recovery unit's way is out of range: " + this);
@@ -93,5 +102,7 @@ public record RecoveryTuning(Way way, Clamp clamp, long feeDollars) {
     }
 
     public static final RecoveryTuning DEFAULT = new RecoveryTuning(
-            new Way(240, 0.15, 36, 96, 20_000, 10, 24, 400, 200, 12), new Clamp(200, 80, 6, 600, 120, 3, 16), 1000);
+            new Way(240, 0.15, 36, 96, 4_000, 10, 24, 1800, 400, 200, 12),
+            new Clamp(200, 80, 6, 600, 120, 3, 16),
+            1000);
 }

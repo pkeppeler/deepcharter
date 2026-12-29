@@ -810,8 +810,8 @@ final class TestSiteTable {
         claim("TallyTest", 1, 6800, 6815, 7824, 7839);
         claim("TallyTest", 1, 6800, 6815, 7888, 7903);
 
-        // One block of stone with a shaft each, a chunk wide.
-        row("RecoveryUnitTest", 0, 61008, 61023, 64, 52, 61008, 61023);
+        // One block of stone with a shaft each, two chunks wide.
+        row("RecoveryUnitTest", 0, 61008, 61039, 64, 61, 61008, 61039);
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);
 

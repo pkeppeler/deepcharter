@@ -1,89 +1,155 @@
 package io.github.pkeppeler.deepcharter.creature.recovery;
 
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.PriorityQueue;
+import java.util.Queue;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * The way a Recovery unit goes (#930): cell by cell, never through a fluid, a light tower's light or a block with a
- * collision shape. A block without one, such as a sign, a rail or a plant, does not stop it. The search runs out
- * from the hull, each cell once and to a bound, so a pod that is shut in has no way to it. Reads loaded ground
- * only.
+ * collision shape. A block without one, such as a sign, a rail or a plant, does not stop it. The search runs out from
+ * the hull, each cell once and to a bound, so a pod that is shut in has no way to it. Reads loaded ground only.
  */
 final class RecoveryWay {
     private static final long NONE = Long.MIN_VALUE;
     private static final Direction[] SIDES = Direction.values();
 
-    private RecoveryWay() {}
+    /** A cell to look at, {@code steps} from the hull; where there is an order the lowest {@code rank} goes first. */
+    private record Next(long cell, int steps, int rank) {}
+
+    @FunctionalInterface
+    private interface Rank {
+        int of(BlockPos cell, int steps);
+    }
+
+    @FunctionalInterface
+    private interface Goal {
+        boolean is(BlockPos cell, int steps);
+    }
+
+    private final ServerLevel level;
+    private final LoadedBlocks blocks;
+    /** The layer the pod is in: no way leads out of it, or over the top of the world. */
+    private final Optional<LayerChain.Band> band;
+
+    /** Each open cell that was found, and the one it was found from. */
+    private final Long2LongOpenHashMap from = new Long2LongOpenHashMap();
+
+    private final LongOpenHashSet asked = new LongOpenHashSet();
+
+    private RecoveryWay(ServerLevel level, PodEntity pod) {
+        this.level = level;
+        blocks = new LoadedBlocks(level);
+        band = LayerChain.bandAt(level, pod.getBlockY());
+    }
 
     /**
      * The way from a cell where one may start to {@code pod}, that cell first: the nearest that {@code start} allows of
      * those {@link RecoveryTuning.Way#minSteps} off or more. A pod in a pocket with less room than that has none: a
      * unit never appears in a space that is shut.
+     *
+     * <p>Where there is too much room to look at it all, a wide hall say, the rest of the cells go on outward, the
+     * farthest first. Such a way may wind, so its length says nothing: there a start is so far off along the axes.
      */
     static Optional<List<BlockPos>> from(ServerLevel level, PodEntity pod, Predicate<BlockPos> start) {
-        return search(level, pod, RecoveryTuning.DEFAULT.way().minSteps(), start);
+        RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
+        BoundingBox hull = BoundingBox.encapsulatingPositions(hull(pod)).orElseThrow();
+        RecoveryWay way = new RecoveryWay(level, pod);
+        Queue<Next> rings = new ArrayDeque<>();
+        way.leaveHull(pod, rings);
+        Optional<List<BlockPos>> near = way.search(
+                rings,
+                tuning.mostCells(),
+                (cell, steps) -> 0,
+                (cell, steps) -> steps >= tuning.minSteps() && start.test(cell));
+        if (near.isPresent() || rings.isEmpty()) {
+            return near;
+        }
+        Rank outward = (cell, steps) -> -off(hull, cell);
+        Queue<Next> far = byRank();
+        rings.forEach(next ->
+                far.add(new Next(next.cell(), next.steps(), outward.of(BlockPos.of(next.cell()), next.steps()))));
+        return way.search(
+                far,
+                2 * tuning.mostCells(),
+                outward,
+                (cell, steps) -> off(hull, cell) >= tuning.minSteps() && start.test(cell));
     }
 
     /** The way from {@code cell} to {@code pod}, {@code cell} first; empty where none is open. */
     static Optional<List<BlockPos>> between(ServerLevel level, PodEntity pod, BlockPos cell) {
-        return search(level, pod, 0, cell::equals);
+        RecoveryWay way = new RecoveryWay(level, pod);
+        Queue<Next> next = byRank();
+        way.leaveHull(pod, next);
+        return way.search(
+                next,
+                2 * RecoveryTuning.DEFAULT.way().mostCells(),
+                (at, steps) -> steps + at.distManhattan(cell),
+                (at, steps) -> at.equals(cell));
     }
 
-    private static Optional<List<BlockPos>> search(
-            ServerLevel level, PodEntity pod, int least, Predicate<BlockPos> goal) {
-        RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
-        LoadedBlocks blocks = new LoadedBlocks(level);
-        Long2LongOpenHashMap from = new Long2LongOpenHashMap();
-        LongOpenHashSet asked = new LongOpenHashSet();
-        LongArrayFIFOQueue next = new LongArrayFIFOQueue();
-        List<BlockPos> hull = hull(pod);
-        hull.forEach(cell -> asked.add(cell.asLong()));
-        for (BlockPos cell : hull) {
-            for (Direction side : SIDES) {
-                BlockPos beside = cell.relative(side);
-                if (asked.add(beside.asLong()) && isOpen(level, blocks, beside)) {
-                    from.put(beside.asLong(), NONE);
-                    next.enqueue(beside.asLong());
-                }
-            }
+    /** Of equal rank the cell with more steps behind it goes first: it is on its way already. */
+    private static Queue<Next> byRank() {
+        return new PriorityQueue<>(
+                Comparator.comparingInt(Next::rank).thenComparing(Next::steps, Comparator.reverseOrder()));
+    }
+
+    /** How many steps {@code cell} is from {@code box} with nothing between. */
+    private static int off(BoundingBox box, BlockPos cell) {
+        return Math.max(0, Math.max(box.minX() - cell.getX(), cell.getX() - box.maxX()))
+                + Math.max(0, Math.max(box.minY() - cell.getY(), cell.getY() - box.maxY()))
+                + Math.max(0, Math.max(box.minZ() - cell.getZ(), cell.getZ() - box.maxZ()));
+    }
+
+    private void leaveHull(PodEntity pod, Queue<Next> next) {
+        for (BlockPos cell : hull(pod)) {
+            asked.add(cell.asLong());
+            next.add(new Next(cell.asLong(), 0, 0));
         }
-        int steps = 1;
-        // Breadth first, a ring at a time: every cell of a ring is as many steps from the hull.
-        while (!next.isEmpty() && steps <= tuning.maxSteps()) {
-            for (int left = next.size(); left > 0; left--) {
-                long at = next.dequeueLong();
-                BlockPos cell = BlockPos.of(at);
-                if (steps >= least && goal.test(cell)) {
-                    return Optional.of(back(from, at));
-                }
-                if (from.size() >= tuning.mostCells()) {
-                    continue;
-                }
-                for (Direction side : SIDES) {
-                    BlockPos to = cell.relative(side);
-                    if (asked.add(to.asLong()) && isOpen(level, blocks, to)) {
-                        from.put(to.asLong(), at);
-                        next.enqueue(to.asLong());
-                    }
+    }
+
+    /** Goes on from {@code next} until it is at the goal, has nowhere to go or has found {@code most} cells. */
+    private Optional<List<BlockPos>> search(Queue<Next> next, int most, Rank rank, Goal goal) {
+        while (!next.isEmpty() && from.size() < most) {
+            Next now = next.remove();
+            BlockPos cell = BlockPos.of(now.cell());
+            if (now.steps() > 0 && goal.is(cell, now.steps())) {
+                return Optional.of(back(now.cell()));
+            }
+            if (now.steps() >= RecoveryTuning.DEFAULT.way().maxSteps()) {
+                continue;
+            }
+            for (Direction side : SIDES) {
+                BlockPos to = cell.relative(side);
+                if (asked.add(to.asLong()) && isInside(to) && isOpen(level, blocks, to)) {
+                    from.put(to.asLong(), now.steps() == 0 ? NONE : now.cell());
+                    next.add(new Next(to.asLong(), now.steps() + 1, rank.of(to, now.steps() + 1)));
                 }
             }
-            steps++;
         }
         return Optional.empty();
+    }
+
+    private boolean isInside(BlockPos cell) {
+        return !level.isOutsideBuildHeight(cell)
+                && LayerChain.bandAt(level, cell.getY()).equals(band);
     }
 
     /** The cells that {@code pod}'s box fills: no way leads through the hull. */
@@ -94,7 +160,7 @@ final class RecoveryWay {
         return cells;
     }
 
-    private static List<BlockPos> back(Long2LongOpenHashMap from, long start) {
+    private List<BlockPos> back(long start) {
         List<BlockPos> way = new ArrayList<>();
         for (long at = start; at != NONE; at = from.get(at)) {
             way.add(BlockPos.of(at));

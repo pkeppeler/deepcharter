@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.creature.recovery;
 
 import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
@@ -82,7 +83,7 @@ public final class RecoveryUnits {
     private static final Map<PodEntity, RecoveryUnit> COMING =
             new MapMaker().weakKeys().weakValues().makeMap();
 
-    private static final PodHolds.Hold HOLD = PodHolds.register(RecoveryUnits::holds);
+    private static final PodHolds.Hold HOLD = PodHolds.register("a Recovery unit", RecoveryUnits::holds);
 
     /** Farther than any part of a hull is from the unit on it, for the search round a blast. */
     private static final double HULL_BLOCKS = 6;
@@ -126,7 +127,7 @@ public final class RecoveryUnits {
         if (Wrecks.isWreck(pod)) {
             return Optional.of(Refusal.WRECK);
         }
-        if (isHeldByOther(pod)) {
+        if (otherHolder(pod).isPresent()) {
             return Optional.of(Refusal.HELD);
         }
         if (PodComponents.ownerCharter(pod).isEmpty()) {
@@ -150,8 +151,9 @@ public final class RecoveryUnits {
         return isOverACrew(level, pod) ? Optional.of(Refusal.OVER_A_CREW) : Optional.empty();
     }
 
-    static boolean isHeldByOther(PodEntity pod) {
-        return PodHolds.anyBut(HOLD, pod);
+    /** What else holds {@code pod}. */
+    static Optional<String> otherHolder(PodEntity pod) {
+        return PodHolds.holderBut(HOLD, pod);
     }
 
     private static boolean isOverACrew(ServerLevel level, PodEntity pod) {
@@ -386,6 +388,7 @@ public final class RecoveryUnits {
     static void tellCrew(PodEntity pod, Component line) {
         for (ServerPlayer rider : riders(pod)) {
             // action-bar: creature.deepcharter.recovery_gives_up creature.deepcharter.recovery_less
+            // action-bar: creature.deepcharter.recovery_takes
             // action-bar: creature.deepcharter.recovery_off creature.deepcharter.recovery_broken
             // action-bar: creature.deepcharter.recovery_won_back creature.deepcharter.recovery_spilled
             rider.sendOverlayMessage(line);
@@ -393,10 +396,10 @@ public final class RecoveryUnits {
     }
 
     /**
-     * Bills the charter of {@code pod} for {@code taken}, and gives the receipt, in the chat of whoever is aboard
+     * Bills {@code payer} for {@code taken} from {@code pod}, and gives the receipt, in the chat of whoever is aboard
      * {@code pod} or on foot near it.
      */
-    static void bill(PodEntity pod, List<ItemStack> taken) {
+    static void bill(PodEntity pod, Optional<CharterId> payer, List<ItemStack> taken) {
         Map<Item, Integer> counts = new LinkedHashMap<>();
         taken.forEach(ore -> counts.merge(ore.getItem(), ore.getCount(), Integer::sum));
         MutableComponent goods = Component.empty();
@@ -409,8 +412,7 @@ public final class RecoveryUnits {
         });
         double near = RecoveryTuning.DEFAULT.clamp().wonBackBlocks();
         if (pod.level() instanceof ServerLevel level) {
-            long fee = PodComponents.ownerCharter(pod)
-                    .map(charter -> RecoveryPrices.bill(level.getServer(), charter.id()))
+            long fee = payer.map(charter -> RecoveryPrices.bill(level.getServer(), charter))
                     .orElse(0L);
             Component receipt = Component.translatable(
                     "creature.deepcharter.recovery_receipt", goods, Money.format(0), Money.format(fee));

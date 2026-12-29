@@ -66,6 +66,7 @@ creature.deepcharter.recovery_clamps_rider
 creature.deepcharter.recovery_gives_up
 creature.deepcharter.recovery_less  6
 creature.deepcharter.recovery_off
+creature.deepcharter.recovery_takes
 creature.deepcharter.recovery_broken
 creature.deepcharter.recovery_won_back  6
 creature.deepcharter.recovery_spilled  6 | 6
