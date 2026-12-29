@@ -67,3 +67,4 @@ The first limit on a checkout, under 1000 bytes a second for 20 s (#2746), let t
 - **A job whose second checkout failed is stalled**, however fast it failed: two quick give-ups end at about 50 s, under `stalled-setup-seconds`. `tools/ci_stalled.py` knows the step by GitHub's default name for it, so a checkout step has no `name:`.
 - **The job's end is the last cancellation in the log.** A checkout ended by its limit writes one too.
 - **The `git ls-remote` of `ci.yml`'s `setup` and the fetch of `tools/record-merge-ref.sh`** have a time limit as well.
+- **The later tries are shown by a drill that stays** (`merging.md`): a real stall cannot be called up, and a commit that plants one would be red. Under the label `stall-drill`, the first two tries of shard 1 of each suite get a git proxy on a closed port in their checkouts.

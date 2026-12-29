@@ -28,6 +28,12 @@ MOST_SECONDS = 30
 LEAST_BYTES = 100_000
 # The runner signals only a step's first process, so a timed-out checkout can leave its git running beside the second try.
 KILL = "pkill -KILL '^git' || true"
+# The stall drill (merging.md, #2755): under its label, the first two tries of shard 1 cannot reach GitHub in either checkout, by a
+# proxy on a closed port. An empty count is git's "none".
+DRILL = ("${{{{ contains(github.event.pull_request.labels.*.name, 'stall-drill') && matrix.shard == 1 "
+         "&& github.job != '{third}' && '1' || '' }}}}")
+DRILLED = {"ci.yml": "build-third", "client-tests.yml": "client-shard-third"}
+PROXY = {"GIT_CONFIG_KEY_0": "http.proxy", "GIT_CONFIG_VALUE_0": "http://127.0.0.1:9"}
 STEP = re.compile(r"(?m)^      - ")
 CHECKOUT = re.compile(r"(?m)^\s*(?:-\s+)?(?:&[\w-]+\s+)?uses:\s*['\"]?actions/checkout@")
 LAZY = re.compile(r"(?m)^\s+(?:filter|sparse-checkout):")
@@ -345,6 +351,58 @@ class StandingStill(BaseHTTPRequestHandler):
 
     def backend(self, body: bytes) -> None:
         self.wfile.write(self.answer(body))
+
+
+class DrillTest(unittest.TestCase):
+    def envs(self, path: Path) -> list[str]:
+        """The env block of every checkout step, as written."""
+        return [step for steps in job_steps(path.read_text()).values() for step in steps if CHECKOUT.search(step)]
+
+    def test_only_the_two_workflows_with_tries_hold_the_drill_and_it_is_this_one(self):
+        for path in pr_workflows(REPO):
+            with self.subTest(path.name):
+                third = DRILLED.get(path.name)
+                for step in self.envs(path):
+                    count = re.search(r"(?m)^ +GIT_CONFIG_COUNT:[ \t]*(.*)$", step)
+                    if third:
+                        self.assertEqual(DRILL.format(third=third), count and count[1])
+                        self.assertEqual(PROXY, {name: step_env(step).get(name) for name in PROXY})
+                    else:
+                        self.assertNotIn("GIT_CONFIG_", step)
+                drilled = [line for line in path.read_text().splitlines() if "stall-drill" in line and not line.lstrip().startswith("#")]
+                self.assertEqual(1 if third else 0, len(drilled), "one line holds the drill, beside the checkouts' limit")
+
+    def test_the_third_try_it_leaves_alone_is_a_job_that_runs_the_shards_steps(self):
+        for name, third in DRILLED.items():
+            with self.subTest(name):
+                jobs = job_steps((REPO / ".github/workflows" / name).read_text())
+                first = "build" if name == "ci.yml" else "client-shard"
+                self.assertEqual(jobs[first], jobs[third])
+
+    def test_it_holds_for_shard_1s_first_two_tries_under_the_label_and_for_nothing_else(self):
+        for name, third in DRILLED.items():
+            expression = DRILL.format(third=third)[3:-2].strip()
+            python = (expression.replace("contains(github.event.pull_request.labels.*.name, 'stall-drill')", "label")
+                      .replace("matrix.shard", "shard").replace("github.job", "job").replace("&&", "and").replace("||", "or"))
+            first = "build" if name == "ci.yml" else "client-shard"
+            for label in (True, False):
+                for shard in (None, 1, 2, 11):
+                    for job in (first, f"{first}-again", third, "tool-part"):
+                        with self.subTest(name, label=label, shard=shard, job=job):
+                            got = eval(python, {}, {"label": label, "shard": shard, "job": job})
+                            self.assertEqual("1" if label and shard == 1 and job != third else "", got)
+
+    def test_git_reaches_nothing_with_the_drill_on_and_is_as_always_with_it_off(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {**git_env.clean_env(Path(tmp)), "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull, **PROXY}
+            off = subprocess.run(["git", "config", "--get", "http.proxy"], cwd=tmp, env={**env, "GIT_CONFIG_COUNT": ""},
+                                 capture_output=True, text=True, timeout=20)
+            self.assertEqual((1, ""), (off.returncode, off.stdout), off.stderr)
+            # The proxy refuses before any name is resolved, so no network is needed.
+            on = subprocess.run(["git", "ls-remote", "http://github.invalid/r"], cwd=tmp, env={**env, "GIT_CONFIG_COUNT": "1"},
+                                capture_output=True, text=True, timeout=20)
+            self.assertNotEqual(0, on.returncode)
+            self.assertIn("127.0.0.1", on.stderr)
 
 
 def standing_still(test: unittest.TestCase, env: dict[str, str], root: str, stall: set[int], rate: int = 0) -> ThreadingHTTPServer:

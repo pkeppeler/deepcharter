@@ -69,6 +69,10 @@ jobs:
         env: &git-limit
           GIT_HTTP_LOW_SPEED_LIMIT: 200000
           GIT_HTTP_LOW_SPEED_TIME: 15
+          # The stall drill (merging.md): under the label, shard 1's first two tries cannot reach GitHub here.
+          GIT_CONFIG_COUNT: ${{ contains(github.event.pull_request.labels.*.name, 'stall-drill') && matrix.shard == 1 && github.job != 'client-shard-third' && '1' || '' }}
+          GIT_CONFIG_KEY_0: http.proxy
+          GIT_CONFIG_VALUE_0: http://127.0.0.1:9
         continue-on-error: true
         timeout-minutes: 1
         with:
