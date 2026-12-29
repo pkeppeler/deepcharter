@@ -483,6 +483,31 @@ public final class HandbookStepsChecks {
                 HandbookScreen.chapterText(chapter.id(), chapter.parts().getFirst())
                         .getString()));
         require(why >= 0 && text > why, at(width, 3) + " says why, then has its text: " + sheet);
+        List<Drawn> drawn = DrawnText.of(screen);
+        String first = HandbookScreen.chapterText(
+                        chapter.id(), chapter.parts().getFirst())
+                .getString();
+        int textTop = drawn.stream()
+                .filter(line -> line.text().length() > 10 && first.startsWith(line.text()))
+                .findFirst()
+                .orElseThrow()
+                .box()
+                .y();
+        int noteEnd = drawn.stream()
+                .map(Drawn::box)
+                .filter(box -> box.x() == drawn.getFirst().box().x() && box.y() < textTop)
+                .mapToInt(Box::bottom)
+                .max()
+                .orElseThrow();
+        int ink = Colors.opaque(HandbookScreenTuning.current().inkColor());
+        require(
+                DrawnText.frame(screen, -1, -1).fills().stream()
+                        .anyMatch(fill -> fill.color() == ink
+                                && fill.box().height() == 1
+                                && fill.box().y() >= noteEnd
+                                && fill.box().bottom() < textTop),
+                at(width, 3) + " has a rule between its notice, which ends at " + noteEnd + ", and its text at "
+                        + textTop);
         for (HandbookChapter.Entry step : chapter.chapter().directives()) {
             require(!sheet.contains(squeezed(step.text().getString())), at(width, 3) + " names no step: " + sheet);
         }
@@ -602,6 +627,7 @@ public final class HandbookStepsChecks {
             if (step == 0) {
                 continue;
             }
+            headIsClear(lines, tips.getFirst(), tips.getFirst().x() < box.x(), where + ", step " + (step + 1));
             Set<Pixel> line = joined(lines, tips.getFirst());
             List<Integer> from = IntStream.range(0, boxes.size())
                     .filter(other -> line.contains(new Pixel(boxes.get(other).right(), middleY(boxes.get(other))))
@@ -616,6 +642,24 @@ public final class HandbookStepsChecks {
         }
         return (int)
                 boxes.stream().filter(box -> box.y() == boxes.getFirst().y()).count();
+    }
+
+    /** Both barbs run back from {@code tip}, and nothing beside them makes them part of a line. */
+    private static void headIsClear(Set<Pixel> lines, Pixel tip, boolean pointsRight, String where) {
+        for (int back = 1; back <= QuestMapTuning.current().arrowHeadSize(); back++) {
+            for (int side : new int[] {-1, 1}) {
+                int out = side * back;
+                Pixel barb = pointsRight
+                        ? new Pixel(tip.x() - back, tip.y() + out)
+                        : new Pixel(tip.x() + out, tip.y() - back);
+                Pixel beyond = pointsRight
+                        ? new Pixel(barb.x(), barb.y() + side)
+                        : new Pixel(barb.x() + side, barb.y());
+                require(
+                        lines.contains(barb) && !lines.contains(beyond),
+                        where + ": the arrow in has its head at " + tip + ", a clear barb at " + barb);
+            }
+        }
     }
 
     private static int middleX(Box box) {

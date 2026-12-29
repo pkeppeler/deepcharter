@@ -375,13 +375,14 @@ final class QuestMap {
         for (int rowEnd = columns - 1; rowEnd + 1 < boxes.size(); rowEnd += columns) {
             Rect from = boxes.get(rowEnd);
             Rect to = boxes.get(rowEnd + 1);
-            int mid = (from.bottom() + to.y()) / 2;
+            // High enough that the head stands clear below the level line, with a pixel of shaft between them.
+            int level = Math.max(from.bottom(), to.y() - q.arrowHeadSize() - 3);
             int[][] path = from.centerX() == to.centerX()
                     ? new int[][] {{from.centerX(), from.bottom()}, {to.centerX(), to.y() - 1}}
                     : new int[][] {
                         {from.centerX(), from.bottom()},
-                        {from.centerX(), mid},
-                        {to.centerX(), mid},
+                        {from.centerX(), level},
+                        {to.centerX(), level},
                         {to.centerX(), to.y() - 1}
                     };
             PaperDraw.arrow(graphics, path, ink, q.arrowHeadSize(), 0, 0);
