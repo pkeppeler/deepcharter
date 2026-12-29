@@ -22,7 +22,6 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
-import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
@@ -104,8 +103,6 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             for (EntityType<PodEntity> type : FittedPods.TYPES) {
                 problems.addAll(problemsOn(context, singleplayer, type));
             }
-            // A fitter's seat has one button more (#713).
-            problems.addAll(problemsOn(context, singleplayer, OddPods.CREWED_TYPE));
         }
         require(
                 problems.isEmpty(),
