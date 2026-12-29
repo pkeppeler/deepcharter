@@ -15,12 +15,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Serverbound: the sender has opened an entry in the handbook screen: a chapter, or a Note. The server marks it read for the
+ * Serverbound: the sender has opened an entry in the handbook screen: a chapter, a part of the book, or a Note. The server marks it read for the
  * sender, and only the sender. Nothing the client says is trusted: a chapter must exist, and the sender's charter must be allowed
  * to read all of it ({@link HandbookVisibility#FULL}), so a modified client cannot mark a classified chapter; a Note must be one the
  * sender's charter has found ({@link Notes#foundFor}); a changed passage must be one the sender's revision prints
- * ({@link Revisions}). A request that fails a check
- * is dropped without a reply. A player whose saved read marks cannot be read is logged once and skipped.
+ * ({@link Revisions}); any other part must be bound in the sender's book ({@link HandbookParts}). A request that fails
+ * a check is dropped without a reply. A player whose saved read marks cannot be read is logged once and skipped.
  */
 public record HandbookReadPayload(Identifier entry) implements CustomPacketPayload {
     public static final Type<HandbookReadPayload> TYPE =
@@ -43,6 +43,7 @@ public record HandbookReadPayload(Identifier entry) implements CustomPacketPaylo
         boolean allowed = Notes.exists(entry)
                 ? Notes.foundFor(server, player.getUUID()).contains(entry)
                 : Revisions.isPassage(entry, Revisions.of(server, player.getUUID()))
+                        || HandbookParts.isBound(server, player, entry)
                         || viewableFor(server, player.getUUID(), entry);
         if (allowed) {
             ReadMarks.mark(player, entry);
