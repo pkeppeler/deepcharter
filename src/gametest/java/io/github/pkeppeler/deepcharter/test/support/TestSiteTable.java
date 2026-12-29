@@ -240,6 +240,8 @@ final class TestSiteTable {
         claim("GreatListenerLairTest", 5, 1616, 1743, 2768, 2895);
         // Two cells side by side.
         claim("GreatListenerLairTest", 5, 4304, 4527, 4304, 4431);
+        claim("GreatListenerLairTest", 5, 5264, 5391, 5456, 5583);
+        claim("GreatListenerLairTest", 5, 5264, 5391, 5648, 5775);
         // A hall each, with the chunks round it that it waits for.
         row("GreatListenerFightTest", 5, 26416, 26511, 160, 6, 31232, 31327);
         row("GreatListenerCrewTest", 5, 27376, 27471, 160, 4, 31232, 31327);

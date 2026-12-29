@@ -5,6 +5,20 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
     public static final GreatListenerTuning DEFAULT =
             new GreatListenerTuning(Lair.DEFAULT, Legs.DEFAULT, Strike.DEFAULT, Will.DEFAULT, Call.DEFAULT);
 
+    public GreatListenerTuning {
+        if (lair.landBlocks() >= call.answers()) {
+            throw new IllegalArgumentException("a crew that comes in is to be answered from its lair");
+        }
+    }
+
+    /**
+     * Blocks across from a crew that comes in, within which its lair is laid where one can be. It is worked out from how
+     * far a ping is answered, so that the two never part.
+     */
+    public int nearBlocks() {
+        return call.answers() - lair.landBlocks();
+    }
+
     /**
      * Its lair: a clearing of the Singing Halls, with a floor that it has grown over the wells under it.
      *
@@ -21,6 +35,7 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
      * @param awayBlocks   how far off everybody has kept from a clearing that somebody has only seen
      * @param patientLooks looks with nothing left to choose before less is asked
      * @param unseenBlocks how far off somebody may see the floor come: past it the Halls' fog hides it
+     * @param landBlocks   how much farther off than where they came in a crew may be when it first pings
      */
     public record Lair(
             int radius,
@@ -34,8 +49,9 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
             int belowRows,
             double awayBlocks,
             int patientLooks,
-            double unseenBlocks) {
-        static final Lair DEFAULT = new Lair(20, 32, 20, 6, 11, 6, 3, 20, 8, 48, 30, 112);
+            double unseenBlocks,
+            int landBlocks) {
+        static final Lair DEFAULT = new Lair(20, 32, 20, 6, 11, 6, 3, 20, 8, 48, 30, 112, 48);
 
         public Lair {
             if (height < 1
@@ -49,7 +65,8 @@ public record GreatListenerTuning(Lair lair, Legs legs, Strike strike, Will will
                     || belowRows < 4
                     || !(awayBlocks > 0)
                     || patientLooks < 1
-                    || !(unseenBlocks > 0)) {
+                    || !(unseenBlocks > 0)
+                    || landBlocks < 0) {
                 throw new IllegalArgumentException("the feet stand on the lair's floor, out of its middle");
             }
         }

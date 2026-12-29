@@ -9,7 +9,13 @@ The Great Listener ([#929](https://github.com/pkeppeler/deepcharter/issues/929))
 ## Decision
 
 - **The server lays a floor over the wells of one clearing, once in a world**, when the first crew comes into layer 5 (`Lairs`, `LairGround`). It fills open cells and cuts no rock, since what lies behind the rock may be lava. No worldgen file changes, so old worlds get it too. It is saved (`LairData`) once laid, all in one tick.
-- **It is the nearest clearing that is loaded, that nobody has explored, built in or can see, with no pod in it or in the wells under it.** Where every clearing in reach is explored, less is asked after 30 looks, one a second: that nobody has been within 48 blocks, then nothing about who has seen it. One that is only in somebody's sight, or on its way in, is waited for.
+- **It is a clearing that is loaded, that nobody has built in or can see now, with no pod in it or in the wells under it.** Of those it takes, the nearest first:
+  1. one that a crew's first ping reaches and that nobody has explored;
+  2. one that the ping reaches and that somebody has only seen, never coming within 48 blocks;
+  3. a farther one that nobody has explored.
+
+  Then less is asked of any of them after 30 looks, one a second: that nobody has been within 48 blocks, and 30 looks later nothing about who has been near.
+- **What the first ping reaches is 144 blocks across** (`GreatListenerTuning.nearBlocks`): the 192 in which one is answered, less 48 for where the crew lands. The choice itself reads whatever is loaded up to 18 chunks each way, 430 blocks at the corner, and a lair that no ping reaches is a boss that a crew cannot find. One that near which is only in somebody's sight, or on its way in, is waited for 30 looks before 2 and 3, and without end before less is asked.
 - **It never covers a way that somebody has gone**, at any step. A pod climbs through open space alone, so a floor over its shaft would shut its way home. The explored maps ([ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md)) tell, offline players' too: a clearing is barred when anybody has been in, or dug, one of the 8 rows right under a cell that would be laid. A body falls at most 3.92 blocks a tick and the map is written every tick, so at most 3 rows are missed.
 - **Only the campaign's own level chooses one**, the overworld. A test's level of the same type does not.
 
@@ -21,7 +27,8 @@ The Great Listener ([#929](https://github.com/pkeppeler/deepcharter/issues/929))
 
 ## Consequences
 
-- **A walk through a hall bars it for good**, where its ground lies two rows or more under the floor: 67 of 310 columns to stand on in one clearing, 139 of 479 in another. The lair goes to a hall that nobody has walked. About 40 clearings are in reach of a crew.
+- **A walk through a hall bars it for good**, where its ground lies two rows or more under the floor: 67 of 310 columns to stand on in one clearing, 139 of 479 in another. The lair goes to a hall that nobody has walked. 36 to 48 clearings are in reach of the choice, and 10 to 16 of a ping.
+- **A first crew has it 6 to 57 blocks across from where its pod comes in**, over 15 ways in, in 5 worlds ([mechanics.md](../design/mechanics.md#the-great-listener-929-a)).
 - **Where every clearing in reach is barred there is no lair**, and the log says so once, with the reason for each. The crew gets one when it goes on to halls that are not.
 - The rule leans on the explored maps being older than layer 5 (24 and 28 December 2026). A map at its size limit drops what was visited last of all, and one that cannot be read is logged and says nothing: a shaft known to that map alone could be covered.
 - Whoever logged off on low ground in the hall comes back standing on the floor.

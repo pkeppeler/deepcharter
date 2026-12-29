@@ -50,10 +50,12 @@ import org.jspecify.annotations.Nullable;
  * Chooses the Great Listener's lair and lays its floor (#929), once in a world, as the first crew comes into the
  * Lattice. It takes the nearest clearing of the Halls to them that makes a lair, that nobody has explored, built in or
  * left a pod in, that nobody can see now, and whose chunks are all there to read. Nothing is generated for it, so it
- * holds for worlds whose Halls exist already, and it loads nothing.
+ * holds for worlds whose Halls exist already, and it loads nothing. One that is too far off for their first ping to be
+ * answered from it is taken only where there is none nearer: a host's long view distance reaches much farther.
  *
- * <p>Where every clearing within reach has been explored, less is asked, a step at a time ({@link Asks}). Only that: a
- * way that somebody has gone under its floor, a block somebody placed, a pod or a witness bars it at every step.
+ * <p>So one near enough that somebody has only seen goes before a farther one that nobody has. Where every clearing
+ * within reach has been explored, less is asked, a step at a time ({@link Known}). Only that: a way that somebody has
+ * gone under its floor, a block somebody placed, a pod or a witness bars it at every step.
  */
 public final class Lairs {
     static final int LAYER = 5;
@@ -67,18 +69,15 @@ public final class Lairs {
     /** Chunks a side of a cell that holds one clearing. */
     private static final int CELL = 6;
 
-    /** What is asked of a clearing, in the order in which less is. */
-    private enum Asks {
+    /** What anybody's map knows of a clearing, the least first. */
+    private enum Known {
         /** Nobody has seen anything of it. */
         UNSEEN,
-        /** Nobody has been near it. */
-        UNTROD,
-        /** Nothing but what always is. */
-        NOTHING
+        /** Somebody has seen it, and nobody has been near it. */
+        SEEN,
+        /** Somebody has been near it, or in it. */
+        TROD
     }
-
-    /** Why a clearing is passed over that somebody's map knows. */
-    private static final String EXPLORED = "explored";
 
     /** What keeps a clearing's floor from coming just now. */
     // test-seam: a test tells one from another
@@ -239,9 +238,14 @@ public final class Lairs {
         /** The very blocks that those who are offline have been in, or dug. */
         private final Set<Long> visited = new LongOpenHashSet();
 
-        private Asks asks = Asks.UNSEEN;
+        /** What somebody's map was found to know of each clearing that makes a lair, by its corner chunk. */
+        private final Map<Long, Known> known = new HashMap<>();
+        /** The most that anybody may know of the clearing, wherever it is. */
+        private Known most = Known.UNSEEN;
         /** Looks in a row that found every clearing there is to read passed over. */
         private int idle;
+        /** Looks in a row in which one within a ping's answer was only in sight, or on its way in. */
+        private int waited;
 
         private boolean gaveUp;
 
@@ -261,13 +265,18 @@ public final class Lairs {
             if (!knowsTheMaps()) {
                 return Optional.empty();
             }
-            List<ChunkPos> near = nearest(crew);
-            Optional<ChunkPos> next = near.stream()
-                    .filter(corner -> !passed.containsKey(corner.pack())
-                            && barred(level, corner).isEmpty())
-                    .findFirst();
+            List<ChunkPos> all = nearest(crew);
+            List<ChunkPos> near =
+                    all.stream().filter(corner -> isAnswered(corner, crew)).toList();
+            Optional<ChunkPos> next = free(near, Known.UNSEEN);
+            waited = next.isEmpty() && isSoon(near, Known.SEEN, crew) ? waited + 1 : 0;
+            if (next.isEmpty()
+                    && (waited == 0
+                            || waited > GreatListenerTuning.DEFAULT.lair().patientLooks())) {
+                next = free(near, Known.SEEN).or(() -> free(all, most));
+            }
             if (next.isEmpty()) {
-                askLess(near, crew);
+                askLess(all, crew);
                 return Optional.empty();
             }
             idle = 0;
@@ -278,9 +287,45 @@ public final class Lairs {
                     if (isPassed(fits.plan())) {
                         yield pass(corner, "somebody has been under its floor");
                     }
-                    yield isKnown(fits.plan()) ? pass(corner, EXPLORED) : Optional.of(new Found(corner, fits.plan()));
+                    Known now = known(fits.plan());
+                    Known was = known.put(corner.pack(), now);
+                    if (now.compareTo(was == null ? Known.UNSEEN : was) > 0) {
+                        // It waits for its turn, among those that somebody knows as well.
+                        log(corner, "explored");
+                        yield Optional.empty();
+                    }
+                    yield Optional.of(new Found(corner, fits.plan()));
                 }
             };
+        }
+
+        /** The first of {@code corners} that may be looked at now, of those that nobody knows better than that. */
+        private Optional<ChunkPos> free(List<ChunkPos> corners, Known atMost) {
+            return left(corners, atMost)
+                    .filter(corner -> barred(level, corner).isEmpty())
+                    .findFirst();
+        }
+
+        /** Whether one of those is only in somebody's sight, or on its way in. */
+        private boolean isSoon(List<ChunkPos> corners, Known atMost, List<ServerPlayer> crew) {
+            return left(corners, atMost)
+                    .anyMatch(corner -> barred(level, corner)
+                            .filter(bar -> bar.by() == By.WITNESS || (bar.by() == By.UNREAD && isInView(corner, crew)))
+                            .isPresent());
+        }
+
+        private Stream<ChunkPos> left(List<ChunkPos> corners, Known atMost) {
+            return corners.stream()
+                    .filter(corner -> !passed.containsKey(corner.pack())
+                            && known.getOrDefault(corner.pack(), Known.UNSEEN).compareTo(atMost) <= 0);
+        }
+
+        /** Whether the first ping of one of {@code crew} would be answered from there, wherever they land. */
+        private static boolean isAnswered(ChunkPos corner, List<ServerPlayer> crew) {
+            double most = GreatListenerTuning.DEFAULT.nearBlocks();
+            return crew.stream()
+                    .anyMatch(player ->
+                            middle(corner).distSqr(player.blockPosition().atY(0)) <= most * most);
         }
 
         /**
@@ -301,8 +346,12 @@ public final class Lairs {
 
         private Optional<Found> pass(ChunkPos corner, String why) {
             passed.put(corner.pack(), why);
-            DeepCharter.LOGGER.info("No lair for the Great Listener in the clearing at chunk {}: {}", corner, why);
+            log(corner, why);
             return Optional.empty();
+        }
+
+        private static void log(ChunkPos corner, String why) {
+            DeepCharter.LOGGER.info("No lair for the Great Listener in the clearing at chunk {}: {}", corner, why);
         }
 
         /** Whether the saved maps have been read, one a look, those of whoever has left since too. */
@@ -345,20 +394,17 @@ public final class Lairs {
             return false;
         }
 
-        private boolean isKnown(LairGround.Plan plan) {
+        private Known known(LairGround.Plan plan) {
             AABB volume = volume(plan);
-            return switch (asks) {
-                case UNSEEN -> {
-                    Set<Long> cubes = ExploredMaps.cubes(volume);
-                    yield !Collections.disjoint(seen, cubes) || ExploredMaps.anyoneSees(level, cubes);
-                }
-                case UNTROD -> {
-                    Set<Long> cubes = ExploredMaps.cubes(
-                            volume.inflate(GreatListenerTuning.DEFAULT.lair().awayBlocks()));
-                    yield !Collections.disjoint(been, cubes) || ExploredMaps.anyoneHasBeenIn(level, cubes);
-                }
-                case NOTHING -> false;
-            };
+            Set<Long> round = ExploredMaps.cubes(
+                    volume.inflate(GreatListenerTuning.DEFAULT.lair().awayBlocks()));
+            if (!Collections.disjoint(been, round) || ExploredMaps.anyoneHasBeenIn(level, round)) {
+                return Known.TROD;
+            }
+            Set<Long> cubes = ExploredMaps.cubes(volume);
+            return !Collections.disjoint(seen, cubes) || ExploredMaps.anyoneSees(level, cubes)
+                    ? Known.SEEN
+                    : Known.UNSEEN;
         }
 
         /**
@@ -366,21 +412,18 @@ public final class Lairs {
          * less is asked of the maps; when that is no help either, the log says so once. It does not hold while there is
          * one that is only in sight, or on its way in.
          */
-        private void askLess(List<ChunkPos> near, List<ServerPlayer> crew) {
-            boolean some = near.stream().anyMatch(corner -> passed.containsKey(corner.pack()));
-            boolean soon = near.stream()
-                    .filter(corner -> !passed.containsKey(corner.pack()))
-                    .anyMatch(corner -> barred(level, corner)
-                            .filter(bar -> bar.by() == By.WITNESS || (bar.by() == By.UNREAD && isInView(corner, crew)))
-                            .isPresent());
-            if (!some || soon || ++idle < GreatListenerTuning.DEFAULT.lair().patientLooks()) {
+        private void askLess(List<ChunkPos> all, List<ServerPlayer> crew) {
+            boolean some = all.stream()
+                    .anyMatch(corner -> passed.containsKey(corner.pack()) || known.containsKey(corner.pack()));
+            if (!some
+                    || isSoon(all, most, crew)
+                    || ++idle < GreatListenerTuning.DEFAULT.lair().patientLooks()) {
                 return;
             }
             idle = 0;
-            if (asks != Asks.NOTHING && passed.containsValue(EXPLORED)) {
-                asks = Asks.values()[asks.ordinal() + 1];
-                passed.values().removeIf(EXPLORED::equals);
-                DeepCharter.LOGGER.info("Every clearing in reach is explored: the lair asks for {} now", asks);
+            if (known.values().stream().anyMatch(one -> one.compareTo(most) > 0)) {
+                most = Known.values()[most.ordinal() + 1];
+                DeepCharter.LOGGER.info("Every clearing in reach is explored: the lair may be in one that is {}", most);
             } else if (!gaveUp) {
                 gaveUp = true;
                 DeepCharter.LOGGER.warn(

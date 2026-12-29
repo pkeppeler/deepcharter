@@ -4835,6 +4835,21 @@ For the 10 s that it warns, all of it beats, bright and dark, once a second. Asl
 - A drill in crystal or a charge within 48 blocks wakes it, once for each charter, and it says where it woke.
 - Once somebody has stood in the lair it is marked on the explored map of everybody in their charter.
 
+*Measured*, in blocks, from a pod that comes into layer 5 down a shaft of its own to the lair's middle: the first crew there, by three ways in for each world.
+
+| World | View distance | Across | Straight, from where it comes in | Straight, from the first floor it meets | Clearings a ping reaches |
+|---|---|---|---|---|---|
+| 1 | 10 | 34 to 44 | 166 to 167 | 125 to 129, one with none | 11 to 14 |
+| 2 | 10 | 11 to 52 | 162 to 173 | 118 to 153 | 11 to 13 |
+| 3 | 10 | 41 to 57 | 165 to 174 | 41 to 151, one with none | 10 to 14 |
+| 4 | 10 | 20 to 41 | 164 to 169 | 106 to 139, one with none | 11 to 16 |
+| 5 | 10 | 6 to 52 | 163 to 175 | 6 to 54 | 14 to 16 |
+| 1 and 3, one way in each | 32, the most a host can set | 41 and 57, the same clearings | 167 and 174 | 151, one with none | 14 and 10 |
+
+The pod goes straight down, so it is as far across from the floor as from where it came in. One with none went through both zones by wells and its own shaft.
+
+A clearing within 144 blocks across goes first, the 192 of a ping's answer less 48 for where the crew lands: one that nobody has explored, then one that somebody has only seen. Only then comes a farther one, which takes a layer that others have explored ([ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md)).
+
 **What it leaves.** For a charter that has driven it off the Halls' chime stops for good, and no Listener in the Halls wakes to their pods, people, blasts or outposts. The Geode Fields and the wells are as they were. Where another charter's crew is as near a blast or a decoy, one wakes as ever. Everybody in the charter is told once, at the end or at their next login.
 
 **Trade-offs.**

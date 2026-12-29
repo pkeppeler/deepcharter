@@ -100,7 +100,7 @@ public class GreatListenerCallTest {
         PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3, 2, 3));
         expect(helper, pilot.player().startRiding(pod), "the pilot boards");
         WorldData.with(server, LairData.TYPE, LairData.of(lair), () -> {
-            ping(level, pod, middle.west(CALL.answers() + 10));
+            ping(level, pod, middle.west(CALL.answers() + 1));
             ping(level, pod, middle.west(100).atY(zone(level, 2).high() - 2));
             pilot.readSent();
             expect(helper, hums(pilot) == 0, "too far off, or from under it, it is not heard");
@@ -125,6 +125,30 @@ public class GreatListenerCallTest {
                     helper,
                     lines(pilot.actionBarMessages(), "call").size() == 1,
                     "it answers neither while it is awake nor whoever has driven it off");
+        });
+        pod.ejectPassengers();
+        pod.discard();
+        helper.succeed();
+    }
+
+    /**
+     * How far off a lair is laid at the most, where one can be, and how far a ping is answered hold together: a crew
+     * that lands as far to the wrong side as is reckoned with is still answered from it.
+     */
+    @GameTest
+    public void aCrewThatLandsOnTheWrongSideIsStillAnswered(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, LAYER);
+        LairData.Lair lair = lair(level, 0);
+        MockPlayer pilot = MockPlayers.join(helper, "HumLander");
+        PodEntity pod = helper.spawn(PodRegistry.PROSPECTOR, new Vec3(3, 2, 3));
+        expect(helper, pilot.player().startRiding(pod), "the pilot boards");
+        int landed = GreatListenerTuning.DEFAULT.lair().landBlocks();
+        int near = GreatListenerTuning.DEFAULT.nearBlocks();
+        expect(helper, near == 144, "192 less 48 for where they land; measure the way there again for %s", near);
+        WorldData.with(level.getServer(), LairData.TYPE, LairData.of(lair), () -> {
+            ping(level, pod, lair.middle().pos().west(near + landed));
+            pilot.readSent();
+            expect(helper, lines(pilot.chatMessages(), "call_first").size() == 1, "it is answered");
         });
         pod.ejectPassengers();
         pod.discard();

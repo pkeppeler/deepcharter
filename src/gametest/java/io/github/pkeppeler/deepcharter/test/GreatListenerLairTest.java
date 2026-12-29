@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -94,6 +95,8 @@ public class GreatListenerLairTest {
     private static final int BORED_CELL = 234;
     private static final int WAITED_CELL = 270;
     private static final int LEFT_CELL = 150;
+    private static final int NEAR_CELL = 330;
+    private static final int NEAR_ROW = 342;
 
     /** Four feet and the Nervium stand on one piece of ground a person walks, over no well; and no rock is cut. */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
@@ -194,16 +197,16 @@ public class GreatListenerLairTest {
         });
     }
 
-    /** What one who is offline has done in a clearing, and how often it is passed over for that before it is taken. */
-    private record Past(String what, List<BlockPos> dug, List<BlockPos> been, List<BlockPos> seen, int steps) {
+    /** What one who is offline has done in a clearing, and how long it is left alone for that, in times of patience. */
+    private record Past(String what, List<BlockPos> dug, List<BlockPos> been, List<BlockPos> seen, int waits) {
         /** Of a clearing that is never taken. */
         static final int NEVER = -1;
     }
 
     /**
      * A way that somebody has gone under its floor is never shut, whatever its shape, though they have long left: it is
-     * in their map's file. One who walked on low ground in the hall bars it
-     * for good too. One who was only over the ground there, or only saw it, keeps it for a while.
+     * in their map's file. One who walked on low ground in the hall bars it for good too. One who was only over the
+     * ground there keeps it for a while, and one who only saw it keeps it no longer than to look for a better one.
      */
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void aWayUnderItsFloorIsNeverShut(GameTestHelper helper) throws IOException {
@@ -219,6 +222,8 @@ public class GreatListenerLairTest {
         ArrayDeque<Past> pasts = new ArrayDeque<>();
         AtomicReference<Lairs.@Nullable Choice> choice = new AtomicReference<>();
         AtomicReference<LogCapture> log = new AtomicReference<>();
+        // Looks since it was first passed over: before that the maps of all who have played are read.
+        int[] waited = new int[1];
         whenAllIsThere(helper, SHAFT_CELL, any -> {
             before.putAll(read(level, corner));
             BlockPos middle = Lairs.lay(level, corner)
@@ -254,21 +259,25 @@ public class GreatListenerLairTest {
                 choice.set(looks);
                 // By its chunk: another test beside this one looks for a lair too.
                 log.set(LogCapture.start("chunk " + corner + ":"));
+                waited[0] = 0;
             }
+            waited[0] += log.get().infos().isEmpty() ? 0 : 1;
             Optional<ChunkPos> chosen = looks.look(all);
             List<String> why = log.get().infos();
             boolean never = why.stream().anyMatch(line -> line.contains("under its floor"));
             if (chosen.isEmpty() && !never) {
                 return;
             }
-            expect(helper, never == (past.steps() == Past.NEVER), "%s: %s", past.what(), why);
+            expect(helper, never == (past.waits() == Past.NEVER), "%s: %s", past.what(), why);
             if (never) {
                 for (int look = 0; look < 200; look++) {
                     expect(helper, looks.look(all).isEmpty(), "%s: it is taken after all", past.what());
                 }
             } else {
                 expect(helper, chosen.equals(Optional.of(corner)), "%s: it takes %s", past.what(), chosen);
-                expect(helper, why.size() == past.steps(), "%s: passed over by %s", past.what(), why);
+                int waits = waited[0] / GreatListenerTuning.DEFAULT.lair().patientLooks();
+                expect(helper, waits == past.waits(), "%s: %s looks, %s", past.what(), waited[0], why);
+                expect(helper, why.isEmpty() == past.what().equals("nobody"), "%s: %s", past.what(), why);
             }
             putBack(level, before);
             delete(file);
@@ -291,7 +300,7 @@ public class GreatListenerLairTest {
         dug(pasts, "a trench", List.of(box(top.offset(0, 0, -12), 2, 3, 24)));
         List<BlockPos> hall = List.of(middle.above(8));
         pasts.add(new Past("one who has been in the hall", List.of(), hall, List.of(), 2));
-        pasts.add(new Past("one who has only seen it", List.of(), List.of(), hall, 1));
+        pasts.add(new Past("one who has only seen it", List.of(), List.of(), hall, 0));
         pasts.add(new Past("nobody", List.of(), List.of(), List.of(), 0));
         return pasts;
     }
@@ -607,6 +616,94 @@ public class GreatListenerLairTest {
                 helper.succeed();
             }
         });
+    }
+
+    /**
+     * What a crew's first ping reaches goes first: one that nobody has seen, then one that somebody has only seen, and
+     * only then one that is farther off. One that is near but in somebody's sight just now is waited for, for a while.
+     */
+    @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aClearingWithinAPingGoesBeforeAFartherOne(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ChunkPos first = corner(level, NEAR_CELL, NEAR_ROW);
+        // Out of sight of whoever stands in the first.
+        ChunkPos other = corner(level, NEAR_CELL, NEAR_ROW + 12);
+        MockPlayer crew = MockPlayers.join(helper, "LairNear");
+        MockPlayer watcher = MockPlayers.join(helper, "LairWatch");
+        List<ServerPlayer> all = List.of(crew.player());
+        Lairs.Choice choice = new Lairs.Choice(level);
+        boolean[] there = new boolean[2];
+        whenAllIsThere(helper, first, any -> there[0] = true);
+        whenAllIsThere(helper, other, any -> there[1] = true);
+        TestTicks.each(helper, () -> {
+            if (!there[0]
+                    || !there[1]
+                    || ExploredMaps.readable(level.getServer(), crew.player().getUUID())
+                            .isEmpty()) {
+                return;
+            }
+            Vec3 middle = Vec3.atCenterOf(middleOf(level, first));
+            Vec3 way = Vec3.atCenterOf(middleOf(level, other)).subtract(middle);
+            // High over both, where nothing of either is in sight: between them, and then on the first one's far side.
+            Vec3 between = middle.add(way.scale(0.45)).add(0, 300, 0);
+            Vec3 beyond = middle.subtract(way.normalize().scale(60)).add(0, 300, 0);
+            int most = GreatListenerTuning.DEFAULT.nearBlocks();
+            expect(helper, way.length() * 0.55 < most, "from between them both are near: %s apart", way.length());
+            expect(helper, way.length() + 60 > most, "from beyond the first the other is far: %s", way.length());
+            crew.player().setGameMode(GameType.SURVIVAL);
+            watcher.player().setGameMode(GameType.SURVIVAL);
+            // It waits in rock for longer than a suit lasts.
+            crew.player().setPermanentlyInvulnerable(true);
+            // arrived-ok: a server GameTest's mock, which needs none of the chunks it is sent into
+            crew.teleportTo(level, beyond, 0f, 0f);
+            // Until the maps of all who have played are read there is no answer.
+            if (!choice.look(all).equals(Optional.of(first))) {
+                return;
+            }
+            // All in one tick, or the watcher's own map would know the hall.
+            Vec3 home = watcher.player().position();
+            ServerLevel from = watcher.player().level();
+            // arrived-ok: sent into chunks the test holds entity-ticking
+            watcher.teleportTo(level, middle, 0f, 0f);
+            waitsFor(helper, choice, all, other);
+            watcher.teleportTo(from, home, 0f, 0f);
+            chooses(helper, choice, all, first, "out of sight, the near one is taken again");
+
+            BlockPos in = BlockPos.containing(middle);
+            List<BlockPos> hall = IntStream.rangeClosed(
+                            halls(level).low(), halls(level).high())
+                    .mapToObj(in::atY)
+                    .toList();
+            ExploredProbe.shown(crew.player(), hall, ExploredProbe.lava());
+            crew.teleportTo(level, between, 0f, 0f);
+            chooses(helper, choice, all, other, "of two near ones it takes the one that nobody has seen");
+            crew.teleportTo(level, beyond, 0f, 0f);
+            chooses(helper, choice, all, first, "a near one that was only seen goes before a far one that was not");
+            watcher.teleportTo(level, middle, 0f, 0f);
+            waitsFor(helper, choice, all, other);
+            watcher.teleportTo(from, home, 0f, 0f);
+            chooses(helper, choice, all, first, "and that one too is taken again");
+
+            ExploredProbe.dug(crew.player(), hall);
+            chooses(helper, choice, all, other, "a far one goes before one that somebody has been in");
+            helper.succeed();
+        });
+    }
+
+    /** With a near one in sight, the far one is taken once the choice has been patient, and not before. */
+    private static void waitsFor(GameTestHelper helper, Lairs.Choice choice, List<ServerPlayer> crew, ChunkPos far) {
+        int patient = GreatListenerTuning.DEFAULT.lair().patientLooks();
+        for (int look = 0; look < patient; look++) {
+            expect(helper, choice.look(crew).isEmpty(), "look %s takes the far one, with one near in sight", look);
+        }
+        expect(helper, choice.look(crew).equals(Optional.of(far)), "it does not wait for that one for ever");
+    }
+
+    /** A look that finds that somebody knows a clearing goes no further: the next one chooses. */
+    private static void chooses(
+            GameTestHelper helper, Lairs.Choice choice, List<ServerPlayer> crew, ChunkPos corner, String what) {
+        Optional<ChunkPos> chosen = choice.look(crew).or(() -> choice.look(crew));
+        expect(helper, chosen.equals(Optional.of(corner)), "%s, not %s", what, chosen);
     }
 
     /**
