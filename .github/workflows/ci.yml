@@ -73,7 +73,26 @@ jobs:
       # `true` when main's Gradle cache is seeded, so a PR-tier job may compile for itself from it; `false` sends the jobs to the compile job.
       cache-warm: ${{ steps.seeded.outputs.cache-matched-key != '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # git never gives up a transfer that stands still by itself; under 1000 bytes a second for 20 s, it does (#2746).
+      # actions/checkout then tries its own fetch again, but not the one `git checkout` makes for the file contents
+      # (blob:none, which sparse-checkout implies), so a second step does. The limit is on the checkout steps only: a
+      # `git merge` that gave up its fetch would be reported as a merge conflict. test_ci_checkout.py holds both.
+      - &checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: &git-limit
+          GIT_HTTP_LOW_SPEED_LIMIT: 1000
+          GIT_HTTP_LOW_SPEED_TIME: 20
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - &checkout-again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
@@ -126,12 +145,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -177,12 +192,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -214,12 +225,8 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &check-gametest-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -262,12 +269,8 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.server-matrix) }}
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &build-shard-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -317,12 +320,8 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &checks-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -362,12 +361,8 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &style-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -401,12 +396,8 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &health-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -482,7 +473,20 @@ jobs:
             echo "::error::plan finished as '$PLAN', compile as '$COMPILE', compile-checks-main as '$CHECK_MAIN', compile-checks-gametest as '$CHECK_GAMETEST', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled: ${STALLED:-none}, ci-stalls says why a job did or did not count)"
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout-main
+        id: checkout-main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
+        continue-on-error: true
+        with:
+          ref: main
+          path: .ci-main
+          sparse-checkout: tools/ci-shard-main.sh
+          persist-credentials: false
+      - &checkout-main-again
+        if: steps.checkout-main.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
         with:
           ref: main
           path: .ci-main
@@ -554,12 +558,8 @@ jobs:
           - { part: 14, kind: shell, slice: 6/7 }
           - { part: 15, kind: shell, slice: 7/7 }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -612,12 +612,8 @@ jobs:
         part: [16, 17, 18]
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &gates-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - id: merge
         uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
@@ -680,12 +676,8 @@ jobs:
       gates: ${{ steps.stalled.outputs.tool-tests-gates }}
       stalled: ${{ steps.stalled.outputs.stalled }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
+      - *checkout
+      - *checkout-again
       - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
         with:
           main-sha: ${{ needs.setup.outputs.main-sha }}
@@ -778,12 +770,8 @@ jobs:
             echo "::error::The tool-test parts finished as '$PARTS' and the gate checks as '$GATES' (Gradle needed: $NEEDED; stalled: ${STALLED:-none})"
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          path: .ci-main
-          sparse-checkout: tools/ci-shard-main.sh
-          persist-credentials: false
+      - *checkout-main
+      - *checkout-main-again
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: tool-main-*

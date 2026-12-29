@@ -72,7 +72,7 @@
   "creature.deepcharter.listener_woke_hand": "Crystal lifts: it heard you break some crystal. Break no more.",
   "creature.deepcharter.listener_woke_decoy": "Crystal lifts, and walks to the decoy.",
   "creature.deepcharter.listener_woke_machine": "Crystal lifts: it hears the hall's machines. Seal them in.",
-  "creature.deepcharter.listener_first": "Listeners are blind. One walks to the place that rang: crystal under a drill, a ping, a charge. It cuts what it finds there. Stop, and it stands still; after 10 s of quiet it goes. Or leave that place. Only a charge breaks one, and that wakes more.",
+  "creature.deepcharter.listener_first": "Listeners are blind. A drill, a ping or a blast wakes them. Stop and be quiet. Only a charge breaks one, and that wakes more.",
   "creature.deepcharter.listener_cuts": "It cuts the hull. Go quiet, or fly off.",
   "creature.deepcharter.listener_cuts_foot": "It cuts you. Walk away from the noise.",
   "creature.deepcharter.listener_leaves": "Quiet long enough: it goes, and is deaf for a minute.",

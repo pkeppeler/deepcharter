@@ -7,8 +7,8 @@ import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,8 +35,7 @@ public final class FootGrips {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> HELD.clear());
         // A person who quits is let go of: the figure notices the removed player and lets go, and the entry would only
         // go stale.
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> HELD.remove(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> HELD.remove(player.getUUID()));
         OreEncumbrance.EXTRA_MASS.register(player ->
                 holder(player) == null ? 0f : CreatureTuning.DEFAULT.foot().loadMass());
     }

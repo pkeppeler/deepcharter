@@ -27,6 +27,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -121,8 +122,8 @@ public final class ExploredMaps {
         ServerLifecycleEvents.SERVER_STARTING.register(server -> current = null);
         ServerPlayConnectionEvents.JOIN.register(
                 (handler, sender, server) -> of(server).join(handler.getPlayer().getUUID()));
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> of(server).leave(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(
+                player -> of(player.level().getServer()).leave(player.getUUID()));
         ServerLifecycleEvents.BEFORE_SAVE.register(
                 (server, flush, force) -> of(server).saveAll());
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {

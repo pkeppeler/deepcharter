@@ -54,7 +54,7 @@ public final class SonarHud {
     public static void init() {
         // hud-top-ok: the scope is centred on the height
         HudElementRegistry.addLast(ID, SonarHud::extract);
-        HudKeepClear.register(SonarHud::keepClear);
+        HudKeepClear.register(SonarHud::keepClear, SonarHud::besideChat);
     }
 
     /** The pod's passive listener as the scope shows it (#1028), read once a frame. */
@@ -136,6 +136,21 @@ public final class SonarHud {
         if (client.gui.screen() == null) {
             box(client, guiHeight).ifPresent(into::add);
         }
+    }
+
+    /**
+     * What chat is moved right of: {@link #box}, with a listener fitted never narrower than the title that says it has
+     * no power, so that chat stays where it is when the pod runs out, whatever a language makes of that title.
+     */
+    private static void besideChat(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
+        box(client, guiHeight)
+                .map(box -> frame(client)
+                        .filter(frame -> Listener.of(frame.pod()) != Listener.NONE)
+                        .map(_ -> SonarLook.current().margin() + client.font.width(title(Listener.OFF)) - box.x())
+                        .filter(widest -> widest > box.width())
+                        .map(widest -> new HudKeepClear.Rect(box.what(), box.x(), box.y(), widest, box.height()))
+                        .orElse(box))
+                .ifPresent(into::add);
     }
 
     /** The box of the scope as it is drawn now, behind a screen too; empty while it is not. */
