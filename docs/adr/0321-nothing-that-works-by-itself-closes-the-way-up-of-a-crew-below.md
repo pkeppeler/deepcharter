@@ -29,7 +29,7 @@ The lining key stays the pilot's own choice. Whoever minds the pod (its pilot, o
 - The price: lava over a crew's pod stays open however high, beside the upper hull too. A skipped cell is not caught up later, when the crew has left.
 - A source that flows back into such a cell drinks the coolant rack while the pod stands there.
 - A pod with nobody aboard, beside running lava over a crew, drains its rack in about 25 seconds and can be a wreck soon after, where rock used to save it. Accepted, because it is rare: lava that was there before the crew came by has long been set.
-- Each job asks once for the pods within 32 blocks across, at any depth: one entity query, then arithmetic for each cell. Measured with four pods, 0.7 ms cold; with up to three, 14 to 40 microseconds warm.
+- Each job asks once for the pods within 32 blocks across, at any depth, and the tow line's reach further across and above, for a wreck whose tug stands outside: one entity query, then arithmetic for each cell. Measured with four pods, 0.7 ms cold; with up to three, 14 to 40 microseconds warm, both before the query reached that much further.
 
 Not covered:
 
