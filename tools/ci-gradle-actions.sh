@@ -43,4 +43,4 @@ for ((attempt = 1; ; attempt++)); do
   echo "::warning::fetching gradle/actions failed (attempt $attempt of $attempts); retrying in ${delay}s"
   sleep "$delay"
 done
-echo "gradle/actions $pin is in $dir"
+echo "gradle/actions $pin is in $dir after $SECONDS s"

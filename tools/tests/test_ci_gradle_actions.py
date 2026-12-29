@@ -19,6 +19,10 @@ FETCH = "tools/ci-gradle-actions.sh"
 REMOTE = re.compile(r"uses:\s*['\"]?gradle/actions/")
 LOCAL = re.compile(r"uses:\s*\./\.ci-actions/gradle/(setup-gradle|wrapper-validation)\b")
 ALWAYS = set(range(1, 100))
+# What would clean or swap the workspace under the copy: setup-gradle's post step reads it again when the job ends.
+CLEANS = re.compile(r"uses:\s*actions/checkout@|MERGE_MAIN_PIN:|\bgit (?:clean|checkout|switch|reset|stash)\b")
+# A step that fetches it: the script's own, or the action that runs it.
+USES_ACTION = "uses: ./.github/actions/client-gametest\n"
 RUN = ["setup-gradle/action.yml", "wrapper-validation/action.yml", "dist/setup-gradle/main/index.js", "dist/setup-gradle/post/index.js",
        "dist/wrapper-validation/main/index.js", "sources/vendor/cache/index.js", "sources/src/resources/init-scripts/a.gradle"]
 LEFT = ["dist/setup-gradle/main/index.js.map", "dist/dependency-submission/main/index.js", "sources/src/configuration.ts"]
@@ -34,6 +38,12 @@ def step_lists(path: Path) -> list[list[str]]:
     if path.name.startswith("action."):
         return [[part for part in re.split(r"(?m)^    - ", text)[1:]]]
     return list(job_steps(text).values())
+
+
+def cleaned(steps: list[str]) -> bool:
+    """Whether a step after the fetch checks out, merges or cleans the workspace."""
+    at = next((number for number, step in enumerate(steps) if FETCH in step or USES_ACTION in step), None)
+    return at is not None and any(CLEANS.search(step) for step in steps[at:])
 
 
 def unfetched(steps: list[str]) -> bool:
@@ -61,6 +71,19 @@ class NoDownloadTest(unittest.TestCase):
         self.assertGreater(used, 8, "the scan is wrong")
         self.assertTrue(unfetched(["uses: ./.ci-actions/gradle/setup-gradle\n"]))
         self.assertTrue(unfetched(["uses: ./.ci-actions/gradle/setup-gradle\n", f"run: {FETCH}\n"]))
+
+    def test_nothing_after_the_fetch_cleans_the_workspace_and_git_status_stays_clean(self):
+        for path in files_of(REPO):
+            for steps in step_lists(path):
+                self.assertFalse(cleaned(steps), f"{path.relative_to(REPO)} checks out, merges or cleans after `{FETCH}`")
+        checkout, fetch = "uses: actions/checkout@abc\n", f"run: {FETCH}\n"
+        self.assertFalse(cleaned([checkout, fetch, "run: true\n"]))
+        for later in (checkout, "MERGE_MAIN_PIN: x\n", "run: git clean -fdx\n"):
+            self.assertTrue(cleaned([checkout, fetch, later]), later)
+            self.assertTrue(cleaned([checkout, USES_ACTION, later]), later)
+        ignored = subprocess.run(["git", "check-ignore", "-q", ".ci-actions/gradle/setup-gradle/action.yml"], cwd=REPO,
+                                 env=git_env.clean_env(REPO), check=False)
+        self.assertEqual(0, ignored.returncode, ".ci-actions/ is not ignored")
 
     def test_renovate_can_read_the_pin(self):
         managers = json.loads((REPO / "renovate.json").read_text())["customManagers"]
