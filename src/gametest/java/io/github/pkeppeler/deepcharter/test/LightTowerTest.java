@@ -12,8 +12,8 @@ import io.github.pkeppeler.deepcharter.outpost.tower.LightTowerTuning;
 import io.github.pkeppeler.deepcharter.outpost.tower.TowerLattice;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
+import io.github.pkeppeler.deepcharter.test.support.BoltRoom;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
-import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.ProcessorTime;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -27,8 +27,6 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -58,9 +56,6 @@ public class LightTowerTest {
 
     /** Ticks a burning tower takes to look at every lattice point once, with a margin for the first tick. */
     private static final int SURVEY_TICKS = TowerLattice.of(TUNING).size() / TUNING.surveyPointsPerTick() + 10;
-
-    /** How far east of tower A the overlapping tower B stands. */
-    private static final int SECOND_TOWER_DX = 16;
 
     /** Ticks a tower's chunk is away in the catch-up case: five minutes, a litre. */
     private static final int MISSED_TICKS = 6_000;
@@ -248,7 +243,7 @@ public class LightTowerTest {
                             && blockLight(level, room.cell(10, 0, 0)) == 0
                             && blockLight(level, room.cell(0, 0, 0)) == 0;
                     // The dark line waits out the quiet after the low one, which a coal gives on the first tick.
-                    boolean told = heard(room.person(), "message.deepcharter.light_tower.out");
+                    boolean told = BoltRoom.told(room.person(), "message.deepcharter.light_tower.out");
                     deadline.await(
                             helper,
                             level,
@@ -329,11 +324,11 @@ public class LightTowerTest {
                     // The mock reads what it was sent on its own tick, so the lines of the feeding are read here.
                     expect(
                             helper,
-                            heard(room.person(), "message.deepcharter.light_tower.full"),
+                            BoltRoom.told(room.person(), "message.deepcharter.light_tower.full"),
                             "the person was not told the tank is full");
                     expect(
                             helper,
-                            heard(room.person(), "message.deepcharter.light_tower.status"),
+                            BoltRoom.told(room.person(), "message.deepcharter.light_tower.status"),
                             "feeding the tower did not say how long it burns");
                     float burned = before[0] - tower.litres();
                     float secondsPerLitre = ticks / 20f / burned;
@@ -420,7 +415,7 @@ public class LightTowerTest {
                     first.useTuning(shortBurn);
                     expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
                     ServerLevel level = room.level();
-                    BlockPos second = room.cell(SECOND_TOWER_DX, 0, 0);
+                    BlockPos second = room.cell(TowerRoom.SECOND_TOWER_DX, 0, 0);
                     LightTowerBlockEntity other = TowerRoom.stand(level, second);
                     if (other == null) {
                         throw failure(helper, "no tower B stood at %s", second.toShortString());
@@ -433,7 +428,7 @@ public class LightTowerTest {
                         throw failure(helper, "tower A is gone");
                     }
                     ServerLevel level = room.level();
-                    Vec3 secondLamp = Vec3.atCenterOf(room.cell(SECOND_TOWER_DX, 1, 0));
+                    Vec3 secondLamp = Vec3.atCenterOf(room.cell(TowerRoom.SECOND_TOWER_DX, 1, 0));
                     switch (phase[0]) {
                         case 0 -> {
                             if (!first.burning()) {
@@ -460,8 +455,8 @@ public class LightTowerTest {
                                         "A going dark put out its glow at %s, which B's light covers",
                                         glow.toShortString());
                             }
-                            level.removeBlock(room.cell(SECOND_TOWER_DX, 1, 0), false);
-                            level.removeBlock(room.cell(SECOND_TOWER_DX, 0, 0), false);
+                            level.removeBlock(room.cell(TowerRoom.SECOND_TOWER_DX, 1, 0), false);
+                            level.removeBlock(room.cell(TowerRoom.SECOND_TOWER_DX, 0, 0), false);
                             helper.succeed();
                         }
                         default -> throw failure(helper, "no phase %d", phase[0]);
@@ -648,16 +643,5 @@ public class LightTowerTest {
         boolean cheap() {
             return perTickMicros() < 1_000;
         }
-    }
-
-    /** Whether {@code player} was sent the action-bar line {@code key}. */
-    private static boolean heard(MockPlayer player, String key) {
-        for (Component line : player.actionBarMessages()) {
-            if (line.getContents() instanceof TranslatableContents contents
-                    && contents.getKey().equals(key)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

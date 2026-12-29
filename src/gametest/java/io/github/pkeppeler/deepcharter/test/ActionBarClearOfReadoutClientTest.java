@@ -785,7 +785,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         }
         if (rows < 3) {
             int top = height - VANILLA_TEXT_ABOVE;
-            int left = (width - client.font.width(hold())) / 2;
+            int left = width / 2 - client.font.width(hold()) / 2;
             return line.size() == 1
                             && line.getFirst().box().y() == top
                             && line.getFirst().box().x() == left
