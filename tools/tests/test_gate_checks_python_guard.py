@@ -1,6 +1,8 @@
-"""gate_checks.py refuses an interpreter older than 3.10 before it runs any check."""
+"""gate_checks.py refuses, before it runs any check, an interpreter older than 3.10 and, where a check needs it, a PATH without JDK 25."""
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -21,6 +23,21 @@ class PythonGuardTest(unittest.TestCase):
         self.assertNotEqual(0, result.returncode)
         self.assertIn("the tools need 3.10 or newer", result.stderr)
         self.assertIn(sys.executable, result.stderr)
+
+
+class JdkGuardTest(unittest.TestCase):
+    def test_an_older_java_on_path_is_refused_with_one_message(self) -> None:
+        with tempfile.TemporaryDirectory() as made:
+            java = Path(made) / "java"
+            java.write_text("#!/bin/sh\necho 'openjdk version \"21.0.1\"' >&2\n", encoding="utf-8")
+            java.chmod(0o755)
+            env = {**os.environ, "PATH": f"{made}{os.pathsep}{os.environ['PATH']}"}
+            result = subprocess.run(
+                [sys.executable, "-I", str(GATE_CHECKS), "pod_door"], capture_output=True, text=True, check=False, env=env
+            )
+        self.assertEqual(2, result.returncode, result.stderr)
+        self.assertIn("needs JDK 25 first on PATH", result.stderr)
+        self.assertNotIn("Ran ", result.stderr)
 
 
 if __name__ == "__main__":
