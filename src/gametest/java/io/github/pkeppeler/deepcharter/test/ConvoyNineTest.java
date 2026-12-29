@@ -852,6 +852,24 @@ public class ConvoyNineTest {
             PodEntity among = water.pod(level, 0);
             PodEntity outside = water.pod(level, kept + 4);
             PodEntity far = water.pod(level, kept + CLEAR);
+            // Within reach, with rock out of reach in its range: it still draws none, and hears none stir.
+            PodEntity edgeOf = water.pod(level, kept - 4);
+            Crew rider = crew(helper, "LimpetEdge");
+            move(rider, level, edgeOf.position());
+            expect(helper, rider.player().startRiding(edgeOf), "the rider boards");
+            rider.mock().readSent();
+            int heard = rider.mock().actionBarMessages().size();
+            List<Limpet> within = sent(level, edgeOf, 40);
+            rider.mock().readSent();
+            List<Component> lines = rider.mock().actionBarMessages();
+            rider.player().stopRiding();
+            edgeOf.discard();
+            expect(helper, within.isEmpty(), "%s were set out for a drill within reach of a wreck", within.size());
+            expect(
+                    helper,
+                    lines.stream().skip(heard).noneMatch(ConvoyNineTest::isLimpetLine),
+                    "a drill within reach of a wreck was told a limpet comes: %s",
+                    lines);
             List<Limpet> among0 = sent(level, among, 40);
             List<Limpet> edge = sent(level, outside, 40);
             List<Limpet> beyond = sent(level, far, 1);
@@ -871,6 +889,11 @@ public class ConvoyNineTest {
                     kept);
             helper.succeed();
         });
+    }
+
+    private static boolean isLimpetLine(Component line) {
+        return line.getContents() instanceof TranslatableContents said
+                && said.getKey().equals("creature.deepcharter.limpet_comes");
     }
 
     /** What {@code times} sends to {@code pod} set out, each taken away again. */
@@ -900,12 +923,16 @@ public class ConvoyNineTest {
         Water water = Water.beside(level, (int) Math.ceil(kept) + CLEAR, 30);
         Crew among = crew(helper, "LimpetAmong");
         Crew far = crew(helper, "LimpetFar");
+        Crew diver = crew(helper, "LimpetDiver");
         List<PodEntity> pods = new ArrayList<>();
         int[] ticks = {-1};
         FarChunks.awaitAllEntityTicking(helper, level, water.chunks(), () -> {
             water.fill(helper);
             swimFor(level, among, water.at(4));
             swimFor(level, far, water.at(kept + CLEAR));
+            // One bound for a drill just outside does not turn to a diver just inside, who would shield the drill.
+            move(diver, level, water.at(kept - 1));
+            diver.player().setGameMode(GameType.SURVIVAL);
             PodEntity pod = water.pod(level, kept + CLEAR - 8);
             pods.add(pod);
             PodLimpets.settle(pod, HullSpot.LEFT);
@@ -925,10 +952,14 @@ public class ConvoyNineTest {
             }
             ticks[0] = -1;
             PodEntity pod = pods.getFirst();
+            Limpet passing = Objects.requireNonNull(CreatureRegistry.LIMPET.create(level, EntitySpawnReason.EVENT));
+            passing.setPos(water.at(kept + 2));
+            Optional<ServerPlayer> turnsTo = Limpets.swimmerNear(level, passing, LimpetTuning.DEFAULT.personBlocks());
             boolean held = SuitLimpet.on(far.player());
             boolean taken = SuitLimpet.on(among.player());
             int grips = PodLimpets.of(pod).grips().size();
             pod.discard();
+            expect(helper, turnsTo.isEmpty(), "one outside turns to a diver among the wrecks: %s", turnsTo);
             expect(helper, held, "one far from the wrecks should seal on");
             expect(helper, !taken, "one sealed on among the wrecks");
             expect(helper, grips == 1, "the hull that drove up to the wrecks should keep its one, has %s", grips);

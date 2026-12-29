@@ -217,18 +217,25 @@ public final class Limpets {
         return OnFoot.is(person) && person.isInWater() && SuitLimpet.canSettle(person);
     }
 
-    /** The nearest person it would take hold of within {@code blocks} of {@code limpet}. */
-    static Optional<ServerPlayer> swimmerNear(ServerLevel level, Limpet limpet, double blocks) {
+    /** The nearest person it would take hold of within {@code blocks} of {@code limpet}, none who is kept off. */
+    // test-seam: a test asks whom one would turn to: what it comes for is its own to know
+    public static Optional<ServerPlayer> swimmerNear(ServerLevel level, Limpet limpet, double blocks) {
+        Predicate<BlockPos> keptOff = keptOff(level);
         return level.players().stream()
-                .filter(person -> person.distanceToSqr(limpet) <= blocks * blocks && takes(person))
+                .filter(person -> person.distanceToSqr(limpet) <= blocks * blocks
+                        && takes(person)
+                        && !keptOff.test(person.blockPosition()))
                 .min(Comparator.comparingDouble(person -> person.distanceToSqr(limpet)));
     }
 
     /**
      * Sends one to {@code source}, if there is a spot for it and a place on the rock for it to start from, with a way
-     * through the water to the drill.
+     * through the water to the drill. None to a source that is kept off: it would hear one stir that cannot take hold.
      */
     public static void send(ServerLevel level, Entity source, RandomSource random) {
+        if (keptOff(level).test(source.blockPosition())) {
+            return;
+        }
         LimpetTuning tuning = LimpetTuning.DEFAULT;
         // entity-query: round a source that ticks; one in a chunk that has unloaded is gone and counts for nothing
         List<Limpet> about = level.getEntities(

@@ -52,7 +52,7 @@ import org.slf4j.LoggerFactory;
  * room is one of that class's.
  */
 public class LightTowerCrewTest {
-    private static final Logger LOGGER = LoggerFactory.getLogger(LightTowerTest.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(LightTowerCrewTest.class);
 
     private static final LightTowerTuning TUNING = LightTowerTuning.DEFAULT;
 

@@ -232,10 +232,11 @@ public final class ActionBarStepsAside {
             int guiWidth,
             int guiHeight,
             int lowest) {
-        // Each panel with its gap, for placing alone: the backing fills up to the panel itself. A GUI with no clear
-        // place that leaves the gap still has the line flush against a panel rather than over another part.
+        // Each panel and popup with its gap, for placing alone: the backing fills up to the part itself. A GUI with no
+        // clear place that leaves the gap still has the line flush against one rather than over another part.
         List<HudKeepClear.Rect> apart = new ArrayList<>(avoid);
         covers.forEach(cover -> apart.add(cover.grow(GAP)));
+        VanillaToasts.stepPopups(client).forEach(popup -> apart.add(popup.grow(GAP)));
         List<List<HudKeepClear.Rect>> gapFirst = List.of(apart, avoid);
         if (chat.isPresent()) {
             for (List<HudKeepClear.Rect> parts : gapFirst) {

@@ -1052,7 +1052,18 @@ public class CrewBelowTest {
     /** A crew level with the pod is beside it, not some metres below (#2785): the boiled line. */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
     public void aCrewAtTheSameLevelReadsAsBesideWhenTheCoolantBoilsItsLava(GameTestHelper helper) {
-        besideLine(helper, 7976, site -> cooled(helper, site), BESIDE_BOILED);
+        besideLine(helper, 7976, 0, site -> cooled(helper, site), BESIDE_BOILED);
+    }
+
+    /** A crew a row over the pod's feet is beside it too, not a number of metres below. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewARowOverThePodsFeetReadsAsBeside(GameTestHelper helper) {
+        besideLine(helper, 8456, 1, site -> cooled(helper, site), BESIDE_BOILED);
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewTwoRowsOverThePodsFeetReadsAsBeside(GameTestHelper helper) {
+        besideLine(helper, 8552, 2, site -> cooled(helper, site), BESIDE_BOILED);
     }
 
     /** The same for the lava the liner leaves open. */
@@ -1075,15 +1086,16 @@ public class CrewBelowTest {
                 site -> besideRead(helper, site, BESIDE));
     }
 
-    private static void besideLine(GameTestHelper helper, int x, Stage pod, String key) {
+    /** A crew {@code up} rows over the upper pod's feet, two columns west. */
+    private static void besideLine(GameTestHelper helper, int x, int up, Stage pod, String key) {
         staged(
                 helper,
                 x,
                 site -> {
                     pod.set(site);
                     // Two columns west: clear of the upper pod's hull, within the nozzles' reach of one.
-                    crewAside(helper, site, x - 2, 0);
-                    site.lava(x - 2, FLOOR);
+                    crewAside(helper, site, x - 2, -up);
+                    site.lava(x - 2, FLOOR + up);
                     site.lava(x, FLOOR - 1);
                 },
                 site -> besideRead(helper, site, key));

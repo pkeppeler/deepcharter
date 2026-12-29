@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.PlaceMarker;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
+import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
@@ -38,7 +39,9 @@ import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.ScreenInk;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.VanillaHudRows;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.upgrade.UpgradeStat;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -101,6 +104,8 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
     private static final int SMALLEST_WIDTH = 320;
     /** The least room between a row of the line and the readout's panel. */
     private static final int PANEL_ROOM = 4;
+    /** What the moved line's box reaches past its text. */
+    private static final int BACKDROP = 2;
     /** The loose ore in the pilot's pack. */
     private static final int PACK_ORE = 16;
     /** Ticks left of vanilla's line at which it is half faded. */
@@ -780,14 +785,19 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         }
         if (rows < 3) {
             int top = height - VANILLA_TEXT_ABOVE;
-            return line.size() == 1 && line.getFirst().box().y() == top
+            int left = (width - client.font.width(hold())) / 2;
+            return line.size() == 1
+                            && line.getFirst().box().y() == top
+                            && line.getFirst().box().x() == left
                     ? List.of()
-                    : List.of(when + ": the line is not in vanilla's row, " + top + ": " + line);
+                    : List.of(when + ": the line is not in vanilla's place, " + left + ", " + top + ": " + line);
         }
         HudKeepClear.Rect chat = ChatKeepsClear.showing(client, height).orElseThrow();
         List<HudKeepClear.Rect> parts = PlaceMarker.gauges(client, width, height, (c, w, h, into) -> {});
         parts.addAll(VanillaToasts.stepPopups(client));
         parts.add(chat);
+        // A box flush against a popup reads as one panel with it.
+        VanillaToasts.stepPopups(client).forEach(popup -> parts.add(popup.grow(PANEL_ROOM + BACKDROP)));
         // Vanilla's hearts and armour: the two rows over the hotbar.
         parts.add(new HudKeepClear.Rect("hearts and armour", width / 2 - 91, height - 49, 182, 19));
         return line.stream()
@@ -807,6 +817,18 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
             if (!line.contains("/ 1 CANISTER") || line.contains("CANISTERS")) {
                 problems.add("a rack of one reads \"" + line + "\"");
             }
+        }
+        // The same rack at the upgrade terminal's first fit and on the part's spec sheet.
+        String atTerminal =
+                UpgradeStat.COOLANT_CANISTERS.written(1, 1f).getString().replace('\u00a0', ' ');
+        List<String> sheet = SpecSheets.of(ComponentItems.item(ComponentTrack.COOLANT)).ratings().stream()
+                .map(rating -> rating.value().getString())
+                .toList();
+        if (!atTerminal.equals("1 CAN")) {
+            problems.add("the upgrade terminal writes a rack of one \"" + atTerminal + "\"");
+        }
+        if (!sheet.contains("1 CANISTER") || sheet.contains("1 CANISTERS")) {
+            problems.add("the spec sheet writes the racks " + sheet);
         }
         return problems;
     }
