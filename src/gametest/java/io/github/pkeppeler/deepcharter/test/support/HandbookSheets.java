@@ -8,13 +8,43 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 
-/** Turns the sheets of an initialised handbook, and reads its page counter from the text it draws. Client thread. */
+/**
+ * Turns the sheets of an initialised handbook, clicks on it, and reads its page counter from the text it draws. Client
+ * thread.
+ */
 public final class HandbookSheets {
     private static final Pattern COUNTER = Pattern.compile("(\\d+) / (\\d+)");
 
     private HandbookSheets() {}
+
+    /** {@code text} without its spaces: where a line breaks, one is not drawn. */
+    public static String squeezed(String text) {
+        return text.replaceAll("\\s+", "");
+    }
+
+    /** The shown button labelled {@code label}: two tabs can have buttons of one label, one of them hidden. */
+    public static AbstractWidget button(HandbookScreen screen, String label) {
+        return screen.children().stream()
+                .filter(AbstractWidget.class::isInstance)
+                .map(AbstractWidget.class::cast)
+                .filter(widget ->
+                        widget.visible && widget.getMessage().getString().equals(label))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no shown button '" + label + "'"));
+    }
+
+    /** A left click at GUI point ({@code x}, {@code y}), which the screen must take. */
+    public static void click(HandbookScreen screen, double x, double y) {
+        ClientChecks.require(
+                screen.mouseClicked(
+                        new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false),
+                "the click at " + x + "," + y + " is taken");
+    }
 
     /** The number the counter shows for the sheet in view. */
     public static int number(HandbookScreen screen) {
