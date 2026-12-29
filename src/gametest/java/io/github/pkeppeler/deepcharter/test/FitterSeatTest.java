@@ -86,9 +86,7 @@ public class FitterSeatTest {
 
         /** One more of the charter boards. */
         void board() {
-            MockPlayer mock = MockPlayers.join(helper, "Fitter" + PLAYERS.incrementAndGet());
-            TestCleanups.onFinish(helper, mock::leave);
-            mock.player().setGameMode(GameType.SURVIVAL);
+            MockPlayer mock = join(helper);
             TestCharters.join(helper, helper.getLevel().getServer(), charter, player(0), mock.player());
             seat(mock);
         }
@@ -154,10 +152,32 @@ public class FitterSeatTest {
                     .toList();
             expect(helper, said.contains(line.getString()), "'%s' was not said, but %s", line.getString(), said);
         }
+
+        /** How often the rider has read {@code line}. */
+        long times(int index, Component line) {
+            return crew.get(index).actionBarMessages().stream()
+                    .filter(text -> text.getString().equals(line.getString()))
+                    .count();
+        }
     }
 
     private static Component line(String key, Object... args) {
         return Component.translatable("deepcharter.pod." + key, args);
+    }
+
+    /** What the fitter's seat does, and the keys for it. */
+    private static Component atFitter() {
+        return line(
+                "seat.at_fitter",
+                Component.keybind("key.deepcharter.line_slab"),
+                Component.keybind("key.inventory"));
+    }
+
+    private static MockPlayer join(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "Fitter" + PLAYERS.incrementAndGet());
+        TestCleanups.onFinish(helper, mock::leave);
+        mock.player().setGameMode(GameType.SURVIVAL);
+        return mock;
     }
 
     /**
@@ -175,9 +195,7 @@ public class FitterSeatTest {
                 }
             }
         }
-        MockPlayer founder = MockPlayers.join(helper, "Fitter" + PLAYERS.incrementAndGet());
-        TestCleanups.onFinish(helper, founder::leave);
-        founder.player().setGameMode(GameType.SURVIVAL);
+        MockPlayer founder = join(helper);
         CharterId charter = TestCharters.found(helper, helper.getLevel().getServer(), founder.player());
         PodEntity pod = helper.spawn(type, POD_AT);
         TestCleanups.onFinish(helper, pod::discard);
@@ -294,26 +312,15 @@ public class FitterSeatTest {
     @GameTest(maxTicks = 100)
     public void aFitterByBoardingOrderIsToldWhatTheSeatDoesOnce(GameTestHelper helper) {
         Rig rig = rig(helper, 4, 0, 0);
-        String does = line(
-                        "seat.at_fitter",
-                        Component.keybind("key.deepcharter.line_slab"),
-                        Component.keybind("key.inventory"))
-                .getString();
         helper.startSequence()
                 .thenIdle(5)
                 .thenExecute(() -> expect(
                         helper,
-                        rig.crew().get(3).actionBarMessages().stream()
-                                .noneMatch(text -> text.getString().equals(does)),
+                        rig.times(3, atFitter()) == 0,
                         "the line would lie under vanilla's dismount hint this soon"))
                 .thenIdle(20)
                 .thenExecute(() -> {
-                    rig.said(
-                            3,
-                            line(
-                                    "seat.at_fitter",
-                                    Component.keybind("key.deepcharter.line_slab"),
-                                    Component.keybind("key.inventory")));
+                    rig.said(3, atFitter());
                     rig.player(3).stopRiding();
                 })
                 .thenIdle(3)
@@ -321,9 +328,7 @@ public class FitterSeatTest {
                 .thenIdle(25)
                 .thenExecute(() -> {
                     expect(helper, PodSeat.isFitter(rig.pod(), rig.player(3)), "they are the fitter again");
-                    long told = rig.crew().get(3).actionBarMessages().stream()
-                            .filter(text -> text.getString().equals(does))
-                            .count();
+                    long told = rig.times(3, atFitter());
                     expect(helper, told == 1, "told %s times", told);
                 })
                 .thenSucceed();
@@ -358,12 +363,7 @@ public class FitterSeatTest {
                     rig.seats("ticks later", PodSeat.FITTER, PodSeat.PILOT, PodSeat.OPERATOR, null);
                     rig.said(0, line("seat.fitter_taken"));
                     rig.said(1, line("seat.fitter_taken"));
-                    rig.said(
-                            1,
-                            line(
-                                    "seat.at_fitter",
-                                    Component.keybind("key.deepcharter.line_slab"),
-                                    Component.keybind("key.inventory")));
+                    rig.said(1, atFitter());
                 })
                 .thenSucceed();
     }
@@ -476,9 +476,7 @@ public class FitterSeatTest {
                 })
                 .thenIdle(3)
                 .thenExecute(() -> {
-                    long told = rig.crew().get(2).actionBarMessages().stream()
-                            .filter(text -> text.getString().equals(nobody.getString()))
-                            .count();
+                    long told = rig.times(2, nobody);
                     expect(helper, told == 1, "told once, as the pilot got off, not at each press: %s", told);
                 })
                 .thenSucceed();
@@ -488,7 +486,7 @@ public class FitterSeatTest {
     @GameTest(maxTicks = 100)
     public void aBadgersOperatorIsToldThreeTimesThatNobodyFliesAndNotAFourth(GameTestHelper helper) {
         Rig rig = rig(helper, PodRegistry.BADGER, 2, 0, 0);
-        String nobody = line("seat.nobody", Component.keybind("key.inventory")).getString();
+        Component nobody = line("seat.nobody", Component.keybind("key.inventory"));
         GameTestSequence stops = helper.startSequence().thenIdle(SETTLE).thenExecute(() -> {
             rig.click(1, PodMenu.SWAP_SEAT);
             rig.seats("the second at the launcher", PodSeat.PILOT, PodSeat.OPERATOR);
@@ -500,9 +498,7 @@ public class FitterSeatTest {
                     .thenIdle(3)
                     .thenExecute(() -> {
                         rig.seats("the pilot is out", null, PodSeat.OPERATOR);
-                        long told = rig.crew().get(1).actionBarMessages().stream()
-                                .filter(text -> text.getString().equals(nobody))
-                                .count();
+                        long told = rig.times(1, nobody);
                         expect(helper, told == due, "told %s times, not %s", told, due);
                         rig.offers(1, Swap.TO_CONTROLS, Swap.NONE);
                         rig.player(0).startRiding(rig.pod(), true, false);
