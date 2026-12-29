@@ -202,6 +202,8 @@ public final class ActionBarStepsAside {
         avoid.addAll(covers);
         Optional<HudKeepClear.Rect> chat = ChatKeepsClear.showing(client, guiHeight);
         if (kept != null && same && kept.over().containsAll(over(kept.placed().box(), avoid))) {
+            // The object vanilla holds now, so the place is still this line's when its cover goes.
+            held = new Held(line, guiWidth, guiHeight, kept.placed(), kept.over());
             return Optional.of(backed(client, guiWidth, guiHeight, kept.placed(), chat, avoid));
         }
         held = null;

@@ -251,7 +251,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
             onlyTheHint(context);
             context.runOnClient(client -> {
                 sayThreeRows(client);
-                client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false);
+                sayCrack(client);
             });
             context.waitTicks(2); // tick-wait: chat takes its place on the client tick
             ScreenInk.shot(context, "chat-action-bar-" + window[0] / 2);
@@ -276,17 +276,20 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
 
     /**
      * An operator beside a pilot has no readout, so chat is the only thing the line steps aside from. Its rows run out
-     * while the line is up: the line stays where it was put (#2770).
+     * while the line is up: the line stays where it was put (#2770), also when the same words were sent again while
+     * chat still covered its place. Sent once more with chat gone, it is a new line and goes to vanilla's place.
      */
     private static void theActionBarLineStaysPutWhileItsChatGoes(ClientGameTestContext context) {
         context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
         onlyTheHint(context);
         context.runOnClient(OperatorSeatClientTest::sayThreeRows);
         context.waitTicks(180); // tick-wait: closed chat shows a line for 200 ticks
-        context.runOnClient(client -> client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false));
+        context.runOnClient(OperatorSeatClientTest::sayCrack);
+        context.waitTicks(5); // tick-wait: the line is up and moved before the same words come again
+        context.runOnClient(OperatorSeatClientTest::sayCrack);
         List<Integer> tops = new ArrayList<>();
         boolean outlivedChat = false;
-        for (int tick = 0; tick < 70; tick++) {
+        for (int tick = 0; tick < 30; tick++) {
             context.waitTicks(1); // tick-wait: one look at the line for each tick it is up
             Optional<Integer> top = context.computeOnClient(
                     client -> lineRows(client).stream().map(Rect::y).findFirst());
@@ -296,6 +299,10 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                                     client, client.getWindow().getGuiScaledHeight())
                             .isEmpty());
         }
+        context.runOnClient(OperatorSeatClientTest::sayCrack);
+        context.waitTicks(1); // tick-wait: the line sent anew is drawn on the next frame
+        Optional<Integer> anew = context.computeOnClient(
+                client -> lineRows(client).stream().map(Rect::y).findFirst());
         int vanilla = context.computeOnClient(client -> client.getWindow().getGuiScaledHeight()) - 72;
         clearLineAndChat(context);
         require(outlivedChat, "the line did not outlive the chat rows, tops " + tops);
@@ -303,6 +310,9 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                 tops.getFirst() < vanilla,
                 "the line never stepped aside: " + tops.getFirst() + ", not above " + vanilla);
         require(tops.stream().distinct().count() == 1, "the line moved while it was up: " + tops);
+        require(
+                anew.equals(Optional.of(vanilla)),
+                "a line sent anew with nothing in its way is at " + anew + ", not " + vanilla);
     }
 
     /** With chat set to hidden, the line steps aside only for rows that are still drawn (#2770). */
@@ -317,7 +327,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
                 for (int row = 0; row < 3; row++) {
                     chat.addServerSystemMessage(Component.literal("row " + row + " of what the crew said"));
                 }
-                client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false);
+                sayCrack(client);
             });
             context.waitTicks(2); // tick-wait: chat takes its place on the client tick
             context.runOnClient(client -> {
@@ -345,6 +355,11 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         for (int row = 0; row < 3; row++) {
             chat.addClientSystemMessage(Component.literal("row " + row + " of what the crew said"));
         }
+    }
+
+    /** The action bar gets the cracked lining's line, a new object each time. */
+    private static void sayCrack(Minecraft client) {
+        client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false);
     }
 
     private static void clearLineAndChat(ClientGameTestContext context) {
