@@ -22,6 +22,8 @@ import io.github.pkeppeler.deepcharter.theme.ThemeData;
  * @param radioCenterY that panel's vertical centre, as a fraction of the screen height: above the view ahead
  * @param radioHoldTicks ticks a finished radio line stays up
  * @param radioWaitTicks ticks a radio line may wait for the screen before its moment has passed and it is dropped
+ * @param calmTicks ticks with nothing to wait for before a message that waited comes back (#2752), so that a warning
+ *     that comes and goes does not make it flash
  */
 public record TransmissionLook(
         int panelFillColor,
@@ -39,7 +41,8 @@ public record TransmissionLook(
         int radioMaxWidth,
         double radioCenterY,
         int radioHoldTicks,
-        int radioWaitTicks) {
+        int radioWaitTicks,
+        int calmTicks) {
     public static TransmissionLook current() {
         return UiTheme.current().transmission();
     }
@@ -64,6 +67,7 @@ public record TransmissionLook(
                 d.integer("radioMaxWidth", 1),
                 d.decimal("radioCenterY", 0, 1),
                 d.integer("radioHoldTicks", 1, MAX_HOLD_TICKS),
-                d.integer("radioWaitTicks", 1, MAX_HOLD_TICKS));
+                d.integer("radioWaitTicks", 1, MAX_HOLD_TICKS),
+                d.integer("calmTicks", 0, MAX_HOLD_TICKS));
     }
 }

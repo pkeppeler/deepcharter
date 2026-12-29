@@ -49,6 +49,8 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     private static final List<String> CREW = List.of("Ann", "Bo");
     /** Ticks a waiting message is watched, far longer than a letter takes to type. */
     private static final int WATCHED_TICKS = 40;
+    /** Ticks of calm well under the look's {@code calmTicks}. */
+    private static final int CALM_NOT_YET_TICKS = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -150,6 +152,17 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
             require(TransmissionHud.panel(client, 320, 240).isEmpty(), "a message that waits takes no room on the HUD");
         });
         context.takeScreenshot("transmission-waiting");
+
+        // A reason that comes and goes must not make it flash: it waits until things have been calm for a while.
+        for (int turn = 0; turn < 3; turn++) {
+            setHull(singleplayer, pod, 1f);
+            context.waitTicks(CALM_NOT_YET_TICKS);
+            require(
+                    context.computeOnClient(client -> !TransmissionOverlay.drawn()),
+                    "a moment's calm does not bring it back");
+            setHull(singleplayer, pod, 0.05f);
+            context.waitTicks(CALM_NOT_YET_TICKS);
+        }
 
         setHull(singleplayer, pod, 1f);
         ClientWait.until(context, "the message back", client -> TransmissionOverlay.drawn());

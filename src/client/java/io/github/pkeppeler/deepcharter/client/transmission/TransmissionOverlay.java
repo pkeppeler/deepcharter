@@ -87,6 +87,8 @@ public final class TransmissionOverlay {
     private static int heldTicks;
     /** Whether what is on screen or queued waits, as of the last tick ({@link TransmissionWait}). */
     private static boolean waits;
+    /** Client ticks in a row with nothing to wait for, while something still waits. */
+    private static int calmTicks;
     /** A radio line waiting for the screen, and the client ticks since it arrived. */
     private static final class Waiting {
         private final RadioLine line;
@@ -164,7 +166,8 @@ public final class TransmissionOverlay {
             return;
         }
         Current shown = current;
-        if (shown != null && held(shown)) {
+        // Only a message that no one asked for ever waits, through the calm after a hazard too.
+        if (shown != null && waits) {
             if (shown.queued() != null) {
                 PENDING.addFirst(shown.queued());
             } else {
@@ -175,18 +178,26 @@ public final class TransmissionOverlay {
         PENDING.addFirst(new Queued(payload, true));
     }
 
-    private static boolean held(Current shown) {
-        Queued queued = shown.queued();
-        return (queued == null || !queued.asked()) && TransmissionWait.holds(Minecraft.getInstance());
+    /** Whether the player asked for what is on screen, or next to be. */
+    private static boolean askedFor() {
+        Queued next = current != null ? current.queued() : PENDING.peek();
+        return next != null && next.asked();
     }
 
-    /** Whether what is on screen, or next to be, waits. */
-    private static boolean nextWaits(Minecraft client) {
-        if (current == null && PENDING.isEmpty() && RADIO.isEmpty()) {
+    /**
+     * Whether what is on screen, or next to be, waits: while there is a reason to ({@link TransmissionWait}), and once
+     * it has waited, until there has been none for {@link TransmissionLook#calmTicks()}.
+     */
+    private static boolean stillWaits(Minecraft client) {
+        boolean nothing = current == null && PENDING.isEmpty() && RADIO.isEmpty();
+        if (nothing || askedFor()) {
             return false;
         }
-        Queued next = current != null ? current.queued() : PENDING.peek();
-        return (next == null || !next.asked()) && TransmissionWait.holds(client);
+        if (TransmissionWait.holds(client)) {
+            calmTicks = 0;
+            return true;
+        }
+        return waits && ++calmTicks < TransmissionLook.current().calmTicks();
     }
 
     /**
@@ -270,7 +281,7 @@ public final class TransmissionOverlay {
         boolean stale = shownRadio != null
                 && !shownRadio.waitsOut()
                 && ++radioAge > TransmissionLook.current().radioWaitTicks();
-        waits = nextWaits(client);
+        waits = stillWaits(client);
         if (client.gui.screen() != null || waits) {
             if (stale) {
                 drop();
