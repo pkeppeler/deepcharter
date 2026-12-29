@@ -1779,6 +1779,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("limpets_fix_refuel"));
         List<PodStatusHud.Line> notes = List.of(
                 line("spoil", lining.spoilCapacity(), lining.spoilCapacity()),
+                line("lights_off"),
                 line("limpets_still", limpets),
                 line("undertow_sheltered"),
                 line("liner", 3),

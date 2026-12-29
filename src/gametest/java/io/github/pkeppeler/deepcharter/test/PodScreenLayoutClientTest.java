@@ -388,6 +388,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                         .map(track -> "item.deepcharter.part_" + track.id())
                         .toList());
         List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("deepcharter.pod.lights.dark"));
         lines.add(Component.translatable("screen.deepcharter.pod.swapped", part, 5, 4));
         lines.add(Component.translatable("screen.deepcharter.pod.swapped_void", part));
         // A loose part of any track goes in here, the ones with no unit included.
