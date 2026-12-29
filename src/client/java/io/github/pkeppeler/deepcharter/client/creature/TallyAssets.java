@@ -23,6 +23,9 @@ public final class TallyAssets {
     /** {@code textures/<GLOWMASK>.png}: clear except on the eye, a dull amber, drawn at full bright. */
     public static final String GLOWMASK = "entity/tally_glowmask";
 
+    /** The same for a Tally that watches a pod: a red eye. */
+    public static final String WATCHING_GLOWMASK = "entity/tally_watching_glowmask";
+
     public static final String IDLE = "animation.tally.idle";
     public static final String FLY = "animation.tally.fly";
     /** Gripping a hatch or a pack. */
@@ -55,9 +58,13 @@ public final class TallyAssets {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "textures/" + GLOWMASK + ".png");
     }
 
+    public static Identifier watchingGlowmask() {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "textures/" + WATCHING_GLOWMASK + ".png");
+    }
+
     /** Throws, naming the file, when a file or animation is missing: that would otherwise draw a missing-model cube or a frozen bind pose. */
     public static void check(ResourceManager resources) {
-        for (Identifier file : new Identifier[] {modelFile(), texture(), glowmask()}) {
+        for (Identifier file : new Identifier[] {modelFile(), texture(), glowmask(), watchingGlowmask()}) {
             if (resources.getResource(file).isEmpty()) {
                 throw new IllegalStateException("The Tally has no file " + file);
             }

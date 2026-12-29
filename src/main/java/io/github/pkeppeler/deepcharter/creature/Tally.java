@@ -13,7 +13,6 @@ import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -52,6 +51,9 @@ public final class Tally extends PathfinderMob {
     /** Whether the Tally holds a hatch or a pack. Synced, for the client's pose. */
     private static final EntityDataAccessor<Boolean> CLAMPED =
             SynchedEntityData.defineId(Tally.class, EntityDataSerializers.BOOLEAN);
+    /** Whether it watches a pod for the Recovery units. Synced, for the client's red eye. */
+    private static final EntityDataAccessor<Boolean> WATCHING =
+            SynchedEntityData.defineId(Tally.class, EntityDataSerializers.BOOLEAN);
 
     /** Ticks a dead Tally takes to fall apart: the game's own length of a death. */
     private static final int DISSOLVE_TICKS = 20;
@@ -59,11 +61,9 @@ public final class Tally extends PathfinderMob {
     private static final int WANDER_TICKS = 40;
     private static final int WANDER_BLOCKS = 6;
     private static final int SECOND_TICKS = 20;
-    /** Ticks between two motes of a watching eye, and between its clicks at the fastest. */
-    private static final int EYE_TICKS = 5;
-
+    /** Ticks between the clicks of one that watches, at the fastest. */
     private static final int FASTEST_CLICK_TICKS = 6;
-    private static final DustParticleOptions RED_EYE = new DustParticleOptions(0xFF2010, 1f);
+
     private static final int SPARKS = 10;
     /** How far off the hull the Tally sits, beyond the half width of the pod, and how high on it. */
     private static final double HATCH_GAP = 0.3;
@@ -128,6 +128,7 @@ public final class Tally extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(CLAMPED, false);
+        builder.define(WATCHING, false);
     }
 
     @Override
@@ -203,6 +204,7 @@ public final class Tally extends PathfinderMob {
             case WATCH -> watch(level);
             case LEAVE -> leave();
         }
+        entityData.set(WATCHING, phase == Phase.WATCH);
     }
 
     private void drift(ServerLevel level) {
@@ -329,9 +331,6 @@ public final class Tally extends PathfinderMob {
             getNavigation().stop();
         }
         face(pod);
-        if (tickCount % EYE_TICKS == 0) {
-            level.sendParticles(RED_EYE, getX(), getY() + getBbHeight() / 2, getZ(), 2, 0.05, 0.05, 0.05, 0);
-        }
         if (tickCount % Math.max(FASTEST_CLICK_TICKS, WANDER_TICKS * (needs - trailed) / needs) == 0) {
             level.playSound(null, getX(), getY(), getZ(), DeepSound.CREATURE_TALLY_CLICK.event(), SoundSource.HOSTILE);
         }
@@ -657,5 +656,10 @@ public final class Tally extends PathfinderMob {
     /** Whether the Tally holds a hatch or a pack. */
     public boolean isClamped() {
         return entityData.get(CLAMPED);
+    }
+
+    /** Whether it watches a pod, to call a Recovery unit to it. Both sides. */
+    public boolean isWatching() {
+        return entityData.get(WATCHING);
     }
 }

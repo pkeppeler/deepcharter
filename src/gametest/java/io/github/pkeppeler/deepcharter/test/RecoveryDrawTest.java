@@ -665,6 +665,7 @@ public class RecoveryDrawTest {
                 tally[0].watch(crew.pod, crew.pod.blockPosition());
             }
             if (since == 100) {
+                expect(helper, tally[0].isWatching(), "its eye is red while it watches");
                 change.accept(crew, tally[0]);
             }
             // Only a call brings one on a roll this bad.
@@ -674,6 +675,7 @@ public class RecoveryDrawTest {
                 expect(helper, crew.pod.cargo().count(OreType.IRONIUM) == 1, "the Tally took nothing itself");
                 expect(helper, calls, "a unit comes with no call");
                 expect(helper, since >= DRAW.watchTicks(), "it calls after %s ticks", since);
+                expect(helper, !tally[0].isWatching(), "its eye is amber once it has called");
                 return true;
             }
             if (since < DRAW.watchTicks() + 160) {

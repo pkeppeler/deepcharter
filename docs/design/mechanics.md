@@ -4713,7 +4713,7 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **Knobs.** `RecoveryTuning`: `Draw` (the rates, the pauses, the cap, the Tally's watch), `Way` (notice, speed, steps, patience, the way out), `Foot` (its hose, the least suit and breath) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back), and `feeDollars`. Decided in [ADR 0322](../adr/0322-a-recovery-unit-holds-a-pod-only-while-it-may-and-the-ore-stays-aboard-until-it-goes.md).
 
-**Open.** The rate is not measured, as layer 6 is not on main. The Tally's red eye is dust until its glowmask has a second colour. The cut over hot rock has no test until layer 6 is on main.
+**Open.** The rate is not measured, as layer 6 is not on main. The cut over hot rock has no test until layer 6 is on main.
 
 ## Checkpoint's wardens (#930, A)
 
