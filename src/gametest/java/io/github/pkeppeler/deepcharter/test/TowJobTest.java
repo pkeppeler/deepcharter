@@ -75,6 +75,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownBayEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UseEntity;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionTriggers;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
@@ -590,6 +591,8 @@ public class TowJobTest {
     }
 
     private static void reachLayerOne(GameTestHelper helper, MockPlayer member) {
+        // The messages down there are filed unpaid first, or their bonuses would join the pay this test counts (#2752).
+        TransmissionTriggers.passTo(server(helper), idOf(helper, member), 5, Zones.count(5) - 1, true, List.of());
         Charters.recordDeepestPoint(server(helper), idOf(helper, member), 2000);
         expect(helper, charterOf(helper, member).deepestPoint() == 2000, "recording the depth works");
     }
