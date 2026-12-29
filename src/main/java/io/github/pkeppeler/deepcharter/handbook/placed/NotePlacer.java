@@ -158,8 +158,8 @@ public final class NotePlacer {
     /** Whether MOLE-0117 lies within {@code blocks} of {@code at}: nothing hunts there. */
     public static boolean isByMole(ServerLevel level, BlockPos at, double blocks) {
         return PlacedNotesData.readable(level.getServer()).stream()
-                .flatMap(data -> data.places(PlacedNote.MOLE).stream())
-                .map(place -> place.sheet().at())
+                .flatMap(data -> data.moles().stream())
+                .map(Sheet::at)
                 .anyMatch(mole ->
                         mole.dimension().equals(level.dimension()) && mole.pos().closerThan(at, blocks));
     }
@@ -612,8 +612,7 @@ public final class NotePlacer {
 
     /** MOLE-0117 of another charter that lies near enough to {@code member}. */
     private Optional<Sheet> shared(PlacedNotesData data, ServerPlayer member) {
-        return data.places(PlacedNote.MOLE).stream()
-                .map(Place::sheet)
+        return data.moles().stream()
                 .filter(mole -> mole.at().dimension().equals(level.dimension())
                         && mole.at()
                                 .pos()

@@ -106,7 +106,7 @@ public class PlacedNotesCrewTest {
             LOGGER.info(
                     "[note-crews] {} at {}: met {} of 6, {}; lay {}; {}",
                     explores ? "explores" : "straight down",
-                    crew.player().blockPosition().atY(0).toShortString(),
+                    crew.player().blockPosition().toShortString(),
                     crew.met().size(),
                     crew.met(),
                     crew.lay(),

@@ -71,9 +71,9 @@ final class NoteGround {
         return isOpen(at) && blocks.getBlockState(ground).isFaceSturdy(blocks, ground, Direction.UP);
     }
 
-    /** Whether {@code rows} cells from {@code at} up are open. */
-    boolean isOpenUp(BlockPos at, int rows) {
-        for (int up = 0; up < rows; up++) {
+    /** Whether {@code at} and what a body needs over it are open. */
+    private boolean isOpenUp(BlockPos at) {
+        for (int up = 0; up < OPEN_ROWS; up++) {
             if (!isOpen(at.above(up))) {
                 return false;
             }
@@ -101,7 +101,7 @@ final class NoteGround {
     /** Whether a Note may lie at {@code at}: on level ground, open over it. */
     boolean holdsSheet(BlockPos at) {
         // What stands in the cell already, a glowcap, stays.
-        return isFloor(at) && isEmpty(blocks.getBlockState(at)) && isOpenUp(at, OPEN_ROWS);
+        return isFloor(at) && isEmpty(blocks.getBlockState(at)) && isOpenUp(at);
     }
 
     /** Where beside {@code at} a lamp may stand; the farthest from {@code from}, so that it hides nothing. */

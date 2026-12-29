@@ -142,11 +142,11 @@ public final class PlacedNotesData extends SavedData {
         }
     }
 
-    /** Every place of {@code note}, whoever's. */
-    List<Place> places(PlacedNote note) {
+    /** Every MOLE-0117 there is, whoever's. */
+    List<Sheet> moles() {
         return state.orThrow().entrySet().stream()
-                .filter(entry -> entry.getKey().note() == note.number())
-                .map(Map.Entry::getValue)
+                .filter(entry -> entry.getKey().note() == PlacedNote.MOLE.number())
+                .map(entry -> entry.getValue().sheet())
                 .toList();
     }
 }
