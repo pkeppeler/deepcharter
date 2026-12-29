@@ -494,6 +494,7 @@
   "deepcharter.spec.value.cargo_bay.extra": "%s SLOTS, WT %s%%",
   "deepcharter.spec.value.console": "SIGNAL LOSS %s%%",
   "deepcharter.spec.value.coolant": "%s CANISTERS",
+  "deepcharter.spec.value.coolant_one": "%s CANISTER",
   "deepcharter.spec.value.drill": "SPEED x%s",
   "deepcharter.spec.value.engine": "LIFTS %s",
   "deepcharter.spec.value.fossil_sensor": "HEARS %s M",

@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
@@ -186,13 +187,22 @@ public final class NotePlacer {
         });
     }
 
-    /** Whether MOLE-0117 lies within {@code blocks} of {@code at}: nothing hunts there. */
-    public static boolean isByMole(ServerLevel level, BlockPos at, double blocks) {
-        return PlacedNotesData.readable(level.getServer()).stream()
+    /** The places within {@code blocks} across of a MOLE-0117 of {@code level}, at any height of Black Water. */
+    public static Predicate<BlockPos> byMole(ServerLevel level, double blocks) {
+        List<Vec3> moles = PlacedNotesData.readable(level.getServer()).stream()
                 .flatMap(data -> data.moles().stream())
                 .map(Sheet::at)
-                .anyMatch(mole ->
-                        mole.dimension().equals(level.dimension()) && mole.pos().closerThan(at, blocks));
+                .filter(at -> at.dimension().equals(level.dimension()))
+                .map(at -> middle(PlacedNote.MOLE, at.pos()))
+                .toList();
+        if (moles.isEmpty()) {
+            return pos -> false;
+        }
+        Zones.Span rows = PlacedNote.MOLE.rows(LayerChain.campaignLayers(level).get(PlacedNote.MOLE.layer() - 1));
+        return pos -> pos.getY() >= rows.low()
+                && pos.getY() <= rows.high()
+                && moles.stream()
+                        .anyMatch(mole -> Math.hypot(pos.getX() + 0.5 - mole.x, pos.getZ() + 0.5 - mole.z) <= blocks);
     }
 
     /** One look at the tick {@code now}, for the charters of {@code players}. A tick callback, so it never throws. */
@@ -219,6 +229,12 @@ public final class NotePlacer {
                     level.dimension().identifier(),
                     e);
         }
+    }
+
+    /** Whether it knows what everybody has explored: before, it looks for no place. */
+    // test-seam: a world that thousands of tests' players have been in has as many maps to read first
+    public boolean isReady() {
+        return explorers.isReady();
     }
 
     /** How often it has looked for a place so far. */

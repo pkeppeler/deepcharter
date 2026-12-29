@@ -70,6 +70,9 @@ public final class NoteCrews {
             }
         });
         TestTicks.each(helper, () -> {
+            if (!going.stream().map(NoteCrewBot::isReady).reduce(true, Boolean::logicalAnd)) {
+                return;
+            }
             // Twice, so that a trip of ten minutes takes five.
             for (int step = 0; step < 2; step++) {
                 going.removeIf(crew -> !crew.tick() && down.add(crew));

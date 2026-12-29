@@ -143,6 +143,11 @@ public class PlacedNotesTest {
                     && Math.abs(at.getZ() + 0.5 - middle.getZ()) <= HALL + 1.5;
         }
 
+        /** Whether it is there and the placer knows what everybody has explored. */
+        static boolean isReady(Scene[] scene) {
+            return scene[0] != null && scene[0].placer().isReady();
+        }
+
         BlockPos at(PlacedNote note) {
             return place(note).orElseThrow().sheet().at().pos();
         }
@@ -193,7 +198,7 @@ public class PlacedNotesTest {
         int[] looked = {0};
         boolean[] done = {false};
         TestTicks.each(helper, () -> {
-            if (scene[0] == null || done[0]) {
+            if (!Scene.isReady(scene) || done[0]) {
                 return;
             }
             scene[0].look();
@@ -220,7 +225,7 @@ public class PlacedNotesTest {
         int[] looked = {0};
         boolean[] cleared = {false};
         TestTicks.each(helper, () -> {
-            if (scene[0] == null) {
+            if (!Scene.isReady(scene)) {
                 return;
             }
             for (int look = 0; look < 4; look++) {
@@ -228,7 +233,7 @@ public class PlacedNotesTest {
             }
             Optional<BlockPos> at =
                     scene[0].place(note).map(place -> place.sheet().at().pos());
-            looked[0] += scene[0].placer().searches() > 0 ? 4 : 0;
+            looked[0] += 4;
             if (cleared[0]) {
                 expect(helper, at.isPresent() || looked[0] < 3 * LOOKS, "%s no more, and it is not set", why);
                 if (at.isPresent()) {
@@ -392,7 +397,7 @@ public class PlacedNotesTest {
                     scene[0] = made;
                 }));
         TestTicks.each(helper, () -> {
-            if (scene[0] != null && scene[0].place(PlacedNote.MEMO).isEmpty()) {
+            if (Scene.isReady(scene) && scene[0].place(PlacedNote.MEMO).isEmpty()) {
                 looks[0]++;
                 expect(helper, looks[0] < LOOKS, "none after %s looks", looks[0]);
             }
@@ -467,7 +472,7 @@ public class PlacedNotesTest {
         int[] at = {0};
         int[] looks = {0};
         TestTicks.each(helper, () -> {
-            if (scene[0] == null || at[0] == notes.size()) {
+            if (!Scene.isReady(scene) || at[0] == notes.size()) {
                 return;
             }
             PlacedNote note = notes.get(at[0]);
@@ -566,7 +571,7 @@ public class PlacedNotesTest {
         });
         int[] looks = {0};
         TestTicks.each(helper, () -> {
-            if (scene[0] == null || middles.size() < 2) {
+            if (!Scene.isReady(scene) || middles.size() < 2) {
                 return;
             }
             scene[0].look();
@@ -629,7 +634,7 @@ public class PlacedNotesTest {
         inHall(helper, 20, note, air(), made -> scene[0] = made);
         inHall(helper, 21, note, air(), made -> other[0] = made);
         TestTicks.each(helper, () -> {
-            if (scene[0] == null || other[0] == null) {
+            if (!Scene.isReady(scene) || other[0] == null) {
                 return;
             }
             Scene there = scene[0];
@@ -706,7 +711,7 @@ public class PlacedNotesTest {
         inHall(helper, 23, note, air(), made -> scene[0] = made);
         boolean[] tried = {false};
         TestTicks.each(helper, () -> {
-            if (scene[0] == null) {
+            if (!Scene.isReady(scene)) {
                 return;
             }
             if (tried[0]) {
@@ -811,7 +816,7 @@ public class PlacedNotesTest {
         });
         List<Long> took = new ArrayList<>();
         TestTicks.each(helper, () -> {
-            if (scene[0] == null) {
+            if (!Scene.isReady(scene)) {
                 return;
             }
             took.add(ProcessorTime.nanos(() ->

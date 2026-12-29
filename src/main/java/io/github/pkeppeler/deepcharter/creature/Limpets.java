@@ -4,6 +4,7 @@ import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.handbook.placed.NotePlacer;
+import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -54,7 +55,8 @@ import net.minecraft.world.phys.Vec3;
  * What brings limpets (#921): heat in layer 4's water, a pod's drill or a block dug by hand. Each pod and each person
  * counts their own ticks of drilling under water, and every {@link LimpetTuning#checkTicks()} of them rolls once, so
  * the work grows with what is drilled and not with who is about, and a pod that waits or passes draws nothing. What
- * comes appears on a rock face near the drill, in the {@link #WATERS} biomes only.
+ * comes appears on a rock face near the drill, in the {@link #WATERS} biomes only. Nothing hunts near the dead: none
+ * comes or takes hold near the wrecks of Convoy Nine or Hal's Mole ({@link #keptOff}).
  *
  * <p>The grips themselves are the pod's ({@link PodLimpets}) and the suit's ({@link SuitLimpet}); this gives each its
  * body in the world, a new one where the last did not cross, load or stay.
@@ -216,18 +218,25 @@ public final class Limpets {
         return OnFoot.is(person) && person.isInWater() && SuitLimpet.canSettle(person);
     }
 
-    /** The nearest person it would take hold of within {@code blocks} of {@code limpet}. */
-    static Optional<ServerPlayer> swimmerNear(ServerLevel level, Limpet limpet, double blocks) {
+    /** The nearest person it would take hold of within {@code blocks} of {@code limpet}, none who is kept off. */
+    // test-seam: a test asks whom one would turn to: what it comes for is its own to know
+    public static Optional<ServerPlayer> swimmerNear(ServerLevel level, Limpet limpet, double blocks) {
+        Predicate<BlockPos> keptOff = keptOff(level);
         return level.players().stream()
-                .filter(person -> person.distanceToSqr(limpet) <= blocks * blocks && takes(person))
+                .filter(person -> person.distanceToSqr(limpet) <= blocks * blocks
+                        && takes(person)
+                        && !keptOff.test(person.blockPosition()))
                 .min(Comparator.comparingDouble(person -> person.distanceToSqr(limpet)));
     }
 
     /**
      * Sends one to {@code source}, if there is a spot for it and a place on the rock for it to start from, with a way
-     * through the water to the drill.
+     * through the water to the drill. None to a source that is kept off: it would hear one stir that cannot take hold.
      */
     public static void send(ServerLevel level, Entity source, RandomSource random) {
+        if (keptOff(level).test(source.blockPosition())) {
+            return;
+        }
         LimpetTuning tuning = LimpetTuning.DEFAULT;
         // entity-query: round a source that ticks; one in a chunk that has unloaded is gone and counts for nothing
         List<Limpet> about = level.getEntities(
@@ -235,10 +244,6 @@ public final class Limpets {
         long coming = about.stream().filter(limpet -> limpet.comesFor(source)).count();
         long room = source instanceof PodEntity pod ? PodLimpets.free(pod).size() : 1;
         if (about.size() >= tuning.areaCap() || coming >= Math.min(tuning.coming(), room)) {
-            return;
-        }
-        // Hal's Mole is left in peace: nothing hunts near it (docs/CREATURES.md).
-        if (NotePlacer.isByMole(level, source.blockPosition(), tuning.areaBlocks())) {
             return;
         }
         List<Rock> rocks = rocks(level, source);
@@ -267,6 +272,7 @@ public final class Limpets {
         double least = tuning.minBlocks() * tuning.minBlocks();
         Vec3 from = source.position();
         LoadedBlocks blocks = new LoadedBlocks(level);
+        Predicate<BlockPos> keptOff = keptOff(level);
         LongOpenHashSet seen = new LongOpenHashSet();
         LongArrayFIFOQueue next = new LongArrayFIFOQueue();
         AABB beside = source.getBoundingBox().inflate(1);
@@ -291,12 +297,36 @@ public final class Limpets {
                 if (open(blocks, state, beyond)) {
                     seen.add(beyond.asLong());
                     next.enqueue(beyond.asLong());
-                } else if (far && state.isFaceSturdy(blocks, beyond, way.getOpposite()) && lives(level, cell)) {
+                } else if (far
+                        && state.isFaceSturdy(blocks, beyond, way.getOpposite())
+                        && lives(level, cell)
+                        && !keptOff.test(cell)) {
                     rocks.add(new Rock(cell.immutable(), way.getOpposite()));
                 }
             }
         }
         return rocks;
+    }
+
+    /**
+     * The places in {@code level} where no limpet is set out or takes hold: within {@link LimpetTuning#convoyBlocks}
+     * across of a wreck of Convoy Nine, at any height of its zone, and of MOLE-0117 (#2760) in the same way. A
+     * limpet that is on a hull already keeps its hold there.
+     */
+    static Predicate<BlockPos> keptOff(ServerLevel level) {
+        Optional<Band> band = ConvoyNine.band(level);
+        if (band.isEmpty()) {
+            return pos -> false;
+        }
+        Zones.Span road = Zones.span(band.get(), ConvoyNine.ROAD_ZONE);
+        List<ConvoyNine.Stop> wrecks = ConvoyNine.line(level).stops();
+        double near = LimpetTuning.DEFAULT.convoyBlocks();
+        Predicate<BlockPos> byMole = NotePlacer.byMole(level, near);
+        return byMole.or(pos -> pos.getY() >= road.low()
+                && pos.getY() <= road.high()
+                && wrecks.stream()
+                        .anyMatch(wreck ->
+                                Math.hypot(pos.getX() + 0.5 - wreck.x(), pos.getZ() + 0.5 - wreck.z()) <= near));
     }
 
     /** Whether one may be put into {@code cell}: water of theirs, where entities tick. */

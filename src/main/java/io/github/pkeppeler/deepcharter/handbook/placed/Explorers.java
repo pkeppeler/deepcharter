@@ -7,8 +7,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -29,13 +31,16 @@ import org.jspecify.annotations.Nullable;
  * their cubes, but for the very blocks they have been in below MOLE-0117. Server thread only.
  */
 final class Explorers {
+    /** Maps read at a time. */
+    private static final int AT_A_TIME = 16;
+
     private final ServerLevel level;
     private @Nullable CompletableFuture<Set<UUID>> everybody;
     /** Whose saved maps are still to be read. */
     private final Set<UUID> unread = new LinkedHashSet<>();
 
-    private @Nullable UUID readingOf;
-    private @Nullable CompletableFuture<Optional<ExploredMaps.Trail>> reading;
+    /** The maps that are being read now: some at a time, since who logs in has theirs read by the same thread. */
+    private final Map<UUID, CompletableFuture<Optional<ExploredMaps.Trail>>> reading = new LinkedHashMap<>();
 
     private final Set<UUID> unreadable = new HashSet<>();
     /** What each of them knew. They are asked one by one: put into one set, a large map would hold up the tick. */
@@ -56,41 +61,44 @@ final class Explorers {
         if (everybody == null) {
             everybody = ExploredMaps.everybody(server);
         }
-        if (!everybody.isDone() || (reading != null && !reading.isDone()) || ExploredMaps.isReading(server)) {
+        if (!everybody.isDone()
+                || !reading.values().stream().allMatch(CompletableFuture::isDone)
+                || ExploredMaps.isReading(server)) {
             return false;
         }
         unread.addAll(everybody.join());
         everybody = CompletableFuture.completedFuture(Set.of());
-        if (reading != null && readingOf != null) {
-            Optional<ExploredMaps.Trail> trail = reading.join();
-            if (trail.isEmpty()) {
-                unreadable.add(readingOf);
-            } else {
-                trails.add(trail.get());
-            }
-            reading = null;
-        }
+        reading.forEach((id, read) -> read.join()
+                .ifPresentOrElse(
+                        trail -> {
+                            if (!trail.seen().isEmpty()) {
+                                trails.add(trail);
+                            }
+                        },
+                        () -> unreadable.add(id)));
+        reading.clear();
         Set<UUID> now = server.getPlayerList().getPlayers().stream()
                 .map(ServerPlayer::getUUID)
                 .collect(Collectors.toSet());
         // Whoever is in play is asked for what they know now, and stays to be read once they have left.
-        Optional<UUID> next = unread.stream().filter(id -> !now.contains(id)).findFirst();
-        if (next.isEmpty()) {
-            return true;
-        }
-        unread.remove(next.get());
-        readingOf = next.get();
+        List<UUID> next =
+                unread.stream().filter(id -> !now.contains(id)).limit(AT_A_TIME).toList();
         Band top = band(PlacedNote.MEMO.layer());
         Band deep = band(PlacedNote.MOLE.layer());
         Band bottom = band(PlacedNote.PRINTOUT.layer());
-        reading = ExploredMaps.knownTrail(
-                level,
-                next.get(),
-                bottom.minY(),
-                top.maxY(),
-                deep.minY(),
-                PlacedNote.MOLE.rows(deep).high());
-        return false;
+        for (UUID id : next) {
+            unread.remove(id);
+            reading.put(
+                    id,
+                    ExploredMaps.knownTrail(
+                            level,
+                            id,
+                            bottom.minY(),
+                            top.maxY(),
+                            deep.minY(),
+                            PlacedNote.MOLE.rows(deep).high()));
+        }
+        return next.isEmpty();
     }
 
     private Band band(int layer) {

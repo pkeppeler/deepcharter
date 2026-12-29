@@ -33,6 +33,8 @@ CavityScannerClientTest 38
 CharterCoreClientTest 37
 CharterSidebarClientTest 39
 ChatClearsHudClientTest 93
+ChatClearsHudFirstPersonClientTest 80 # measured in batches #2803
+ChatClearsHudThirdPersonClientTest 60 # measured in batches #2803
 ChatClearsPlateClientTest 36
 ChatSettingsClientTest 65
 ClaimStrataScannerClientTest 33
@@ -66,7 +68,7 @@ ForceSendRateClientTest 59
 FrontCameraClientTest 46
 FuelPumpClientTest 34
 GiantFungiClientTest 1
-GreatListenerClientTest 58 # first guess, no batch yet
+GreatListenerClientTest 48 # measured in batches #2803
 HandBreakClientTest 49
 HandBreakIronClientTest 51
 HandbookControlsClientTest 18

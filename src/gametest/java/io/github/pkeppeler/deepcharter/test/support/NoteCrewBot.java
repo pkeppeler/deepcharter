@@ -89,6 +89,11 @@ public final class NoteCrewBot {
         player.setPos(Vec3.atBottomCenterOf(column));
     }
 
+    /** Whether the game knows what everybody has explored, as it does by the time a crew comes this far down. */
+    boolean isReady() {
+        return placer.isReady();
+    }
+
     /** One tick; false once they stand on the last crust. */
     public boolean tick() {
         if (++ticks % PlacedNotesTuning.DEFAULT.lookTicks() == 0) {

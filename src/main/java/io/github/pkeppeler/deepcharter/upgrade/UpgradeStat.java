@@ -313,6 +313,12 @@ public enum UpgradeStat {
 
     /** The figure at {@code tier}, times {@code scale}, with its unit, such as "9.1 L". */
     public Component written(int tier, float scale) {
-        return Component.translatable(unitKey(), figure(tier, scale));
+        String figure = figure(tier, scale);
+        return Component.translatable(one(figure) ? unitKey() + "_one" : unitKey(), figure);
+    }
+
+    /** Whether {@code figure}, as this figure writes it, takes the singular noun: a rack of one (#2785). */
+    public boolean one(String figure) {
+        return unit == Unit.CANISTERS && figure.equals("1");
     }
 }
