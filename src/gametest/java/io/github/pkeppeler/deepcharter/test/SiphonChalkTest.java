@@ -2,8 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
-import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
@@ -21,6 +19,7 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.test.support.CrawlerStaging;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -40,16 +39,11 @@ import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
 import io.github.pkeppeler.deepcharter.wreck.CrawlerWreck;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.SiphonChalk;
-import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalLong;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -58,7 +52,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -76,13 +69,6 @@ public class SiphonChalkTest {
 
     /** Past the ticks after which the last pipe speaks again ({@link ChalkTuning#again}). */
     private static final int AGAIN = 1_260;
-
-    /** The wrecks that stand at the hangar for this test, which keeps its own out of the town's bay. */
-    private static final Set<UUID> HOME = ConcurrentHashMap.newKeySet();
-
-    static {
-        WreckEvents.AT_HOME.register((server, pod, level, pos) -> HOME.contains(pod));
-    }
 
     /** The phase between the sixth and the seventh. */
     private static final int SOON_BACK = 100;
@@ -103,10 +89,10 @@ public class SiphonChalkTest {
         BlockPos soon = first.east(ChalkTuning.DEFAULT.apart() / 2);
         BlockPos next = first.east(ChalkTuning.DEFAULT.apart() + ROOM);
         Vec3 gone = Vec3.atBottomCenterOf(first.west(ChalkTuning.DEFAULT.near() + 1));
-        MockPlayer pilot = player(helper, "ChalkPilot");
-        MockPlayer rider = player(helper, "ChalkRider");
-        MockPlayer had = player(helper, "ChalkHad");
-        MockPlayer mate = player(helper, "ChalkMate");
+        MockPlayer pilot = CrawlerStaging.player(helper, "ChalkPilot");
+        MockPlayer rider = CrawlerStaging.player(helper, "ChalkRider");
+        MockPlayer had = CrawlerStaging.player(helper, "ChalkHad");
+        MockPlayer mate = CrawlerStaging.player(helper, "ChalkMate");
         CharterId charter = TestCharters.found(helper, server, pilot.player());
         TestCharters.join(helper, server, charter, pilot.player(), rider.player());
         TestCharters.join(helper, server, charter, pilot.player(), mate.player());
@@ -250,7 +236,7 @@ public class SiphonChalkTest {
                     Runnable look =
                             () -> ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
                     long now = level.getGameTime();
-                    WorldData.with(server, CrawlerData.TYPE, record(level, taken, OptionalLong.of(now)), () -> {
+                    WorldData.with(server, CrawlerData.TYPE, CrawlerStaging.away(level, taken, now, Optional.empty()), () -> {
                         look.run();
                         expectRead(helper, pilot, 5, "while a crew has the wreck away");
                         expect(
@@ -266,11 +252,11 @@ public class SiphonChalkTest {
                             Map.of("look", look, "objective line", () -> objective(pilot)));
                     expectRead(helper, pilot, 5, "with a record that cannot be read");
                     // Away for so long that the place gives the next.
-                    OptionalLong longAgo = OptionalLong.of(now - WreckTuning.DEFAULT.convoyHeld());
+                    long longAgo = now - WreckTuning.DEFAULT.convoyHeld();
                     WorldData.with(
                             server,
                             CrawlerData.TYPE,
-                            record(level, taken, longAgo),
+                            CrawlerStaging.away(level, taken, longAgo, Optional.empty()),
                             () -> inHand(helper, level, charter, pilot, rider, taken, look));
                     helper.succeed();
                 }
@@ -308,11 +294,11 @@ public class SiphonChalkTest {
         look.run();
         expectRead(helper, pilot, 5, "with the wreck on their cable");
         PodTowing.detach(taken);
-        HOME.add(taken.getUUID());
+        CrawlerStaging.atHangar(taken);
         look.run();
         expectRead(helper, pilot, 5, "with the wreck they brought at the hangar");
         expect(helper, SiphonChalk.way(rider.player()).isEmpty(), "a crew that brought her keeps the line");
-        HOME.remove(taken.getUUID());
+        CrawlerStaging.notAtHangar(taken);
         expect(
                 helper,
                 SiphonChalk.way(rider.player()).isEmpty(),
@@ -325,21 +311,6 @@ public class SiphonChalkTest {
     private static WreckLocator.Reading crawlerRead() {
         return new WreckLocator.Reading(
                 true, 30, 0, 0, false, WreckLocator.Whose.NOBODY, Optional.empty(), Optional.of(Chassis.CRAWLER.id()));
-    }
-
-    /** The world's record with {@code wreck} set at Checkpoint, and away from it since {@code taken}. */
-    private static CrawlerData record(ServerLevel level, PodEntity wreck, OptionalLong taken) {
-        JsonObject find = new JsonObject();
-        find.addProperty("wreck", wreck.getStringUUID());
-        taken.ifPresent(since -> find.addProperty("taken", since));
-        JsonObject set = new JsonObject();
-        set.add(level.dimension().identifier().toString(), find);
-        JsonObject saved = CrawlerData.CODEC
-                .encodeStart(JsonOps.INSTANCE, new CrawlerData())
-                .getOrThrow()
-                .getAsJsonObject();
-        saved.add("set", set);
-        return CrawlerData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
     }
 
     /** Each line comes with a sound of its own. */
@@ -406,12 +377,6 @@ public class SiphonChalkTest {
                 : Component.translatable(
                         CHALK + kind, said[0], Component.translatable("deepcharter.compass." + said[1]));
         expect(helper, line.equals(due), "from %s the chalk says %s, not %s", pipe, line, due);
-    }
-
-    private static MockPlayer player(GameTestHelper helper, String name) {
-        MockPlayer mock = MockPlayers.join(helper, name);
-        mock.player().setGameMode(GameType.CREATIVE);
-        return mock;
     }
 
     /** A room, its floor in the river's row, and a pipe in its middle as {@code StillRiversFeature} stands one. */

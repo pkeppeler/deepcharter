@@ -1,12 +1,10 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
-import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -28,14 +26,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -45,14 +40,13 @@ import net.minecraft.world.phys.Vec3;
  * FitterSeatTest}'s. Its box is a Badger's, so what {@code ShippedChassisTest} proves of that box holds for it.
  */
 public class CrawlerChassisTest {
-    private static final AtomicInteger CHARTERS = new AtomicInteger();
     private static final long PRICE = 200_000;
     /** Ticks in lava, fewer than it takes to flow. */
     private static final int BURN = 15;
 
     @GameTest
     public void theCrawlerIsAFourByThreeBoxAndTakesADrillUpToTierFour(GameTestHelper helper) {
-        CharterId charter = charter(helper);
+        CharterId charter = CharterId.random();
         PodEntity crawler = helper.spawn(PodRegistry.CRAWLER, new Vec3(4, 2, 4));
         try {
             expect(
@@ -114,7 +108,7 @@ public class CrawlerChassisTest {
     /** With the same hull part and the same radiator as a Badger's, at every tier a Badger takes too. */
     @GameTest
     public void itsHullIsThickerAndTakesLessHeatWithTheSameParts(GameTestHelper helper) {
-        CharterId charter = charter(helper);
+        CharterId charter = CharterId.random();
         PodEntity crawler = helper.spawn(PodRegistry.CRAWLER, new Vec3(4, 2, 4));
         PodEntity badger = helper.spawn(PodRegistry.BADGER, new Vec3(4, 6, 4));
         try {
@@ -287,15 +281,5 @@ public class CrawlerChassisTest {
                 "they are told %s, not %s",
                 player.actionBarMessages(),
                 refusal);
-    }
-
-    private static CharterId charter(GameTestHelper helper) {
-        MinecraftServer server = helper.getLevel().getServer();
-        UUID founder = UUID.randomUUID();
-        if (Charters.found(server, founder, "Crawler " + CHARTERS.incrementAndGet())
-                .isPresent()) {
-            throw failure(helper, "founding a charter should succeed");
-        }
-        return Charters.charterOfOrThrow(server, founder).orElseThrow().id();
     }
 }

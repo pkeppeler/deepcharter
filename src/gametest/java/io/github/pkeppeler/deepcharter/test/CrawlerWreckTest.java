@@ -2,8 +2,6 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
-import com.google.gson.JsonObject;
-import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
@@ -11,6 +9,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
+import io.github.pkeppeler.deepcharter.test.support.CrawlerStaging;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
@@ -27,7 +26,6 @@ import io.github.pkeppeler.deepcharter.wreck.ChalkProbe;
 import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
 import io.github.pkeppeler.deepcharter.wreck.CrawlerWreck;
 import io.github.pkeppeler.deepcharter.wreck.SiphonChalk;
-import io.github.pkeppeler.deepcharter.wreck.WreckEvents;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -35,9 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -47,7 +43,6 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -61,13 +56,6 @@ import net.minecraft.world.phys.Vec3;
 public class CrawlerWreckTest {
     /** Ticks in which the place is looked at four times, so one that is due is set. */
     private static final int LOOKS = 80;
-
-    /** The wrecks that stand at the hangar for this test, which keeps its own out of the town's bay. */
-    private static final Set<UUID> HOME = ConcurrentHashMap.newKeySet();
-
-    static {
-        WreckEvents.AT_HOME.register((server, pod, level, pos) -> HOME.contains(pod));
-    }
 
     private static final String BUILT_ON = "message.deepcharter.checkpoint.built_on";
 
@@ -91,8 +79,8 @@ public class CrawlerWreckTest {
         Vec3 middle = Vec3.atLowerCornerOf(place);
         Vec3 outside = middle.add(0, 0, -OUTSIDE);
         Vec3 gate = middle.add(-7, 0, 0.5);
-        MockPlayer first = crew(helper, "CrawlerFirst");
-        MockPlayer second = crew(helper, "CrawlerSecond");
+        MockPlayer first = CrawlerStaging.player(helper, "CrawlerFirst");
+        MockPlayer second = CrawlerStaging.player(helper, "CrawlerSecond");
         CharterId firstCharter = TestCharters.found(helper, level.getServer(), first.player());
         CharterId secondCharter = TestCharters.found(helper, level.getServer(), second.player());
         PodEntity finder = TestEntities.create(PodRegistry.PROSPECTOR, level);
@@ -230,13 +218,13 @@ public class CrawlerWreckTest {
                     }
                     PodEntity wreck = tow[0].bringBack(middle.add(0, WreckTuning.DEFAULT.convoyNear() + 10, 0));
                     long longAgo = level.getGameTime() - WreckTuning.DEFAULT.convoyHeld();
-                    CrawlerData brought = brought(level, wreck, longAgo, secondCharter);
+                    CrawlerData brought = CrawlerStaging.away(level, wreck, longAgo, Optional.of(secondCharter));
                     WorldData.with(level.getServer(), CrawlerData.TYPE, brought, () -> {
                         PodComponents.register(TestEntities.create(PodRegistry.CRAWLER, level), firstCharter);
-                        HOME.add(wreck.getUUID());
+                        CrawlerStaging.atHangar(wreck);
                         ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
                         expect(helper, crawlers(level, place).isEmpty(), "a crew with one at the hangar gets another");
-                        HOME.remove(wreck.getUUID());
+                        CrawlerStaging.notAtHangar(wreck);
                         ServerTickEvents.END_LEVEL_TICK.invoker().onEndTick(level);
                         only(helper, crawlers(level, place));
                     });
@@ -250,24 +238,6 @@ public class CrawlerWreckTest {
             phase[0]++;
             since[0] = helper.getTick();
         });
-    }
-
-    /** The world's record with {@code wreck} away from Checkpoint since {@code taken}, brought by {@code charter}. */
-    private static CrawlerData brought(ServerLevel level, PodEntity wreck, long taken, CharterId charter) {
-        JsonObject find = new JsonObject();
-        find.addProperty("wreck", wreck.getStringUUID());
-        find.addProperty("taken", taken);
-        JsonObject set = new JsonObject();
-        set.add(level.dimension().identifier().toString(), find);
-        JsonObject by = new JsonObject();
-        by.addProperty(charter.value().toString(), wreck.getStringUUID());
-        JsonObject saved = CrawlerData.CODEC
-                .encodeStart(JsonOps.INSTANCE, new CrawlerData())
-                .getOrThrow()
-                .getAsJsonObject();
-        saved.add("set", set);
-        saved.add("brought", by);
-        return CrawlerData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
     }
 
     /**
@@ -347,13 +317,8 @@ public class CrawlerWreckTest {
         Map<BlockPos, BlockState> was = new HashMap<>();
         BlockPos.betweenClosed(low, high).forEach(at -> was.put(at.immutable(), level.getBlockState(at)));
         TestCleanups.onFinish(helper, () -> was.forEach((at, state) -> level.setBlock(at, state, Block.UPDATE_ALL)));
-        fill(level, low, high, Blocks.AIR);
-    }
-
-    private static MockPlayer crew(GameTestHelper helper, String name) {
-        MockPlayer mock = MockPlayers.join(helper, name);
-        mock.player().setGameMode(GameType.CREATIVE);
-        return mock;
+        BlockPos.betweenClosed(low, high)
+                .forEach(at -> level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL));
     }
 
     private static boolean isTold(MockPlayer player) {
@@ -370,11 +335,6 @@ public class CrawlerWreckTest {
                 && reading.dz() == 0
                 && reading.whose() == WreckLocator.Whose.NOBODY
                 && reading.chassis().equals(Optional.of(Chassis.CRAWLER.id()));
-    }
-
-    private static void fill(ServerLevel level, BlockPos low, BlockPos high, Block block) {
-        BlockPos.betweenClosed(low, high)
-                .forEach(at -> level.setBlock(at, block.defaultBlockState(), Block.UPDATE_ALL));
     }
 
     private static PodEntity only(GameTestHelper helper, List<PodEntity> there) {
