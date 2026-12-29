@@ -590,7 +590,7 @@ public class TowTightBoreTest {
         MockPlayer pilot = MockPlayers.join(helper, "slant-pilot");
         double[] was = {Double.NaN};
         int[] crept = {0};
-        behindAWall(helper, SLANT_Z, 2, pilot, new Vec3(0.866, 0, 0.5), (tug, wreck) -> {
+        behindAWall(helper, SLANT_Z, FLOOR, 2, 0.1, pilot, new Vec3(0.866, 0, 0.5), (tug, wreck) -> {
             crept[0] += wreck.getZ() - was[0] > 0.011 ? 1 : 0;
             was[0] = wreck.getZ();
             double gap = tug.position().distanceTo(wreck.position());
@@ -613,7 +613,7 @@ public class TowTightBoreTest {
     public void aTowWithARowLaidIntoItIsNotDraggedThroughIt(GameTestHelper helper) {
         MockPlayer pilot = MockPlayers.join(helper, "laid-pilot");
         double[] from = {Double.NaN};
-        behindAWall(helper, LAID_Z, 4, pilot, new Vec3(1, 0, 0), (tug, wreck) -> {
+        behindAWall(helper, LAID_Z, FLOOR, 4, 0.1, pilot, new Vec3(1, 0, 0), (tug, wreck) -> {
             if (Double.isNaN(from[0])) {
                 from[0] = wreck.getX();
                 int row = Mth.floor(wreck.getX() + 1.5);
@@ -630,6 +630,51 @@ public class TowTightBoreTest {
         });
     }
 
+    /**
+     * A Hauler whose tug tears off along the other side of a wall at a block a tick is pulled after it at half a block
+     * a tick at most, until the cable is out: a pull, and no large search for a tower far off. Over the tug that flies
+     * off slowly, in the same columns.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 300)
+    public void aTowIsPulledAlongAWallAtHalfABlockATickAtMost(GameTestHelper helper) {
+        MockPlayer pilot = MockPlayers.join(helper, "fast-pilot");
+        @Nullable Vec3[] was = {null};
+        double[] fastest = {0};
+        behindAWall(helper, SLANT_Z, FLOOR + 20, 2, 1, pilot, new Vec3(0, 0, 1), (tug, wreck) -> {
+            Vec3 at = wreck.position();
+            double step = was[0] == null ? 0 : at.distanceTo(was[0]);
+            was[0] = at;
+            fastest[0] = Math.max(fastest[0], step);
+            expect(helper, step <= 0.5 + 1e-6, "the Hauler was pulled %s blocks in a tick, to %s", step, at);
+            boolean out = tug.position().distanceTo(at) > PodTowing.reach();
+            expect(helper, !out || fastest[0] > 0.3, "pulled %s a tick at most: this no longer tests it", fastest[0]);
+            return out;
+        });
+    }
+
+    /** The way a stuck tow needs is said in blocks, and in one block for a tug, the only pod that narrow. */
+    @GameTest
+    public void theWayAStuckTowNeedsIsSaidForItsOwnHull(GameTestHelper helper) {
+        for (Chassis chassis : sizes()) {
+            TranslatableContents line =
+                    (TranslatableContents) PodTowing.stuckLine(chassis).getContents();
+            boolean one = chassis.boreWidth() == 1;
+            expect(
+                    helper,
+                    line.getKey().equals("message.deepcharter.towing.stuck" + (one ? "_one_wide" : ""))
+                            && List.of(line.getArgs())
+                                    .equals(
+                                            one
+                                                    ? List.of(chassis.boreHeight())
+                                                    : List.of(chassis.boreWidth(), chassis.boreHeight())),
+                    "a stuck %s reads %s",
+                    chassis.id(),
+                    line);
+        }
+        expect(helper, Chassis.TUG.boreWidth() == 1, "a tug is no longer one wide: this tests the short line on none");
+        helper.succeed();
+    }
+
     /** What a test of {@link #behindAWall} looks at after each tick; true ends it as passed. */
     private interface Look {
         boolean at(PodEntity tug, PodEntity wreck);
@@ -637,15 +682,22 @@ public class TowTightBoreTest {
 
     /**
      * A tug in a hall 3 high and a Hauler in a high one, with a whole wall 2 thick between them and the
-     * Hauler's middle {@code before} blocks from it. The tug flies off {@code toward} at a tenth of a block a
-     * tick.
+     * Hauler's middle {@code before} blocks from it. The tug flies off {@code toward} at {@code speed} blocks a
+     * tick. Two scenes share the columns of a {@code z} if their {@code floor}s are apart.
      */
     private static void behindAWall(
-            GameTestHelper helper, int z, double before, MockPlayer pilot, Vec3 toward, Look look) {
+            GameTestHelper helper,
+            int z,
+            int floor,
+            double before,
+            double speed,
+            MockPlayer pilot,
+            Vec3 toward,
+            Look look) {
         ServerLevel level = TestLayers.level(helper, 1);
         int wall = X + 8;
-        Vec3 start = new Vec3(wall + 3, FLOOR, z + 4);
-        Vec3 lies = new Vec3(wall - before, FLOOR, z + 4);
+        Vec3 start = new Vec3(wall + 3, floor, z + 4);
+        Vec3 lies = new Vec3(wall - before, floor, z + 4);
         PodEntity[] pods = {null, null};
         List<BlockPos> chunks = List.of(
                 BlockPos.containing(lies),
@@ -657,9 +709,9 @@ public class TowTightBoreTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, z, z + 20, Blocks.STONE);
-            RoomCarver.carve(level, X + 1, wall - 1, FLOOR, FLOOR + 5, z + 1, z + 19, Blocks.AIR);
-            RoomCarver.carve(level, wall + 2, X + 23, FLOOR, FLOOR + 2, z + 1, z + 19, Blocks.AIR);
+            RoomCarver.carve(level, X, X + 24, floor - 1, floor + 6, z, z + 20, Blocks.STONE);
+            RoomCarver.carve(level, X + 1, wall - 1, floor, floor + 5, z + 1, z + 19, Blocks.AIR);
+            RoomCarver.carve(level, wall + 2, X + 23, floor, floor + 2, z + 1, z + 19, Blocks.AIR);
             hookAWreck(helper, level, pods, start, lies, pilot);
         });
         int[] age = {0};
@@ -667,7 +719,7 @@ public class TowTightBoreTest {
             if (pods[0] == null) {
                 return;
             }
-            boolean arrived = flyAlong(pods[0], List.of(start, start.add(toward.scale(11))), ++age[0] * 0.1);
+            boolean arrived = flyAlong(pods[0], List.of(start, start.add(toward.scale(14))), ++age[0] * speed);
             if (look.at(pods[0], pods[1])) {
                 pilot.leave();
                 helper.succeed();

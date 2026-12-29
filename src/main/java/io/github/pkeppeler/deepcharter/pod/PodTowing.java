@@ -1025,6 +1025,13 @@ public final class PodTowing {
                 .orElseGet(() -> new Place(openAt(towed.level(), towed, slid) ? slid : held, false));
     }
 
+    /** What the crew of a tower reads whose tow, a pod of {@code chassis}, is stuck: the way it needs. */
+    public static Component stuckLine(Chassis chassis) {
+        return chassis.boreWidth() == 1
+                ? Component.translatable("message.deepcharter.towing.stuck_one_wide", chassis.boreHeight())
+                : Component.translatable("message.deepcharter.towing.stuck", chassis.boreWidth(), chassis.boreHeight());
+    }
+
     /**
      * Says to those aboard {@code tower} that its tow is stuck, and what way it needs; again every {@link
      * TowTuning#stuckRepeatTicks} while it is; and with a chime the first time. {@code out} is how far past its line
@@ -1060,10 +1067,8 @@ public final class PodTowing {
         boolean chime = !line.chimed;
         for (Entity rider : tower.getPassengers()) {
             if (rider instanceof ServerPlayer crew) {
-                crew.sendOverlayMessage(Component.translatable(
-                        "message.deepcharter.towing.stuck",
-                        towed.chassis().boreWidth(),
-                        towed.chassis().boreHeight()));
+                // action-bar: message.deepcharter.towing.stuck message.deepcharter.towing.stuck_one_wide
+                crew.sendOverlayMessage(stuckLine(towed.chassis()));
                 if (chime) {
                     SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
                 }
