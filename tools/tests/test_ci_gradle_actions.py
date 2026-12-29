@@ -37,7 +37,7 @@ def step_lists(path: Path) -> list[list[str]]:
     """Each job's steps of a workflow, or an action's steps."""
     text = path.read_text()
     if path.name.startswith("action."):
-        return [[part for part in re.split(r"(?m)^    - ", text)[1:]]]
+        return [re.split(r"(?m)^    - ", text)[1:]]
     return list(job_steps(text).values())
 
 

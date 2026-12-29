@@ -126,6 +126,12 @@ STUB
   check "it waited once" "$(sleeps)" "1 10"
 fi
 
+# Every try hung: the script still says why before the job ends. 5 s is `timeout -k`; a minute is left for the other steps.
+value() { sed -n "s/^$1=//p" "$script"; }
+minutes=$(awk '$1 == "timeout-minutes:" { print $2; exit }' "$root/.github/workflows/record-evidence.yml")
+worst=$(($(value TRIES) * ($(value FETCH_SECONDS) + 5) + ($(value TRIES) - 1) * $(value WAIT_SECONDS)))
+check "the worst run ($worst s) fits the job" "$((worst <= minutes * 60 - 60))" 1
+
 # A ref that is only late.
 reset_state
 merge_ref "$new_main" "$old_head" >/dev/null

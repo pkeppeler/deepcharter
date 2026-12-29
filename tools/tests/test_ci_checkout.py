@@ -136,6 +136,11 @@ def step_problems(steps: list[str]) -> list[str]:
     return []
 
 
+def checkouts(path: Path) -> list[str]:
+    """Every checkout step of a workflow, aliases expanded."""
+    return [step for steps in job_steps(path.read_text()).values() for step in steps if CHECKOUT.search(step)]
+
+
 def violations(root: Path) -> list[str]:
     found = []
     for path in pr_workflows(root):
@@ -222,10 +227,9 @@ class CheckoutRuleTest(unittest.TestCase):
 
     def test_the_scan_reads_every_checkout_of_the_real_workflows(self):
         for name in ("ci.yml", "client-tests.yml"):
-            steps = job_steps((REPO / ".github/workflows" / name).read_text())
-            checkouts = [step for job in steps.values() for step in job if CHECKOUT.search(step)]
-            self.assertGreater(len(checkouts), 8, name)
-            self.assertFalse([step for step in checkouts if not LAZY.search(step)], f"{name}: an alias was not expanded")
+            steps = checkouts(REPO / ".github/workflows" / name)
+            self.assertGreater(len(steps), 8, name)
+            self.assertFalse([step for step in steps if not LAZY.search(step)], f"{name}: an alias was not expanded")
 
     def scan(self, text: str, actions: dict[str, str] | None = None) -> list[str]:
         with tempfile.TemporaryDirectory() as tmp:
@@ -354,15 +358,11 @@ class StandingStill(BaseHTTPRequestHandler):
 
 
 class DrillTest(unittest.TestCase):
-    def envs(self, path: Path) -> list[str]:
-        """The env block of every checkout step, as written."""
-        return [step for steps in job_steps(path.read_text()).values() for step in steps if CHECKOUT.search(step)]
-
     def test_only_the_two_workflows_with_tries_hold_the_drill_and_it_is_this_one(self):
         for path in pr_workflows(REPO):
             with self.subTest(path.name):
                 third = DRILLED.get(path.name)
-                for step in self.envs(path):
+                for step in checkouts(path):
                     count = re.search(r"(?m)^ +GIT_CONFIG_COUNT:[ \t]*(.*)$", step)
                     if third:
                         self.assertEqual(DRILL.format(third=third), count and count[1])
