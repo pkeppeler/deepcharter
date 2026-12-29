@@ -443,7 +443,8 @@ public class TowingTest {
 
     /**
      * The pod hangs from the lip of the tower's ledge, then the tower drives away, far past a line's length. The line draped over the
-     * lip runs out: the pod is hauled up and follows its tower, never a block or more in a tick and never out of the cable's reach.
+     * lip runs out: the pod is hauled up and follows its tower, never a block or more in a tick and never out of the
+     * cable's reach.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
     public void aTowerDrivingAwayFromAPodHangingOverItsLedgeHaulsThePodAfterIt(GameTestHelper helper) {

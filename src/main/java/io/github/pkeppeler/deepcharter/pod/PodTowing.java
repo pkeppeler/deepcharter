@@ -149,7 +149,10 @@ public final class PodTowing {
      * it. More, and something other than that wall holds the pod.
      */
     private static final double SLIDE_SLACK = 0.25;
-    /** Blocks a tick that a pod is pulled to its place on the line, over what its tower flies: it catches up, with no yank. */
+    /**
+     * Blocks a tick that a pod is pulled to its place on the line, over what its tower flies: it catches up, with no
+     * yank.
+     */
     private static final double SLIDE_REACH = 0.5;
     /** Blocks a towed pod moves in a tick at most (#2781), but for one whose tower itself falls faster. */
     private static final double STEP_REACH = 1.0;
@@ -160,7 +163,10 @@ public final class PodTowing {
     /** Blocks that it must then have open on its way for the edge to be passed. */
     private static final double EDGE_PASSED = 0.5;
 
-    /** Ticks between two looks for a way round an edge, by a pod that found none: the look is the dearest part of a tick. */
+    /**
+     * Ticks between two looks for a way round an edge, by a pod that found none: the look is the dearest part of a
+     * tick.
+     */
     private static final int EDGE_WAIT = 10;
 
     private static final Direction[] EDGE_WAYS = {
@@ -1562,9 +1568,10 @@ public final class PodTowing {
     }
 
     /**
-     * If the pod's box is inside blocks, moves it to the nearest open position within a block along an axis, or else along
-     * the line toward {@code toward}, or, with no line or none open on it, the nearest along an axis. A pod has no block
-     * collision while towed and must not be left in rock when the cable comes off or the tower is lost. Logs once and leaves the pod if there is no open space within reach. Never throws.
+     * If the pod's box is inside blocks, moves it to the nearest open position within a block along an axis, or else
+     * along the line toward {@code toward}, or, with no line or none open on it, the nearest along an axis. A pod has
+     * no block collision while towed and must not be left in rock when the cable comes off or the tower is lost. Logs
+     * once and leaves the pod if there is no open space within reach. Never throws.
      */
     private static void leaveRock(PodEntity pod, Optional<Vec3> toward) {
         Level level = pod.level();
@@ -1660,7 +1667,10 @@ public final class PodTowing {
         return openTrailSpot(to, tower, towed).orElse(tower.position());
     }
 
-    /** As {@link #trailSpot}, or empty where the pod fits nowhere near its tower. In its tower's sight, never next door. */
+    /**
+     * As {@link #trailSpot}, or empty where the pod fits nowhere near its tower. In its tower's sight, never next
+     * door.
+     */
     private static Optional<Vec3> openTrailSpot(ServerLevel to, PodEntity tower, PodEntity towed) {
         Vec3 side = new Vec3(towed.getX() - tower.getX(), 0, towed.getZ() - tower.getZ());
         if (side.lengthSqr() < 1e-6) {

@@ -196,7 +196,9 @@ public class TowNeverJumpsTest {
         stage(helper, 5, hall(), start, lies, age -> start.add(Math.min(20, age * SPEED), 0, 0), watch, true);
     }
 
-    /** A tower that a teleporter takes 20 blocks off brings its tow along, whole: in its sight, not in the next room. */
+    /**
+     * A tower that a teleporter takes 20 blocks off brings its tow along, whole: in its sight, not in the next room.
+     */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
     public void aTeleportedTowerBringsItsTowAlongIntoItsSight(GameTestHelper helper) {
         int z = Z + 6 * STEP;
@@ -325,7 +327,9 @@ public class TowNeverJumpsTest {
                 true);
     }
 
-    /** One flight after another through caves whose rocks are up to {@code most} high, the tug {@code over} the floor. */
+    /**
+     * One flight after another through caves whose rocks are up to {@code most} high, the tug {@code over} the floor.
+     */
     private static void rocks(GameTestHelper helper, int hall, int most, double over) {
         int z = Z + hall * STEP;
         Vec3 lies = new Vec3(X + 4, FLOOR, z + 10);
