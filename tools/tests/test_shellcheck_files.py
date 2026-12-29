@@ -13,13 +13,13 @@ SHEBANG = re.compile(rb"#!.*[/ ](ba)?sh( |$)")
 
 
 def listed(root: Path) -> set[str]:
-    done = subprocess.run(["bash", root / "tools/shellcheck.sh", "--list"], capture_output=True, text=True, check=True, env=clean_env())
+    done = subprocess.run(["bash", root / "tools/shellcheck.sh", "--list"], capture_output=True, text=True, check=True, env=clean_env(root))
     return set(done.stdout.split())
 
 
 def git(root: Path, *args: str) -> str:
     command = ["git", "-C", root, *args]
-    return subprocess.run(command, capture_output=True, text=True, check=True, env=clean_env()).stdout
+    return subprocess.run(command, capture_output=True, text=True, check=True, env=clean_env(root)).stdout
 
 
 class ShellcheckFilesTest(unittest.TestCase):
