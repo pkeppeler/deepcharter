@@ -106,7 +106,8 @@ public class OssuaryLooksScenario extends EvidenceScenario {
 
     /** Makes the ground of every shot first: the first look would else be shot before its far chunks are there. */
     private static void warmUp(ClientGameTestContext context, TestSingleplayerContext world) {
-        long seed = world.getServer().computeOnServer(server -> server.overworld().getSeed());
+        long seed =
+                world.getServer().computeOnServer(server -> server.overworld().getSeed());
         for (Shot shot : List.of(wall(seed), hearth(seed), furnace(seed), vault(seed))) {
             world.getServer().runOnServer(server -> stand(server, shot.eye(), shot.target()));
             ClientWait.arrived(context, world.getServer());
@@ -114,8 +115,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 BlockPos middle = BlockPos.containing(shot.eye());
                 for (int dx = -RENDER_DISTANCE; dx <= RENDER_DISTANCE; dx++) {
                     for (int dz = -RENDER_DISTANCE; dz <= RENDER_DISTANCE; dz++) {
-                        TestLayers.level(server, LAYER)
-                                .getChunk((middle.getX() >> 4) + dx, (middle.getZ() >> 4) + dz);
+                        TestLayers.level(server, LAYER).getChunk((middle.getX() >> 4) + dx, (middle.getZ() >> 4) + dz);
                     }
                 }
             });
