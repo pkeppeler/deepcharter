@@ -1423,7 +1423,7 @@ public final class PodTowing {
                         continue;
                     }
                     Map<BlockPos, Block> met = solid(towed, hullAt(towed, point.add(x, 0, z)));
-                    fewest = fewest == null || met.size() < fewest.size() ? met : fewest;
+                    fewest = fewest == null || weight(met) < weight(fewest) ? met : fewest;
                 }
             }
             if (fewest != null) {
@@ -1432,6 +1432,15 @@ public final class PodTowing {
             left -= i > 0 ? point.distanceTo(path.get(i - 1)) : 0;
         }
         return found;
+    }
+
+    /** How much {@code met} holds a hull: rock and the like count before any stone that lava and water left. */
+    private static int weight(Map<BlockPos, Block> met) {
+        int held = 0;
+        for (Block block : met.values()) {
+            held += isFormedStone(block) ? 1 : 1000;
+        }
+        return held;
     }
 
     /** The blocks with a collision shape that {@code hull} meets, by place. */
