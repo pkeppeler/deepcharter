@@ -277,28 +277,32 @@ def bell():
 FACES = {"front": "north", "back": "south", "right": "east", "left": "west", "top": "up", "bottom": "down"}
 
 
-def geo(m):
+def geo(m, up=0):
+    """The model file. What it calls y 0 is `up` pixels over our own."""
+    def down(point):
+        return (point[0], point[1] - up, point[2])
+
     bones = []
     for bone in m.bones:
         cubes = []
         for c in bone.cubes:
             cube = {
-                "origin": [v * GROW for v in c.origin],
+                "origin": [v * GROW for v in down(c.origin)],
                 "size": [v * GROW for v in c.size],
                 "uv": {FACES[f.kind]: {"uv": [f.x, f.y], "uv_size": [f.w, f.h]} for f in pc.faces_of(c)},
             }
             if c.rotation:
-                cube["pivot"] = [v * GROW for v in c.pivot]
+                cube["pivot"] = [v * GROW for v in down(c.pivot)]
                 cube["rotation"] = list(c.rotation)
             cubes.append(cube)
-        entry = {"name": bone.name, "pivot": [v * GROW for v in bone.pivot], "cubes": cubes}
+        entry = {"name": bone.name, "pivot": [v * GROW for v in down(bone.pivot)], "cubes": cubes}
         if bone.parent:
             entry["parent"] = bone.parent
         if any(bone.rotation):
             entry["rotation"] = list(bone.rotation)
         bones.append(entry)
     return stable_floats.dumps({"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": f"geometry.deepcharter.{m.name}", "texture_width": SIZE, "texture_height": SIZE,
+        "description": {"identifier": f"geometry.deepcharter.{m.name}", "texture_width": m.texture, "texture_height": m.texture,
                         "visible_bounds_width": 64, "visible_bounds_height": 90, "visible_bounds_offset": [0, 40, 0]},
         "bones": bones}]})
 
