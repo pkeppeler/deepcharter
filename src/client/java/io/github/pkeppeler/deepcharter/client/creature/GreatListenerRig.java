@@ -61,7 +61,7 @@ final class GreatListenerRig {
         for (int ring = 0; ring < 4; ring++) {
             // One ring after another it breathes, as if it listened with them.
             float breath = state.warns
-                    ? 0.2f * state.open * warning(state)
+                    ? 0.2f * state.open * warning(state.ageInTicks)
                     : 0.03f * state.open * Mth.sin(state.ageInTicks * 0.06f - ring * 0.9f);
             spread(bones, "ring_" + ring, Mth.lerp(state.open, CLOSED, 1) + breath);
         }
@@ -74,8 +74,8 @@ final class GreatListenerRig {
     }
 
     /** The beat of its warning, once a second: up fast, and down slowly. */
-    static float warning(GreatListenerRenderState state) {
-        float beat = Mth.frac(state.ageInTicks / 20f);
+    static float warning(float age) {
+        float beat = Mth.frac(age / 20f);
         return beat < 0.15f ? beat / 0.15f : 1 - (beat - 0.15f) / 0.85f;
     }
 

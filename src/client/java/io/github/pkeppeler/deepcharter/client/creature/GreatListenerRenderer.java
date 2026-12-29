@@ -24,7 +24,7 @@ public final class GreatListenerRenderer
         extends GeoReplacedEntityRenderer<GreatListenerAnimatable, GreatListenerBody, GreatListenerRenderState> {
     /** As the small one's: it is of the crystal that lights the layer. */
     private static final int OWN_LIGHT = 13;
-    /** What is left of that while a sonar burst holds it, whatever the hall gives: nothing but its nodes shines. */
+    /** What is left of that while a sonar burst holds it, and between two beats of its warning. */
     private static final int HELD_LIGHT = 4;
     /** Blocks from the middle that a claw or a knee gets at the most: a strike on the edge of what it hears. */
     private static final double REACH = 30;
@@ -46,7 +46,7 @@ public final class GreatListenerRenderer
     private static double nerve(GreatListenerRenderState state) {
         return state.light
                 * (state.warns
-                        ? 0.15 + 0.85 * GreatListenerRig.warning(state)
+                        ? 0.15 + 0.85 * GreatListenerRig.warning(state.ageInTicks)
                         : 0.8 + 0.2 * Mth.sin(state.ageInTicks * PULSE_TICKS));
     }
 
@@ -122,6 +122,10 @@ public final class GreatListenerRenderer
     @Override
     protected int getBlockLightLevel(GreatListenerBody body, BlockPos pos) {
         int light = Math.max(OWN_LIGHT, super.getBlockLightLevel(body, pos));
+        if (body.motion().pose().phase() == GreatListenerPose.Phase.WARNS) {
+            // All of it beats with its nerve, which is too thin to be seen from the floor.
+            light = Math.round(Mth.lerp(GreatListenerRig.warning(body.tickCount), HELD_LIGHT, light));
+        }
         return Math.round(Mth.lerp(body.motion().held(1f), light, HELD_LIGHT));
     }
 
