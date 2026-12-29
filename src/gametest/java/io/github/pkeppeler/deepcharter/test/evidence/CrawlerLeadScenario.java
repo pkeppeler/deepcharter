@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.wreck.CrawlerWreck;
 import io.github.pkeppeler.deepcharter.wreck.SiphonChalk;
+import java.util.List;
 import java.util.function.DoublePredicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -188,8 +189,12 @@ public class CrawlerLeadScenario extends EvidenceScenario {
         MockPlayer[] pilot = {null};
         world.getServer().runOnServer(server -> {
             ServerLevel level = TestLayers.level(server, Checkpoint.LAYER);
-            PodEntity wreck = level.getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(place)).inflate(4))
-                    .getFirst();
+            List<PodEntity> pods =
+                    level.getEntitiesOfClass(PodEntity.class, new AABB(BlockPos.containing(place)).inflate(4));
+            if (pods.size() != 1) {
+                throw new AssertionError("in Checkpoint's bay stand " + pods);
+            }
+            PodEntity wreck = pods.getFirst();
             PodEntity hauler = pod(
                     server,
                     TestEntities.create(PodRegistry.HAULER, level),
