@@ -56,8 +56,12 @@ public final class HandbookProgress {
         CharterEvents.LEFT.register((server, charter, player) -> refreshAll(server, List.of(player)));
         // A revision is worked out from what has fired. Any delivery may follow one that brought a revision: a catch-up
         // files the earlier messages and delivers only the latest.
-        TransmissionEvents.DELIVERED.register(
-                (server, charter, player, transmission) -> HandbookSyncPayload.send(server, player));
+        // At login a waiting message is delivered before the join above runs, so what that records is recorded here
+        // before the sync: a step that reached the client after its first sync would pop up as a new one.
+        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) -> {
+            signOnMember(server, player);
+            HandbookSyncPayload.send(server, player);
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (player.tickCount % HandbookTuning.DEFAULT.progressPollTicks() == 0) {
@@ -251,19 +255,26 @@ public final class HandbookProgress {
     }
 
     private static void refresh(MinecraftServer server, ServerPlayer player) {
+        signOnMember(server, player);
+        mirror(server, player);
+        HandbookSyncPayload.send(server, player);
+    }
+
+    /**
+     * Records for {@code player}'s charter the steps that signing on completes, and sends them to its other members if
+     * any was new. The caller sends {@code player} theirs.
+     */
+    private static void signOnMember(MinecraftServer server, ServerPlayer player) {
         Optional<HandbookProgressData> data = readableData(server);
         Optional<Charter> charter = Charters.readableCharterOf(server, player.getUUID());
         if (data.isPresent()
                 && charter.isPresent()
                 && signedOn(HandbookChapters.directivesOrEmpty(server), data.get(), charter.get())) {
             signedOnToALitTown(server, HandbookChapters.directivesOrEmpty(server), data.get(), charter.get());
-            // The player is sent theirs below, after the mirror.
             charter.get().roster().stream()
                     .filter(member -> !member.equals(player.getUUID()))
                     .forEach(member -> HandbookSyncPayload.send(server, member));
         }
-        mirror(server, player);
-        HandbookSyncPayload.send(server, player);
     }
 
     /**

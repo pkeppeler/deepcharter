@@ -81,11 +81,6 @@ public final class HandbookScreen extends Screen {
 
     /** The sheet is wide enough for a margin column from this width on. */
     private static final int MARGIN_MIN_PAPER_WIDTH = 220;
-    /** How far below the sheet's top a revised book's line is, and how much further down its letterhead then starts. */
-    private static final int NOTICE_TOP = 8;
-
-    private static final int NOTICE_SHIFT = 4;
-
     /** The gap before a row's stamp (DONE, NEW). */
     private static final int STAMP_GAP = 4;
     /** The label of the intro's tab: the chapters' tabs carry their numbers. */
@@ -407,7 +402,7 @@ public final class HandbookScreen extends Screen {
     private void forward() {
         if (sheet < sheetsOf(page) - 1) {
             flipTo(page, sheet + 1);
-        } else {
+        } else if (page < pages.size() - 1) {
             flipTo(page + 1, 0);
         }
     }
@@ -931,7 +926,13 @@ public final class HandbookScreen extends Screen {
         if (revision > Revisions.FIRST) {
             // lang-fit: revision_notice
             PaperDraw.centered(
-                    graphics, font, revisionNotice(), centerX(), paperTop + NOTICE_TOP, 1, tuning().faintInkColor());
+                    graphics,
+                    font,
+                    revisionNotice(),
+                    centerX(),
+                    paperTop + tuning().noticeTop(),
+                    1,
+                    tuning().faintInkColor());
         }
     }
 
@@ -954,7 +955,7 @@ public final class HandbookScreen extends Screen {
                 font,
                 tr("cover.company"),
                 centerX(),
-                paperTop + tuning().topMargin() + 6 + (revision > Revisions.FIRST ? NOTICE_SHIFT : 0),
+                paperTop + tuning().topMargin() + 6 + (revision > Revisions.FIRST ? tuning().noticeShift() : 0),
                 1,
                 tuning().faintInkColor());
         y = PaperDraw.centered(graphics, font, tr("cover.divisions"), centerX(), y, 1, tuning().faintInkColor());

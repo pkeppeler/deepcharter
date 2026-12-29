@@ -108,6 +108,7 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
         theCounterNumbersEverySheet(pages);
         backRetracesNext(pages);
         theArrowKeysTurnSheets(pages);
+        theRightArrowStaysOnTheBooksLastSheet(pages);
         theContentsOpenAChaptersFirstSheet(pages);
         thePageLinkOpensAChaptersFirstSheet(pages);
         aResizeKeepsTheSheetInTheBook(pages);
@@ -251,6 +252,19 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
         require(
                 screen.page() == second.page() && counter(DrawnText.of(screen))[0] == second.number() - 1,
                 "the left arrow turns back to the first sheet");
+    }
+
+    /** On the book's last sheet, where Next is inactive, the right arrow turns nothing. */
+    private static void theRightArrowStaysOnTheBooksLastSheet(List<HandbookPage> pages) {
+        HandbookScreen screen = screen(pages, SMALLEST);
+        Stop last = walk(screen).getLast();
+        require(last.sheet() > 0, "setup: the book's last page runs over several sheets at the minimum sheet");
+        require(screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)), "the right arrow is taken");
+        settle(screen);
+        require(
+                screen.page() == last.page() && counter(DrawnText.of(screen))[0] == last.number(),
+                "the right arrow should stay on sheet " + last.number() + " of " + describe(pages, last) + ", went to "
+                        + counter(DrawnText.of(screen))[0]);
     }
 
     /** A contents entry opens the first sheet of its chapter, at the minimum sheet. */

@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
 import io.github.pkeppeler.deepcharter.handbook.HandbookReadPayload;
 import io.github.pkeppeler.deepcharter.handbook.HandbookSyncPayload;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
@@ -15,10 +16,14 @@ import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionEvents;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
@@ -30,6 +35,14 @@ public class HandbookRevisionTest {
     private static final Identifier T18 = id("t18");
     private static final String CLAUSES = "deepcharter.handbook.appendix.page.2";
     private static final Identifier CLAUSES_MARK = Revisions.passage(CLAUSES + ".rev2");
+
+    /** The steps done for a player at each delivery to them, noted after the mod's own listeners ran. */
+    private static final Map<UUID, Set<Identifier>> AT_DELIVERY = new ConcurrentHashMap<>();
+
+    static {
+        TransmissionEvents.DELIVERED.register((server, charter, player, transmission) ->
+                AT_DELIVERY.put(player.getUUID(), Set.copyOf(HandbookProgress.completedFor(server, player.getUUID()))));
+    }
 
     @GameTest
     public void aCharterIsAtRevisionTwoOnceT18HasFiredForIt(GameTestHelper helper) {
@@ -109,6 +122,36 @@ public class HandbookRevisionTest {
                 helper.succeed();
             });
         });
+    }
+
+    /**
+     * A login delivers what is waiting, and so syncs, before the login's refresh. A step the refresh records after that
+     * sync would pop up as a new one, so the delivery must find it recorded already.
+     */
+    @GameTest
+    public void aDeliveryAtLoginFindsTheStepsTheLoginRecords(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer first = MockPlayers.join(helper, "Director");
+        UUID director = first.player().getUUID();
+        first.leave();
+        // A charter saved without its steps: nothing but the login records them.
+        CharterId charter = CharterId.random();
+        Failures.expect(
+                helper,
+                CharterData.get(server)
+                        .found(director, "Rev " + director.toString().substring(0, 8), charter)
+                        .isEmpty(),
+                "founding");
+        TransmissionData.get(server).fire(charter, TransmissionCatalog.require(id("surface_arrival")));
+        MockPlayers.join(helper, "Director", director);
+        Set<Identifier> atDelivery =
+                Objects.requireNonNull(AT_DELIVERY.remove(director), "the login delivers the waiting message");
+        Failures.expect(
+                helper,
+                atDelivery.contains(HandbookProgress.JOIN_CHARTER),
+                "the steps at the delivery: %s",
+                atDelivery);
+        helper.succeed();
     }
 
     @GameTest

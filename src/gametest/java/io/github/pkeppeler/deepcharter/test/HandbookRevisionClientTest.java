@@ -38,7 +38,7 @@ import net.minecraft.resources.Identifier;
  * changed page is unread until it is opened, and the arrival opens nothing by itself.
  */
 public class HandbookRevisionClientTest implements FabricClientGameTest {
-    private static final String NOTICE = "Rev. 2: see Chapter 1 and Appendix A (▸)";
+    private static final String NOTICE = "Rev. 2: see ▸ in Chapter 1 and Appendix A";
     private static final Identifier CHAPTER_ONE_MARK =
             Revisions.passage("deepcharter.handbook.chapter.deepcharter.welcome.text.1.rev2");
     private static final List<Identifier> CLAUSE_MARKS = List.of(

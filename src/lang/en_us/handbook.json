@@ -187,7 +187,7 @@
   "deepcharter.handbook.toast.dismiss": "[%s] clears",
   "deepcharter.handbook.quest.toast": "Done:",
   "deepcharter.handbook.read.success": "Marked %s read",
-  "deepcharter.handbook.revision.2.notice": "Rev. 2: see Chapter 1 and Appendix A (▸)",
+  "deepcharter.handbook.revision.2.notice": "Rev. 2: see ▸ in Chapter 1 and Appendix A",
   "deepcharter.handbook.screen.back": "< Back",
   "deepcharter.handbook.screen.next": "Next >",
   "deepcharter.handbook.screen.page": "%s / %s",
