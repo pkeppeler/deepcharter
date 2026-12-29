@@ -137,9 +137,14 @@ final class Explorers {
 
     /** Whether anybody has been in, or dug, a cell of {@code box}, all of it under MOLE-0117. */
     boolean haveBeenIn(BoundingBox box) {
-        return trails.values().stream()
-                        .anyMatch(trail -> BlockPos.betweenClosedStream(box)
-                                .anyMatch(at -> trail.at().contains(at.asLong())))
+        return trails.values().stream().anyMatch(trail -> isAnyIn(trail.at(), box))
                 || ExploredMaps.anyoneHasBeenWithin(level, box);
+    }
+
+    /** Goes through the fewer of the two: a trail may be a million cells, and {@code box} is over a thousand. */
+    private static boolean isAnyIn(Set<Long> cells, BoundingBox box) {
+        return cells.size() < box.getXSpan() * box.getYSpan() * box.getZSpan()
+                ? cells.stream().anyMatch(at -> box.isInside(BlockPos.of(at)))
+                : BlockPos.betweenClosedStream(box).anyMatch(at -> cells.contains(at.asLong()));
     }
 }

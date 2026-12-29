@@ -253,7 +253,9 @@ PendingSequencesTest 1
 PhonographTest 2
 PlacedNotesCrewTest 31 # first guess, no batch yet
 PlacedNotesExplorerTest 42 # first guess, no batch yet
-PlacedNotesTest 90 # first guess, no batch yet
+PlacedNotesKnownGroundTest 31 # first guess, no batch yet
+PlacedNotesMoleTest 47 # first guess, no batch yet
+PlacedNotesTest 65 # first guess, no batch yet
 PlayLogTest 24
 PodAttachmentTest 36
 PodBraceTest 6

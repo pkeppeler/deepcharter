@@ -23,8 +23,8 @@ import org.jspecify.annotations.Nullable;
 public final class MoleRadio {
     /** Over 1 a sound carries farther: so it is heard, faint, from as far off as it starts for. */
     private static final float VOLUME = 3f;
-    /** Lower than a pod's own line when it breaks up, which is the same crackle. */
-    private static final float PITCH = 0.7f;
+    /** Lower than a pod's own line ever is when it breaks up, which is the same crackle ({@code SignalDecayCue}). */
+    private static final float PITCH = 0.55f;
 
     /** The crackles of a round, and the ticks between two. */
     private static final int CRACKLES = 5;
