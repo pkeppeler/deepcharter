@@ -745,7 +745,7 @@ public class PlacedNotesTest {
                 return;
             }
             Scene made = room[0];
-            for (int dx = 5; dx <= far + 1; dx += apart) {
+            for (int dx = far + 1; dx >= -apart; dx -= apart) {
                 for (int dz = -apart; dz <= apart; dz += apart) {
                     PodEntity pod =
                             hoveringPod(helper, made.level(), made.middle().offset(dx, 0, dz));
