@@ -56,6 +56,7 @@ import org.slf4j.LoggerFactory;
  * chat stays clear of it as it does of the sonar scope ({@link ChatClearsHudClientTest}).
  */
 public class OperatorSeatClientTest implements FabricClientGameTest {
+    private static final String CRACK_ABOARD = "deepcharter.pod.lining.crack_aboard";
     private static final Logger LOGGER = LoggerFactory.getLogger(OperatorSeatClientTest.class);
     private static final String NAVIGATOR = "MockNavigator";
     /**
@@ -185,6 +186,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
         for (int[] window : WINDOWS) {
             aloneAt(context, window, "calm");
         }
+        theActionBarStepsAsideForMovedChat(context);
         context.getInput().resizeWindow(WINDOWS[1][0], WINDOWS[1][1]);
         context.runOnClient(client -> {
             ChatComponent chat = client.gui.hud.getChat();
@@ -232,6 +234,55 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
             aloneAt(context, window, "dry");
         }
         context.getInput().resizeWindow(WINDOWS[0][0], WINDOWS[0][1]);
+    }
+
+    /**
+     * Three rows of chat beside the sonar scope are moved to where the action bar's line stands: the line steps aside
+     * from them (#2770). The line is the one an operator reads when a lining brick cracks.
+     */
+    private static void theActionBarStepsAsideForMovedChat(ClientGameTestContext context) {
+        for (int[] window : WINDOWS) {
+            context.getInput().resizeWindow(window[0], window[1]);
+            onlyTheHint(context);
+            context.runOnClient(client -> {
+                ChatComponent chat = client.gui.hud.getChat();
+                chat.clearMessages(false);
+                for (int row = 0; row < 3; row++) {
+                    chat.addClientSystemMessage(Component.literal("row " + row + " of what the crew said"));
+                }
+                client.gui.hud.setOverlayMessage(Component.translatable(CRACK_ABOARD), false);
+            });
+            context.waitTicks(2); // tick-wait: chat takes its place on the client tick
+            ScreenInk.shot(context, "chat-action-bar-" + window[0] / 2);
+            context.runOnClient(client -> {
+                int guiHeight = client.getWindow().getGuiScaledHeight();
+                require(ChatKeepsClear.shift() > 0, "chat is not moved beside the scope");
+                Rect chat = ChatKeepsClear.showing(client, guiHeight).orElseThrow();
+                String line = Component.translatable(CRACK_ABOARD).getString();
+                List<Drawn> drawn =
+                        DrawnText.of(graphics -> client.gui.hud.extractRenderState(graphics, client.getDeltaTracker()))
+                                .stream()
+                                .filter(text -> line.contains(text.text())
+                                        && text.text().contains(" "))
+                                .toList();
+                require(!drawn.isEmpty(), "the line is drawn");
+                for (Drawn row : drawn) {
+                    Rect box = new Rect(
+                            "line",
+                            row.box().x(),
+                            row.box().y(),
+                            row.box().width(),
+                            row.box().height());
+                    require(
+                            !box.overlaps(chat),
+                            "the line " + box + " is over moved chat " + chat + " on a " + window[0] / 2 + " wide GUI");
+                }
+            });
+        }
+        context.runOnClient(client -> {
+            client.gui.hud.setOverlayMessage(Component.empty(), false);
+            client.gui.hud.getChat().clearMessages(false);
+        });
     }
 
     private static ServerPlayer real(MinecraftServer server, TwoPlayerServer two) {

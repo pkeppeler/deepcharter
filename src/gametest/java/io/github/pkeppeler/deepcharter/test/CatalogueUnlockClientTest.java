@@ -123,6 +123,7 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             theLongestLinesKeepTheirCell(context);
             theLongestSourceLinesFit(context);
             aRecipeOnlyItsResultTeachesSaysToCarryOne(context);
+            namesOnlyAnUnlockerItCanPlace(context);
             singleplayer.getServer().runCommand("give @p deepcharter:fungal_stalk 1");
             ClientWait.until(
                     context,
@@ -332,6 +333,24 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             context.runOnClient(client -> RecipeUnlocks.set(shipped));
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #2770: spruce planks, regolith rock and blackstone have no recipe and no place the server names, so none is
+     * named to carry. A recipe with another way names that one, and one with none says what a found thing says.
+     */
+    private static void namesOnlyAnUnlockerItCanPlace(ClientGameTestContext context) {
+        Item sticks = Items.STICK;
+        RecipeConsoleScreen fence = consoleOn(context, Items.SPRUCE_FENCE);
+        requireSays(context, fence, carryLine(context, sticks), "a fence names the sticks, which can be placed");
+        String none = context.computeOnClient(client ->
+                Component.translatable("deepcharter.catalogue.none.recipes").getString());
+        // The planks have no place; furnace ground has none; blackstone's own recipes lead only back to blackstone.
+        for (Item item : List.of(Items.SPRUCE_DOOR, Items.FURNACE, Items.POLISHED_BLACKSTONE_SLAB)) {
+            RecipeConsoleScreen console = consoleOn(context, item);
+            requireSays(context, console, none, item + " has no unlocker the player can place");
+        }
+        context.setScreen(() -> null);
     }
 
     /** Finds where the console draws {@code item} and clicks it with the real left button. */

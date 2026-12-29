@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodMenu;
 import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
@@ -131,7 +132,9 @@ public class PodScreenClientTest implements FabricClientGameTest {
                     "the pilot out of the pod",
                     client -> ClientSession.player(client).getVehicle() == null);
             int badger = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
-            scrollsToEveryPart(context, singleplayer, FittedPods.openScreen(context, singleplayer, badger), badger);
+            PodScreen badgerScreen = FittedPods.openScreen(context, singleplayer, badger);
+            scrollsToEveryPart(context, singleplayer, badgerScreen, badger);
+            theFramedArrowSaysWhy(context, singleplayer, badgerScreen, badger);
             PodScreenLayoutClientTest.close(context);
         }
     }
@@ -317,6 +320,71 @@ public class PodScreenClientTest implements FabricClientGameTest {
                 context,
                 "the part out of the pack",
                 client -> ClientSession.player(client).getInventory().countItem(part) == 0);
+    }
+
+    /**
+     * #2770: the pointer on the framed arrow of the bar names each part out of view that does not work, and its fault
+     * as its own slot says it, the nearest row first; the narrator says the same. An arrow with no frame says nothing.
+     */
+    private static void theFramedArrowSaysWhy(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
+        List<ComponentTrack> faulty = List.of(ComponentTrack.MAP_MEMORY, ComponentTrack.MAP_XRAY);
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = PodScreenLayoutClientTest.pod(
+                    server.getPlayerList().getPlayers().getFirst(), id);
+            // Another charter's parts, which work for no one else.
+            for (ComponentTrack track : faulty) {
+                PodComponents.install(pod, ComponentItems.mint(server, track, 1, CharterId.random()));
+            }
+        });
+        ClientWait.until(
+                context,
+                "the parts of another charter, void on the screen",
+                client -> faulty.stream()
+                        .allMatch(track -> screen.getMenu()
+                                .condition(track)
+                                .filter(PodMenu.Condition.VOID::equals)
+                                .isPresent()));
+        upTheBar(context, screen);
+        String fault = context.computeOnClient(client -> screen.getMenu()
+                .conditionLines(ComponentTrack.MAP_XRAY)
+                .getFirst()
+                .getString());
+        List<String> names = context.computeOnClient(client -> faulty.stream()
+                .map(track -> screen.getMenu()
+                        .partSlot(track)
+                        .getItem()
+                        .getHoverName()
+                        .getString())
+                .toList());
+        String below = hoverArrow(context, screen, false).replace(" ", "");
+        int memory = below.indexOf(names.get(0).replace(" ", ""));
+        int xray = below.indexOf(names.get(1).replace(" ", ""));
+        require(
+                memory >= 0 && xray > memory && below.contains(fault.replace(" ", "")),
+                "the framed arrow names " + names + ", nearest first, and '" + fault + "', drew " + below);
+        String above = hoverArrow(context, screen, true);
+        require(!above.replace(" ", "").contains(names.get(0).replace(" ", "")), "the arrow with no frame: " + above);
+        String narrated =
+                context.computeOnClient(client -> screen.getNarrationMessage().getString());
+        require(
+                narrated.contains(names.get(0)) && narrated.contains(fault),
+                "the narrator says which part out of view is faulty and why, says " + narrated);
+    }
+
+    /** What is drawn with the pointer on the bar's arrow toward the rows above or below. */
+    private static String hoverArrow(ClientGameTestContext context, PodScreen screen, boolean above) {
+        int[] arrow = context.computeOnClient(client -> screen.scrollBar()
+                .map(bar -> new int[] {
+                    (bar.left() + bar.right()) / 2,
+                    above ? (bar.top() + bar.trackTop()) / 2 : (bar.trackBottom() + bar.bottom()) / 2
+                })
+                .orElseThrow(() -> new AssertionError("the rows of parts should have a bar")));
+        ClientCursor.moveTo(context, arrow[0], arrow[1]);
+        context.waitTicks(2);
+        context.takeScreenshot("pod-screen-arrow-" + (above ? "up" : "down"));
+        return context.computeOnClient(client ->
+                DrawnText.atCursor(screen).stream().map(DrawnText.Drawn::text).collect(Collectors.joining(" ")));
     }
 
     /**

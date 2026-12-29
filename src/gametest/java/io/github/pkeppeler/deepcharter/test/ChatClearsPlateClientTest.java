@@ -27,6 +27,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
@@ -47,6 +48,7 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
 
     private static final int ROOM_RADIUS = 4;
     private static final String DRY = "hud.deepcharter.pod.coolant_dry";
+    private static final String LOW = "hud.deepcharter.pod.coolant_low";
     private static final String FIRST_BURN = "deepcharter.layer.first_lava_burn_coolant";
 
     /** The windows driven for real, each at a GUI scale of 2 or more, the smallest supported first. */
@@ -104,6 +106,7 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
                     context,
                     "COOLANT DRY on the plate and the first burn's line in chat",
                     client -> showsDry(client) && chatHasFirstBurn(client));
+            problems.addAll(context.computeOnClient(client -> rackSaidTwice(client, "in lava")));
             for (int[] window : WINDOWS) {
                 context.getInput().resizeWindow(window[0], window[1]);
                 context.runOnClient(client -> client.options.guiScale().set(window[2]));
@@ -121,16 +124,38 @@ public class ChatClearsPlateClientTest implements FabricClientGameTest {
                 problems.addAll(context.computeOnClient(client -> liveProblems(client, window)));
             }
             problems.addAll(context.computeOnClient(ChatClearsPlateClientTest::everyPlateProblems));
+            singleplayer.getServer().runOnServer(server -> {
+                ServerLevel one = TestLayers.level(server, 1);
+                for (int x = -1; x <= 1; x++) {
+                    for (int z = -1; z <= 1; z++) {
+                        one.setBlock(new BlockPos(x, FEET_Y, z), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            });
+            ClientWait.until(context, "the hull out of the lava", client -> !showsDry(client));
+            problems.addAll(context.computeOnClient(client -> rackSaidTwice(client, "out of the lava")));
             context.getInput().resizeWindow(854, 480);
             context.runOnClient(client -> client.options.guiScale().set(2));
         }
         if (!problems.isEmpty()) {
-            throw new AssertionError("chat covers the readout plate:\n" + String.join("\n", problems));
+            throw new AssertionError("the readout plate and chat:\n" + String.join("\n", problems));
         }
     }
 
     private static ChatComponentTestAccess chat(Minecraft client) {
         return (ChatComponentTestAccess) client.gui.hud.getChat();
+    }
+
+    /** The empty rack is said once (#2770): what to do while lava burns the hull, and the count otherwise. */
+    private static List<String> rackSaidTwice(Minecraft client, String when) {
+        LocalPlayer player = ClientSession.player(client);
+        List<String> said = PodStatusHud.readout(player, TestEntities.vehicle(player, PodEntity.class)).stream()
+                .map(line ->
+                        line.text().getContents() instanceof TranslatableContents contents ? contents.getKey() : "")
+                .filter(key -> key.equals(DRY) || key.equals(LOW))
+                .toList();
+        List<String> wanted = List.of(when.equals("in lava") ? DRY : LOW);
+        return said.equals(wanted) ? List.of() : List.of(when + " the empty rack reads " + said + ", not " + wanted);
     }
 
     private static boolean showsDry(Minecraft client) {

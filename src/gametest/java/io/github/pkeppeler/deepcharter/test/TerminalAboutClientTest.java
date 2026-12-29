@@ -38,6 +38,7 @@ import io.github.pkeppeler.deepcharter.test.support.UpgradeShown;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTerminal;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeView;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -146,6 +147,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
             foundCharter(context, world);
             for (int[] size : SIZES) {
                 checkTierTooltips(context, size);
+                checkNeedsPowerUnderTooltips(context, size);
             }
             checkPaintShopInDebt(context, world);
             context.setScreen(() -> null);
@@ -218,6 +220,76 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                         .map(DrawnText.Drawn::text)
                         .filter(text -> text.contains("NEEDS A SPOIL HOPPER"))
                         .findFirst()));
+    }
+
+    /**
+     * The same line with a charter that has no money, so each tier row for sale carries vanilla's tooltip, and one
+     * over a tier already held (#2770): no tooltip lies on the line, wherever on a row the pointer rests or with the
+     * keys.
+     */
+    private static void checkNeedsPowerUnderTooltips(ClientGameTestContext context, int[] size) {
+        String at = " at " + size[0] + " by " + size[1];
+        for (int held : new int[] {0, 1}) {
+            List<UpgradeView.Slot> slots = Stream.of(ComponentTrack.values())
+                    .map(track -> new UpgradeView.Slot(track, held, held))
+                    .toList();
+            UpgradeScreen screen =
+                    openUpgrade(context, size, slots, List.of(new UpgradeView.Fuse(Building.BRICKWORKS.id(), true)));
+            for (ComponentTrack track : List.of(
+                    ComponentTrack.SPOIL_HOPPER,
+                    ComponentTrack.BRICK_RACK,
+                    ComponentTrack.LINER,
+                    ComponentTrack.HEAT_SHIELD)) {
+                if (held < track.maxTier()) {
+                    chooseTrack(context, screen, track, held);
+                    ClientChecks.requireNone(
+                            "the brickworks line of " + track.id() + " over tier " + held + at,
+                            context.computeOnClient(client -> lineUnderTooltip(screen)));
+                }
+            }
+        }
+    }
+
+    private static Optional<String> lineUnderTooltip(UpgradeScreen screen) {
+        Minecraft client = Minecraft.getInstance();
+        DrawnText.Drawn line = DrawnText.of(screen).stream()
+                .filter(text -> text.text().startsWith("NEEDS THE"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no line says the part needs the brickworks"));
+        AboutTip.Rect readout = new AboutTip.Rect(
+                line.box().x(), line.box().y(), line.box().width(), line.box().height());
+        List<String> plain =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        int tooltips = 0;
+        List<CrtButton> tiers = tierRows(screen);
+        for (CrtButton row : tiers) {
+            AboutTip.Box tip = AboutTip.boxFor(
+                    client.font, screen.tipBounds(), screen, row, screen.tipReadouts(), Optional.empty());
+            List<List<DrawnText.Drawn>> frames = new ArrayList<>();
+            client.setLastInputType(InputType.MOUSE);
+            for (int x : new int[] {row.getX() + 1, row.getX() + row.getWidth() / 2, row.getRight() - 1}) {
+                for (int y : new int[] {row.getY(), row.getBottom() - 1}) {
+                    frames.add(withTooltip(screen, x, y));
+                }
+            }
+            client.setLastInputType(InputType.KEYBOARD_TAB);
+            screen.setFocused(row);
+            frames.add(withTooltip(screen, -1, -1));
+            screen.setFocused(null);
+            client.setLastInputType(InputType.MOUSE);
+            for (List<DrawnText.Drawn> frame : frames) {
+                List<DrawnText.Drawn> tooltip = tooltipLines(frame, plain, tip);
+                tooltips += tooltip.size();
+                Optional<DrawnText.Drawn> over = tooltip.stream()
+                        .filter(text -> tooltipBackground(text).overlaps(readout))
+                        .findFirst();
+                if (over.isPresent()) {
+                    return Optional.of("the tooltip '" + over.get().text() + "' at "
+                            + over.get().box() + " lies on the line at " + line.box() + ", row at y " + row.getY());
+                }
+            }
+        }
+        return tooltips == 0 && !tiers.isEmpty() ? Optional.of("no tier row showed a tooltip") : Optional.empty();
     }
 
     private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
