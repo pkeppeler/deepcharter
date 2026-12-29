@@ -45,7 +45,8 @@ public class UnderwaterFogScenario extends EvidenceScenario {
     /** The end wall's distance in the zones' pools. */
     private static final int DEEP_LENGTH = 25;
     /** The rock of each layer's second zone, layer 1 first. */
-    private static final List<String> DEEP_ROCKS = List.of("packed_shale", "green_shale", "basalt_core", "siltstone");
+    private static final List<String> DEEP_ROCKS =
+            List.of("packed_shale", "green_shale", "basalt_core", "siltstone", "hornfels", "scoria");
     /** The biomes whose pool is also shown by a lamp: the surface's and the zone the surface opens into. */
     private static final Set<String> LAMP_BIOMES = Set.of("regolith_plains", "topsoil_claims");
 
