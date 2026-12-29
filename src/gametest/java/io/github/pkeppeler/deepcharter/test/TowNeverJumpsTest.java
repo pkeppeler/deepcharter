@@ -187,7 +187,11 @@ public class TowNeverJumpsTest {
                     "the tow came through the wall laid into it, to %s, the tower at %s",
                     towed.position(),
                     tower.position());
-            return age > 80;
+            if (age == 80) {
+                // Nor when the cable comes off with the tower beyond the wall.
+                PodTowing.detach(towed);
+            }
+            return age > 82;
         };
         stage(helper, 5, hall(), start, lies, age -> start.add(Math.min(20, age * SPEED), 0, 0), watch, true);
     }

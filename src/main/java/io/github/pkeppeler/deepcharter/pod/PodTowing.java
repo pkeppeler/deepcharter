@@ -160,6 +160,9 @@ public final class PodTowing {
     /** Blocks that it must then have open on its way for the edge to be passed. */
     private static final double EDGE_PASSED = 0.5;
 
+    /** Ticks between two looks for a way round an edge, by a pod that found none: the look is the dearest part of a tick. */
+    private static final int EDGE_WAIT = 10;
+
     private static final Direction[] EDGE_WAYS = {
         Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN
     };
@@ -212,6 +215,8 @@ public final class PodTowing {
         double length = Double.POSITIVE_INFINITY;
         /** The places by which the pod is on its way round an edge that holds it, the next one first. */
         final ArrayDeque<Vec3> round = new ArrayDeque<>();
+        /** Ticks until the pod looks for such a way again. */
+        int edgeWait;
         /** Where the tower was when the pod last ticked, and the game time of it. */
         private @Nullable Vec3 seen;
 
@@ -967,11 +972,14 @@ public final class PodTowing {
     }
 
     /**
-     * Moves the towed pod as a weight on the line. Where the pod or the line to the tower is not in open space it goes
-     * along the tower's path, beside that path ({@link #beside}), along the wall, or failing these to the nearest open
-     * place on the line, so that the line never drags it into rock; with none of them it is stuck, and its tower's crew
-     * is told. A pod below its tower in open space is the exception: the line drapes over the lip that blocks it
-     * ({@link #drape}) and the pod hangs below the lip.
+     * Moves the towed pod as a weight on the line. Where the pod or the line to the tower is not in open space it is
+     * drawn along the tower's path or along the wall ({@link #placeFor}); one that comes no nearer is stuck, and its
+     * tower's crew is told. A pod below its tower in open space is the exception: the line drapes over the lip that
+     * blocks it ({@link #drape}) and the pod hangs below the lip.
+     *
+     * <p>Every step is one that the pod could make (#2781): to an open place, and either less than a block away, which
+     * no hull passes a wall in, or swept. It is {@link #STEP_REACH} at most, or as far as its tower fell in this tick.
+     * The one exception is a tower that a teleporter takes away: its tow is set down beside it.
      */
     private static void follow(PodEntity towed) {
         Optional<PodEntity> found = tower(towed);
@@ -1143,12 +1151,14 @@ public final class PodTowing {
                 towed, tower.getBoundingBox().getCenter(), hullAt(towed, fallen).getCenter())) {
             Vec3 at = alongTheWall(towed, anchor, held, fallen, line.length, pull);
             if (at.distanceTo(anchor) <= line.length + LINE_SLACK) {
+                line.round.clear();
                 return Place.following(at);
             }
         }
         double slack = line.length - line.pathLength(anchor);
         List<Vec3> path = line.pathPoints(anchor, line.length);
         if (slack > 0 && fallen.distanceTo(path.getLast()) <= slack && openAt(towed.level(), towed, fallen)) {
+            line.round.clear();
             return Place.following(fallen);
         }
         if (!line.round.isEmpty()) {
@@ -1158,7 +1168,8 @@ public final class PodTowing {
                 line.round.removeFirst();
             }
             if (at.distanceTo(held) > PULL_LEAST) {
-                return Place.following(at);
+                // It follows once it is past the edge: one that goes round and round is stuck.
+                return new Place(at, false);
             }
             line.round.clear();
         }
@@ -1185,8 +1196,15 @@ public final class PodTowing {
                 return new Place(at, at.distanceTo(held) >= Math.min(due, NEARER_LEAST) - EPSILON);
             }
         }
-        if (goal.isPresent() && roundTheEdge(towed, held, goal.get(), line.round)) {
-            return new Place(drawn(towed, held, line.round.getFirst(), pull), true);
+        if (line.edgeWait > 0) {
+            line.edgeWait--;
+        } else if (goal.isPresent()) {
+            if (!roundTheEdge(towed, held, goal.get(), line.round)) {
+                line.edgeWait = EDGE_WAIT;
+            }
+        }
+        if (!line.round.isEmpty()) {
+            return new Place(drawn(towed, held, line.round.getFirst(), pull), false);
         }
         Vec3 slid = alongTheWall(towed, anchor, held, fallen, line.length, pull);
         boolean follows = anchor.distanceTo(slid) <= line.length + SLIDE_SLACK
@@ -1544,9 +1562,9 @@ public final class PodTowing {
     }
 
     /**
-     * If the pod's box is inside blocks, moves it to the nearest open position along the line toward {@code toward}, or, with no
-     * line or none open on it, the nearest along an axis. A pod passes through rock while towed and must not be left in it when
-     * the cable comes off or the tower is lost. Logs once and leaves the pod if there is no open space within reach. Never throws.
+     * If the pod's box is inside blocks, moves it to the nearest open position within a block along an axis, or else along
+     * the line toward {@code toward}, or, with no line or none open on it, the nearest along an axis. A pod has no block
+     * collision while towed and must not be left in rock when the cable comes off or the tower is lost. Logs once and leaves the pod if there is no open space within reach. Never throws.
      */
     private static void leaveRock(PodEntity pod, Optional<Vec3> toward) {
         Level level = pod.level();
@@ -1555,9 +1573,11 @@ public final class PodTowing {
             return;
         }
         Vec3 line = toward.map(target -> target.subtract(pod.position())).orElse(Vec3.ZERO);
-        Optional<Vec3> open = line.lengthSqr() < 1e-6
-                ? Optional.empty()
-                : firstOpen(pod, box, List.of(line.normalize()), line.length());
+        // One with a wall laid into it leaves on its own side of the wall, whichever side its tower is on (#2781).
+        Optional<Vec3> open = firstOpen(pod, box, List.of(OPEN_DIRECTIONS), STEP_REACH);
+        if (open.isEmpty() && line.lengthSqr() >= 1e-6) {
+            open = firstOpen(pod, box, List.of(line.normalize()), line.length());
+        }
         open = open.or(() -> firstOpen(pod, box, List.of(OPEN_DIRECTIONS), OPEN_REACH));
         if (open.isEmpty()) {
             if (STUCK_LOGGED.add(pod)) {
