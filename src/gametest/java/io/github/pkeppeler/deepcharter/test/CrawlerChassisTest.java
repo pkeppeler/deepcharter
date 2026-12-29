@@ -8,6 +8,7 @@ import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expec
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
+import io.github.pkeppeler.deepcharter.layer.LayerItems;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.CrawlerTuning;
@@ -33,6 +34,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -193,9 +195,10 @@ public class CrawlerChassisTest {
                 .thenSucceed();
     }
 
-    /** A Crawler that a crew finds restores for $200,000 from the account, never on debt; a second one never does. */
+    /** A Crawler that a crew finds restores for $200,000 from the account, never on debt, and 1 Nervium; a
+     * second one never does. */
     @GameTest(maxTicks = FoundingMoleHangarTest.MAX_TICKS)
-    public void restoringACrawlerTakesTheMoney(GameTestHelper helper) {
+    public void restoringACrawlerTakesTheMoneyAndTheNervium(GameTestHelper helper) {
         FoundingMoleHangarTest.inTheHangar(
                 helper,
                 before -> FoundingMoleHangarTest.withFreshWorld(helper, () -> {
@@ -209,13 +212,31 @@ public class CrawlerChassisTest {
                     expectRefused(
                             helper,
                             FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "restoring a Crawler a dollar and the Nervium short");
+                    expectTold(helper, owner, "missing_money_and_catalyst.crawler");
+                    FoundingMoleHangarTest.give(owner.player(), LayerItems.NERVIUM, 1);
+                    expectRefused(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
                             "restoring a Crawler a dollar short");
+                    expectTold(helper, owner, "insufficient_funds");
+                    owner.player().getInventory().clearContent();
                     expect(
                             helper,
                             Wrecks.isWreck(wreck) && FoundingMoleHangarTest.balance(helper, owner) == PRICE - 1,
                             "a refused restore spends nothing and leaves the wreck: balance %s",
                             FoundingMoleHangarTest.balance(helper, owner));
                     FoundingMoleHangarTest.deposit(helper, owner, 1);
+                    expectRefused(
+                            helper,
+                            FoundingMoleHangarTest.act(owner.player(), console, HangarTerminal.RESTORE_WRECK),
+                            "restoring a Crawler with no Nervium");
+                    expectTold(helper, owner, "missing_catalyst.crawler");
+                    expect(
+                            helper,
+                            Wrecks.isWreck(wreck) && FoundingMoleHangarTest.balance(helper, owner) == PRICE,
+                            "a refused restore spends nothing");
+                    FoundingMoleHangarTest.give(owner.player(), LayerItems.NERVIUM, 2);
                     WorldData.with(
                             helper.getLevel().getServer(),
                             CrawlerData.TYPE,
@@ -232,9 +253,12 @@ public class CrawlerChassisTest {
                             "restoring the Crawler");
                     expect(
                             helper,
-                            !Wrecks.isWreck(wreck) && FoundingMoleHangarTest.balance(helper, owner) == 0,
-                            "it is whole and all the money is gone: balance %s",
-                            FoundingMoleHangarTest.balance(helper, owner));
+                            !Wrecks.isWreck(wreck)
+                                    && FoundingMoleHangarTest.balance(helper, owner) == 0
+                                    && FoundingMoleHangarTest.count(owner.player(), LayerItems.NERVIUM) == 1,
+                            "it is whole, the money and one Nervium are gone: balance %s, %s in the pack",
+                            FoundingMoleHangarTest.balance(helper, owner),
+                            FoundingMoleHangarTest.count(owner.player(), LayerItems.NERVIUM));
                     wreck.discard();
                     PodEntity another = helper.spawn(PodRegistry.CRAWLER, new Vec3(6, 2, 6));
                     another.damageHull(another.maxHull());
@@ -247,6 +271,18 @@ public class CrawlerChassisTest {
                     FoundingMoleHangarTest.clearFloor(helper);
                     helper.succeed();
                 }));
+    }
+
+    private static void expectTold(GameTestHelper helper, MockPlayer player, String refusal) {
+        player.readSent();
+        expect(
+                helper,
+                !player.actionBarMessages().isEmpty()
+                        && player.actionBarMessages().getLast().getContents() instanceof TranslatableContents said
+                        && said.getKey().equals("deepcharter.hangar.refusal." + refusal),
+                "they are told %s, not %s",
+                player.actionBarMessages(),
+                refusal);
     }
 
     private static CharterId charter(GameTestHelper helper) {

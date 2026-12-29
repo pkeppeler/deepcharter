@@ -11,7 +11,7 @@
   "message.deepcharter.nervium.drill": "The drill will not take Nervium: get out and use it",
   "message.deepcharter.nervium.carried": "You carry Nervium already: a Crawler takes one",
   "message.deepcharter.nervium.pack_full": "Your pack is full: free a slot for the Nervium",
-  "message.deepcharter.nervium.taken": "Nervium taken. Keep it: no Crawler is found yet",
+  "message.deepcharter.nervium.taken": "Nervium taken: the hangar takes it for a Crawler",
   "message.deepcharter.convoy.answer": "Voices answer the ping: a hymn, %s m %s",
   "readout.deepcharter.drowned_pod": "Sealed from the inside",
   "readout.deepcharter.lymphium_node": "Use it: one for each charter's Hauler",

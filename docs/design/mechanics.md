@@ -5198,7 +5198,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **The lean.** Heat does 0.67 of the harm it does another chassis with the same radiator (`CrawlerTuning.heatShare`), and the hull is twice as thick with the same hull part (`CrawlerTuning.hullTimes`). That is all heat: lava, gas, hot rock, the cutter in Company rock and a skid on a hot crust. It lifts and bores as any other pod with its parts, so it earns less than a Hauler and outlasts it.
 
-**The restore.** $200,000 (`HangarTuning.restoreCosts`, "crawler"). It is to take 1 Nervium too, once the Great Listener's lair holds it (#929).
+**The restore.** $200,000 (`HangarTuning.restoreCosts`, "crawler"). And 1 Nervium, which the node in the Great Listener's lair gives to a crew that has driven it off (#929). Short of either, the refusal names both and where the Nervium comes from.
 
 **What the seats see (A).** Who sits behind another rider looks past them: with the stand-in, the operator and the fitter sit higher than the pilot and the navigator and farther out, and `tools/tests/test_pod_sight.py` lets heads cover at most a tenth of the middle quarter of a second row's picture, straight ahead and 30 degrees down. Aboard any pod no name stands over those who share it, in any view (`CrewNames`): from the chase view it would lie on the hull round the crosshair, over somebody the hull hides. Over other pods' riders, and from outside, names stay. In a shaft of its own bore the Crawler's chase view goes to the rider's eyes, as other pods' does ([ADR 0169](../adr/0169-a-chase-view-with-no-room-behind-the-rider-goes-to-its-eyes-through-one-mixin.md)).
 
@@ -5206,7 +5206,7 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **Knobs.** `CrawlerTuning`, `HangarTuning.restoreCosts`, `ChalkTuning`.
 
-**Still to come.** 1 Nervium in the price, and its look: the model in the game is a stand-in.
+**Still to come.** Its look: the model in the game is a stand-in.
 
 ## Lining cracks (#715, A)
 

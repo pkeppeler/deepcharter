@@ -120,6 +120,7 @@ public final class HangarScreen extends TerminalViewScreen {
         HangarTuning.Rare prospector = tuning.prospectorCatalyst();
         HangarTuning.Rare badger = tuning.restoreCost(Chassis.BADGER).rare().orElseThrow();
         HangarTuning.Rare hauler = tuning.restoreCost(Chassis.HAULER).rare().orElseThrow();
+        HangarTuning.Rare crawler = tuning.restoreCost(Chassis.CRAWLER).rare().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
                         Money.format(HangarPrices.restoringOwn(0)),
@@ -132,7 +133,9 @@ public final class HangarScreen extends TerminalViewScreen {
                         Money.format(HangarPrices.restoring(Chassis.HAULER)),
                         hauler.count(),
                         capitals(hauler),
-                        Money.format(HangarPrices.restoring(Chassis.CRAWLER)))
+                        Money.format(HangarPrices.restoring(Chassis.CRAWLER)),
+                        crawler.count(),
+                        capitals(crawler))
                 .getString();
         List<String> status = wrap(moleLine(hangar));
         // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line

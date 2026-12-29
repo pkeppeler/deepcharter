@@ -276,7 +276,7 @@ public class CrawlerWreckTest {
 
     /**
      * A pod that tows the wreck from the bay, driven tick by tick along the road, through the gate, and up a shaft of
-     * her bore in the hall's west part.
+     * its own bore in the hall's west part.
      */
     private static final class Tow {
         private static final double STEP = 0.15;
@@ -301,14 +301,15 @@ public class CrawlerWreckTest {
                 CharterId charter,
                 Vec3 middle) {
             this.wreck = wreck;
-            this.start = middle.add(-AHEAD, 0, 0);
             this.gate = middle.x - 11;
             this.tower = TestEntities.create(type, level);
+            // The middle of a shaft an odd number of blocks wide.
+            double odd = tower.chassis().boreWidth() % 2 / 2.0;
+            this.start = middle.add(odd - AHEAD, 0, odd);
             TestCleanups.onFinish(helper, tower::discard);
-            // A tug is narrower than she is, and cannot bring her up a shaft of its own bore yet (#2774).
-            int half = Chassis.CRAWLER.boreWidth() / 2;
-            BlockPos foot = BlockPos.containing(middle).west(OUT);
-            dig(helper, level, foot.offset(-half, Checkpoint.HEIGHT, -half), foot.offset(half - 1, UP + 5, half - 1));
+            int bore = tower.chassis().boreWidth();
+            BlockPos corner = BlockPos.containing(middle).west(OUT).offset(-bore / 2, 0, -bore / 2);
+            dig(helper, level, corner.above(Checkpoint.HEIGHT), corner.offset(bore - 1, UP + 5, bore - 1));
             tower.setPos(start);
             level.addFreshEntity(tower);
             PodComponents.register(tower, charter);
