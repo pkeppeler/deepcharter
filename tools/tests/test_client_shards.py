@@ -8,7 +8,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from test_ci_checkout import job_steps
+from test_ci_checkout import KILL, job_steps
 
 REPO = Path(__file__).resolve().parents[2]
 WORKFLOW = (REPO / ".github/workflows/client-tests.yml").read_text()
@@ -216,7 +216,7 @@ class ClientShardWorkflowTest(unittest.TestCase):
         self.assertIn("fetch-depth: 0", checkout, "the merge needs the history")
         self.assertIn("filter: blob:none", checkout, "the history without every blob, as the other jobs fetch it")
         self.assertNotIn("sparse-checkout", checkout)
-        self.assertEqual(["pkill -KILL '^git' || true"], re.findall(r"(?m)^ +run: (.*)$", checkout), "nothing but the kill step runs before the merge")
+        self.assertEqual([KILL], re.findall(r"(?m)^ +run: (.*)$", checkout), "nothing but the kill step runs before the merge")
         self.assertIn("tools/ci_await.py step", after)
 
     def test_the_jobs_that_watch_the_compile_job_may_read_actions_and_nothing_else_gains(self):
