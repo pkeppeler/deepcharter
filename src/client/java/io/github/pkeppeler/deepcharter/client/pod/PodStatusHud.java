@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HardLanding;
+import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.PodBrace;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
@@ -487,9 +488,11 @@ public final class PodStatusHud {
     public static Optional<Component> drifterAlarmLine(PodEntity pod) {
         return DrifterAlarm.warning(pod)
                 .map(state -> Component.translatable(
-                        DrifterAlarm.isOfScabs(pod.level(), pod.getBlockY())
-                                ? "hud.deepcharter.pod.lava_alarm"
-                                : "hud.deepcharter.pod.drifter_alarm",
+                        DrifterAlarm.inLattice(pod.level(), pod.getBlockY())
+                                ? "hud.deepcharter.pod.lattice_alarm"
+                                : DrifterAlarm.isOfScabs(pod.level(), pod.getBlockY())
+                                        ? "hud.deepcharter.pod.lava_alarm"
+                                        : "hud.deepcharter.pod.drifter_alarm",
                         state.seconds()));
     }
 
@@ -584,12 +587,58 @@ public final class PodStatusHud {
             return Optional.empty();
         }
         String key = switch (lining.part()) {
+            case CRACK -> "hud.deepcharter.pod.lining_crack";
             case LID -> "hud.deepcharter.pod.lining_lid";
             case LAVA -> "hud.deepcharter.pod.lining_lava";
             case RING -> "hud.deepcharter.pod.lining_ring";
             case MOUTH -> "hud.deepcharter.pod.lining_mouth";
         };
         return Optional.of(Component.translatable(key, lining.used()));
+    }
+
+    /**
+     * The warning line shown, in the burning colour, while a brick of the lining cracks beside a running pod (#715).
+     * The hairline is only seen and heard. A pod without power neither strains a wall nor lays a brick.
+     */
+    public static Optional<Component> crackLine(LocalPlayer player, PodEntity pod) {
+        return LiningStrain.sign(pod)
+                .filter(sign -> PodEvents.isPowered(pod))
+                .flatMap(sign -> crackLine(sign, crackReader(player, pod)));
+    }
+
+    /** Who reads that a brick cracks, by what they can do about it. */
+    public enum CrackReader {
+        PILOT,
+        RIDER,
+        /** A rider of a pod with nobody at its controls. */
+        WITHOUT_PILOT
+    }
+
+    private static CrackReader crackReader(LocalPlayer player, PodEntity pod) {
+        if (pod.getControllingPassenger() == null) {
+            return CrackReader.WITHOUT_PILOT;
+        }
+        return pod.getControllingPassenger() == player ? CrackReader.PILOT : CrackReader.RIDER;
+    }
+
+    /**
+     * That the brick cracks, or already spits, and what the {@code reader} can do. The pilot's press lays it again, or
+     * with no brick to lay, they leave. Another rider tells the pilot, or with none aboard, lays it on foot.
+     */
+    public static Optional<Component> crackLine(LiningStrain.Sign sign, CrackReader reader) {
+        Optional<String> line = switch (sign.phase()) {
+            case HAIRLINE -> Optional.empty();
+            case WARNING -> Optional.of("hud.deepcharter.pod.lining_cracks");
+            case WEEPING -> Optional.of("hud.deepcharter.pod.lining_weeps");
+        };
+        return line.map(key -> switch (reader) {
+            case PILOT ->
+                sign.stocked()
+                        ? Component.translatable(key, Component.keybind("key.deepcharter.line_slab"))
+                        : Component.translatable(key + "_dry");
+            case RIDER -> Component.translatable(key + "_seen");
+            case WITHOUT_PILOT -> Component.translatable(key + "_alone");
+        });
     }
 
     /** The line shown, in the lining's colour, while somebody aboard works the brick press (#2508): how far it is. */
@@ -666,15 +715,19 @@ public final class PodStatusHud {
      * The warnings, the most urgent first: where the readout has no room for them all, on the cockpit's plate or plain
      * beside chat, the last ones here give way ({@link CockpitHud#fitting}). What is taking the hull comes first, the
      * Undertow's coils (#922) among it, then drowning, the limpets' cures, which say how to get out of it, the air
-     * left, what holds the lava off, what the limpets have done, the leaks' causes, a blow that slowing down still
-     * saves the hull from, the Undertow's throw and its pull, the ground ahead, a cracked seal that holds, gas, a tank
-     * that is running out, crust that shuts the way home, and what only slows the pod. A line is a warning ({@link
-     * Kind#ALERT}) by being here, so none is without a place in the order.
+     * left, what holds the lava off, a brick about to let it in (#715), what the limpets have done, the leaks' causes,
+     * a blow that slowing down still saves the hull from, the Undertow's throw and its pull, the ground ahead, a
+     * cracked seal that holds, gas, a tank that is running out, crust that shuts the way home, and what only slows the
+     * pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
             "hud.deepcharter.pod.glaze_spent",
             "hud.deepcharter.pod.coolant_dry",
+            "hud.deepcharter.pod.lining_weeps",
+            "hud.deepcharter.pod.lining_weeps_dry",
+            "hud.deepcharter.pod.lining_weeps_seen",
+            "hud.deepcharter.pod.lining_weeps_alone",
             "hud.deepcharter.pod.undertow_crushes",
             "hud.deepcharter.pod.undertow_dry",
             "hud.deepcharter.pod.undertow_coils",
@@ -690,6 +743,10 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.air_left",
             "hud.deepcharter.pod.glaze_holding",
             "hud.deepcharter.pod.coolant_priming",
+            "hud.deepcharter.pod.lining_cracks",
+            "hud.deepcharter.pod.lining_cracks_dry",
+            "hud.deepcharter.pod.lining_cracks_seen",
+            "hud.deepcharter.pod.lining_cracks_alone",
             "hud.deepcharter.pod.limpets_press",
             "hud.deepcharter.pod.limpets_eaten",
             "hud.deepcharter.pod.leak_hull",
@@ -721,6 +778,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.low_fuel_carried",
             "hud.deepcharter.pod.low_fuel_can",
             "hud.deepcharter.pod.drifter_alarm",
+            "hud.deepcharter.pod.lattice_alarm",
             "hud.deepcharter.pod.lava_alarm",
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
@@ -755,6 +813,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.tally_cargo", Kind.BASE),
             Map.entry("hud.deepcharter.pod.spoil", Kind.INFO),
             Map.entry("hud.deepcharter.pod.liner", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_crack", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
@@ -833,6 +892,8 @@ public final class PodStatusHud {
     public static List<Line> readout(LocalPlayer player, PodEntity pod) {
         HudLook look = HudLook.current();
         List<Line> readout = new ArrayList<>(statusLines(pod));
+        // Over the hull's line, which comes and goes with each spit.
+        crackLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         sprintLine(pod).ifPresent(line -> readout.add(new Line(line, look.podSprintColor())));
         burningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         refuelLine(player, pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));

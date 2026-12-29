@@ -17,7 +17,10 @@ import net.minecraft.sounds.SoundSource;
  * at the full rate. It soaks lava, and from tier 3 a share of a gas blast too.
  */
 public final class PodHeatShield {
-    /** Hull the brick now burning can still soak, for each shielded pod, server side. A pod with no entry is on a fresh brick. */
+    /**
+     * What is left of the brick now burning, 0 to 1, for each shielded pod, server side. A pod with no entry is on a
+     * fresh brick.
+     */
     private static final Map<PodEntity, Float> SOAK = new WeakHashMap<>();
 
     private PodHeatShield() {}
@@ -67,10 +70,12 @@ public final class PodHeatShield {
     }
 
     private static float soak(PodEntity pod, PodHeatShieldTuning.Tier shield, float damage, float times) {
-        float soak = SOAK.getOrDefault(pod, 0f);
+        // A share of a brick and not hull, so what layer 6's lava leaves of one soaks no more gas than any other.
+        float brick = shield.hullPerBrick() * times;
+        float soak = SOAK.getOrDefault(pod, 0f) * brick;
         boolean burned = false;
         while (soak < damage && burnBrick(pod, shield.packFirst())) {
-            soak += shield.hullPerBrick() * times;
+            soak += brick;
             burned = true;
         }
         if (burned) {
@@ -85,7 +90,7 @@ public final class PodHeatShield {
                             SoundSource.NEUTRAL);
         }
         float absorbed = Math.min(soak, damage);
-        SOAK.put(pod, soak - absorbed);
+        SOAK.put(pod, (soak - absorbed) / brick);
         return damage - absorbed;
     }
 

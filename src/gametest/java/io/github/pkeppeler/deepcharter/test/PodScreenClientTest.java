@@ -16,11 +16,15 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
+import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
+import io.github.pkeppeler.deepcharter.test.support.ClientCursor;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.FittedPods;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -33,6 +37,8 @@ import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -97,6 +103,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
                             + screen.getMenu().massTenths());
 
             saysAFittedPartStays(context, screen);
+            showsNoSlotThatRefusesAll(context, screen);
             fitsAUnit(context, singleplayer, screen);
             refusesAWrongUnit(context, singleplayer, screen);
             movesDirtThroughTheHold(context, singleplayer, screen, pod);
@@ -119,6 +126,13 @@ public class PodScreenClientTest implements FabricClientGameTest {
                     .getServer()
                     .runOnServer(server ->
                             server.getPlayerList().getPlayers().getFirst().stopRiding());
+            ClientWait.until(
+                    context,
+                    "the pilot out of the pod",
+                    client -> ClientSession.player(client).getVehicle() == null);
+            int badger = FittedPods.stage(context, singleplayer, PodRegistry.BADGER);
+            scrollsToEveryPart(context, singleplayer, FittedPods.openScreen(context, singleplayer, badger), badger);
+            PodScreenLayoutClientTest.close(context);
         }
     }
 
@@ -219,6 +233,162 @@ public class PodScreenClientTest implements FabricClientGameTest {
         require(
                 drawn.replace(" ", "").contains(stays.replace(" ", "")),
                 what + " should say '" + stays + "', the screen draws '" + drawn + "'");
+    }
+
+    /** A Mole has no navigator's seat (#928): its screen has no slot for that seat's parts, so its rows need no bar. */
+    private static void showsNoSlotThatRefusesAll(ClientGameTestContext context, PodScreen screen) {
+        require(
+                context.computeOnClient(client -> screen.scrollBar().isEmpty()
+                        && !screen.shows(screen.getMenu().partSlot(ComponentTrack.SONAR_BURST))
+                        && screen.shows(screen.getMenu().partSlot(ComponentTrack.MAP_XRAY))),
+                "a Mole's screen should show every part it takes, without a bar, and no slot for the sonar burst");
+    }
+
+    /**
+     * A Badger takes more parts than the screen has rows for (#928), and the map's are the last: the wheel over them
+     * shows the last and hides the first, a click on the bar's arrow brings the first back, and the last comes by
+     * itself for a part of it on the cursor and for one that a shift-click has put there.
+     */
+    private static void scrollsToEveryPart(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen, int id) {
+        ComponentTrack track = ComponentTrack.MAP_XRAY;
+        Slot first = context.computeOnClient(client -> screen.getMenu().partSlot(ComponentTrack.DRILL));
+        Slot last = context.computeOnClient(client -> screen.getMenu().partSlot(track));
+        showsOneOf(context, screen, first, last, "as it opens");
+        require(
+                context.computeOnClient(client -> screen.shows(screen.getMenu().partSlot(ComponentTrack.SONAR_BURST))),
+                "the sonar burst should be in view as the screen opens");
+
+        SlotClicks.hover(context, screen, first);
+        RealInput.scroll(context, -1);
+        showsOneOf(context, screen, last, first, "after a turn of the wheel");
+
+        upTheBar(context, screen);
+        showsOneOf(context, screen, first, last, "after a click on the bar's arrow");
+
+        Item part = ComponentItems.item(track);
+        singleplayer.getServer().runOnServer(server -> {
+            CharterId charter = PodComponents.registration(PodScreenLayoutClientTest.pod(
+                            server.getPlayerList().getPlayers().getFirst(), id))
+                    .orElseThrow()
+                    .owner();
+            server.getPlayerList()
+                    .getPlayers()
+                    .getFirst()
+                    .getInventory()
+                    .add(ComponentItems.mint(server, track, 1, charter));
+        });
+        ClientWait.until(
+                context,
+                "the last track's part in the pack",
+                client -> ClientSession.player(client).getInventory().countItem(part) == 1);
+        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, part));
+        showsOneOf(context, screen, last, first, "with a part of the last track on the cursor");
+        upTheBar(context, screen);
+        showsOneOf(context, screen, first, last, "after a click on the arrow with that part on the cursor");
+        dragsTheBarOffTheScreen(context, screen);
+        showsOneOf(context, screen, last, first, "after a drag of the thumb with it");
+        String carried =
+                context.computeOnClient(client -> screen.getMenu().getCarried().toString());
+        require(
+                context.computeOnClient(client -> screen.getMenu().getCarried().is(part)),
+                "a thumb let go off the content should leave the cursor its part, it holds " + carried);
+        forgetsAPressAnotherScreenTook(context, screen, part);
+        endsADragOverAResize(context, screen, part);
+        SlotClicks.click(context, screen, SlotClicks.inventorySlot(context, screen, Items.AIR));
+        upTheBar(context, screen);
+
+        // The last track's part is fitted already, so the server says it as it would of a new one.
+        Component line = Component.literal("fitted out of sight");
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayNetworking.send(player, new PodMovedPayload(player.containerMenu.containerId, last.index, line));
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                if (player.getInventory().getItem(i).is(part)) {
+                    player.getInventory().setItem(i, ItemStack.EMPTY);
+                }
+            }
+        });
+        showsOneOf(context, screen, last, first, "after a shift-click into it");
+        String said = context.computeOnClient(client -> PodScreenLayoutClientTest.said(screen));
+        require(!said.contains("OUT OF SIGHT"), "a part put in a row now in view is not said, the screen says " + said);
+        upTheBar(context, screen);
+        ClientWait.until(
+                context,
+                "the part out of the pack",
+                client -> ClientSession.player(client).getInventory().countItem(part) == 0);
+    }
+
+    /**
+     * Drags the thumb to the bar's foot and lets it go left of the content, where a click would drop what is carried.
+     */
+    private static void dragsTheBarOffTheScreen(ClientGameTestContext context, PodScreen screen) {
+        int[] bar = context.computeOnClient(client -> screen.scrollBar()
+                .map(at ->
+                        new int[] {(at.left() + at.right()) / 2, (at.thumbTop() + at.thumbBottom()) / 2, at.bottom()})
+                .orElseThrow(() -> new AssertionError("the rows of parts should have a bar")));
+        ClientCursor.moveTo(context, bar[0], bar[1]);
+        RealInput.press(context, InputConstants.MOUSE_BUTTON_LEFT);
+        ClientCursor.moveTo(context, bar[0], bar[2]);
+        ClientCursor.moveTo(context, 2, bar[2]);
+        RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    /** A press is over once another screen takes its release, so the bar's next press is judged on its own. */
+    private static void forgetsAPressAnotherScreenTook(ClientGameTestContext context, PodScreen screen, Item part) {
+        int left = ContainerScreenFields.intField(screen, "leftPos");
+        int top = ContainerScreenFields.intField(screen, "topPos");
+        ClientCursor.moveTo(context, left + 1, top + 1);
+        RealInput.press(context, InputConstants.MOUSE_BUTTON_LEFT);
+        context.setScreen(() -> new Screen(Component.empty()) {});
+        context.waitTicks(1);
+        RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
+        context.setScreen(() -> screen);
+        context.waitTicks(1);
+        dragsTheBarOffTheScreen(context, screen);
+        require(
+                context.computeOnClient(client -> screen.getMenu().getCarried().is(part)),
+                "a thumb let go off the content after a press another screen took should leave the cursor its part");
+    }
+
+    /** A resize lays the screen out again while a button is down, and its release still ends the drag. */
+    private static void endsADragOverAResize(ClientGameTestContext context, PodScreen screen, Item part) {
+        Slot slot = SlotClicks.inventorySlot(context, screen, Items.AIR);
+        int[] window = context.computeOnClient(client -> new int[] {
+            client.getWindow().getScreenWidth(), client.getWindow().getScreenHeight()
+        });
+        SlotClicks.hover(context, screen, slot);
+        RealInput.press(context, InputConstants.MOUSE_BUTTON_LEFT);
+        context.getInput().resizeWindow(window[0] + 8, window[1] + 8);
+        ClientWait.until(
+                context, "the wider window", client -> client.getWindow().getScreenWidth() == window[0] + 8);
+        SlotClicks.hover(context, screen, slot);
+        RealInput.release(context, InputConstants.MOUSE_BUTTON_LEFT);
+        ClientWait.until(
+                context,
+                "the part put down by the release",
+                client -> screen.getMenu().getCarried().isEmpty()
+                        && slot.getItem().is(part));
+        context.getInput().resizeWindow(window[0], window[1]);
+        ClientWait.until(
+                context, "the window as it was", client -> client.getWindow().getScreenWidth() == window[0]);
+        SlotClicks.click(context, screen, slot);
+    }
+
+    private static void upTheBar(ClientGameTestContext context, PodScreen screen) {
+        int[] arrow = context.computeOnClient(client -> screen.scrollBar()
+                .map(bar -> new int[] {(bar.left() + bar.right()) / 2, (bar.top() + bar.trackTop()) / 2})
+                .orElseThrow(() -> new AssertionError("the rows of parts should have a bar")));
+        ClientCursor.moveTo(context, arrow[0], arrow[1]);
+        RealInput.click(context, InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    private static void showsOneOf(
+            ClientGameTestContext context, PodScreen screen, Slot shown, Slot hidden, String when) {
+        ClientWait.until(
+                context,
+                "slot " + shown.index + " in view and slot " + hidden.index + " not, " + when,
+                client -> screen.shows(shown) && !screen.shows(hidden));
     }
 
     private static void fitsAUnit(

@@ -89,6 +89,10 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 context.runOnClient(client -> checkLayout(screen, track));
                 context.runOnClient(client -> screen.resize(NARROW, HEIGHT));
                 context.runOnClient(client -> checkLayout(screen, track));
+                if (track == ComponentTrack.LOCATOR) {
+                    context.waitTicks(2);
+                    context.runOnClient(client -> checkRangeKeepsItsUnit(screen));
+                }
                 context.runOnClient(client -> screen.resize(WIDTH, HEIGHT));
             }
             context.runOnClient(client -> checkScrolling(screen));
@@ -136,8 +140,13 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context.runOnClient(client -> checkLayout(held, track));
                     if (track == ComponentTrack.DRILL) {
                         require(
-                                !context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                                !context.computeOnClient(client -> says(client, "HORNFELS")),
                                 "a Prospector, two tiers short of the drill for it, is told of hornfels");
+                    }
+                    if (track == ComponentTrack.RADIATOR) {
+                        require(
+                                context.computeOnClient(client -> says(client, "HOT TO BORE")),
+                                "a Prospector, a tier short of the drill for scoria, is not told that it is hot");
                     }
                 }
             }
@@ -168,6 +177,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             server.overworld().addFreshEntity(next);
             PodComponents.register(next, charter);
             PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.DRILL, 4, charter));
+            PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.RADIATOR, 4, charter));
             return next.getId();
         });
         for (int width : new int[] {WIDTH, NARROW}) {
@@ -188,16 +198,38 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             ClientWait.until(context, "the drill track", client -> UpgradeShown.isChosen(screen, ComponentTrack.DRILL));
             context.runOnClient(client -> checkLayout(screen, ComponentTrack.DRILL));
             require(
-                    context.computeOnClient(UpgradeScreenLayoutClientTest::namesHornfels),
+                    context.computeOnClient(client -> says(client, "HORNFELS")),
                     "the drill page of a pod with cap " + cap + " does not say what the tier 5 drill is for, " + width
+                            + " wide");
+            // #2717: and of what a radiator is for in layer 6.
+            context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.RADIATOR));
+            context.clickScreenButton("RADIATOR  T4");
+            ClientWait.until(
+                    context, "the radiator track", client -> UpgradeShown.isChosen(screen, ComponentTrack.RADIATOR));
+            context.runOnClient(client -> checkLayout(screen, ComponentTrack.RADIATOR));
+            require(
+                    context.computeOnClient(client -> says(client, "HOT TO BORE")),
+                    "the radiator page of a pod with cap " + cap + " does not say that layer 6 is hot, " + width
                             + " wide");
         }
         return id;
     }
 
-    private static boolean namesHornfels(Minecraft client) {
+    private static boolean says(Minecraft client, String word) {
         return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
-                .anyMatch(line -> line.text().contains("HORNFELS"));
+                .anyMatch(line -> line.text().contains(word));
+    }
+
+    /** The locator's range and its unit stay on one line of the narrow window (#2736): "128 / M" reads as nothing. */
+    private static void checkRangeKeepsItsUnit(UpgradeScreen screen) {
+        List<String> drawn =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        require(
+                drawn.stream().anyMatch(line -> line.matches(".*\\d\\u00a0M.*"))
+                        && drawn.stream()
+                                .noneMatch(line -> line.strip().startsWith("M ")
+                                        || line.strip().equals("M")),
+                "the locator's range should keep its unit on its line, drew " + drawn);
     }
 
     /** The list scrolls to its ends with the wheel: the first track leaves the screen when the last one comes in, and the hint says which tracks are shown. */

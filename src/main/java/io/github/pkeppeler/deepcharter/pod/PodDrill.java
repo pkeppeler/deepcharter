@@ -22,6 +22,9 @@ import io.github.pkeppeler.deepcharter.outpost.OutpostFloor;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -50,6 +53,24 @@ public final class PodDrill {
      */
     public static final TagKey<Block> POD_PASSES =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_passes"));
+
+    /** The blocks that ring when they are cut (#928): the Lattice's crystal, grown, in points or in threads. */
+    public static final TagKey<Block> RINGING =
+            TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "ringing_crystal"));
+
+    /** A pod's drill works on a slab, every tick that it does, on the server. */
+    public static final Event<Cutting> CUTTING =
+            EventFactory.createArrayBacked(Cutting.class, listeners -> (pod, level, crystal) -> {
+                for (Cutting listener : listeners) {
+                    listener.onCutting(pod, level, crystal);
+                }
+            });
+
+    @FunctionalInterface
+    public interface Cutting {
+        /** {@code crystal} says that some of the slab rings: the Lattice's crystal. */
+        void onCutting(PodEntity pod, ServerLevel level, boolean crystal);
+    }
 
     private static final double ALIGNED = 1e-6;
 
@@ -143,6 +164,7 @@ public final class PodDrill {
         if (!centred || !squared) {
             return;
         }
+        CUTTING.invoker().onCutting(pod, slab.level(), slab.hasCrystal());
         if (slab.hasCompanyRock()) {
             // Every tick of the slab, the first and the last included (#526): the cutter's heat and its extra fuel.
             PodRockBite.heat(pod);
@@ -157,10 +179,12 @@ public final class PodDrill {
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
-        if (slab.isHardFor(drillTier)) {
-            HardRock.grind(pod, slab.level(), wanted, ticks);
-        }
-        if (ticks < slab.drillTicks(stats, drillTier) + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
+        slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock));
+        slab.hot().ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
+        float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
+        if (ticks
+                < damped * slab.drillTicks(stats, drillTier)
+                        + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
             pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks));
             return;
         }
@@ -270,6 +294,10 @@ public final class PodDrill {
             return cells.stream().anyMatch(pos -> state(pos).is(HazardBlocks.UNDIGGABLE));
         }
 
+        boolean hasCrystal() {
+            return cells.stream().anyMatch(pos -> state(pos).is(RINGING));
+        }
+
         boolean hasOvergrowth() {
             return cells.stream().anyMatch(pos -> state(pos).is(LayerBlocks.OVERGROWTH));
         }
@@ -329,8 +357,17 @@ public final class PodDrill {
             return true;
         }
 
-        boolean isHardFor(int drillTier) {
-            return cells.stream().anyMatch(pos -> HardRock.slows(state(pos), drillTier) > 1);
+        /** The rock of the slab that is too hard for a drill of {@code drillTier}, if any is. */
+        Optional<BlockState> hardFor(int drillTier) {
+            return cells.stream()
+                    .map(this::state)
+                    .filter(state -> HardRock.slows(state, drillTier) > 1)
+                    .findFirst();
+        }
+
+        /** The hot rock of the slab, if it has any. */
+        Optional<BlockState> hot() {
+            return cells.stream().map(this::state).filter(HotRock::is).findFirst();
         }
 
         int drillTicks(PodStats stats, int drillTier) {
@@ -361,6 +398,7 @@ public final class PodDrill {
         void bore(PodEntity pod, PodStats stats) {
             boolean band = hasBand();
             boolean crust = false;
+            Optional<BlockState> hot = hot();
             for (BlockPos pos : cells) {
                 BlockState state = state(pos);
                 if (!breakable(state)) {
@@ -429,6 +467,7 @@ public final class PodDrill {
             if (crust) {
                 HullLosses.take(pod, HullCause.CRUST_BORE, stats.crustHullDamage());
             }
+            hot.ifPresent(rock -> HotRock.bored(pod, rock));
         }
 
         /**

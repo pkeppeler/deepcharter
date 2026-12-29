@@ -30,7 +30,7 @@ permissions:
 
 env:
   # The shards of a full run; a PR-tier run takes as many as its classes need (the plan job).
-  BUILD_SHARDS: 32
+  BUILD_SHARDS: 39
 
 jobs:
   # Picks the main this run tests once; every job that merges main merges exactly that commit (#1571).
@@ -47,7 +47,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           for attempt in 1 2 3 4; do
-            sha=$(git ls-remote "https://github.com/$REPO" refs/heads/main | cut -f1) || sha=
+            sha=$(timeout -k 5 20 git ls-remote "https://github.com/$REPO" refs/heads/main | cut -f1) || sha=
             [[ $sha =~ ^[0-9a-f]{40}$ ]] && break
             [[ $attempt -lt 4 ]] && sleep $((attempt * 5))
           done
@@ -73,16 +73,63 @@ jobs:
       # `true` when main's Gradle cache is seeded, so a PR-tier job may compile for itself from it; `false` sends the jobs to the compile job.
       cache-warm: ${{ steps.seeded.outputs.cache-matched-key != '' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # git never gives up a dead or slow transfer by itself; under 200,000 bytes a second for 15 s it does
+      # (#2746, #2755).
+      # actions/checkout then tries its own fetch again, but not the one `git checkout` makes for the file contents
+      # (blob:none, which sparse-checkout implies), so a second step does, when the first failed or ran a minute. The
+      # runner signals only the action, so a step between them kills the git it left. test_ci_checkout.py holds this.
+      - &checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: &git-limit
+          GIT_HTTP_LOW_SPEED_LIMIT: 200000
+          GIT_HTTP_LOW_SPEED_TIME: 15
+          # The stall drill (merging.md): under the label, shard 1's first two tries cannot reach GitHub here.
+          GIT_CONFIG_COUNT: ${{ contains(github.event.pull_request.labels.*.name, 'stall-drill') && matrix.shard == 1 && github.job != 'build-third' && '1' || '' }}
+          GIT_CONFIG_KEY_0: http.proxy
+          GIT_CONFIG_VALUE_0: http://127.0.0.1:9
+        continue-on-error: true
+        timeout-minutes: 1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+      - &checkout-kill
+        if: steps.checkout.outcome == 'failure'
+        run: pkill -KILL '^git' || true
+      - &checkout-again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        env: *git-limit
         with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      # tools/ci-merge-main.sh as the pinned commit of main has it (ADR 0298), so a head cannot swap the script. It is
+      # read out of the checkout's own history: an action of this repository would make the runner download all of it
+      # (#2755). The blob is fetched lazily, so it has the checkouts' speed limit, a time limit and tries of its own.
+      # test_ci_action_pin.py says when the pin moves.
+      - &merge-main
+        id: merge
+        env:
+          MERGE_MAIN_PIN: 6f0fc8510a9ad3b65e64cbad98713923cbc3c1fd # main@2026-12-29
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MAIN_SHA: ${{ needs.setup.outputs.main-sha }}
+        run: |
+          # A pin that no commit here holds is a mistake of ours, not the network's (trees are here; no fetch).
+          GIT_NO_LAZY_FETCH=1 git rev-parse -q --verify "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > /dev/null \
+            || { echo "::error::MERGE_MAIN_PIN $MERGE_MAIN_PIN is no commit of this checkout that holds tools/ci-merge-main.sh: correct the pin"; exit 1; }
+          script="$RUNNER_TEMP/ci-merge-main.sh"
+          for attempt in 1 2 3 4; do
+            GIT_HTTP_LOW_SPEED_LIMIT="${GIT_HTTP_LOW_SPEED_LIMIT:-200000}" GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-15}" \
+              timeout -k 5 "${CI_FETCH_TRY_SECONDS:-30}" git show "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > "$script" && break
+            [ "$attempt" != 4 ] || { echo "::error::Network failure: could not read tools/ci-merge-main.sh at $MERGE_MAIN_PIN (the error is above)"; exit 1; }
+            sleep $((attempt * 5))
+          done
+          bash "$script" "$HEAD_SHA" ${MAIN_SHA:+"$MAIN_SHA"}
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -126,27 +173,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
           name: compile
-      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/wrapper-validation
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
       # Reads the cache seeded on main (cache-seed.yml); writable so later pushes to the same PR also reuse what this run built.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         # Reads the entry cache-seed.yml saves, by its job id `build`: setup-gradle prefers an entry of the job's own
         # id, however old, to a newer seed (#2686).
         env:
@@ -177,27 +219,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
           name: check-main
-      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/wrapper-validation
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
       # Reads the entry the compile job reads, and saves nothing (ADR 0128).
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
         with:
@@ -214,16 +251,10 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &check-gametest-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -236,7 +267,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
         with:
@@ -262,16 +294,10 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.server-matrix) }}
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &build-shard-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -285,9 +311,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      - run: tools/ci-gradle-actions.sh
       # Reads the cache seeded on main (cache-seed.yml), the Gradle build cache with it: without a compile job's output it compiles
       # for itself, and a source set it did not change comes from the cache. Read-only: build-checks saves.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       # First Gradle call: retries once if the restored cache fails dependency verification (#830), and with backoff
@@ -317,16 +344,10 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &checks-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -341,8 +362,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
+      - run: tools/ci-gradle-actions.sh
       # The job that compiles for itself on the PR tier, so it saves the Gradle cache (and its build cache) for the PR's later pushes.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: ${{ needs.compile.result == 'success' }}
       - run: tools/ci-gradle-resolve.sh build -x runGameTest -x checkstyleGametest -x spotlessCheck -x buildHealth ${{ steps.compiled.outputs.skip }}
@@ -362,16 +384,10 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &style-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -385,7 +401,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       - run: tools/ci-gradle-resolve.sh checkstyleGametest spotlessCheck ${{ steps.compiled.outputs.skip }}
@@ -401,16 +418,10 @@ jobs:
     timeout-minutes: 5
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &health-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -424,7 +435,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       - run: tools/ci-gradle-resolve.sh buildHealth ${{ steps.compiled.outputs.skip }}
@@ -435,7 +447,7 @@ jobs:
   # and each checks job's own notice. It never merges main itself (that could record a sha the jobs did not test).
   build-result:
     name: build
-    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, check-gametest-again, style-again, health-again]
+    needs: [plan, compile, check-main, check-gametest, build, checks, style, health, ci-stalls, build-again, checks-again, check-gametest-again, style-again, health-again, ci-stalls-again, build-third, checks-third, check-gametest-third, style-third, health-third]
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -458,6 +470,12 @@ jobs:
           CHECK_GAMETEST_AGAIN: ${{ needs.check-gametest-again.result }}
           STYLE_AGAIN: ${{ needs.style-again.result }}
           HEALTH_AGAIN: ${{ needs.health-again.result }}
+          STALLED_AGAIN: ${{ needs.ci-stalls-again.outputs.stalled }}
+          SHARDS_THIRD: ${{ needs.build-third.result }}
+          CHECKS_THIRD: ${{ needs.checks-third.result }}
+          CHECK_GAMETEST_THIRD: ${{ needs.check-gametest-third.result }}
+          STYLE_THIRD: ${{ needs.style-third.result }}
+          HEALTH_THIRD: ${{ needs.health-third.result }}
           COUNT: ${{ needs.plan.outputs.server-count }}
           NEEDED: ${{ needs.plan.outputs.build-needed }}
           FULL: ${{ needs.plan.outputs.server-full }}
@@ -465,11 +483,12 @@ jobs:
           GAME_JAVA: ${{ needs.plan.outputs.game-java }}
         # tools/tests/test_build_shards.py runs this script over its inputs.
         run: |
-          # ci-stalls names jobs only when every one that failed was stalled, so a second try that passed settles its
-          # kind.
+          # A stalls job names jobs only when every one that failed was stalled, so a later try that passed settles
+          # its kind.
           for kind in SHARDS CHECKS CHECK_GAMETEST STYLE HEALTH; do
-            again=${kind}_AGAIN
+            again=${kind}_AGAIN third=${kind}_THIRD
             if [ -n "$STALLED" ] && [ "${!again}" = success ]; then printf -v "$kind" success; fi
+            if [ -n "$STALLED_AGAIN" ] && [ "${!third}" = success ]; then printf -v "$kind" success; fi
           done
           ok() { [ "$1" = success ] || { [ "$1" = skipped ] && [ "$2" = true ]; }; }
           compile_skippable=false
@@ -479,10 +498,31 @@ jobs:
           checks_skippable=false
           if [ "$NEEDED" != true ]; then checks_skippable=true; fi
           if [ "$PLAN" != success ] || ! ok "$COMPILE" $compile_skippable || ! ok "$CHECK_MAIN" $compile_skippable || ! ok "$CHECK_GAMETEST" $compile_skippable || ! ok "$SHARDS" $shards_skippable || ! ok "$CHECKS" $checks_skippable || ! ok "$STYLE" $checks_skippable || ! ok "$HEALTH" $checks_skippable; then
-            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', compile-checks-main as '$CHECK_MAIN', compile-checks-gametest as '$CHECK_GAMETEST', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled: ${STALLED:-none}, ci-stalls says why a job did or did not count)"
+            echo "::error::plan finished as '$PLAN', compile as '$COMPILE', compile-checks-main as '$CHECK_MAIN', compile-checks-gametest as '$CHECK_GAMETEST', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled once: ${STALLED:-none}, stalled twice: ${STALLED_AGAIN:-none}, ci-stalls says why a job did or did not count)"
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          if [ -n "$STALLED" ]; then
+            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
+          fi
+      - &checkout-main
+        id: checkout-main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: *git-limit
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          ref: main
+          path: .ci-main
+          sparse-checkout: tools/ci-shard-main.sh
+          persist-credentials: false
+      - &checkout-main-kill
+        if: steps.checkout-main.outcome == 'failure'
+        run: pkill -KILL '^git' || true
+      - &checkout-main-again
+        if: steps.checkout-main.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        env: *git-limit
         with:
           ref: main
           path: .ci-main
@@ -554,16 +594,10 @@ jobs:
           - { part: 14, kind: shell, slice: 6/7 }
           - { part: 15, kind: shell, slice: 7/7 }
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -612,16 +646,10 @@ jobs:
         part: [16, 17, 18]
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &gates-steps
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/upload-merged-main
         with:
           main-sha: ${{ steps.merge.outputs.main-sha }}
@@ -638,7 +666,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         with:
           cache-read-only: true
       - name: gate checks on fixtures
@@ -657,7 +686,7 @@ jobs:
   # Which jobs GitHub held up before their work began (#2697, ADR 0303), of those that take the compile job's output.
   # It runs only when one of them did not succeed, so a good run spends no runner on it, and not beside a failed
   # tool-test part, which leaves the run red whatever a second try does. tools/ci_stalled.py is the whole rule: one
-  # real failure, and nothing gets a second try.
+  # real failure, and nothing gets another try.
   ci-stalls:
     name: ci-stalls
     needs: [setup, plan, compile, check-main, check-gametest, build, checks, style, health, tool-gates, tool-part]
@@ -671,7 +700,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    outputs:
+    outputs: &stalls-outputs
       shards: ${{ steps.stalled.outputs.build-shard }}
       checks: ${{ steps.stalled.outputs.build-checks }}
       style: ${{ steps.stalled.outputs.build-style }}
@@ -679,24 +708,21 @@ jobs:
       gametest: ${{ steps.stalled.outputs.compile-checks-gametest }}
       gates: ${{ steps.stalled.outputs.tool-tests-gates }}
       stalled: ${{ steps.stalled.outputs.stalled }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.setup.outputs.main-sha }}
+    steps: &stalls-steps
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/setup-python-uv
       - id: stalled
         env:
           GITHUB_TOKEN: ${{ github.token }}
           COUNT: ${{ needs.plan.outputs.server-count }}
-        run: tools/py tools/ci_stalled.py ci "$COUNT"
+          # Empty in ci-stalls; in ci-stalls-again, the jobs whose second try is judged.
+          SECOND_TRIES: ${{ needs.ci-stalls.outputs.stalled }}
+        run: tools/py tools/ci_stalled.py ci "$COUNT" ${SECOND_TRIES:+"$SECOND_TRIES"}
 
-  # The second and last try of each stalled job: the same steps under the first try's name. The merge gate judges a
+  # The second try of each stalled job: the same steps under the first try's name. The merge gate judges a
   # name by its newest run that was not skipped (tools/lib/ci-gate.sh), so a pass here takes the place of the stalled
   # run, and a skip changes nothing.
   build-again:
@@ -755,11 +781,83 @@ jobs:
         part: ${{ fromJSON(needs.ci-stalls.outputs.gates) }}
     steps: *gates-steps
 
+  # The same rule over the second tries, when one failed (#2755): a job that GitHub stalled twice gets a third and last
+  # try. The name is the first stalls job's, which the merge gate drops.
+  ci-stalls-again:
+    name: ci-stalls
+    needs: [setup, plan, compile, ci-stalls, build-again, checks-again, check-gametest-again, style-again, health-again, tool-gates-again]
+    if: >-
+      ${{ !cancelled() && needs.ci-stalls.outputs.stalled != ''
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs: *stalls-outputs
+    steps: *stalls-steps
+
+  build-third:
+    name: build-shard ${{ matrix.shard }}
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.shards != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.ci-stalls-again.outputs.shards) }}
+    steps: *build-shard-steps
+
+  checks-third:
+    name: build-checks
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.checks != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *checks-steps
+
+  check-gametest-third:
+    name: compile-checks-gametest
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.gametest != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *check-gametest-steps
+
+  style-third:
+    name: build-style
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.style != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *style-steps
+
+  health-third:
+    name: build-health
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.health != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: *health-steps
+
+  tool-gates-third:
+    name: tool-tests-gates ${{ matrix.part }}
+    needs: [setup, plan, compile, ci-stalls-again]
+    if: ${{ !cancelled() && needs.ci-stalls-again.outputs.gates != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.ci-stalls-again.outputs.gates) }}
+    steps: *gates-steps
+
   # The one name tools/merge-pr.sh requires for the tool tests. Succeeds only when every part did and they merged one main; then it
   # records that main in its own `merged-main` notice (tools/ci-shard-main.sh, main's copy). It never merges main itself.
   tool-tests:
     name: tool-tests
-    needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again]
+    needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again, ci-stalls-again, tool-gates-third]
     if: ${{ always() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -769,21 +867,24 @@ jobs:
           GATES: ${{ needs.tool-gates.result }}
           STALLED: ${{ needs.ci-stalls.outputs.stalled }}
           GATES_AGAIN: ${{ needs.tool-gates-again.result }}
+          STALLED_AGAIN: ${{ needs.ci-stalls-again.outputs.stalled }}
+          GATES_THIRD: ${{ needs.tool-gates-third.result }}
           NEEDED: ${{ needs.plan.outputs.build-needed }}
         run: |
-          # As in `build`: a stalled job's second try that passed settles it.
+          # As in `build`: a stalled job's later try that passed settles it.
           if [ -n "$STALLED" ] && [ "$GATES_AGAIN" = success ]; then GATES=success; fi
+          if [ -n "$STALLED_AGAIN" ] && [ "$GATES_THIRD" = success ]; then GATES=success; fi
           # The gate checks run Gradle, so the plan skips them when nothing Gradle reads changed.
           if [ "$PARTS" != success ] || { [ "$GATES" != success ] && { [ "$GATES" != skipped ] || [ "$NEEDED" = true ]; }; }; then
-            echo "::error::The tool-test parts finished as '$PARTS' and the gate checks as '$GATES' (Gradle needed: $NEEDED; stalled: ${STALLED:-none})"
+            echo "::error::The tool-test parts finished as '$PARTS' and the gate checks as '$GATES' (Gradle needed: $NEEDED; stalled once: ${STALLED:-none}, stalled twice: ${STALLED_AGAIN:-none})"
             exit 1
           fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          path: .ci-main
-          sparse-checkout: tools/ci-shard-main.sh
-          persist-credentials: false
+          if [ -n "$STALLED" ]; then
+            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
+          fi
+      - *checkout-main
+      - *checkout-main-kill
+      - *checkout-main-again
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: tool-main-*

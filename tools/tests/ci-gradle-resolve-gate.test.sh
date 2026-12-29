@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lint: a workflow or composite action that uses gradle/actions/setup-gradle makes its first Gradle call through
+# Lint: a workflow or composite action that uses setup-gradle (./.ci-actions/gradle, #2755) makes its first Gradle call through
 # tools/ci-gradle-resolve.sh. With a writable cache, a broken restored cache otherwise fails every re-run and is saved
 # again (#830); with any cache, a repository that fails to answer (Maven Central's 429s) otherwise fails the job on
 # the first try (#1358). The check is per file: a file with a setup-gradle step needs a non-comment line that names
@@ -22,7 +22,7 @@ scan() {
   local f body first
   for f in "$@"; do
     body=$(grep -v '^[[:space:]]*#' "$f" || true)
-    grep -q 'gradle/actions/setup-gradle@' <<<"$body" || continue
+    grep -q 'uses: \./\.ci-actions/gradle/setup-gradle' <<<"$body" || continue
     # The first line that names the script or calls ./gradlew must name the script.
     first=$(grep -E -m1 'tools/ci-gradle-resolve\.sh|\./gradlew' <<<"$body" || true)
     if [[ $first != *tools/ci-gradle-resolve.sh* ]]; then
@@ -34,7 +34,7 @@ scan() {
 # --- fixtures ---
 cat >"$tmp/missing.yml" <<'Y'
 steps:
-  - uses: gradle/actions/setup-gradle@abc # v6
+  - uses: ./.ci-actions/gradle/setup-gradle
     with:
       cache-read-only: false
   # tools/ci-gradle-resolve.sh is only named in this comment
@@ -42,27 +42,27 @@ steps:
 Y
 cat >"$tmp/wrapped.yml" <<'Y'
 steps:
-  - uses: gradle/actions/setup-gradle@abc # v6
+  - uses: ./.ci-actions/gradle/setup-gradle
     with:
       cache-read-only: false
   - run: tools/ci-gradle-resolve.sh build
 Y
 cat >"$tmp/read-only.yml" <<'Y'
 steps:
-  - uses: gradle/actions/setup-gradle@abc # v6
+  - uses: ./.ci-actions/gradle/setup-gradle
     with:
       cache-read-only: true
   - run: ./gradlew build
 Y
 cat >"$tmp/late.yml" <<'Y'
 steps:
-  - uses: gradle/actions/setup-gradle@abc # v6
+  - uses: ./.ci-actions/gradle/setup-gradle
   - run: ./gradlew help
   - run: tools/ci-gradle-resolve.sh build
 Y
 cat >"$tmp/after.yml" <<'Y'
 steps:
-  - uses: gradle/actions/setup-gradle@abc # v6
+  - uses: ./.ci-actions/gradle/setup-gradle
   # ./gradlew in a comment does not count
   - run: tools/ci-gradle-resolve.sh classes
   - run: ./gradlew runClientGameTest

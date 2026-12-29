@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
@@ -14,6 +15,8 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
 import io.github.pkeppeler.deepcharter.pod.PodSounderTuning;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
+import io.github.pkeppeler.deepcharter.start.Stage;
+import io.github.pkeppeler.deepcharter.start.StageKits;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption;
 import io.github.pkeppeler.deepcharter.test.support.balance.Assumption.Pilot;
@@ -166,6 +169,120 @@ public class BalanceModelTest {
             throw failure(helper, "%s", problem);
         });
         helper.succeed();
+    }
+
+    /** Of {@link #aLaterStartsCashMovesNoMoreThanAPrice}, in dollars. */
+    private static final double PRICE_MOVE = 300;
+
+    /**
+     * The most that {@link #PRICE_MOVE} on one thing may move the cash of a crew of four, as a multiple of it. (A) No
+     * part's price is in the cash: it moves when the first pod has one part more or less, by what that part saves or
+     * costs three dives of each pilot.
+     */
+    private static final double CREW_TIMES = 2;
+
+    /**
+     * The price of a lasting thing that moves by a few hundred dollars moves a later start's cash by about as much
+     * (#2624): no more for one player, and twice that for the four of a crew together. A supply that a modelled dive
+     * uses is not asked here, since its price moves the cash by what three dives use of it.
+     *
+     * <p>Seven wares are a sample, since all of them take two minutes. The radiator, the hull and the cargo bay are
+     * bought early, so they shuffle most of what a crew buys after them. The two suit tiers and the Prospector come
+     * just before a stage begins. Dynamite is a supply that no modelled dive uses, and a Hauler takes eight sticks of
+     * it, so its price has to move the cash as a lasting thing's does.
+     */
+    @GameTest
+    public void aLaterStartsCashMovesNoMoreThanAPrice(GameTestHelper helper) {
+        List<String> wares = List.of(
+                "item/dynamite",
+                "part/radiator_1",
+                "part/hull_2",
+                "part/cargo_bay_3",
+                "suit/air_2",
+                "suit/pressure_3",
+                "restore/prospector");
+        for (int crew : new int[] {1, StageKits.CREW}) {
+            Climb asItIs = ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING);
+            for (String ware : wares) {
+                EconomyEntry entry = Economy.entries().stream()
+                        .filter(each -> each.id().getPath().equals(ware))
+                        .findFirst()
+                        .orElseThrow(() -> failure(helper, "nothing with a price is called %s", ware));
+                for (double by : new double[] {-PRICE_MOVE, PRICE_MOVE}) {
+                    Prices prices = Prices.AS_THEY_ARE.with(entry, Math.max(1, entry.dollars() + by));
+                    Climb moved = ProgressionModel.climb(
+                            crew, Pilot.TYPICAL, Shopper.EVERYTHING, WhatIf.AS_IT_IS.withPrices(prices));
+                    for (Stage stage : Stage.values()) {
+                        long was = StageFile.dollars(asItIs, stage, Prices.AS_THEY_ARE);
+                        long is = StageFile.dollars(moved, stage, prices);
+                        expect(
+                                helper,
+                                Math.abs(is - was) <= PRICE_MOVE * (crew == 1 ? 1 : CREW_TIMES),
+                                "%s at $%s in place of $%s moves the cash of %s for %s from $%s to $%s",
+                                ware,
+                                Math.round(prices.of(entry)),
+                                entry.dollars(),
+                                stage,
+                                crew,
+                                was,
+                                is);
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * No start hands out what the model's crew buys below the place it begins at (#2624): each part, suit tier, tool
+     * and chassis of its kit was bought before the first pilot went to the stage's layer. Where a crew begins at the
+     * bottom of a layer, that is before anybody has the pod whose wreck, or what it takes, lies there.
+     */
+    @GameTest
+    public void noStartHoldsWhatTheModelsCrewBuysBelowIt(GameTestHelper helper) {
+        for (int crew : new int[] {1, StageKits.CREW}) {
+            Climb climb = ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING);
+            for (Stage stage : Stage.values()) {
+                double begins = switch (stage) {
+                    case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6 ->
+                        Objects.requireNonNull(climb.wentTo().get(stage.layer()), "nobody went there") / 60;
+                    case WRECK_FOUND -> climb.first("prospector restore").orElseThrow();
+                    case LAYER_4_BOTTOM -> climb.first("hauler restore").orElseThrow();
+                };
+                boolean beforeAPod = stage.bottom();
+                for (StageKits.Rig rig : StageKits.of(stage, crew).pods()) {
+                    for (String id : bought(rig)) {
+                        double at = climb.first(id).orElseThrow(() -> failure(helper, "nobody buys %s", id));
+                        expect(
+                                helper,
+                                beforeAPod ? at < begins : at <= begins,
+                                "%s for %s hands out %s, which is first bought after %s min, and it begins at %s",
+                                stage,
+                                crew,
+                                id,
+                                Math.round(at),
+                                Math.round(begins));
+                    }
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Everything on {@code rig}, by the names the model has for it. */
+    private static List<String> bought(StageKits.Rig rig) {
+        List<String> ids = new ArrayList<>();
+        rig.parts().forEach((track, tier) -> ids.add(track.id() + " " + tier));
+        for (SuitTrack track : SuitTrack.values()) {
+            if (rig.suit().tier(track) > 0) {
+                ids.add("suit_" + track.id() + " " + rig.suit().tier(track));
+            }
+        }
+        rig.tools().forEach(tool -> ids.add(tool.itemId().getPath()));
+        if (!rig.chassis().equals(Chassis.MOLE)) {
+            ids.add(rig.chassis().id() + " restore");
+        }
+        return ids;
     }
 
     /** Rule 2 of #2294, broken on purpose: one figure that is not the committed one is named with both its values. */
@@ -400,6 +517,14 @@ public class BalanceModelTest {
         helper.succeed();
     }
 
+    /** What the model states and does not measure is what {@code balance/limits.txt} lists, no more and no less. */
+    @GameTest
+    public void whatIsStatedIsWhatTheUserLetStand(GameTestHelper helper) {
+        List<String> problems = Questions.statedAndNotListed();
+        expect(helper, problems.isEmpty(), "what is stated:\n  %s", String.join("\n  ", problems));
+        helper.succeed();
+    }
+
     /** Pace, payoff and stakes (#2316) hold, but for what {@code balance/limits.txt} says that #2267 mends. */
     @GameTest
     public void theHardQuestionsHoldButForWhatTheReworkMends(GameTestHelper helper) {
@@ -446,6 +571,38 @@ public class BalanceModelTest {
                         "in %s with radiator %s limpets cost %s of a minute's pay",
                         zone,
                         radiator,
+                        share);
+            });
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Listeners (#928) cost a dive in the Lattice a little of its time: always something under a plain head and never a
+     * tenth of a minute's pay, each against the same pod in a Lattice that has none. Under a damped head none wakes in
+     * the Halls, so there it is nothing at all.
+     */
+    @GameTest
+    public void listenersCostADiveInTheLatticeALittle(GameTestHelper helper) {
+        for (boolean damped : new boolean[] {false, true}) {
+            Map<String, Dive> clean = Dives.inCrystal(damped, false);
+            Dives.inCrystal(damped, true).forEach((zone, dive) -> {
+                Dive before = Objects.requireNonNull(clean.get(zone), zone);
+                double share = 1 - (dive.net() / dive.seconds()) / (before.net() / before.seconds());
+                LOGGER.info(
+                        "[balance] listeners, {}, damped {}: {} s a dive of {} s and ${}, {}% of a minute's pay",
+                        zone,
+                        damped,
+                        String.format("%.1f", dive.seconds() - before.seconds()),
+                        Math.round(before.seconds()),
+                        Math.round(before.net()),
+                        String.format("%.2f", share * 100));
+                expect(
+                        helper,
+                        (damped ? share >= 0 : share > 0) && share < 0.1,
+                        "in %s with a damped head %s, Listeners cost %s of a minute's pay",
+                        zone,
+                        damped,
                         share);
             });
         }
@@ -777,6 +934,21 @@ public class BalanceModelTest {
                 hurt.share(),
                 hurt.hullLost());
         expect(helper, Math.abs(whole.share() - 0.25) < 1e-9, "%s of the dives are whole, not a quarter", whole);
+        helper.succeed();
+    }
+
+    /**
+     * A crew does not wait an hour for its last pod (#2717): a pod that is ready for layer 6 leaves the shared account
+     * to a crewmate who is still short of the radiator, so the last of four is ready within half an hour of the first.
+     */
+    @GameTest
+    public void aCrewIsReadyForLayerSixWithinHalfAnHour(GameTestHelper helper) {
+        List<Double> ready = ProgressionModel.climb(4, Pilot.TYPICAL, Shopper.EVERYTHING)
+                .ready()
+                .getOrDefault(6, List.of());
+        expect(helper, ready.size() == 4, "%s of 4 pods were ever ready for layer 6", ready.size());
+        double minutes = (Collections.max(ready) - Collections.min(ready)) / 60;
+        expect(helper, minutes <= 30, "the last of 4 is ready %s minutes after the first", Math.round(minutes));
         helper.succeed();
     }
 

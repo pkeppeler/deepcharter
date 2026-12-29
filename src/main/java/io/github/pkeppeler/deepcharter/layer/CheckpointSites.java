@@ -46,13 +46,23 @@ public final class CheckpointSites extends SavedData {
     private static final long WAIT_SECONDS = 20;
 
     /** The column of a level's hall. */
-    private record Site(ResourceKey<Level> level, int x, int z) {
+    private record Column(int x, int z) {
+        static final Codec<Column> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        Codec.INT.fieldOf("x").forGetter(Column::x),
+                        Codec.INT.fieldOf("z").forGetter(Column::z))
+                .apply(instance, Column::new));
+    }
+
+    /** What a level settled on: its hall's column, or none where every site lies in old ground. */
+    private record Site(ResourceKey<Level> level, Optional<Column> hall) {
         static final Codec<Site> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                         Level.RESOURCE_KEY_CODEC.fieldOf("level").forGetter(Site::level),
-                        Codec.INT.fieldOf("x").forGetter(Site::x),
-                        Codec.INT.fieldOf("z").forGetter(Site::z))
+                        Column.CODEC.optionalFieldOf("hall").forGetter(Site::hall))
                 .apply(instance, Site::new));
     }
+
+    /** A search of the sites: whether it read all it needed, and the first free one. */
+    private record Search(boolean finished, Optional<BlockPos> site) {}
 
     private static final MapCodec<List<Site>> BODY = Site.CODEC.listOf().fieldOf("sites");
     private static final Codec<Versioned<List<Site>>> VERSIONED_CODEC = Versioned.codec(VERSION, BODY);
@@ -105,7 +115,8 @@ public final class CheckpointSites extends SavedData {
     }
 
     /** The saved site of {@code level}, or the one it takes now. */
-    private static Optional<BlockPos> settled(MinecraftServer server, ServerLevel level, LayerChain.Band band) {
+    // test-seam: a test settles twice with ground made at the site between, and with a record of a later build
+    public static Optional<BlockPos> settled(MinecraftServer server, ServerLevel level, LayerChain.Band band) {
         CheckpointSites data = server.getDataStorage().computeIfAbsent(TYPE);
         if (!data.state.isReadable()) {
             return Optional.empty();
@@ -113,16 +124,17 @@ public final class CheckpointSites extends SavedData {
         Map<ResourceKey<Level>, Site> sites = data.state.orThrow();
         Site known = sites.get(level.dimension());
         if (known != null) {
-            return Optional.of(Checkpoint.at(band, known.x(), known.z()));
+            return known.hall().map(hall -> Checkpoint.at(band, hall.x(), hall.z()));
         }
-        Optional<BlockPos> first = firstFree(level, band);
-        first.ifPresent(middle -> {
-            sites.put(level.dimension(), new Site(level.dimension(), middle.getX(), middle.getZ()));
+        Search search = search(level, band);
+        if (search.finished()) {
+            Optional<Column> hall = search.site().map(middle -> new Column(middle.getX(), middle.getZ()));
+            sites.put(level.dimension(), new Site(level.dimension(), hall));
             data.setDirty();
             // A crash after the first chunk of the hall is saved and before this is would settle on another place.
             server.getDataStorage().saveAndJoin();
-        });
-        return first;
+        }
+        return search.site();
     }
 
     /**
@@ -130,23 +142,36 @@ public final class CheckpointSites extends SavedData {
      */
     // test-seam: a test saves old ground at the first site and asks which one is free then
     public static Optional<BlockPos> firstFree(ServerLevel level, LayerChain.Band band) {
+        return search(level, band).site();
+    }
+
+    private static Search search(ServerLevel level, LayerChain.Band band) {
         List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
+        long started = System.nanoTime();
+        long deadline = started + TimeUnit.SECONDS.toNanos(WAIT_SECONDS);
         for (BlockPos middle : sites) {
             try {
                 if (!isTouched(level, middle, deadline)) {
-                    return Optional.of(middle);
+                    DeepCharter.LOGGER.info(
+                            "Checkpoint lies at site {} of {}, found in {} ms",
+                            sites.indexOf(middle) + 1,
+                            sites.size(),
+                            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+                    return new Search(true, Optional.of(middle));
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return Optional.empty();
+                return new Search(false, Optional.empty());
             } catch (ExecutionException | TimeoutException e) {
                 DeepCharter.LOGGER.error("Could not read the ground of Checkpoint's sites; none is chosen this run", e);
-                return Optional.empty();
+                return new Search(false, Optional.empty());
             }
         }
-        DeepCharter.LOGGER.warn("All {} sites for Checkpoint lie in old ground; it has none here", sites.size());
-        return Optional.empty();
+        DeepCharter.LOGGER.warn(
+                "All {} sites for Checkpoint lie in old ground, read in {} ms; it has none here",
+                sites.size(),
+                TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
+        return new Search(true, Optional.empty());
     }
 
     private static boolean isTouched(ServerLevel level, BlockPos middle, long deadline)

@@ -31,13 +31,15 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 
 /**
- * The alarm (#973, CREATURES.md section 2): killing a Drifter or a Scab (#931) rings the alarm of its zone for a few
- * minutes ({@link DrifterTuning.Alarm}). A zone is a third of a layer by height ({@link Zones#index}), so no zone
- * names are needed. The alarm and the pod's readout of it are held in memory only: a restart forgets a few minutes of
- * alarm, which costs the player nothing they could keep (mechanics.md).
+ * The alarm (#973, CREATURES.md section 2): killing a Drifter or a Scab (#931), or breaking a Listener (#928), rings
+ * the alarm of its zone for a few minutes ({@link DrifterTuning.Alarm}). A zone is a third of a layer by height
+ * ({@link Zones#index}), so no zone names are needed. The alarm and the pod's readout of it are held in memory only: a
+ * restart forgets a few minutes of alarm, which costs the player nothing they could keep (mechanics.md).
  */
 public final class DrifterAlarm {
     public static final int VERSION = 1;
+    /** The layer whose alarm is the Listeners', where they live. */
+    public static final int LATTICE = 5;
     /** Ticks in a second, for the line the pilot reads. */
     private static final int TICKS_PER_SECOND = 20;
 
@@ -118,13 +120,30 @@ public final class DrifterAlarm {
             for (ServerPlayer person : level.players()) {
                 if (!(person.getVehicle() instanceof PodEntity)
                         && Zone.at(level, person.getBlockY()).equals(zone)) {
-                    person.sendOverlayMessage(
-                            isOfScabs(level, y)
-                                    ? Component.translatable("creature.deepcharter.alarm_foot_scabs")
-                                    : Component.translatable("creature.deepcharter.alarm_foot"));
+                    // action-bar: creature.deepcharter.alarm_foot creature.deepcharter.alarm_foot_lattice
+                    // action-bar: creature.deepcharter.alarm_foot_scabs
+                    person.sendOverlayMessage(Component.translatable(
+                            inLattice(level, y)
+                                    ? "creature.deepcharter.alarm_foot_lattice"
+                                    : isOfScabs(level, y)
+                                            ? "creature.deepcharter.alarm_foot_scabs"
+                                            : "creature.deepcharter.alarm_foot"));
                 }
             }
         }
+    }
+
+    /** Ends the alarm of the zone at {@code y}. */
+    // test-seam: a test that raises one ends it, so that the next in its world does not measure under it
+    public static void end(ServerLevel level, int y) {
+        Zone.at(level, y).ifPresent(RINGS_UNTIL::remove);
+    }
+
+    /** Whether the alarm at {@code y} is the Lattice's (#928), whose Listeners it names. Both sides. */
+    public static boolean inLattice(Level level, int y) {
+        return LayerChain.layerAt(level, y)
+                .filter(band -> band.layer() == LATTICE)
+                .isPresent();
     }
 
     /** Whether the alarm at {@code y} calls Scabs, which are the only ones of layer 6 that it does. Either side. */

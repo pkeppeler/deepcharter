@@ -92,7 +92,8 @@ def tuned(path, record, name):
     """The value a tuning record's DEFAULT gives the parameter `name`, read from its source."""
     text = (MAIN / path).read_text()
     names = [part.split()[-1] for part in re.sub(r"<[^>]*>", "", re.search(rf"record {record}\((.*?)\)\s*\{{", text, re.S)[1]).split(",")]
-    values = re.search(rf"{record} DEFAULT\s*=\s*new {record}\((.*?)\);", text, re.S)[1].split(",")
+    # A list counts as one value, which this does not read.
+    values = re.sub(r"List\.of\([^()]*\)", "list", re.search(rf"{record} DEFAULT\s*=\s*new {record}\((.*?)\);", text, re.S)[1]).split(",")
     assert len(names) == len(values), f"{record}: {len(names)} parameters and {len(values)} values"
     return float(values[names.index(name)].strip().rstrip("fF").replace("_", ""))
 
@@ -195,6 +196,7 @@ def repeat_ticks():
         "cave_in.creak": tuned("layer/CaveInTuning.java", "CaveInTuning", "creakTicks"),
         "cave_in.shatter": constant(MAIN / "layer/CaveIns.java", "SHATTER_GAP_TICKS"),
         "pod.lining_place": tuned("pod/PodLiningTuning.java", "PodLiningTuning", "ticksPerBrick"),
+        "pod.lining_spit": tuned("pod/LiningStrainTuning.java", "LiningStrainTuning", "spitEvery"),
         "pod.brick_press": tuned("pod/PodPressTuning.java", "PodPressTuning", "ticksPerBrick"),
         "grain.soak": constant(MAIN / "layer/GrainedCrustBlock.java", "SOAK_GAP_TICKS"),
         "drill.skate": constant(MAIN / "layer/GrainedCrust.java", "SQUEAL_TICKS"),
@@ -491,6 +493,7 @@ class OwnCuesTest(unittest.TestCase):
                 "fuel.refuel", "repair.nanobots", "scanner.ping", "ui.confirm", "terminal.teleport", "cave_in.bolt", "cargo.jettison", "cave_in.creak",
                 "cave_in.shatter", "grain.tighten", "grain.squeeze", "grain.soak", "drill.skate", "tool.winch", "tool.bolt_shot", "tool.throw", "tool.decoy",
                 "light.flare", "pod.hull_burning", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "pod.seep_hiss", "pod.air_low",
+                "pod.lining_tick", "pod.lining_creak", "pod.lining_spit",
                 "creature.alarm_drone",
                 "creature.drifter_burst", "creature.hush_hold", "creature.hush_tighten", "creature.hush_let_go",
             )
@@ -517,6 +520,8 @@ class OwnCuesTest(unittest.TestCase):
         "cave_in.creak": ("cave_in.bolt", "tool.bolt_shot", "tool.winch", "light.flare"),
         "grain.tighten": ("grain.squeeze", "drill.skate", "grain.soak"),
         "pod.hull_burning": ("pod.glaze_burn", "pod.lining_place", "pod.brick_press", "cargo.jettison"),
+        # The crack that opens warns of lava on the hull; the hairline before it only informs.
+        "pod.lining_creak": ("pod.lining_tick", "pod.lining_place", "pod.brick_press", "pod.glaze_burn", "cargo.jettison", "scanner.ping"),
         "pod.seep_hiss": ("cargo.collect", "cargo.full", "pod.lining_place", "pod.brick_press", "scanner.ping"),
         "pod.air_low": ("cargo.collect", "pod.brick_press", "pod.signal_crackle", "scanner.ping"),
         "creature.drifter_hiss": ("creature.hurt", "creature.death", "cargo.collect", "scanner.ping"),
@@ -765,6 +770,36 @@ class OwnCuesTest(unittest.TestCase):
         # Short: dozens of them make a hold.
         for entry in self.entries("cargo.collect"):
             self.assertLessEqual(len(recipes.render(self.name(entry)).left) / recipes.RATE, 0.3)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class ListenerHeardTest(unittest.TestCase):
+    """#928: a Listener is heard over the pod's own drill, which is what wakes most of them, before it is there; and its cut always is."""
+
+    def drill(self):
+        return max(OwnCuesTest.loudest(loop) for loop in OwnCuesTest.DRILLS)
+
+    def heard(self, event, blocks):
+        return OwnCuesTest.heard_at(f"creature.listener_{event}", *called(f"creature.listener_{event}"), blocks)
+
+    def test_one_that_wakes_or_walks_20_blocks_off_is_heard_over_the_drill(self):
+        for event in ("wake", "walk"):
+            with self.subTest(event=event):
+                self.assertGreater(self.heard(event, 20), self.drill() + 1)
+
+    def test_its_cut_is_heard_over_the_drill(self):
+        # On the roof of a Badger, about 4 blocks over who sits in it.
+        self.assertGreater(self.heard("cut", 4), self.drill() + 3)
+
+    def test_its_leaving_only_informs(self):
+        self.assertLess(self.heard("leave", 0), self.heard("walk", 0) - 1)
+
+    def test_none_is_over_the_hull_alarm_or_at_full_scale(self):
+        close = over_full_scale(soundgen.OUT, 0.95)
+        for event in ("wake", "walk", "cut", "leave"):
+            with self.subTest(event=event):
+                self.assertLess(self.heard(event, 0), OwnCuesTest.as_called(OwnCuesTest.HULL_ALARM))
+                self.assertNotIn(f"creature/listener_{event}", close)
 
 
 class LoudCallsTest(unittest.TestCase):

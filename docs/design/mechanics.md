@@ -215,7 +215,7 @@ A crate is worth opening before any scanner: a slip works at every tier.
 - **Layer 1, a perk:** the charter's scanners glint at finds from tier 1, and look for them twice as far (`FindSetTuning.perkRangeFactor`): within twice the slice's reach ahead, behind, above and below, and within the bore's spread of the plane, a find is a white mark on the map, at its edge when it lies beyond what shows (A: the slice is a plane, so "range" is the slice's reach; a find a block beside the plane that the plane would miss is marked too). The perk's window is up to twenty times the plain slice's volume at tier 5, so it reads only the chunk sections whose palettes can hold a find and skips the rest unread (A: a bound on the scan, not on the window, so nothing is missed).
 - **Layer 2, a hidden vault:** the first colony's vault appears 96 to 192 blocks across from the colony, halfway up layer 2, as a pink mark on the charter's scanners wherever it is. It is placed at run time, not by worldgen (no cost path): its place is chosen and saved at completion, in a chunk no other charter's vault holds (a roll that lands in one rolls again); its 5 x 4 x 5 room is sealed and carved when its chunk next loads, or within a second if it is loaded already, inside one chunk, and its light settled before the chunk is sent. A whole set with no vault (its completion could not make one) makes it the next time the pit bell is used or its plinth ticks. Its door opens once, for its own charter: the first colony's unpaid payroll, $2,250 into the account (A: a deposit rather than items to haul; five layer 2 runs of a Mole with tier 2 parts from the outpost, held by `FindSetsTest` to EarlyRunModel), and the colony strongbox, handed to whoever opens it. An opened vault leaves the scanner.
 - **The colony strongbox** is a pod part (a track of its own, so it takes no shop part's place) with four locked slots on the pod screen. A Tally takes from the hold only, so it cannot reach them; a jettison, a terminal sale and a wreck's salvage take from the hold too. Their stacks weigh as cargo. When the pod wrecks, their contents go home to the owner charter instead of staying in the wreck: they wait at the charter's pit bell (the layer 2 plinth; use it with an empty hand to take them), and the members online are told; a written-off wreck sends them home the same way (where it cannot, the log names them). They are cargo to a teleport: a matter transmitter or a quantum teleporter drops them with the hold (SPEC section 11). A wreck scrapped at the hangar hands what its box kept to the scrapper with the hold. The hangar moves the part, not what is in it: the Move Parts line says the contents stay in the old pod. The slots take a stack only by a click (a shift-click from the pack never lands in them), Q dumps from them under the pod as from the hold, the MASS readout counts them, and they stay open while they still hold something after the part is moved or void, so nothing is stuck. The pod drill never bores a plinth that holds a find.
-- **Layer 3, a unique part, the fossil sensor:** the whole set's plinth hands one to each member who uses it with an empty hand and carries none. Fitted beside the passive listener (#1028), on a pod with a navigator seat as the listener needs (a Mole refuses its unit for that cause), the listener hears 20 blocks instead of 12 (`ListeningTuning.sensorRangeBlocks`, A: two thirds of the way to a ping's 24) and the scanner shows what it hears as teal marks, with the nearest one's kind and distance under the map ("DRIFTER 9 M"). Alone it does nothing. The listener stays a normal shop part (CREATURES.md section 8).
+- **Layer 3, a unique part, the fossil sensor:** the whole set's plinth hands one to each member who uses it with an empty hand and carries none. Fitted beside the geophone (#1028), on a pod with a navigator seat as the geophone needs (a Mole refuses its unit for that cause), the geophone hears 20 blocks instead of 12 (`ListeningTuning.sensorRangeBlocks`, A: two thirds of the way to a ping's 24) and the scanner shows what it hears as teal marks, with the nearest one's kind and distance under the map ("DRIFTER 9 M"). Alone it does nothing. The geophone stays a normal shop part (CREATURES.md section 8).
 
 **A way back from every loss.** The strongbox and the sensor are parts, so a wreck keeps them fitted and a towed-home, restored wreck has them again; the hangar moves them to a new pod as it moves every better part. A lost sensor is replaced at the plinth. A strongbox's contents never stay in a wreck.
 
@@ -316,7 +316,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
   - The floor: lava in the footprint's cells in the slab below and the one under it. The drill bores no liquid, and the pod touches lava the moment it sinks onto it.
   - Never replaced: rock, ore, Densestone, and a cell next to an unloaded chunk.
 - **Bricks used.** The rack first (if `PodComponents.mayAccess` lets the pilot use the pod's stores), then the pilot's pack. No brick is made by lining.
-- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  3 BRICKS", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
+- **Feedback.** A sound for each brick (`pod.lining_place`), the count in the action bar ("Lining: 3 placed, 14 left"), a HUD line while it works that names the part ("LINING LAVA  BRICKS: 3", #1673), the stock line ("Spoil 20/64") and the rack's slot by the hotbar, and a warning line after a lining that ran out ("OUT OF SLAG BRICK").
 - **Persists.** Bricks are blocks in the world, saved with the chunk. Hazards do not delete them (SPEC section 10; the gas blast clears only `natural_rock`).
 
 **Trade-offs.**
@@ -334,7 +334,7 @@ The bot is unrealistic in two opposite ways. It never reacts, which is harsh. It
 **Problem.** Playtesters wanted a press to brick over the lava round the pod and stop, not go on to build the whole ring: bricks are scarce early, and stopping by hand meant watching for the moment the lava was covered. The lid over the pod (#1663) was laid first with nothing on screen to say so, once the lava warning line went (#1810).
 
 **The mechanic.** Two modes, one key, no new key:
-- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered: 2 bricks, 18 left. Press again for ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
+- A press with lava in reach (the ring, the two floor slabs, or lava over the pod) covers it: the lid if lava is overhead, then the lava cells and the open cells beside them, in the old order. It stops by itself once none is left, and says so in the action bar ("Lava covered. Bricks laid: 2, left: 18. Press again: ring"). The plan is re-read before each brick, so lava that runs into a new cell mid-lining is chased.
 - Lava in reach that no brick can go over (a stranger in the cell, an unloaded edge) starts nothing, not the ring: the press says there is nothing to line, and the pilot waits or moves.
 - A press with no lava in reach lines the whole ring, as before. So a second press after a cover builds the rest of the ring, and a press on a dry slab still builds it all.
 - A press while lining still stops it.
@@ -1182,7 +1182,7 @@ The no-brace columns were measured again on the merged code and give the sounder
 - **2 x 4 is rejected.** A pilot's head is 30 pixels above the floor, so 2.9 holds the cab, the roof and the roof gear; the extra block is air that costs 8 more bricks a ring.
 - **The pick: 1.9 x 2.9.** The look is a capsule standing upright, pilot behind the canopy at eye level, feet on the floor. The ladder: Mole 2 x 3, Prospector 3 x 3: each is wider, with more cells in a slab, and no lower ([ADR 0043](../adr/0043-the-mole-is-tall-for-an-upright-pilot-and-the-ladder-is-the-bore-width.md)). The Prospector stays 2.9 x 2.9: raising its deck from 29 to 33 pixels fits under its 46.4, so a taller hitbox would only add lining cost.
 
-**The cabs.** Seat 0.6 up on every chassis: the rider's feet are on the pod's floor (`PodSeatsClientTest`). Mole: sill 17 pixels, glazing to 33, roof 33 to 35, two stacks (to 40 and 39) and two aerials (to 39), mast and rotor on the roof at 41 (blades above the stacks), model height 46.4. Prospector: sill 17, deck 33, roof to 39, stacks to 43 and 40, rotor at 44. `tools/pod_concepts.py` checks the models against the hitbox, the bore and the swing.
+**The cabs.** Seat 0.6 up on every chassis: the rider's feet are on the pod's floor (`PodSeatsClientTest`). Mole: sill 17 pixels, glazing to 33, roof 33 to 35, two stacks (to 40 and 39) and two aerials (to 39), mast and rotor on the roof at 41 (blades above the stacks), model height 46.4. Prospector: sill 17, deck 33, roof to 39, stacks to 43 and 40, rotor at 44. `tools/pod_concepts.py` checks the models against the hitbox, the bore and the swing. No pod covers more than 55% of the middle of its pilot's picture, with any cutter ([ADR 0319](../adr/0319-a-pod-leaves-its-pilot-a-view-and-no-two-faces-share-a-plane.md)): `tools/py tools/pod_sight.py --parts` prints the share and what takes it.
 
 **What the taller Mole costs: lava and gas columns.** `LavaBoreTest`, `DEEPCHARTER_LAVA_BORES=100`, seed 0, the same bot, world and columns as the [liner](#liner-339-a) and [seep sounder](#seep-sounder-373-a) tables. "Part" columns are liner 2 with a rack of 32 (and a pack of 64 where marked) and the sounder tier named. Deaths are by last cause: lava / gas / landing / crust. Hull is lost per bore, same order. Before: this build's parent, plain / liner columns re-run (they reproduced the earlier tables to the bore); the sounder columns are the figures of the [part against its target](#measured-the-part-against-its-target) table, which was not re-run on the parent. After: this build.
 
@@ -1484,7 +1484,7 @@ The tier 1 part equals its bound to the bore and the tier 2 part beats it by 3, 
 - **The part.** A track of its own, `heat_shield`. Tier 1 is crafted and fits any chassis; tiers 2 and 3 are purchases ([below](#heat-shield-tiers-2-and-3-712-a)).
 - **While lava touches the pod,** each tick's lava damage (10 hull a second, times the radiator ratio) is soaked by burning slag brick, 4 hull a brick (`hullPerBrick`). The brick comes from the rack first, then from the seated pilot's pack if `PodLining.mayUseStores` lets that pilot use the pod's stores. The rack is the pod's own part, so it burns for any pilot or none (as the liner draws on it; `PodHeatShieldTest` pins a stranger's pod); only the pack, which is the pilot's, is gated (A). With no brick left the lava takes the hull at the full rate. A full rack of 24 bricks soaks 96 hull, so it doubles a stock Mole's 10 seconds.
 - **It soaks lava only.** A fall, gas and the crust are not its business. A radiator still counts: a cooler pod burns fewer bricks.
-- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  14 BRICKS LEFT" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`, glaze crazing). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
+- **Feedback.** While the glaze has bricks the HUD swaps "HULL BURNING" for "GLAZE HOLDING  BRICKS LEFT: 14" (the same alert colour, so the cockpit lamp stays lit: the pod is still in lava). When the bricks are spent it shows "GLAZE SPENT" over "HULL BURNING". Each brick burned plays a crackle (`pod.glaze_burn`, glaze crazing). The hull hiss plays only when lava reaches the hull. The count is a synced pod field (`glazeBricks`), kept by the server each tick, so the HUD reads one number.
 
 **Trade-offs.** The bricks are the liner's: a pod that glazes has fewer bricks to line with, and a rack of 24 holds one usual bore of lining (12 to 14 bricks). So the shield is a reason to carry a pack, and to keep the spoil hopper. It adds no weight and slows nothing.
 
@@ -2228,7 +2228,7 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **The list.** M where no map opens, and a `WAYPOINTS` button on the scan and on the explored map. The wreck is the first row. Each row has SHOW or HIDE and TRACK, which follows it, and an underlined name opens its screen, to rename or remove it. `NEW HERE` marks where the player stands. Where it cannot, the list says why. A quest popup waits until it closes, as it does for the maps.
 
-**Trade-offs.** 32 for each player. A mark is private until its owner shares it. No teleport and nothing about creatures: pads and the listener do those.
+**Trade-offs.** 32 for each player. A mark is private until its owner shares it. No teleport and nothing about creatures: pads and the geophone do those.
 
 **Knobs.** `WaypointState.MOST`, `Waypoint.MAX_NAME`, `theme/waypoint.json` (colours, the column, how near one is named), `theme/marker.json` (size and fade, shared with the wreck). Guards: `WaypointTest`, `WaypointHudClientTest`, `WaypointMapClientTest`, `WreckMarkerClientTest`, `ScreenLayoutClientTest`.
 
@@ -2250,7 +2250,7 @@ So tier 4 sees about twice the ore it did, and tier 5 60 to 170 times. The balan
 
 **A pilot alone (A).** With nobody else on the charter the part shows nothing new. The terminal still sells it, but the first press only says so, and the second buys.
 
-**Trade-offs.** It costs as much as a passive listener and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
+**Trade-offs.** It costs as much as a geophone and tells nothing that nobody in the crew has seen: no creatures, no other charters, no teleport, and not a mate's wreck.
 
 **Knobs.** `UpgradeTuning` (the price), `CrewFeed` (what goes out in a tick, how long changes are gathered), `theme/scanner.json` `mapCrew…` (the colour, the lines and their spacing). Storage, traffic and their limits: [ADR 0237](../adr/0237-a-crews-maps-are-laid-over-each-other-as-they-are-sent-and-never-stored-together.md). Guards: `CrewMapTest`, `CrewWaypointTest`, `CrewMapClientTest`.
 
@@ -3471,7 +3471,7 @@ The test asserts the noise-2 median to nine tenths is 14 to 35 days. A closed sl
 - **Readout.** An empty hand on it: `Light tower: 23 min of fuel left (4.6 / 6.0 L)`, or, dry, `Light tower dark: feed it coal, charcoal or biofuel`. The item's tooltip gives the radius, the burn a litre, the tank and the creature rule. Each number has its unit.
 - **Light.** One vanilla block light reaches 14 blocks, so a 24-block radius needs a field. The tower keeps a cubic lattice of points 7 apart round its lamp (171 points within 24) and sets an invisible glow block (block light 15, no shape, replaceable, no drop) in the air cell of each point's 7 x 7 x 7 cube nearest the point, within the radius. A cube of rock gets none. In open air the darkest cell is 3 + 3 + 3 steps from a glow: block light 6. Measured in a flat room (`LightTowerTest`): one pass sets 86 glows and the darkest open floor cell in the radius reads 7, judged against `BlockLightOracle`; the floor 39 blocks out (the radius and the spill) reads 0. Glows are real block light, so every rule that reads block light sees them with no special case: the natural spawn, the outpost's dark hall (`OutpostVisits.Survey.dark`), a person on foot.
 - **Moloch's things keep out (the user's rule).** While it burns, the sphere of 24 blocks round its lamp is the tower's light (`DrawSources.towerLighting`; a place at exactly 24 is inside, at 25 outside, both pinned by the test). The Retained and the Tallies read it each tick (`creature/TowerLight`): nothing in it draws them (a pod, a person on foot), none appears in it, and one that finds itself inside lets go of what it holds (the pilot or person is told: `It lets go and backs out of the tower's light`). The two creatures let go differently, so each keeps its own step: a Retained releases a hull or a person and forgets its target; a Tally unclamps from a hatch or pack and forgets its mark, and one already leaving keeps leaving and walks straight out, away from the lamp, to 3 blocks past the edge. One walking the dark turns at the edge. The radius is the rule, not the glows: a cell the light has not reached yet, or a pocket it cannot reach, is still inside.
-- **Upkeep and warning.** Warned once at a minute left (`The light tower gutters: 1 min of fuel left. Feed it pod fuel`, with a sound of its own at the lamp, #2512), then told when it goes dark (`The light tower is out of fuel and has gone dark`). Both lines go to everyone within 64 blocks of the lamp (`tellBlocks`), not only those in its light, so a pilot working just past the edge learns the light went out. Dry, it puts its glows out, 8 a tick, except a glow another burning tower's light covers: overlapping lights leave no gap. It burns by game time: a tower whose chunk was unloaded burns the minutes it missed when it next ticks, so nobody's absence keeps a light burning for free, and a dry tower fed after an absence owes nothing out of the new fuel.
+- **Upkeep and warning.** Warned once at a minute left (`The light tower gutters: 1 min of fuel left. Feed it pod fuel`, with a sound of its own at the lamp, #2512), then told when it goes dark (`The light tower is out of fuel and has gone dark`). Both lines go to everyone within 64 blocks of the lamp (`tellBlocks`), not only those in its light, so a pilot working just past the edge learns the light went out. A person hears one tower notice in 10 seconds, with its count and one sound; a creature's hold puts it off (#2736). Dry, it puts its glows out, 8 a tick, except a glow another burning tower's light covers: overlapping lights leave no gap. It burns by game time: a tower whose chunk was unloaded burns the minutes it missed when it next ticks, so nobody's absence keeps a light burning for free, and a dry tower fed after an absence owes nothing out of the new fuel.
 
 **The ladder.** By hand: a torch in hand or a thrown flare (90 s, $12) keeps the Retained off one person or pod for a moment. A part: the pod's lights keep them off one pod for good. Placed: the tower keeps a 24-block circle clear for half an hour a tank, for the whole crew and anything in it, frees what is already held, and is the first light that does. It is the charter's: a camp at a find, the outpost hall, a wreck site through a tow. The old tools keep their niche, since the tower does not move.
 
@@ -3699,11 +3699,11 @@ The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/
 | the Singing Halls | plain | pale ice-blue | `#d6e8ff` |
 | the Switchboard | dark and chipped | threads only | `#8fc6ff` |
 
-The client picks the look from a block's place (`LatticeLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
+The client picks the look from a block's place (`ZoneLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
 
 The light of a zone is its block light, so a lamp or a torch placed there takes the colour too. The ores beside a torch and a floodlight in the Switchboard still tell apart (evidence scenario `lattice-crew`).
 
-**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). No creature lives in the layer yet, so nothing tells a player this today: the line that explains it comes with the first creature it matters to (#928).
+**Seeing is not being safe.** Crystal light does not count as light to what comes to the dark: a person on foot in a lit hall draws as they would in a black one, and only a light brighter than the crystal (10 or more) keeps it off (`creature/Lit`, the one place that says so). What lives there, the [Listeners](#listeners-the-burst-and-the-echoes-928-a), is blind, so nothing tells a player this today: the line that explains it comes with the first creature of the dark in the layer.
 
 **The way home.** A climb from the layer's floor (1,343 m) takes a stock Badger 7.4 of its 10 L, with as much as it can lift, and the return gauge has that mark from the moment it lands. A wreck is brought up by a stock tug with a full fuel can.
 
@@ -3711,7 +3711,7 @@ The light of a zone is its block light, so a lamp or a torch placed there takes 
 
 **An older world.** Chunks that exist keep plain shale in these rows. The Lattice is about 80 blocks past the ground a crew ever had loaded (measured, [ADR 0285](../adr/0285-layer-5-is-a-band-under-the-basin-and-chunks-made-before-it-keep-their-rock.md)).
 
-**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is what the Listeners (#928) and the Great Listener (#929) spawn by. Crystal, clusters and threads are blocks of their own, so a sonar burst or a damped head can ask what it hit.
+**Where the later work attaches.** The three zones are the `deepcharter:lattice` biome tag, which is where the Listeners (#928) hear and stand, and what the Great Listener (#929) will go by. Crystal, clusters and threads are the block tag `deepcharter:ringing_crystal`: what rings under a drill.
 
 **Tuning knobs.** The layer 5 subtree of `campaign.json` and the `lattice_*` noises; `geodes.json`, `crystal_spires.json`, `crystal_threads.json`; `fill_<zone>.json`; `line_lattice.json`; each zone biome's fog, light and tint of block light; `LayerTuning`'s crystal, cluster and thread light; `RockTint`'s layer 5 colours; `RatingTuning`'s layer 5 row.
 
@@ -3737,7 +3737,15 @@ Layer 6, Y -1536 to -1281. Its lava is the light, the way and the danger. [ADR 0
 
 **The burn.** Lava takes 140 hull a second here, 14 times what it takes higher up. A tier 5 Hauler has 24 s in it with no radiator, 61 with radiator 4 and 122 with radiator 5. A thin hull is spared: none goes from full to nothing in under 5 s. A heat shield's brick buys the seconds it always bought. **Knobs:** `LayerTuning.lavaTimes`, `lavaLeastSeconds`.
 
-**How a crew knows.** Over the last crust, in the Switchboard, each player reads once how much faster lava eats a hull below, and what the ground asks of a suit. The radiator's page at the upgrade terminal says it too. Lava lies in the open and lights the hall round it, or in the rock, where the thermal line of a tier 2 scanner marks it.
+**The rock (A).** Scoria is hard: a drill under tier 4 cuts it seven times as slowly. Hornfels asks for tier 5; the Crawler (#713), found down here, takes no more than tier 4. It is hot too: each slab a pod bores costs hull, by its radiator's tier.
+
+| Radiator | none | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Hull a slab | 110 | 106 | 102 | 96 | 80 | 20 |
+
+It costs no more than a tenth of a whole hull before a radiator, and it can take the last of one: from four slabs left the bar says how much hull there is. Flying, standing and parking cost nothing. So a crew does not walk out of layer 5 the day it arrives: layer 6 is ready for one player after about 420 minutes, 65 after layer 5, once their Hauler has hull 5 and radiator 5 ($145,000). An earlier pod can go down, look round by the open halls and tubes, and pay for each slab. **Knobs:** `HotRockTuning`, `HardRockTuning`.
+
+**How a crew knows.** Over the last crust, in the Switchboard, each player reads two lines once: that the rock below is hot to bore and lava burns so much faster, with the radiator as the fix, and what the ground asks of a suit. The first hot slab says why the hull drops, and the bar names the cost every ten seconds while a pilot bores, or once a dive for a pod whose chassis takes no better radiator. A hull that will not outlast the slab is warned while the drill is still in it. The radiator's page at the upgrade terminal says it too. Lava lies in the open and lights the hall round it, or in the rock, where the thermal line of a tier 2 scanner marks it.
 
 **Ratings.** Heat 3, pressure 4, flooding 2, quake 3. Heat is the axis that steps up. Slag brick and the Company's kit go up to heat 3 with it, so an outpost can stand here. A suit with heat tier 2 lasts 60 s on foot in a dry pocket; a stock suit lasts less, and the line over the breach says which part to buy.
 
@@ -3806,7 +3814,7 @@ A lid of 4.7 rows takes 7 to 18 s to push out through, by what the pod carries: 
 
 **Rest.** A powered pod seat or a habitable hall gives back 15 a second (full in 12 s). A pod with no power holds the reserve. Under water with reserve left the air holds at full; at zero vanilla drowning resumes.
 
-**Warnings and harm.** An amber line at 30 s left with a rasp every 5 s, a red, blinking line at 10 s with two louder rasps every second, "SUIT BREACHED" at zero with two long, low ones. A breach hurts 2 hit points every 40 ticks, about 20 s from zero to death at full health, with a new damage type (`deepcharter:suit_exposure`, which armour does not cut and difficulty does not scale, so it runs on Peaceful too) where the depth still asks something. The first drain says once, for each player and across deaths, what is short: "SUIT RATING EXCEEDED: HEAT, PRESSURE", or "SUIT DRAINING AT THIS DEPTH" where no axis is short (a row that asks only flooding, while dry, costs the base alone). A respawn refills the suit.
+**Warnings and harm.** An amber line at 30 s left with a rasp every 5 s, a red, blinking line at 10 s with two louder rasps every second, "SUIT BREACHED" at zero with two long, low ones, again every 4 s while it stays breached. A breach hurts 2 hit points every 40 ticks, about 20 s from zero to death at full health, with a new damage type (`deepcharter:suit_exposure`, which armour does not cut and difficulty does not scale, so it runs on Peaceful too) where the depth still asks something. The first drain says once, for each player and across deaths, what is short: "SUIT RATING EXCEEDED: HEAT, PRESSURE", or "SUIT DRAINING AT THIS DEPTH" where no axis is short (a row that asks only flooding, while dry, costs the base alone). A respawn refills the suit.
 
 **The gauge.** Top left, under the altimeter's row, where it is clear of vanilla's action bar, title, hotbar and potion effects on every GUI size: "SUIT 1:42" (the time left at the current rate), a segmented bar and the axes that drain it, in phosphor, then amber, then red and blinking. It is hidden where the suit is inert, while seated in a pod, for a creative player or a spectator, and in a sound hall once the suit is full, so a layer-1 hall shows nothing. A suit log this build cannot read shows "SUIT LOG UNREADABLE" in red, and the suit neither drains nor hurts.
 
@@ -4091,7 +4099,7 @@ A trench as wide as the bore counts by its narrow side, so a pod rolls across it
 
 **Knobs.** The hole's limit is the chassis's bore. `PodSpan`: `FIRST_LINE_TICKS` (10), `LINE_TICKS` (40), `LINES` (3), `SHAFT_ROWS` (2).
 
-**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft with no key named. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, over a dip one block deep, or where lava or water stands in the first two rows down; deeper liquid it does not see.
+**The cue.** When a pod comes to rest over a shaft of its own size, in the clear or on the lip, its pilot reads on the action bar: "Over a shaft: hold Left Control to drop, Space brakes". The keys are the pilot's own. A pod past its brake limit reads "Over a shaft: too heavy to brake. Lighten the pod first". The line comes three times a stop, two seconds apart, and again after the pilot has held a key or the pod has moved. The later starts send a lone pilot to exactly such a shaft, and their arrival lines name the key too. It is not shown while the pod is driven across, to a pod nobody pilots, to a limp pod the drill refuses, at a ledge or on the lip of a wider hole, over a dip one block deep, or where lava or water stands in the first two rows down; deeper liquid it does not see.
 
 ## Pod sprint (#1276, #1594, A)
 
@@ -4375,7 +4383,7 @@ By the time a second crew comes the shrine is what the first made of it. The str
 
 **Restoring it.** $8,000 and 1 Fermium (`HangarTuning.restoreCosts`), towed home and restored at the hangar console as any wreck ([ADR 0027](../adr/0027-a-chassis-is-an-entity-type-and-an-unowned-wreck-is-registered-when-restored.md)): it takes the charter's next serial, BADGER-0001 for the first. Fermium ($3,200) is the Quiet's own ore, so the restore is paid from the band the wreck is met in (`ObtainableItemsTest`). The shrine's offering is one, for the first crew; the repair station sells more at $4,500. $8,000 is about four and a half layer 2 runs of a Prospector with tier 3 parts ($1,728 net each), as the Prospector's $2,500 was five and a half of a Mole's. Parts then move onto it with Move Parts ([Moving parts to a bigger chassis](#moving-parts-to-a-bigger-chassis-1681-a)): the Prospector's go up, and the displaced stock parts go back. The hangar's price line now names all three restores.
 
-**The look.** `tools/pod_concepts.py`'s `badger`: heavier and more like a locomotive than the Prospector (art direction, section 3). A long low hull on five-wheeled treads under fenders, an armoured prow ahead of the cab that carries the drill's yoke, so the drill leads the pod, one cab glazed across three seats with a pillar between each two, a hatch over each seat, an engine deck behind the cab with a tall stack and a short one, brow lamps on arms outboard of the cone, and the four cutters scaled to the 4-wide bore (`BADGER_SCALES`: each as far as a cone and the one-block lead allow).
+**The look.** `tools/pod_concepts.py`'s `badger`: heavier and more like a locomotive than the Prospector (art direction, section 3). A long low hull on five-wheeled treads under fenders, an armoured prow ahead of the cab that carries the drill's yoke, so the drill leads the pod, one cab glazed across three seats with a pillar between each two, a hatch over each seat, an engine deck behind the cab with a tall stack and a short one, brow lamps on arms outboard of the cone, and the four cutters scaled to the 4-wide bore (`BADGER_SCALES`: each as long as the one-block lead allows, and as wide as leaves the pilot a view of the bore).
 
 **Ladder.** The chassis is the mastery rung of the drill: a Badger's slab is wider and quicker than any part makes a Prospector's. The Prospector keeps a niche as the cheaper spare and the spotter.
 
@@ -4646,6 +4654,79 @@ The hall is flat, and a robot's rule never misreads a mark. Its blasts are set o
 - The silt shows at every particle setting, Minimal too: for a lone pilot it is the only thing that says where it lies.
 - Where a weak console has lost its warning plate that deep ([HUD signal decay](#hud-signal-decay-502-a)), the action bar says what the plate would.
 
+## Listeners, the burst and the Echoes (#928, A)
+
+**Problem.** The Lattice pays best where it is loudest, and nothing heard it. CREATURES gives it the Listener: a crystal cluster among crystal clusters, blind, that comes to what rings. It asks the opposite of the Undertow: there a pod must not stop, here a crew has to know when to be quiet.
+
+**One rule: it goes to a place, not to a person.** Whatever rings leaves a ring: a place, a reach and an end. A Listener that has a way to the place comes to it and cuts what it touches there. So quiet holds it, leaving the place beats it, and a noise thrown elsewhere leads it off.
+
+| What rings | Heard | For |
+|---|---|---|
+| A drill in crystal | 40 blocks | while it cuts, and 1 s after |
+| The same with a damped head | 12 | the same |
+| A drill in any other rock | 8 | the same |
+| A ping, a sonar burst | 48 | 4 s |
+| A charge | 48 | 4 s |
+| Crystal broken by hand | 16 | 2 s |
+| A decoy, thrown or fired | as far as it pulls | as long as it calls |
+| An outpost's running machine that no wall muffles | 24 | while it runs |
+
+One piece of crystal broken by hand wakes one and does not bring it: the ring is over before it has lifted itself. Who goes on breaking has it there.
+
+Only what a crew does rings: a pocket of gas does not, for nobody picks one, and a damped head would be no answer to it. The first run of crystal under a drill after the crossing goes unheard, until 10 s have passed without any, so nobody's first bite wakes one.
+
+**Heard over the drill.** Most of them wake to the pod's own drill, so what warns of one has to be louder. As played, against the loudest drill loop (-17.5 LUFS over 0.4 s): the waking tone is -15.8 at 20 blocks and the steps -16.2, both in a band where the drill has 7 LU less; its cut on the roof is -13.7. None is over the hull alarm (`ListenerHeardTest` in `tools/tests/test_soundgen.py`).
+
+**What a crew meets, in order.**
+
+| When | What happens | What they see and hear |
+|---|---|---|
+| Before | It stands beside a geode or a vein, still | a cluster like the others; on the sonar, ore |
+| Something rings in its reach | It lifts on its legs: 3 s, which nothing shortens | its own tone from its own place, a blue nerve lit through it, and a line that names the cause: drill, ping, charge or hand |
+| It walks, 3 blocks a second | To the ring, by a way it can walk. It drops down a shaft without harm and climbs nothing | a ringing step from where it is; on the sonar, something that moved |
+| It is there | It raises a blade for 1 s, then cuts: 70 hull, or 5 health (2.5 hearts), every 2 s. A cut shoves nobody | the raise, then "It cuts the hull. Go quiet, or fly off." |
+| Quiet | It stands where it is, in mid step or mid cut | the tone stops |
+| 10 s of quiet | It walks home deaf, and hears nothing for a minute once there. With no way home it falls to dust | the notes it woke with, falling, heard 56 blocks off, and a line: it gives up and goes |
+
+At most two are awake for each crewed pod within 64 blocks of the ring, three under the alarm, and a ring wakes one in 3 s. Two at a full Badger's 1,400 hull need 20 s, and the first cut comes no sooner than 4 s after the line.
+
+**In a pod's own shaft.** A Mole's shaft is 3 wide and a Badger's 4. A Listener that hears the drill drops down it, lands on the roof and cuts there. It is never in the way: a pod passes one that is awake, frozen or stunned, so the pilot climbs out through it. On foot it can be walked away from (a person walks 4.3 blocks a second) or stood out.
+
+**Answers.**
+
+- **Quiet.** Free, always there, and costs 10 s.
+- **Listening.** The geophone names its steps and does not ring.
+- **A decoy,** thrown or fired, leads all of them to itself.
+- **The damped drill head,** a part: crystal rings to 12 blocks instead of 40 and takes 1.5 times as long to drill. Other rock is cut as before. Slower where the money is, so a sidegrade.
+- **The sonar burst,** a part: the navigator holds the ping key for 1 s. Listeners within 24 blocks in the water, the air or behind rock stand stunned for 5 s, shaking and with their light out, and the navigator reads whether it held any. It takes 2 L and 30 s to charge. One on its way home goes on when it is let go, as deaf as before. It is a ping and more: Listeners from 24 to 48 blocks come to it, and whatever else hears a ping comes from 64.
+- **A charge** breaks one, and nothing else does. That raises the alarm the drifters have ([The Hush](#the-hush-920-a)): for its time Listeners hear half as far again and one more wakes.
+
+**Where they stand.** The world's seed and a cell of 32 blocks give each place, on a floor within 3 blocks of crystal: most in the Geode Fields, few in the other two zones and none in the Halls' clearings. None stands within 6 blocks of what somebody built, within 48 of a crew's landing, or appears in sight. Only the landings are saved (`ListenerLandings`): a crew that comes back finds the same ones. The place of one that broke stays empty for 10 minutes. It drops nothing and pays nothing.
+
+**How often.** Measured (`ListenerStandsTest`, on 2026-12-27): 32 minutes a zone of a Hauler that digs shaft after shaft and falls silent for each one that wakes. The counts are small, so read them as "about". The column with a damped head is from before the last change to where they stand.
+
+| Zone | One wakes every | With a damped head | Share of the drilling that is in crystal |
+|---|---|---|---|
+| Geode Fields | 4 min (8) | 32 min (1) | 16% |
+| Singing Halls | 16 min (2) | never (0) | 45% |
+| Switchboard | 16 min (2) | 16 min (2) | 11% |
+
+Cells of 40 blocks with 4, 3 and 3 at most in 64 were tried on the same walk: one in 8 minutes (4), in 32 (1) and in 16 (2). The aim is one in 4 to 6 minutes in the Geode Fields, so the cells stay at 32 and the most at 12, 4 and 4.
+
+To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance model names both parts as stated, not measured, as it does lights and scanners (the user's decision of 2026-12-27): its pilot flies alone and waits every Listener out, so it has no use for a quieter drill or a burst.
+
+**Outposts.** The Lattice's outposts are heard as those of layer 3 are: only a running machine that no felt, damped crystal or rated shell muffles. A visit follows the same warnings, and none comes without them. **Damped crystal** is the layer's own damping block, made of felt and Lattice crystal: it muffles as felt does, a pod passes it, and it is rated for the Lattice, so shell and curtain are one block.
+
+**Echoes.** One ping in four, and never two within 2 minutes, shows one to three contacts that moved where nothing is, at places where something once did. They are on the ping alone. The geophone hears nothing there and the next ping shows nothing, which is how to tell. They never act, never draw a wreck's mark or a waypoint, and nothing in the game explains them. When the first ones vanish the navigator reads once: "Ping twice before you trust one."
+
+**What it costs the server.** One that stands takes a full tick in ten and is asked once a second what rings, and not at all while nothing does. Measured with a crew in the Geode Fields: 1.20 ms a tick alone, 1.30 among the 10 Listeners that stood there, 1.73 among as many Drifters.
+
+**What it is not.** It breaks no block, takes no cargo and no fuel, and does not come on Peaceful or with `spawn_mobs` off. A pod with nobody aboard rings nothing. The boss (#929) is not here: `Rings` is what it can listen to.
+
+**The look.** A cluster of Lattice crystal that lifts itself on four legs. `tools/listener.py` writes it. The user picked it on 2026-12-27 over a tuning fork and a geode on legs.
+
+**Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
+
 ## Flare and decoy rounds (#2469, A)
 
 **Problem.** The launcher cleared rock and hurt what it struck, and did nothing about what a charge is the wrong answer to: the Retained and the Tallies, which want the dark, and what comes to the drill.
@@ -4800,20 +4881,20 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **Decisions (A).**
 - No entity and no blocks ([ADR 0262](../adr/0262-the-hush-is-a-height-both-sides-compute-with-no-entity-and-no-blocks.md)): the cost does not grow with the cavern.
-- The passive listener hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
+- The geophone hears its tip while it moves, within its usual range, and the fossil sensor names it HUSH. A sonar ping gives no echo of it.
 - It pays nothing but the Badger.
 
 ## Passive listening (#1028, A)
 
 **Problem.** The navigator's ping (#988) sees, and it is loud: it calls the Sleeper's creatures from 48 blocks (#924). Against the things that hunt by sound (Drifters, Listeners, the Hush, CREATURES.md section 8) the crew needs a way to know what is coming without making the noise that brings it. A Drifter is worse than a blind spot for the ping: it reads as an empty cave, so a ping cannot tell one from the cave it hangs in.
 
-**The part.** A pod part on its own track, the passive listener (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  LISTENING 12 m` (or `SONAR  LISTENING OFF: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the listener's 12 blocks, is drawn in the heard colour while it hears.
+**The part.** A pod part on its own track, the geophone (`ComponentTrack.LISTENER`, one tier). While the pod has power, every half second it hears each creature with a sonar signature that moves faster than the ping's moved threshold (1 block a second) within 12 blocks of the pod, and puts it on the navigator's sonar scope as a hollow diamond in its own colour (`theme/sonar.json` `heardColor`), live between pings. A contact is held where it was last heard for 2 seconds after its last sound, fading, so a creature that pauses between steps does not blink out. The scope's title reads `SONAR  GEOPHONE 12 m` (or `GEOPHONE: NO POWER` on a pod without power), a legend under the hint says what the diamonds are, and the half-range ring, which is the geophone's 12 blocks, is drawn in the heard colour while it hears.
 
 **What it hears, and what it does not.**
-- What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the listener hears the one that is coming.
+- What moves, of anything a ping echoes: real creatures, Company machines, and a Drifter, which pings as an empty cave but hisses as it drifts. A Drifter drawn to a noise drifts at 1.6 blocks a second and is heard; one wandering at 0.4 is not: the geophone hears the one that is coming.
 - Nothing that stands still, and nothing hollow (the Retained, masks): Moloch's things are as silent to it as to a ping.
 - No ore, gas or caves: that is still the ping's.
-- It is silent. It costs no fuel (it needs the pod powered, and says OFF: NO POWER on the scope when it is not), plays no sound and fires no `SonarEvents.PINGED`, so nothing that answers a ping answers it.
+- It is silent. It costs no fuel (it needs the pod powered, and says GEOPHONE: NO POWER on the scope when it is not), plays no sound and fires no `SonarEvents.PINGED`, so nothing that answers a ping answers it.
 
 **Who it is for (A).** The navigator: the part needs a navigator seat (ADR 0145), so the terminal refuses it for a Mole and says why, and a Prospector takes it. A Mole's slot for it in the pod screen names the terminal.
 
@@ -4822,7 +4903,7 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 **Ladder.**
 1. By hand: ping, and pay for what you see in who comes.
 2. This part: hear what comes, quietly, close, and only what moves. The ping is still how you see the rest.
-3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The listener's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the listener's workings. With the sensor fitted the listener hears 20 blocks (`PodListening.range`, built by #1878: see [Find sets](#find-sets-1878)).
+3. The fossil sensor (#1878, the layer 3 find set reward): fitted with this part, what it hears shows on the scanner too, with the creature's kind and at a longer range. The geophone's one read for it is `PodListening.heard(pod)`, a list of `HeardContact`s (what kind, its block, how far, when last heard), on both sides; the sensor reads that and none of the geophone's workings. With the sensor fitted the geophone hears 20 blocks (`PodListening.range`, built by #1878: see [Find sets](#find-sets-1878)).
 
 **Trade-offs.** The price, and a part that shows less than a ping: no kind on the scope, no ore, nothing still, and half the reach (12 blocks against 24). It never replaces the ping; it tells the navigator when not to ping.
 
@@ -4870,7 +4951,7 @@ A default build is not harder than on main: the part is new, and nothing else ch
 
 **The slot (A).** The issue proposed an instrument or component slot, competing with the scanner and the sounder. The pod has no slot budget: every track has its own fitting. Building one is a larger, harder-to-reverse change to every part, so this part costs money only, like every other part, and the slot competition is left to a later issue if the play-test wants it.
 
-**A shop part (A).** No crafted tier 1: tier 1 is sold at the upgrade terminal, as the passive listener's is ([ADR 0199](../adr/0199-the-return-gauge-is-a-second-part-whose-tier-1-is-sold.md), which partly supersedes ADR 0145's "the one part"). A gauge is an instrument bought for a deep run, not a bootstrap part, and a recipe would need a material the first layers do not yet ask for.
+**A shop part (A).** No crafted tier 1: tier 1 is sold at the upgrade terminal, as the geophone's is ([ADR 0199](../adr/0199-the-return-gauge-is-a-second-part-whose-tier-1-is-sold.md), which partly supersedes ADR 0145's "the one part"). A gauge is an instrument bought for a deep run, not a bootstrap part, and a recipe would need a material the first layers do not yet ask for.
 
 **Trade-offs.** The price ($500 for tier 1, $1,250 for tier 2), for an answer the player can work out by hand from the depth and the rule of thumb. It is readable, not a guarantee.
 
@@ -5092,6 +5173,25 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 **What it is worth.** With 24 bricks in the pack and a heat shield it lets the hull take 29% more harm in layer 2, 17% in layer 3, 66% in layer 4 and 116% in layer 5, against a pod as heavy. Beside a liner alone it adds next to nothing for a pilot who carries that many. `BalanceModelTest` holds it to 5%.
 
 **Knobs.** `PodPressTuning` (the batch and the ticks a brick takes) and the price in `UpgradeTuning`.
+
+## Lining cracks (#715, A)
+
+**Problem.** The user's idea (#232): deep down, a lined shaft should need a second look. Until now a brick held lava back for good. [ADR 0316](../adr/0316-strain-on-a-lining-counts-on-the-crewed-pod-beside-it.md) has the decision, what was measured for it and what was rejected.
+
+**What happens.** A crewed pod that stays beside a wall that holds lava back strains it: 60 s in layer 5 and 20 s in layer 6 until one brick cracks (layer 6's is a first figure, set by measurement in #2732). Six seconds after the hairline the crack opens and the crew is warned. Six seconds later it spits lava at the pod, 1.5 s in every 3, until it is laid again or the pod has gone. With nobody aboard, or no power, it waits. The brick is never deleted. Away from every such wall the strain runs off twice as fast as it grew, so moving off works before the crack too, and an open crack that no pod works on closes to a hairline again.
+
+**What tells it.** The hairline glows a dull red and ticks. The open crack glows bright and the wall creaks, and the readout says `LINING CRACKS: RE-LINE (R)`, or `NO BRICK: MOVE OFF` with none aboard. A rider who is not the pilot reads `LINING CRACKS: TELL THE PILOT`, and with no pilot aboard `MEND IT ON FOOT`: the key is the pilot's. Each pilot reads once why it cracks and both ways out. When the key has laid the brick, the bar says `Crack mended. Bricks left: 11`. The handbook's page on staying safe and the liner's page at the upgrade terminal say it before the first crack. A rider with no gauges and a person on foot within 8 blocks read it on the action bar. A spit is drops of lava from the crack and a hiss of its own, with HULL BURNING as in lava. It is no block of lava, so it lights nothing and what lies there is safe.
+
+**The ladder.**
+1. **By hand.** The lining key takes the cracked brick first: one brick, 0.4 s. On foot, use a slag brick on it. Drilling on is an answer too.
+2. **The liner** lays cracked bricks again with its next ring, so a pod that keeps sinking need not stop. Liner 2 fuses what it lays, and fused brick strains at half the rate for everyone who uses the shaft.
+3. **Mastery.** Coolant puts a spit out for one quench, and the radiator and the heat shield cut it as they cut lava.
+
+**Staying put.** A place that was re-lined holds twice as long each time, so five minutes parked by one wall ask for two bricks in layer 5 and not four, and in layer 6, by its first figure, for three and not eleven.
+
+**Trade-offs.** A crack costs a brick or the place. Pressing brick, waiting on a fuse and boring Densestone beside lava are what the strain asks a crew to think about.
+
+**Knobs.** `LiningStrainTuning`.
 
 ## Night vision, fog and water under the surface (#1201, #1213, A)
 

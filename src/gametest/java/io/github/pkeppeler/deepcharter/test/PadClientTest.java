@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.client.fuel.FuelPumpScreen;
 import io.github.pkeppeler.deepcharter.client.pad.PadScreen;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -15,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.OutpostScene;
 import io.github.pkeppeler.deepcharter.test.support.PadScene;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.RefusalScene;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Objects;
@@ -109,7 +111,8 @@ public class PadClientTest implements FabricClientGameTest {
             context.clickScreenButton("PADS");
             ClientWait.screen(context, PadScreen.class);
             expectNotSaid(context, "Park on the pad plate");
-            context.clickScreenButton("BACK");
+            // Escape does what BACK does (#2736).
+            RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
             ClientWait.screen(context, FuelPumpScreen.class);
             singleplayer.getServer().runOnServer(server -> {
                 ServerPlayer player = server.getPlayerList().getPlayers().getFirst();

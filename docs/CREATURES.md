@@ -153,17 +153,17 @@ The layer's boss (section 6).
 
 #### Listeners
 
-The Sleeper's, LORE's fixed beat: blind crystal things that stand among the geodes.
+The Sleeper's, LORE's fixed beat: blind crystal things that stand among the geodes. Built ([#928](https://github.com/pkeppeler/deepcharter/issues/928), numbers and decisions in [mechanics.md](design/mechanics.md#listeners-the-burst-and-the-echoes-928-a)).
 
-- **Sensed:** standing still, sonar cannot tell one from crystal (an ore echo). Moving, it is "something that moved". A faint ringing as it walks.
-- **Draw: resonance.** Drilling crystal rings loudest; a sonar ping rings, and so does a charge. They freeze when it goes quiet and give up after about 10 seconds of silence.
-- **Pod:** they cut the hull hard. **On foot:** they cut health.
-- **Counters:** a damped drill head (a Lattice part: crystal rings less, the drill is slower); passive listening; decoy rounds and thrown decoys; the sonar burst; shattering them with charges (alarm).
+- **Sensed:** standing still, sonar cannot tell one from crystal (an ore echo). Moving, it is "something that moved". A rising tone as one wakes, a ring at each step, from where it is, and a line that names what woke it.
+- **Draw: resonance.** Drilling crystal rings loudest; a sonar ping rings, and so do a charge and crystal broken by hand. It goes to the place that rang, not to who made it. It freezes when it goes quiet and gives up after about 10 seconds of silence.
+- **Pod:** it cuts the hull hard. **On foot:** it cuts health.
+- **Counters:** silence, or leaving that place; a damped drill head (a Lattice part: crystal rings less and takes longer); passive listening; decoy rounds and thrown decoys; the sonar burst; shattering them with charges (alarm).
 - **The navigator's dilemma:** a ping is both how you see them and how you call them.
 
 #### Echoes
 
-A presence. The Lattice replays old contacts as false sonar returns: ghost pods, a crew that is not there. They never act. This is the SPEC's scanner interference.
+A presence. The Lattice replays old contacts as false sonar returns: places where pods and crew once were. They never act, and the next ping does not have them. This is the SPEC's scanner interference. Built with the Listeners.
 
 #### The Great Listener
 
@@ -306,14 +306,14 @@ Mining gear comes first; the turret comes late (SPEC section 13). Every round fi
 | Lights | a part | built | a lit pod draws no Moloch's thing | the Retained, masks | the part |
 | Blasting charge | pilot | built | a blast under the pod | anything below | the charge |
 | Active ping | navigator | the Prospector | reveals what is real in range and marks it on the pilot's HUD | the Sleeper's | power; it is loud |
-| Passive listening | navigator | layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
-| Sonar burst | navigator | layer 5 part | stuns the Sleeper's for a few seconds and wakes everything else near | Listeners, the Great Listener | power; very loud |
+| Passive listening | navigator | the geophone, a layer 3 part | silent; hears movement at short range | Drifters, Listeners, the Hush | the part |
+| Sonar burst | navigator | built | the ping key held: stuns Listeners within 24 blocks for 5 s and calls everything else that hears a ping | Listeners, the Great Listener | power; very loud |
 | Manipulator arm | operator | built | pries off clingers, limpets first; cutting clamps and grabbing come with what needs them | Limpets, masks, Recovery clamps | nothing |
 | Charge launcher | operator | built | fires bought charges at range: dynamite, plastic, blasting and shaped charges ([mechanics.md](design/mechanics.md#the-charge-launcher-923-a)) | everything; the only ranged pod damage before layer 6 | the charges |
 | Flare rounds | operator | built | the thrown flare fired at range: 90 s of light in which no Retained or Tally takes a new hold within 10 blocks. A tower turns them away; a flare does not, and frees nobody already held ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | Moloch's | the flare |
 | Light tower | placed | built | lights 24 blocks round it while it burns pod fuel; nothing of Moloch's enters its light or holds anything in it ([mechanics.md](design/mechanics.md#the-light-tower-1614-a)) | the Retained, Tallies | the tower, fuel |
 | Decoy rounds | operator | built | the thrown decoy fired at range: 45 s of noise that calls what goes to the drill within 40 blocks ([mechanics.md](design/mechanics.md#flare-and-decoy-rounds-2469-a)) | the Sleeper's | the decoy |
-| Damped drill head | a drill part | layer 5 | crystal rings less | Listeners | the part, drill speed |
+| Damped drill head | a part of its own | built | crystal rings 12 blocks instead of 40 | Listeners | the part, 1.5 times the time in crystal |
 | Company turret | operator | layer 6 | rivet fire | machines; poor on the Sleeper's; nothing on bronze | the part, rounds |
 
 **Robots** fill empty seats with less judgment exactly where it matters: the navigator robot pings on a fixed timer and cannot stay quiet, and the operator robot fires late at marked targets and never uses decoys.
@@ -338,7 +338,8 @@ SPEC section 10's rule stays: hazards never delete player-built blocks. Creature
 - **Moloch's things take; they never break.** The Retained come to a dark outpost and drain its stored fuel. In act 3, Recovery units carry off stored ore. Lights keep the Retained away. A light tower keeps every one of Moloch's things out of 24 blocks for as long as it burns (#1614). Moloch's things never break a block or open a door, so any closed shell keeps them out, rated or not.
 - **The Sleeper's things break foreign blocks.** They come to an outpost's noise (pads, machines, a parked pod's engine) and break any **exposed** block not rated for that depth. Rated blocks they leave alone: the body accepts its own. The rated material that makes an outpost habitable (SPEC section 11) also makes it safe.
 - **Gnawers chew through anything to reach ore.** Nothing is rated in the uncharted, so a camp there lasts only while it is defended.
-- **Damping blocks** muffle noise: fungal felt from layer 3, damped crystal from layer 5. A source is heard where a creature could reach it, through the same gap ([ADR 0179](adr/0179-a-creature-hears-through-the-same-open-space-it-reaches-and-felt-is-a-seal-pods-pass.md)). Felt hangs like a curtain: pods and crew push through it, and it muffles what is behind it. It holds nothing, so a creature that reaches it eats it: hang it inside a rated shell. A pad walled in damping draws nothing, so the layout matters.
+- **Damping blocks** muffle noise: fungal felt from layer 3, damped crystal from layer 5, which holds at that depth and so is a shell too. A source is heard where a creature could reach it, through the same gap ([ADR 0179](adr/0179-a-creature-hears-through-the-same-open-space-it-reaches-and-felt-is-a-seal-pods-pass.md)). Felt hangs like a curtain: pods and crew push through it, and it muffles what is behind it. It holds nothing, so a creature that reaches it eats it: hang it inside a rated shell. A pad walled in damping draws nothing, so the layout matters.
+- **Listeners come to a machine that runs** and is heard through a gap in the Lattice, while you are there, and cut whoever stands at it. They break no block themselves.
 - **Drifters come to a heard outpost while you are there.** A machine, a parked engine or a pad heard through a gap draws them as a drill does, and one that bursts beside it eats the nearest two unrated blocks its gas reaches, only of what players build with, never the world's own. A burst beside a lined bore does the same to unrated lining.
 
 ### The shell

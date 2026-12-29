@@ -33,6 +33,7 @@ public final class PodInit {
         PodLining.init();
         PodPress.init();
         PodLiner.init();
+        LiningStrain.init();
         PodSounder.init();
         PodSeats.init();
         PodSonar.init();

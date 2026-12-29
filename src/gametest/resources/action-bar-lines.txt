@@ -11,10 +11,12 @@
 
 # Creatures
 creature.deepcharter.alarm_foot
+creature.deepcharter.alarm_foot_lattice
 creature.deepcharter.alarm_foot_scabs
 creature.deepcharter.approach
 creature.deepcharter.bitten
 creature.deepcharter.dead
+creature.deepcharter.drifter_burst
 creature.deepcharter.drifter_foot
 creature.deepcharter.drifter_outpost
 creature.deepcharter.drifter_pod
@@ -60,7 +62,18 @@ creature.deepcharter.limpet_suit  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_gives  2
 creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_off
+creature.deepcharter.listener_cuts
+creature.deepcharter.listener_cuts_foot
+creature.deepcharter.listener_glances
+creature.deepcharter.listener_leaves
+creature.deepcharter.listener_woke_blast
+creature.deepcharter.listener_woke_decoy
+creature.deepcharter.listener_woke_drill
+creature.deepcharter.listener_woke_hand
+creature.deepcharter.listener_woke_machine
+creature.deepcharter.listener_woke_ping
 creature.deepcharter.spores_foot
+creature.deepcharter.swell_burst
 creature.deepcharter.swell_foot
 creature.deepcharter.swell_outpost
 creature.deepcharter.swell_pod
@@ -122,13 +135,20 @@ deepcharter.pod.hard_landing  180 | Left Control
 
 # Pod
 deepcharter.fuel.launch_refused
-deepcharter.pod.drill.hard_rock  5 | 7
+deepcharter.pod.drill.hard_rock  5 | 7 | @block.deepcharter.hornfels | @deepcharter.chassis.hauler
+deepcharter.pod.drill.hot_rock  110
+deepcharter.pod.drill.hot_rock.best  110
+deepcharter.pod.drill.hot_rock.never_fits  110 | @deepcharter.chassis.hauler
+deepcharter.pod.drill.hot_rock_low  110 | 440
 deepcharter.pod.drill.last_crust
 deepcharter.pod.fuse_box.empty
 deepcharter.pod.fuse_box.no_room
 deepcharter.pod.fuse_box.uncovered
 deepcharter.pod.lining.covered  2300 | 2300
+deepcharter.pod.lining.crack_aboard
+deepcharter.pod.lining.crack_foot
 deepcharter.pod.lining.done  2300 | 2300
+deepcharter.pod.lining.mended  1 | 2300
 deepcharter.pod.lining.mouth  4 | 2300
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing
@@ -159,6 +179,11 @@ deepcharter.pod.seat.yours
 deepcharter.pod.over_shaft  Left Control | Left Control
 deepcharter.pod.over_shaft_heavy
 deepcharter.pod.tug.no_drill
+deepcharter.pod.sonar.burst_charging  30
+deepcharter.pod.sonar.burst_held  24
+deepcharter.pod.sonar.burst_low_power
+deepcharter.pod.sonar.burst_nobody  24
+deepcharter.pod.sonar.burst_no_part
 deepcharter.pod.sonar.cooling_down
 deepcharter.pod.sonar.low_power
 deepcharter.pod.sonar.no_aim
@@ -298,6 +323,9 @@ message.deepcharter.light_tower.dark
 message.deepcharter.light_tower.full  5.5 | 6.0
 message.deepcharter.light_tower.low  1
 message.deepcharter.light_tower.out
+message.deepcharter.light_tower.out_and_low  99 | 99
+message.deepcharter.light_tower.out_many  99
+message.deepcharter.light_tower.low_many  99 | 1
 message.deepcharter.light_tower.status  30 | 6.0 | 6.0
 
 # Part fitting
@@ -356,6 +384,8 @@ deepcharter.hangar.tug_bought  TUG-0042 | 2,500
 deepcharter.hangar.tug_docked
 deepcharter.hangar.tug_docked_empty
 deepcharter.hangar.tug_docked_free
+deepcharter.hangar.tug_left
+deepcharter.hangar.tug_left_free
 deepcharter.hangar.tug_free  TUG-0042
 deepcharter.hangar.tug_over_bay  2
 deepcharter.hangar.tug_tow_stuck  9999 | @key.keyboard.right.control

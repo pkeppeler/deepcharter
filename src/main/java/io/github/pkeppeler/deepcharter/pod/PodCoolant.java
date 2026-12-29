@@ -183,6 +183,11 @@ public final class PodCoolant {
         around.removeAll(inside);
         int spent = quench(pod, inside, Blocks.AIR, 1, quenches(pod));
         spent += quench(pod, around, rockAt(pod), 1, quenches(pod) - spent);
+        if (spent == 0 && LiningStrain.quench(pod)) {
+            // A cracked brick's spit (#715) is no block: one quench puts it out.
+            spent = 1;
+            playQuench(pod);
+        }
         spend(pod, spent);
         CONTACT.remove(pod);
         return spent > 0;
@@ -279,13 +284,7 @@ public final class PodCoolant {
             }
         }
         if (spent > 0) {
-            level.playSound(
-                    null,
-                    pod.getX(),
-                    pod.getY(),
-                    pod.getZ(),
-                    DeepSound.POD_COOLANT_QUENCH.event(),
-                    SoundSource.NEUTRAL);
+            playQuench(pod);
         }
         return spent;
     }
@@ -300,6 +299,11 @@ public final class PodCoolant {
             return false;
         }
         spend(pod, cost);
+        playQuench(pod);
+        return true;
+    }
+
+    private static void playQuench(PodEntity pod) {
         pod.level()
                 .playSound(
                         null,
@@ -308,7 +312,6 @@ public final class PodCoolant {
                         pod.getZ(),
                         DeepSound.POD_COOLANT_QUENCH.event(),
                         SoundSource.NEUTRAL);
-        return true;
     }
 
     private static void spend(PodEntity pod, int spent) {

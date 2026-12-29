@@ -130,8 +130,64 @@ run_flaky "$head" 99
 check "a fetch that never works exits 1" "$rc" 1
 check "it gave up after 4 fetches" "$(cat "$work/fetches")" 4
 check "it backed off 5, 10, 20 s" "$(tr '\n' ' ' <"$work/sleeps")" "5 10 20 "
-has "it fails loudly" "::error::git fetch origin main failed after 4 attempts"
+has "it fails loudly, as a network failure" "::error::Network failure: git fetch origin main failed after 4 attempts"
 has "it shows the last error" "error: 403 (try 4)"
+
+# A merge whose lazy fetch failed half way: a changed file in the tree and, killed, its index.lock. A `git` wrapper leaves
+# both behind at the first `merge` and fails it as git does.
+cat >"$work/bin/git-torn" <<STUB
+#!/usr/bin/env bash
+if [[ \${1-} == merge && \${2-} != --abort && ! -e "$work/torn" ]]; then
+  touch "$work/torn"
+  echo half-written >>b.txt
+  [[ -z \${LEAVE_LOCK-} ]] || touch .git/index.lock
+  echo "fatal: could not fetch 0000000000000000000000000000000000000000 from promisor remote" >&2
+  exit 128
+fi
+exec "$real_git" "\$@"
+STUB
+mkdir -p "$work/torn-bin"
+mv "$work/bin/git-torn" "$work/torn-bin/git"
+cp "$work/bin/sleep" "$work/torn-bin/sleep"
+chmod +x "$work/torn-bin/git"
+for lock in "" yes; do
+  what=$([[ -n $lock ]] && echo "an index.lock and a changed file" || echo "a changed file")
+  fresh
+  commit_in "$work/pr" a.txt feature
+  commit_in "$work/origin" b.txt main-moved
+  head=$(git -C "$work/pr" rev-parse HEAD)
+  rm -f "$work/torn"
+  rc=0
+  out=$(cd "$work/pr" && PATH="$work/torn-bin:$PATH" LEAVE_LOCK=$lock GITHUB_OUTPUT="$work/output" bash "$script" "$head" 2>&1) || rc=$?
+  check "a merge that left $what is tried again" "$rc" 0
+  check "and merges main's file ($what)" "$(cat "$work/pr/b.txt")" main-moved
+done
+
+# A merge that git refuses for a reason of its own is neither a conflict nor the network: it fails at once.
+mkdir -p "$work/refusing-bin"
+cat >"$work/refusing-bin/git" <<STUB
+#!/usr/bin/env bash
+if [[ \${1-} == merge && \${2-} != --abort ]]; then
+  echo x >>"$work/merges"
+  echo "error: refusing to merge unrelated histories" >&2
+  exit 128
+fi
+exec "$real_git" "\$@"
+STUB
+cp "$work/bin/sleep" "$work/refusing-bin/sleep"
+chmod +x "$work/refusing-bin/git"
+fresh
+commit_in "$work/pr" a.txt feature
+commit_in "$work/origin" b.txt main-moved
+head=$(git -C "$work/pr" rev-parse HEAD)
+rm -f "$work/merges" "$work/sleeps"
+rc=0
+out=$(cd "$work/pr" && PATH="$work/refusing-bin:$PATH" GITHUB_OUTPUT="$work/output" bash "$script" "$head" 2>&1) || rc=$?
+check "a merge git refuses exits 1" "$rc" 1
+has "it says it was no conflict" "::error::git merge failed, and not on a conflict"
+check "it is not called a network failure" "$([[ $out == *"Network failure"* ]] && echo network || echo none)" none
+check "it is tried once" "$(wc -l <"$work/merges" | tr -d ' ')" 1
+check "and nothing sleeps" "$([[ -e $work/sleeps ]] && echo slept || echo none)" none
 
 # A conflict is not retried: one fetch, no sleep.
 fresh

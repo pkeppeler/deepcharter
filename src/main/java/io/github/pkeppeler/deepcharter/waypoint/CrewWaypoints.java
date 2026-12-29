@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -43,8 +44,7 @@ final class CrewWaypoints {
                 SharedWaypoints.readable(server).ifPresent(shared -> shared.leave(charter.id(), player)));
         ServerPlayConnectionEvents.JOIN.register(
                 (handler, sender, server) -> forget(handler.getPlayer().getUUID()));
-        ServerPlayConnectionEvents.DISCONNECT.register(
-                (handler, server) -> forget(handler.getPlayer().getUUID()));
+        ServerPlayerEvents.LEAVE.register(player -> forget(player.getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             SENT.clear();
             SEEING.clear();

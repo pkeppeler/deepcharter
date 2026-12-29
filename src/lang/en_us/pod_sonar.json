@@ -5,6 +5,12 @@
   "deepcharter.pod.sonar.no_power": "No power for the sonar",
   "deepcharter.pod.sonar.low_power": "Not enough power left to ping",
   "deepcharter.pod.sonar.cooling_down": "The sonar is still ringing",
+  "deepcharter.pod.sonar.burst_no_part": "No sonar burst part. The upgrade terminal sells one",
+  "deepcharter.pod.sonar.burst_low_power": "Not enough power left to burst",
+  "deepcharter.pod.sonar.burst_charging": "The burst needs %s s",
+  "deepcharter.pod.sonar.burst_held": "Listeners within %s m are stunned",
+  "deepcharter.pod.sonar.burst_nobody": "No Listener within %s m to stun",
+  "deepcharter.pod.sonar.hint_burst": "%s pings, hold to burst",
   "deepcharter.pod.sonar.unreadable": "The sonar's log is from a newer build",
   "deepcharter.pod.sonar.title": "SONAR",
   "deepcharter.pod.sonar.hint": "%s pings",
@@ -16,7 +22,7 @@
   "deepcharter.pod.sonar.kind.gas": "GAS",
   "deepcharter.pod.sonar.kind.cave": "CAVE",
   "deepcharter.pod.sonar.kind.moved": "MOVED",
-  "deepcharter.pod.sonar.title_listening": "SONAR  LISTENING %s m",
-  "deepcharter.pod.sonar.title_listening_off": "SONAR  LISTENING OFF: NO POWER",
+  "deepcharter.pod.sonar.title_listening": "SONAR  GEOPHONE %s m",
+  "deepcharter.pod.sonar.title_listening_off": "GEOPHONE: NO POWER",
   "deepcharter.pod.sonar.legend_heard": "Diamonds: heard moving"
 }

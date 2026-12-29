@@ -16,7 +16,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * creature, a sound and a reach do not. Its collision depends on who asks: none for a pod or a player, a full cube for
  * anything else, the context with no entity included. So the shell's rule ({@link OutpostShell}), which asks with no
  * entity, reads it as a block that closes a pocket, and a pod's drill leaves it alone ({@code deepcharter:pod_passes}).
- * It is rated for nothing ({@code rating/none}): a visit or a burst that reaches it breaks it.
+ * It is rated for nothing ({@code rating/none}): a visit or a burst that reaches it breaks it. Damped crystal (#928) is
+ * the same curtain, rated for every built layer.
  */
 public final class FeltBlock extends Block {
     public FeltBlock(Properties properties) {

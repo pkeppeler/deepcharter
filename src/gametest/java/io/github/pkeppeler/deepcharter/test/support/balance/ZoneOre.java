@@ -2,8 +2,11 @@ package io.github.pkeppeler.deepcharter.test.support.balance;
 
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.economy.Gain;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.FindKind;
 import io.github.pkeppeler.deepcharter.ore.OreType;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.test.support.EarlyRunModel;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -46,6 +49,8 @@ record ZoneOre(
      * @param fallsPerRow drops into a cave that hurt with no rotor on, for each row gone down
      * @param fallBlocks  the blocks of one of those, on average
      * @param limpetChance the chance that one roll of the drilling draws a limpet, 0 where the caverns are dry
+     * @param hotRock     whether the layer's own rock is hot to cut ({@link HotRock}): it is in every slab
+     * @param crystal     the crystal under a drill here and what it wakes
      */
     record Danger(
             double gasPerRow,
@@ -56,8 +61,10 @@ record ZoneOre(
             double blocksPerOre,
             double fallsPerRow,
             double fallBlocks,
-            double limpetChance) {
-        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0);
+            double limpetChance,
+            boolean hotRock,
+            Crystal crystal) {
+        static final Danger NONE = new Danger(0, 0, 0, 0, 0, 0, 0, 0, 0, false, Crystal.NONE);
 
         /** This where no limpet comes to a drill. */
         Danger withoutLimpets() {
@@ -70,7 +77,25 @@ record ZoneOre(
                     blocksPerOre,
                     fallsPerRow,
                     fallBlocks,
-                    0);
+                    0,
+                    hotRock,
+                    crystal);
+        }
+
+        /** This where crystal is as slow under a damped head, and wakes nothing. */
+        Danger withoutListeners() {
+            return new Danger(
+                    gasPerRow,
+                    gasPerOre,
+                    lavaPerRow,
+                    lavaPerOre,
+                    blocksPerRow,
+                    blocksPerOre,
+                    fallsPerRow,
+                    fallBlocks,
+                    limpetChance,
+                    hotRock,
+                    new Crystal(crystal.share(), 0, 0));
         }
 
         private static Danger of(String zone, CaveOre caves) {
@@ -87,7 +112,33 @@ record ZoneOre(
                     met.blocksTaking() / ores,
                     met.falls() / rows,
                     met.falls() == 0 ? 0 : met.fallen() / (double) met.falls(),
-                    chanceOfLimpet(zone));
+                    chanceOfLimpet(zone),
+                    HotRock.is(LayerBlocks.layerGround(layerOf(zone)).defaultBlockState()),
+                    Crystal.of(zone));
+        }
+    }
+
+    /**
+     * Crystal under a drill and the Listeners it wakes (#928), as a pod that bores straight down through real terrain
+     * met them: {@code ListenerStandsTest} measures both, with {@code DEEPCHARTER_LISTENER_DIGS} set. The figures are
+     * of 32 minutes on four grounds a zone (2026-12-27), which woke 8, 2 and 2 in 25, 23 and 26 minutes of drilling.
+     * With a damped head, measured before the last change to where they stand, it was 1, 0 and 2.
+     *
+     * @param share  the share of the drill's time that is in crystal, with no damped head
+     * @param woken  Listeners that a minute of drilling wakes
+     * @param damped the same with a damped head
+     */
+    record Crystal(double share, double woken, double damped) {
+        static final Crystal NONE = new Crystal(0, 0, 0);
+        /** The Lattice's zones, from the top. */
+        private static final List<Crystal> LATTICE =
+                List.of(new Crystal(0.16, 0.32, 0.04), new Crystal(0.45, 0.09, 0), new Crystal(0.11, 0.08, 0.08));
+
+        static final int LAYER = 5;
+
+        private static Crystal of(String zone) {
+            int index = EarlyRunModel.zoneNames(LAYER).indexOf(zone);
+            return index < 0 ? NONE : LATTICE.get(index);
         }
     }
 
@@ -145,6 +196,15 @@ record ZoneOre(
 
     static Ware ware(OreType type, double share, Prices prices) {
         return new Ware(prices.of(type.sale()), type.mass(), type, type.sale(), share);
+    }
+
+    private static int layerOf(String zone) {
+        for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
+            if (EarlyRunModel.zoneNames(layer).contains(zone)) {
+                return layer;
+            }
+        }
+        throw new IllegalArgumentException("no layer has a zone " + zone);
     }
 
     /** The chance that one roll of the drilling draws a limpet in {@code zone} (#921): the game's own, 0 where dry. */

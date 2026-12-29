@@ -285,6 +285,84 @@ class SameNameTest(unittest.TestCase):
         self.assertEqual(1, len(outputs), "\n---\n".join(sorted(outputs)))
 
 
+def later_start(name: str, stage: str, crew: str) -> tuple[str, str]:
+    return (
+        f"{PKG}/LaterStart{name}ClientTest.java",
+        f"public class LaterStart{name}ClientTest implements FabricClientGameTest {{ LaterStart{name}ClientTest() {{ super(Stage.{stage}, {crew}); }} }}\n",
+    )
+
+
+class WalkedTest(unittest.TestCase):
+    """A test that walks what changed without naming it (#2735)."""
+
+    DRILL = "src/main/java/io/github/pkeppeler/deepcharter/pod/PodDrill.java"
+    BAG = f"{CLIENT}/BagScreen.java"
+    STARTS = dict(
+        later_start(name, stage, crew)
+        for name, stage, crew in (
+            ("LowSolo", "LOW", "1"), ("LowCrew", "LOW", "4"), ("DeepSolo", "DEEP", "1"), ("DeepCrew", "DEEP", "StageKits.CREW"),
+        )
+    )
+    FILES = {
+        DRILL: "public class PodDrill { int cut() { return 1; } }\n",
+        BAG: "public class BagScreen extends CrtMenuScreen<BagMenu> { int rows() { return 1; } }\n",
+        affected._STAGE_FILE: 'public enum Stage {\n    LOW("low", 3, false),\n    DEEP("deep", 4, true);\n}\n',
+        **STARTS,
+        # So that the drill's change reaches a test, and no fall-back picks among these.
+        f"{PKG}/PodDrillTest.java": f"public class PodDrillTest {{ {GAME_TEST} {{ new PodDrill().cut(); }} }}\n",
+        f"{PKG}/ScreenLayoutClientTest.java": "public class ScreenLayoutClientTest implements FabricClientGameTest { }\n",
+        "gradle/client-test-weights.txt": FILES["gradle/client-test-weights.txt"]
+        + "".join(f"{Path(path).stem} 1\n" for path in STARTS) + "ScreenLayoutClientTest 1\n",
+    }
+    PICKED = {"LaterStartLowCrewClientTest", "LaterStartDeepSoloClientTest"}
+    ALL = {Path(path).stem for path in STARTS} | {"ScreenLayoutClientTest"}
+
+    def run_plan(self, path: str, old: str) -> set[str]:
+        return set(names(plan([path], files=self.FILES, old={path: old}), "client")) & self.ALL
+
+    def test_a_pod_move_over_a_hole_runs_one_later_start_a_stage(self):
+        self.assertEqual(self.PICKED, self.run_plan(self.DRILL, self.FILES[self.DRILL].replace("1", "2")))
+
+    def test_a_container_screen_runs_the_layout_walk(self):
+        self.assertEqual({"ScreenLayoutClientTest"}, self.run_plan(self.BAG, self.FILES[self.BAG].replace("1", "2")))
+
+    def test_comments_alone_run_neither(self):
+        for path in (self.DRILL, self.BAG):
+            with self.subTest(path):
+                self.assertEqual(set(), self.run_plan(path, "// was\n" + self.FILES[path]))
+
+    def test_every_stage_of_the_game_has_one_later_start(self):
+        _, client, _ = affected.scanned(REPO)
+        stages = dict(affected._STAGE.findall((REPO / affected._STAGE_FILE).read_text()))
+        self.assertEqual(set(stages), set(affected.later_starts(REPO, client)), "a stage with no later-start class a push runs")
+        stage_file = (REPO / affected._STAGE_FILE).read_text()
+        self.assertEqual(set(re.findall(r'^    ([A-Z0-9_]+)\("', stage_file, re.M)), set(stages), "a Stage that _STAGE cannot read")
+        for name in client:
+            source = (REPO / "src/gametest/java" / f"{name.replace('.', '/')}.java").read_text()
+            if re.search(r"\bextends\s+LaterStartCases\b", source):
+                # One it cannot read is dropped from its stage's choice in silence.
+                self.assertRegex(source, affected._STARTS, f"{name}: _STARTS cannot read its super(...)")
+        cases = (REPO / "src/gametest/java/io/github/pkeppeler/deepcharter/test/LaterStartCases.java").read_text()
+        self.assertIn(f"stage.layer() >= {affected._WIDE_DROP_LAYER} && crew == 1", cases, "the wide pod's drop moved: see _WIDE_DROP_LAYER")
+
+    def test_what_a_pod_file_runs_fits_one_wave_of_client_jobs(self):
+        wave = int(affected.shards.budgets(REPO)["client-wave-shards"])
+        # Over the wave before #2735, at 11: its change reaches every later start by name. The room is for a new stage's classes or a
+        # weight refresh, so that neither fails an unrelated PR.
+        over = {"PodMovement": 13}
+        for path in affected._POD_OVER_HOLE:
+            with self.subTest(path):
+                self.assertTrue((REPO / path).is_file(), f"{path}: moved or renamed, so name its new place in _POD_OVER_HOLE")
+                count = int(affected.plan([path], "1-x", set(), 16, 34, REPO)["client-count"])
+                self.assertLessEqual(count, over.get(Path(path).stem, wave))
+
+    def test_the_container_rule_reads_the_real_screen_and_menu(self):
+        _, client, _ = affected.scanned(REPO)
+        self.assertIn(affected._CONTAINER_TEST, {c.rsplit(".", 1)[-1] for c in client})
+        for name in ("client/java/io/github/pkeppeler/deepcharter/client/pod/PodScreen", "main/java/io/github/pkeppeler/deepcharter/pod/PodMenu"):
+            self.assertRegex((REPO / f"src/{name}.java").read_text(), affected._CONTAINER, f"{name} no longer reads as a container")
+
+
 class ClientCompileTest(unittest.TestCase):
     """client-compile (#1788, ADR 0128): a change to the Java any client shard compiles misses the build cache in every shard that compiles
     for itself, so those shards take the compile job's output instead; a change that leaves every source set cached does not wait for it."""
@@ -782,6 +860,12 @@ class BuildNeededTest(unittest.TestCase):
     def test_the_workflows_and_a_batch_need_one(self):
         self.assertEqual("true", self.needed(".github/workflows/ci.yml"))
         self.assertEqual("true", self.needed("docs/a.md", head_ref="batch/20261127T101500Z"))
+
+    def test_a_tool_that_picks_what_code_the_jobs_run_is_not_left_to_the_pr_tier(self):
+        # tools/ci-gradle-actions.sh holds the pin of gradle/actions: a bump of it is run by its own PR's CI only if it runs everything.
+        self.assertTrue(any(pattern.match("tools/ci-gradle-actions.sh") for pattern in affected._EVERYTHING))
+        seed = (REPO / ".github/workflows/cache-seed.yml").read_text()
+        self.assertIn("      - tools/ci-gradle-actions.sh\n", seed)
 
     def test_the_deny_list_is_the_fingerprints(self):
         script = (REPO / "tools/ci-reuse-compiled.sh").read_text()

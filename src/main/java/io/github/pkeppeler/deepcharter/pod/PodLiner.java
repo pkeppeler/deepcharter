@@ -186,7 +186,7 @@ public final class PodLiner {
         int placed = Math.min(cells.size(), (rack + pack) * spec.cellsPerBrick());
         ServerLevel level = (ServerLevel) pod.level();
         for (BlockPos cell : cells.subList(0, placed)) {
-            PodLining.setBrick(level, cell);
+            PodLining.setBrick(pod, cell);
         }
         if (placed > 0) {
             level.playSound(

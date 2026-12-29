@@ -115,15 +115,16 @@ public final class PodCharge {
      * server thread after the blast has cleared rock and hurt pods, with the volume it blew in.
      */
     public static final Event<Blasted> BLASTED =
-            EventFactory.createArrayBacked(Blasted.class, listeners -> (level, volume) -> {
+            EventFactory.createArrayBacked(Blasted.class, listeners -> (level, volume, gas) -> {
                 for (Blasted listener : listeners) {
-                    listener.onBlasted(level, volume);
+                    listener.onBlasted(level, volume, gas);
                 }
             });
 
     @FunctionalInterface
     public interface Blasted {
-        void onBlasted(ServerLevel level, AABB volume);
+        /** {@code gas} says that it was a pocket of gas, which nobody set off on purpose. */
+        void onBlasted(ServerLevel level, AABB volume, boolean gas);
     }
 
     /** What a blast costs a pod's hull, of the {@code damage} its distance leaves: none for one it spares. */
@@ -476,7 +477,7 @@ public final class PodCharge {
         // shakes from its volume.
         CaveIns.blasted(
                 level, BoundingBox.encapsulatingPositions(cells).map(AABB::of).orElse(volume), fuse.blaster());
-        BLASTED.invoker().onBlasted(level, volume);
+        BLASTED.invoker().onBlasted(level, volume, false);
     }
 
     /**

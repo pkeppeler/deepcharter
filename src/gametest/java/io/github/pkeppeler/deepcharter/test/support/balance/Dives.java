@@ -142,6 +142,34 @@ public final class Dives {
         return dives;
     }
 
+    /**
+     * The typical pilot's dive into each zone of the Lattice, in the layer's own pod with the best main parts.
+     *
+     * @param damped    whether it has the damped drill head (#928)
+     * @param listeners whether crystal wakes Listeners there
+     */
+    public static Map<String, Dive> inCrystal(boolean damped, boolean listeners) {
+        Map<ComponentTrack, Integer> parts = new EnumMap<>(bestParts(ZoneOre.Crystal.LAYER));
+        if (damped) {
+            parts.put(ComponentTrack.DAMPED_HEAD, 1);
+        }
+        RealPods.Fit fit = RealPods.fit(CaveSurvey.podOf(ZoneOre.Crystal.LAYER), parts);
+        Map<String, Dive> dives = new LinkedHashMap<>();
+        List<String> survey = BalanceFiles.read(BalanceFiles.CAVE_ORE);
+        List<String> zones = EarlyRunModel.zoneNames(ZoneOre.Crystal.LAYER);
+        for (int index = 0; index < zones.size(); index++) {
+            ZoneOre zone = load(zones.get(index), survey);
+            dives.put(
+                    zones.get(index),
+                    typical(
+                            fit,
+                            ZoneOre.Crystal.LAYER,
+                            index,
+                            listeners ? zone : zone.withDanger(zone.danger().withoutListeners())));
+        }
+        return dives;
+    }
+
     /** The typical pilot's dive from the top of the zone {@code index} of {@code layer}, the zones above it dug. */
     private static Dive typical(RealPods.Fit fit, int layer, int index, ZoneOre zone) {
         double rows = CampaignBands.layer(layer).height()

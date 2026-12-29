@@ -134,12 +134,18 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_UNDERTOW_HURT, 3f); // UndertowSound.SHAPE
         LOUDER.put(DeepSound.CREATURE_UNDERTOW_THROW, 3f); // UndertowSound.SHAPE
         LOUDER.put(DeepSound.CREATURE_LIMPET_STIR, 1.5f); // Limpets.place: the first warning of one
+        LOUDER.put(DeepSound.CREATURE_LISTENER_WAKE, 4f); // Listener.WAKE_VOLUME: it wakes to a ring 60 blocks off
+        LOUDER.put(DeepSound.CREATURE_LISTENER_WALK, 3.5f); // Listener.WALK_VOLUME: heard the whole way
+        LOUDER.put(DeepSound.CREATURE_LISTENER_LEAVE, 3.5f); // as far as its steps
+        LOUDER.put(DeepSound.CREATURE_LISTENER_CUT, 2f); // Listener.CUT_VOLUME
+        LOUDER.put(DeepSound.CREATURE_LISTENER_BREAK, 2f); // Listener.BREAK_VOLUME: a charge is thrown from afar
+        LOUDER.put(DeepSound.POD_SONAR_BURST, 3f); // PodSonarBurst.VOLUME: a very loud ping
         LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.TOOL_WINCH, 1.2f); // PodTether: a winch that hauls is loud
         LOUDER.put(DeepSound.TOOL_DECOY, 3f); // ThrownKitEntity.DECOY_VOLUME: a decoy draws from far off
         LOUDER.put(DeepSound.STALK_COLLAPSE, 1.2f); // StalkCollapse: a great stalk
         LOUDER.put(DeepSound.SCANNER_PING, 2f); // PodSonar.PING_VOLUME: a sonar carries
-        LOUDER.put(DeepSound.LIGHT_LOW, 3f); // LightTowerBlockEntity.LOW_VOLUME: heard past the light's edge
+        LOUDER.put(DeepSound.LIGHT_LOW, 3f); // LightTowerNotices.LOW_VOLUME: heard past the light's edge
         LOUDER.put(DeepSound.LANDER_FALL, 4f); // LanderFall.CRASH_VOLUME: hundreds of plates land, heard over the yard
         LOUDER.put(DeepSound.FIND_SET_COMPLETE, 2f); // FindSets: the pit bell of a whole set rings across the colony
         LOUDER.put(DeepSound.TOWN_BREAKER, 5f); // TownPowerTuning.breakerVolume: the breaker's slam carries the town
@@ -184,6 +190,9 @@ public class SoundRangeTest {
                 DeepSound.POD_HULL_BURNING,
                 DeepSound.POD_LINING_PLACE,
                 DeepSound.POD_BRICK_PRESS,
+                DeepSound.POD_LINING_TICK,
+                DeepSound.POD_LINING_CREAK,
+                DeepSound.POD_LINING_SPIT,
                 DeepSound.POD_GLAZE_BURN,
                 DeepSound.POD_SEEP_HISS,
                 DeepSound.CREATURE_HURT,
@@ -198,6 +207,10 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_HUSH_RIPPLE, 48f);
         FADES.put(DeepSound.CREATURE_HUSH_LOWER, 43.2f);
         FADES.put(DeepSound.CREATURE_HUSH_RECOIL, 48f);
+        // A Listener (#928) hears a drill in crystal from 40 blocks, and 60 under the alarm.
+        FADES.put(DeepSound.CREATURE_LISTENER_WAKE, 64f);
+        FADES.put(DeepSound.CREATURE_LISTENER_WALK, 56f);
+        FADES.put(DeepSound.CREATURE_LISTENER_LEAVE, 56f);
         // The Undertow's (#922): its waking and its end over all of its lair, 72 blocks; the rest from where it
         // lies, some 20 blocks from the pod it draws, to the crewmate's pod beyond.
         FADES.put(DeepSound.CREATURE_UNDERTOW_STIR, 80f);

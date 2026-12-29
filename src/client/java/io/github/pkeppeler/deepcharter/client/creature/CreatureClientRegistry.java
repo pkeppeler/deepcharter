@@ -17,6 +17,7 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.DRIFTER, DrifterRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.TALLY, TallyRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LIMPET, LimpetRenderer::new);
+        EntityRendererRegistry.register(CreatureRegistry.LISTENER, ListenerRenderer::new);
         // No model until the user has picked its look (#931): it shows by the embers it sheds.
         EntityRendererRegistry.register(Scab.TYPE, NoopRenderer::new);
         SporeGasParticles.register();

@@ -4,9 +4,11 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.suit.SuitTrack;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -29,11 +31,16 @@ sealed interface Buy {
     /** (A) The layer a pilot first wants it in. */
     int fromLayer();
 
-    /** True for what takes a pilot a layer deeper, and the scanner that every pilot buys first. */
+    /**
+     * True for what takes a pilot a layer deeper, a radiator from the layer above hot rock on ({@link #HOT_FROM}), and
+     * the scanner that every pilot buys first.
+     */
     default boolean takesDeeper() {
         return switch (this) {
             case Part part ->
-                CORE.contains(part.track()) || (part.track() == ComponentTrack.SCANNER && part.tier() == 1);
+                CORE.contains(part.track())
+                        || part.track() == ComponentTrack.RADIATOR
+                        || (part.track() == ComponentTrack.SCANNER && part.tier() == 1);
             case Suit suit -> false;
             case Tool tool -> false;
             case Restore restore -> true;
@@ -179,7 +186,9 @@ sealed interface Buy {
             Map.entry(ComponentTrack.MAP_OUTLINES, 2),
             Map.entry(ComponentTrack.MAP_CREW, 2),
             Map.entry(ComponentTrack.MAP_XRAY, 3),
-            Map.entry(ComponentTrack.LISTENER, 3));
+            Map.entry(ComponentTrack.LISTENER, 3),
+            Map.entry(ComponentTrack.DAMPED_HEAD, 5),
+            Map.entry(ComponentTrack.SONAR_BURST, 5));
 
     /** The parts that do nothing without slag brick, which only a pod with a spoil hopper has. */
     List<ComponentTrack> USE_BRICK = List.of(ComponentTrack.LINER, ComponentTrack.HEAT_SHIELD);
@@ -197,6 +206,14 @@ sealed interface Buy {
 
     /** The main parts: a layer's best pod has each at the best tier that its chassis takes. */
     List<ComponentTrack> CORE = FIRST;
+
+    /** The first layer whose rock is hot to bore, so that a pod needs a radiator to work there (ADR 0311). */
+    int HOT_FROM = 1
+            + IntStream.range(0, CampaignBands.LAYERS.size())
+                    .filter(layer ->
+                            HotRock.is(LayerBlocks.layerGround(layer + 1).defaultBlockState()))
+                    .findFirst()
+                    .orElseThrow();
 
     /**
      * True when a pilot who works {@code layer} can want it: a part for its own pod, or in the last built layer for the

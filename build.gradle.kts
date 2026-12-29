@@ -313,7 +313,7 @@ tasks.withType<Checkstyle>().configureEach {
 // Python, not files, so no target here touches them.
 spotless {
 	java {
-		target("src/**/*.java", "gradle/OomProbe.java", "tools/TestOnlyGate.java", "tools/ConstantParamGate.java", "tools/EnumSwitchGate.java")
+		target("src/**/*.java", "gradle/OomProbe.java", "tools/TestOnlyGate.java", "tools/ConstantParamGate.java", "tools/EnumSwitchGate.java", "tools/hitch/HitchProbe.java")
 		palantirJavaFormat(libs.versions.palantirJavaFormat.get())
 		removeUnusedImports()
 	}
@@ -395,7 +395,7 @@ dependencyAnalysis {
 			// Libraries that com.mojang:minecraft's metadata supplies and its release pins, and Loom's merged Minecraft artifact
 			// (its name carries a hash). Declaring them would add a second source of truth for versions that move with Minecraft.
 			onUsedTransitiveDependencies {
-				exclude("com.mojang:brigadier", "com.mojang:datafixerupper", "io.netty:netty-buffer", "org.slf4j:slf4j-api")
+				exclude("com.mojang:brigadier", "com.mojang:datafixerupper", "io.netty:netty-buffer", "it.unimi.dsi:fastutil", "org.slf4j:slf4j-api")
 				excludeRegex("net\\.minecraft:minecraft-common-.*")
 				// Fabric Loader supplies Mixin and pins its version; the layer's @Invoker (ADR 0062) made the analysis ask for a direct
 				// declaration, which would be a second version to drift from the Loader's.
@@ -407,3 +407,12 @@ dependencyAnalysis {
 // RELAXED: no dependsOn names runGameTest: Loom's fabricApi.configureTests (enableGameTests) makes check depend on it.
 // check also runs the checkstyle tasks and the gates above; buildHealth is not part of check by default.
 tasks.check { dependsOn(tasks.named("buildHealth")) }
+
+// tools/hitch/run.sh compiles its probe against the shipped jars, and nothing of it is in ours. Compiled here only so
+// that a change to the code it drives fails the build instead of the next measurement (#1175).
+val compileHitchProbe = tasks.register<JavaCompile>("compileHitchProbe") {
+	source("tools/hitch/HitchProbe.java")
+	classpath = sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+	destinationDirectory = layout.buildDirectory.dir("hitch-probe")
+}
+tasks.check { dependsOn(compileHitchProbe) }

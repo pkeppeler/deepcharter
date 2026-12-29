@@ -23,12 +23,12 @@ What the model's typical pilot nets a minute on a dive into each zone, in a Haul
 
 | Zone | Net a minute |
 |---|---|
-| the Switchboard | $14,900 |
-| the Cinder Crust | $16,100 |
-| the Arteries | $22,900 |
-| Checkpoint | $29,600 |
+| the Switchboard | $14,500 |
+| the Cinder Crust | $17,800 |
+| the Arteries | $23,400 |
+| Checkpoint | $28,200 |
 
-With Einsteinium kept in the Cinder Crust that zone paid $10,800, and with Mendelevium kept in Checkpoint, Checkpoint paid $19,900, less than the Arteries.
+Before the rock was hot (ADR 0311) and the Crust's tubes were widened for it, the Crust paid $10,800 with Einsteinium kept in it, and Checkpoint $19,900 with Mendelevium kept in it, less than the Arteries.
 
 ## Rejected
 

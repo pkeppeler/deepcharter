@@ -1000,7 +1000,7 @@ public class MoleSlotTest {
                                     .getOrThrow());
                     saved.putInt("version", 1);
                     saved.remove("moles");
-                    saved.remove("condemned");
+                    saved.remove("condemned_wrecks");
                     saved.remove("legacy_founding_place");
                     HangarData old =
                             HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
@@ -1853,7 +1853,7 @@ public class MoleSlotTest {
                 "founder", CharterId.CODEC.encodeStart(NbtOps.INSTANCE, charter).getOrThrow());
         saved.putInt("version", 1);
         saved.remove("moles");
-        saved.remove("condemned");
+        saved.remove("condemned_wrecks");
         saved.remove("legacy_founding_place");
         return HangarData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }

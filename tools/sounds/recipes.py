@@ -1167,6 +1167,108 @@ def arm_reach():
     return _world(out, 0.3, 0.2)
 
 
+def _glass(count, freq, tau):
+    """A struck point of crystal: `freq` and its uneven overtones, the higher the sooner gone."""
+    out = [0.0] * count
+    for ratio, weight, share in ((1.0, 1.0, 1.0), (2.32, 0.45, 0.6), (4.25, 0.18, 0.3)):
+        tone = dsp.times(dsp.sine(count, freq * ratio), dsp.decay(count, tau * share))
+        out = dsp.plus(out, dsp.scale(tone, weight))
+    return [v * min(1.0, i / dsp.seconds(0.004)) for i, v in enumerate(out)]
+
+
+def _over_a_drill(out, drive, tail, wet, level):
+    """A sound at a place (`_world`) that is heard over the pod's own drill from 20 blocks off: its body is brought up toward its peaks."""
+    peak = max(abs(v) for v in out)
+    return _world(dsp.shape([v / peak for v in out], drive), tail, wet, level)
+
+
+def listener_wake():
+    """A Listener hears and lifts itself (#928): its points shiver one after another, each higher, over a groan of rock coming loose."""
+    rng = random.Random(928)
+    out = [0.0] * dsp.seconds(2.6)
+    for n, freq in enumerate((392, 466, 554, 659, 784)):
+        at = 0.32 * n
+        _place(out, at, _glass(dsp.seconds(2.4 - at), freq, 0.55), 0.3 + 0.1 * n)
+    groan = dsp.seconds(1.5)
+    _place(out, 0.1, dsp.times(dsp.filt(dsp.noise(rng, groan), "bp", 210, 2.0), dsp.swell(groan, 1.0)), 1.3)
+    return _over_a_drill(out, 3.0, 0.6, 0.25, 0.45)
+
+
+def listener_walk():
+    """One step of it (#928): a point of crystal set down on rock, and the short clear ring of the rest of it."""
+    rng = random.Random(9281)
+    out = [0.0] * dsp.seconds(0.8)
+    _place(out, 0.0, _tick(rng, 0.04, 1500, 0.006), 0.6)
+    _place(out, 0.0, _glass(dsp.seconds(0.75), 740, 0.16), 0.6)
+    _place(out, 0.14, _tick(rng, 0.03, 1900, 0.004), 0.35)
+    _place(out, 0.14, _glass(dsp.seconds(0.6), 880, 0.1), 0.3)
+    return _over_a_drill(out, 3.5, 0.4, 0.2, 0.4)
+
+
+def listener_cut():
+    """It cuts (#928): two blades of crystal come down, a crack, and a short scream of glass dragged over plate."""
+    rng = random.Random(9282)
+    out = [0.0] * dsp.seconds(1.1)
+    for at, level in ((0.0, 1.0), (0.05, 0.8)):
+        _place(out, at, _thump(rng, dsp.seconds(0.3), 140, 0.05), 1.0 * level)
+        _place(out, at, _tick(rng, 0.05, 1800, 0.01), 1.0 * level)
+    drag = dsp.seconds(0.4)
+    _place(out, 0.05, dsp.times(dsp.filt(dsp.noise(rng, drag), "bp", 1700, 5.0), dsp.decay(drag, 0.12)), 2.0)
+    _place(out, 0.02, _glass(dsp.seconds(1.0), 587, 0.2), 0.5)
+    return _over_a_drill(out, 4.0, 0.4, 0.2, 0.54)
+
+
+def listener_freeze():
+    """Silence, and it stops (#928): a ring that is choked off as if a hand closed on it, and nothing after."""
+    rng = random.Random(9283)
+    out = [0.0] * dsp.seconds(0.6)
+    ring = dsp.seconds(0.2)
+    _place(out, 0.0, dsp.times(_glass(ring, 659, 0.6), dsp.ramp(ring, 1.0, 0.25)), 0.7)
+    _place(out, 0.19, _tick(rng, 0.03, 1100, 0.005), 0.6)
+    _place(out, 0.19, _thump(rng, dsp.seconds(0.2), 120, 0.03), 0.5)
+    return _world(out, 0.2, 0.12, 0.4)
+
+
+def listener_leave():
+    """Silence has lasted, and it goes (#928): the notes it woke with, falling, and the rock of it settling."""
+    rng = random.Random(9286)
+    out = [0.0] * dsp.seconds(2.2)
+    for n, freq in enumerate((659, 554, 466, 392)):
+        at = 0.28 * n
+        _place(out, at, _glass(dsp.seconds(2.1 - at), freq, 0.4), 0.6 - 0.05 * n)
+    settle = dsp.seconds(0.9)
+    _place(out, 0.9, dsp.times(dsp.filt(dsp.noise(rng, settle), "bp", 190, 2.0), dsp.decay(settle, 0.3)), 1.0)
+    return _over_a_drill(out, 2.0, 0.6, 0.25, 0.37)
+
+
+def listener_break():
+    """It falls to dust (#928): one crack, then the points of it raining down, smaller and lower until there is only grit."""
+    rng = random.Random(9284)
+    out = [0.0] * dsp.seconds(1.9)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.3), 160, 0.05), 1.0)
+    _place(out, 0.0, _tick(rng, 0.06, 1600, 0.012), 1.0)
+    for n in range(26):
+        at = 0.04 + 1.2 * math.pow(n / 26, 1.4) + rng.uniform(0, 0.05)
+        _place(out, at, _glass(dsp.seconds(0.3), rng.uniform(900, 1700) * (1 - 0.35 * n / 26), 0.05), 0.4 * (1 - n / 34))
+    grit = dsp.seconds(0.9)
+    _place(out, 0.7, dsp.times(dsp.filt(dsp.noise(rng, grit), "bp", 1300, 0.8), dsp.swell(grit, 0.5)), 0.35)
+    return _world(out, 0.5, 0.2, 0.5)
+
+
+def sonar_burst():
+    """The sonar's burst (#928): the ping's tone driven until it tears, a blow in the hull, and the rock ringing after it."""
+    rng = random.Random(9285)
+    out = [0.0] * dsp.seconds(3.0)
+    tone = dsp.seconds(1.4)
+    sweep = [math.sin(p) for p in dsp.phase_of(dsp.ramp(tone, 620, 430))]
+    _place(out, 0.0, dsp.shape(dsp.times(sweep, dsp.decay(tone, 0.45)), 3.0), 0.9)
+    _place(out, 0.0, _sub(dsp.seconds(1.0), 110, 46, 0.3, 0.004), 1.2)
+    _place(out, 0.02, _thump(rng, dsp.seconds(0.5), 90, 0.09), 1.0)
+    for n, freq in enumerate((523, 698, 932)):
+        _place(out, 0.25 + 0.2 * n, _glass(dsp.seconds(2.0), freq, 0.5), 0.22)
+    return _world(out, 1.2, 0.3, 0.7)
+
+
 def tally_break():
     """A Tally breaks: a crack, flat cracked brass, and its wheels and springs fall out in a rattle."""
     rng = random.Random(1455)
@@ -1887,6 +1989,42 @@ def lining_place():
     return _cue(out, 0.15, 0.12, level=0.5)
 
 
+def lining_tick():
+    """A hairline in a lining brick (#715): one small dry tick of stone, and a grain that falls after it. It only informs."""
+    rng = random.Random(7151)
+    out = [0.0] * dsp.seconds(0.4)
+    _place(out, 0.0, _stone(rng, 620, 0.016), 0.9)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.12), 210, 0.02), 0.5)
+    _place(out, 0.17, _stone(rng, 880, 0.01), 0.35)
+    return _cue(out, 0.12, 0.1, level=0.5)
+
+
+def lining_creak():
+    """A lining brick cracks open (#715), six seconds before it lets lava in: the wall strains upwards, splits twice, and the lava
+    behind it growls. A warning, so it is close and dry, and louder than the bricks being laid."""
+    out = dsp.shape(_strain(7152, 1.3, (170, 330), (22, 48), (0.5, 0.95)), 2.0)
+    rng = random.Random(7153)
+    count = len(out)
+    growl = dsp.fade(dsp.filt(dsp.noise(rng, count), "lp", 130, 1.0), 0.4, 0.4)
+    _place(out, 0.0, growl, 1.6)
+    return _cue(out, 0.25, 0.12, level=0.58)
+
+
+def lining_spit():
+    """A cracked brick spits lava at the hull (#715), every three seconds for one and a half: pressure lets go through the crack, and
+    the molten rock slaps on the plate and spatters. It says when, and
+    stays under `hull_burning`, which says that the hull is going."""
+    rng = random.Random(7154)
+    count = dsp.seconds(1.5)
+    out = [0.0] * count
+    rush = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 620, 260), 0.7)
+    _place(out, 0.0, dsp.fade(dsp.times(rush, dsp.decay(count, 0.7)), 0.02, 0.4), 1.3)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.4), 90, 0.07), 1.0)
+    for n in range(14):
+        _place(out, 0.05 + 0.085 * n + 0.03 * rng.random(), _bubble(rng.uniform(140, 320), 0.035, 1.6), 0.8 - 0.04 * n)
+    return _cue(dsp.shape(out, 1.6), 0.3, 0.12, level=0.36)
+
+
 def brick_press():
     """The brick press closing on a brick (#2508), one every 0.4 s: the ram lets its air go, comes down on the mould with a dull iron
     knock, and the spoil crunches under it. Lower and heavier than `lining_place`, whose brick is set by hand."""
@@ -2137,6 +2275,13 @@ RECIPES = {
     "creature/limpet_stir": limpet_stir,
     "creature/limpet_knock": limpet_knock,
     "creature/limpet_pry": limpet_pry,
+    "creature/listener_wake": listener_wake,
+    "creature/listener_walk": listener_walk,
+    "creature/listener_cut": listener_cut,
+    "creature/listener_freeze": listener_freeze,
+    "creature/listener_leave": listener_leave,
+    "creature/listener_break": listener_break,
+    "pod/sonar_burst": sonar_burst,
     "creature/scab_stir": scab_stir,
     "creature/scab_lay": scab_lay,
     "pod/arm_reach": arm_reach,
@@ -2182,6 +2327,9 @@ RECIPES = {
     "surface/stalk_cough": stalk_cough,
     "pod/hull_burning": hull_burning,
     "pod/lining_place": lining_place,
+    "pod/lining_tick": lining_tick,
+    "pod/lining_creak": lining_creak,
+    "pod/lining_spit": lining_spit,
     "pod/brick_press": brick_press,
     "pod/glaze_burn": glaze_burn,
     "pod/seep_hiss": seep_hiss,
@@ -2229,6 +2377,13 @@ MONO = frozenset(
         "creature/limpet_stir",
         "creature/limpet_knock",
         "creature/limpet_pry",
+        "creature/listener_wake",
+        "creature/listener_walk",
+        "creature/listener_cut",
+        "creature/listener_freeze",
+        "creature/listener_leave",
+        "creature/listener_break",
+        "pod/sonar_burst",
         "creature/scab_stir",
         "creature/scab_lay",
         "pod/arm_reach",
@@ -2277,6 +2432,9 @@ MONO = frozenset(
         "surface/stalk_cough",
         "pod/hull_burning",
         "pod/lining_place",
+        "pod/lining_tick",
+        "pod/lining_creak",
+        "pod/lining_spit",
         "pod/brick_press",
         "pod/glaze_burn",
         "pod/seep_hiss",

@@ -66,6 +66,10 @@ public enum DeepSound {
     POD_LINING_PLACE("pod.lining_place"),
     /** The brick press closing on a brick (#2508). */
     POD_BRICK_PRESS("pod.brick_press"),
+    /** A lining that holds lava back (#715): a brick's hairline, the crack opening, and each spit of lava. */
+    POD_LINING_TICK("pod.lining_tick"),
+    POD_LINING_CREAK("pod.lining_creak"),
+    POD_LINING_SPIT("pod.lining_spit"),
     POD_GLAZE_BURN("pod.glaze_burn"),
     POD_COOLANT_QUENCH("pod.coolant_quench"),
     POD_SEEP_HISS("pod.seep_hiss"),
@@ -110,6 +114,15 @@ public enum DeepSound {
     CREATURE_LIMPET_KNOCK("creature.limpet_knock"),
     /** A limpet's seal letting go. */
     CREATURE_LIMPET_PRY("creature.limpet_pry"),
+    /** The navigator's sonar burst (#928), at the pod. */
+    POD_SONAR_BURST("pod.sonar_burst"),
+    /** A Listener (#928) lifting itself to a ring, walking, cutting, going still, and falling to dust. */
+    CREATURE_LISTENER_WAKE("creature.listener_wake"),
+    CREATURE_LISTENER_WALK("creature.listener_walk"),
+    CREATURE_LISTENER_CUT("creature.listener_cut"),
+    CREATURE_LISTENER_FREEZE("creature.listener_freeze"),
+    CREATURE_LISTENER_LEAVE("creature.listener_leave"),
+    CREATURE_LISTENER_BREAK("creature.listener_break"),
     /** A pair of Scabs on its way up the rock (#931), heard through it at the pod. */
     CREATURE_SCAB_STIR("creature.scab_stir"),
     /** A row of the Scabs' crust setting. */

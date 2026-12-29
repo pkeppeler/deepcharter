@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.layer.ArteryBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreBlock;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.QuartPos;
@@ -27,19 +28,21 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.synth.Noise;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The lava rivers of layer 6's Arteries (#2717) and the arteries that join them. Each river winds along the middle of
- * its hall, where the hall's own noise is near 0, and stands at one row. The feature cuts the channel itself: a column
- * of the river is lava from its row down to its bed, every other column of the hall is rock up to that row, and the bed
- * and the banks hold no hazard. So each source has rock or lava on every side and air above it only, whatever the
- * noise did, and no update finds it a way to flow.
+ * The lava rivers of layer 6's Arteries (#2717) and the arteries that stand in them. Each river winds along the middle
+ * of its hall, where the hall's own noise is near 0, and stands at one row. The feature cuts the channel itself: a
+ * column of the river is lava from its row down to its bed, every other column of the hall is rock up to that row, and
+ * the bed and the banks hold no hazard. So each source has rock or lava on every side and air above it only, whatever
+ * the noise did, and no update finds it a way to flow.
  *
  * <p>An artery is a pillar of {@link ArteryBlock} with lava inside, from a river up through its hall's roof. It keeps
- * inside its chunk, and the feature reads and writes only its own chunk (ADR 0088).
+ * inside its chunk, and the feature reads and writes blocks only in its own chunk, and of a neighbour only its biome
+ * (ADR 0088).
  *
  * @param layer    the layer, counted from 1
  * @param depth    blocks of lava in a river, from its surface to its bed
@@ -51,7 +54,7 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  */
 public record StillRiversFeature(
         int layer, int depth, double width, double hall, int arteries, int siphons, List<River> rivers)
-        implements Feature {
+        implements DrawsAfterLining {
     /**
      * One river: the noise its hall follows, the row of its surface, and the row an artery that stands in it ends at,
      * in the rock over the hall.
@@ -64,11 +67,7 @@ public record StillRiversFeature(
                 .apply(instance, River::new));
     }
 
-    /**
-     * Rows of plain rock under a river's lava, down past the lowest open cell of a hall. A neighbour that has its river
-     * and one that has not yet look different to the lining (its air is lava or rock then), so no block that the lining
-     * may change by that is left in these rows.
-     */
+    /** Rows of plain rock under a river's lava, down past the lowest open cell of a hall. */
     private static final int BED = 4;
 
     private static final TagKey<Biome> LAYER_BIOMES =
@@ -81,6 +80,9 @@ public record StillRiversFeature(
 
     /** Columns from an artery's middle to its chunk's side, so that no neighbour's lining reads its wall. */
     private static final int INSET = 5;
+
+    /** Columns across a chunk and those beside it. */
+    private static final int SPAN = 3 * 16;
 
     public static final MapCodec<StillRiversFeature> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                     Codec.intRange(1, Integer.MAX_VALUE).fieldOf("layer").forGetter(StillRiversFeature::layer),
@@ -111,6 +113,11 @@ public record StillRiversFeature(
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         ChunkAccess chunk = level.getChunk(origin);
+        // The game runs the features of the biomes round a chunk in it too, so old ground beside new gets here.
+        if (Dams.isOld(
+                level, chunk.getPos().x(), chunk.getPos().z(), rivers.getFirst().surface())) {
+            return false;
+        }
         ChunkWrites writes = new ChunkWrites(chunk);
         BlockState rock = LayerBlocks.layerGround(layer).defaultBlockState();
         BlockState lava = Blocks.LAVA.defaultBlockState();
@@ -123,11 +130,10 @@ public record StillRiversFeature(
             boolean tapped = random.nextInt(siphons) == 0;
             int tapX = INSET + random.nextInt(16 - 2 * INSET);
             int tapZ = INSET + random.nextInt(16 - 2 * INSET);
-            int low = river.surface() - depth - BED + 1;
-            // A level cut to part of the band (the cost test's floors, ADR 0086) may hold none of its rows.
-            if (low < chunk.getMinY() || river.arteryTop() >= chunk.getMinY() + chunk.getHeight()) {
+            if (!isHeldBy(level, river)) {
                 continue;
             }
+            int low = low(river);
             Noise noise = level.getLevel().getChunkSource().randomState().getOrCreateNoise(river.noise());
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
@@ -166,9 +172,76 @@ public record StillRiversFeature(
         return placed;
     }
 
+    /** The lowest row that {@code river} draws: its bed's. */
+    private int low(River river) {
+        return river.surface() - depth - BED + 1;
+    }
+
+    /** A level cut to part of the band (the cost test's floors, ADR 0086) may hold none of the river's rows. */
+    private boolean isHeldBy(WorldGenLevel level, River river) {
+        return low(river) >= level.getMinY() && river.arteryTop() < level.getMinY() + level.getHeight();
+    }
+
+    /**
+     * Each cell of a river's rows under its hall ends as lava, rock or ore, and so closed. An artery and a siphon stand
+     * further from their chunk's sides than a lining reads.
+     */
+    @Override
+    public Optional<Drawn> around(WorldGenLevel level, ChunkPos home) {
+        RandomState noises = level.getLevel().getChunkSource().randomState();
+        List<River> held =
+                rivers.stream().filter(river -> isHeldBy(level, river)).toList();
+        List<Noise> noise = held.stream()
+                .map(river -> noises.getOrCreateNoise(river.noise()))
+                .toList();
+        // By chunk, from the one to the north west of home: whether it is ground that no river runs in.
+        Boolean[] old = new Boolean[9];
+        // By river and column: a river's course does not depend on the row.
+        @Nullable Cell[][] course = new Cell[held.size()][SPAN * SPAN];
+        return Optional.of(new Drawn() {
+            @Override
+            public boolean hasRow(int y) {
+                return riverOf(y) >= 0;
+            }
+
+            private int riverOf(int y) {
+                for (int i = 0; i < held.size(); i++) {
+                    if (y >= low(held.get(i)) && y <= held.get(i).surface()) {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+
+            @Override
+            public Cell at(int x, int y, int z) {
+                int river = riverOf(y);
+                int column = (x - home.getMinBlockX() + 16) * SPAN + z - home.getMinBlockZ() + 16;
+                Cell cell = course[river][column];
+                if (cell == null) {
+                    cell = isUnder(river, x, z) ? Cell.CLOSED : Cell.LEFT;
+                    course[river][column] = cell;
+                }
+                return cell;
+            }
+
+            private boolean isUnder(int river, int x, int z) {
+                int chunkX = x >> 4;
+                int chunkZ = z >> 4;
+                int index = (chunkX - home.x() + 1) * 3 + chunkZ - home.z() + 1;
+                Boolean known = old[index];
+                if (known == null) {
+                    known = Dams.isOld(level, chunkX, chunkZ, rivers.getFirst().surface());
+                    old[index] = known;
+                }
+                return !known && Math.abs(noise.get(river).get(x, 0, z)) <= hall;
+            }
+        });
+    }
+
     /**
      * The sides of a chunk where its neighbour is ground from before layer 6: that one has the hall's air, or none, and
-     * no river nor bed (ADR 0285), so a bank of rock ends the river there.
+     * no river nor bed, since {@link #place} refuses it (ADR 0285), so a bank of rock ends the river there.
      */
     private record Dams(boolean west, boolean east, boolean north, boolean south) {
         private static Dams of(WorldGenLevel level, ChunkAccess chunk, int row) {

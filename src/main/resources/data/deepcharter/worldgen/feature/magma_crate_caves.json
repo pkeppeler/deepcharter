@@ -34,5 +34,9 @@
       "half_width": 2,
       "half_height": 1
     }
+  ],
+  "clear_of": [
+    "deepcharter:still_rivers",
+    "deepcharter:checkpoint"
   ]
 }

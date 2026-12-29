@@ -231,6 +231,14 @@ final class TestSiteTable {
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
         claim("LatticeTest", 5, 1056, 1151, 1056, 1151);
+        // One room each, with the chunks round it that it waits for: far enough apart that none counts for the next.
+        row("ListenerTest", 5, 26416, 26463, 128, 18, 30416, 30463);
+        // The gallery that is as long as a ring under the alarm is heard, and the pocket over the last room.
+        claim("ListenerTest", 5, 26416, 26511, 30704, 30751);
+        claim("ListenerTest", 4, 28592, 28639, 30416, 30463);
+        // Grounds of ten chunks a side, as they generate, and the rows of layer 4 over the first.
+        row("ListenerStandsTest", 5, 40960, 41119, 256, 4, 33280, 33439);
+        claim("ListenerStandsTest", 4, 40960, 41119, 33280, 33439);
 
         // One room each, with the chunks round it that it waits for.
         row("LimpetTest", 4, 26416, 26463, 64, 28, 30416, 30463);
@@ -475,7 +483,10 @@ final class TestSiteTable {
         claim("OrePlacementTest", 1, 6400, 6495, 6400, 6495);
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
-        row("HardRockTest", 1, 33593, 33607, 32, 8, 33593, 33607);
+        row("LiningStrainPassingTest", 5, 37638, 37656, 32, 3, 35598, 35616);
+        row("LiningStrainTest", 5, 35590, 35608, 32, 33, 35590, 35608);
+        row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
+        row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
         row("ScabCrustTest", 6, 36192, 36207, 96, 26, 36192, 36207);
         claim("ScabCrustTest", 5, 36192, 36207, 36192, 36207);
@@ -495,16 +506,18 @@ final class TestSiteTable {
         row("OldChunkFloorTest", UNBUILT, 33523, 33533, 32, 3, 33395, 33405);
         row("DeepLavaTest", 5, 33715, 33725, 32, 2, 33395, 33405);
         row("DeepLavaTest", 6, 33715, 33725, 32, 4, 33395, 33405);
+        claim("DeepLavaTest", 6, 33837, 33859, 33394, 33406);
         // It decorates these chunks by hand and leaves them so: a test that loaded one would get it as they are.
-        claim("DrownedDeepOrderTest", 0, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 1, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 2, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 3, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 4, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", 5, 101552, 101679, 100784, 100879);
-        claim("DrownedDeepOrderTest", UNBUILT, 101552, 101679, 100784, 100879);
+        for (int layer = 0; layer <= UNBUILT; layer++) {
+            claim("DrownedDeepOrderTest", layer, 101552, 101679, 100784, 100879);
+            claim("DrownedDeepOrderTest", layer, 14352, 14479, 140784, 140879);
+            claim("DrownedDeepOrderTest", layer, 14352, 14479, 142384, 142479);
+            // Checkpoint's hall at the seed's furthest site.
+            claim("DrownedDeepOrderTest", layer, -3504, -3361, 3200, 3311);
+        }
         claim("OutpostHabitabilityTest", 1, 6391, 6409, 9491, 9509);
         claim("OutpostHabitabilityTest", 1, 6451, 6469, 9491, 9509);
+        claim("OutpostHabitabilityTest", 6, 6571, 6589, 9491, 9509);
         claim("OutpostHabitabilityTest", UNBUILT, 6515, 6525, 7395, 7405);
 
         claim("OutpostLeakTest", 1, 6631, 6649, 9491, 9509);
@@ -515,6 +528,7 @@ final class TestSiteTable {
         row("OutpostNoiseTest", 3, 12144, 12175, 64, 4, 9584, 9615);
         claim("OutpostNoiseTest", 1, 12400, 12431, 9584, 9615);
         row("OutpostNoiseTest", 3, 12464, 12495, 64, 2, 9584, 9615);
+        claim("OutpostNoiseTest", 5, 12592, 12623, 9584, 9615);
 
         claim("OutpostRiskLineTest", 1, 6755, 6773, 9491, 9509);
         claim("OutpostRiskLineTest", 1, 6883, 6901, 9491, 9509);
@@ -552,6 +566,7 @@ final class TestSiteTable {
         // Each stage is an outpost hall at the floor of layer 1.
         claim("PadCommuteTest", 3, 7690, 7710, 7590, 7610);
         row("PadTest", 1, 11990, 12010, 100, 23, 7590, 7610);
+        claim("PadTest", 6, 13670, 13690, 7590, 7610);
 
         claim("PodAttachmentTest", 1, 1998, 2002, 1998, 2002);
         claim("PodAttachmentTest", 2, 1998, 2002, 1998, 2002);
@@ -780,7 +795,7 @@ final class TestSiteTable {
         claim("SuitTimerTest", 0, 6395, 6405, 7395, 7405);
         claim("SuitTimerTest", 1, 6443, 6453, 7395, 7405);
         claim("SuitTimerTest", 2, 6491, 6501, 7395, 7405);
-        row("SuitTimerTest", UNBUILT, 6595, 6605, 100, 7, 7395, 7405);
+        row("SuitTimerTest", UNBUILT, 6595, 6605, 100, 8, 7395, 7405);
 
         row("SuitTracksTest", UNBUILT, 7595, 7605, 50, 4, 7395, 7405);
 
@@ -913,7 +928,9 @@ final class TestSiteTable {
         claim("ColonyRoadTest", 0, 130000, 130015, 130000, 130015);
         claim("ColonyRoadTest", 0, 130040, 130131, 130000, 130031);
         // Each room is 83 blocks across with its shell, and its chunks are held 15 blocks further (TowerRoom).
-        row("LightTowerTest", 1, 150000, 150127, 160, 9, 150000, 150127);
+        row("LightTowerTest", 1, 150000, 150127, 160, 12, 150000, 150127);
+        // The room past the edge-chunk claim below, which lies where the thirteenth would.
+        claim("LightTowerTest", 1, 152080, 152527, 150000, 150127);
         // The tower by unloaded chunks: the forced chunk (9500, 9375) and three rings round it.
         claim("LightTowerTest", 1, 151952, 152063, 149952, 150063);
         // Wherever the suite puts the test's own structure: they wait on the columns just past it, and change nothing.
@@ -976,6 +993,7 @@ final class TestSiteTable {
                 "stages only in deepcharter:campaign_full, a dimension of its own that the guards do not check";
         exempt("CampaignTerrainTest", ownDimension);
         exempt("ClaimFeaturesTest", ownDimension);
+        exempt("SharedSectionMapLightTest", ownDimension);
         exempt("TheClaimTest", ownDimension);
         exempt("ZoneFillHostsTest", ownDimension);
         exempt("ContinuityEventTest", "stages only in the Nether, which the guards do not check");

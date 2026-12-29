@@ -12,13 +12,13 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.feature.Feature;
 
 /**
  * Checkpoint's hall (#2717), where {@link CheckpointSites} puts it: a clear floor west of the gate, the gate with its
@@ -26,11 +26,16 @@ import net.minecraft.world.level.levelgen.feature.Feature;
  * draws the part of the hall that lies in it and reads only its own blocks, so the hall is whole in any order of
  * generation (ADR 0088).
  */
-public record CheckpointFeature() implements Feature {
+public record CheckpointFeature() implements DrawsAfterLining {
     public static final MapCodec<CheckpointFeature> CODEC = MapCodec.unit(CheckpointFeature::new);
 
     /** Rows under the hall's floor that it draws: the lava channel and the rock round it. */
     private static final int UNDER = 8;
+
+    /** Blocks from the hall's middle to the outside of its rock, east and west, and north and south. */
+    private static final int LENGTH = Checkpoint.HALF_LENGTH + Checkpoint.SHELL;
+
+    private static final int WIDTH = Checkpoint.HALF_WIDTH + Checkpoint.SHELL;
 
     private static final int GATE = 4;
     private static final int GATE_HALF = 4;
@@ -64,22 +69,21 @@ public record CheckpointFeature() implements Feature {
             return false;
         }
         BlockPos middle = settled.get();
-        int low = middle.getY() - UNDER;
-        int high = middle.getY() + Checkpoint.HEIGHT + Checkpoint.SHELL;
-        // A level cut to part of the band (the cost test's floors, ADR 0086) may not hold the hall's rows.
-        if (low < chunk.getMinY() || high >= chunk.getMinY() + chunk.getHeight()) {
+        if (!isHeldBy(level, middle)) {
             return false;
         }
+        int low = low(middle);
+        int high = high(middle);
         boolean placed = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int x = 0; x < 16; x++) {
             int u = chunk.getPos().getBlockX(x) - middle.getX();
-            if (Math.abs(u) > Checkpoint.HALF_LENGTH + Checkpoint.SHELL) {
+            if (Math.abs(u) > LENGTH) {
                 continue;
             }
             for (int z = 0; z < 16; z++) {
                 int v = chunk.getPos().getBlockZ(z) - middle.getZ();
-                if (Math.abs(v) > Checkpoint.HALF_WIDTH + Checkpoint.SHELL) {
+                if (Math.abs(v) > WIDTH) {
                     continue;
                 }
                 for (int y = low; y <= high; y++) {
@@ -90,6 +94,46 @@ public record CheckpointFeature() implements Feature {
             }
         }
         return placed;
+    }
+
+    private static int low(BlockPos middle) {
+        return middle.getY() - UNDER;
+    }
+
+    private static int high(BlockPos middle) {
+        return middle.getY() + Checkpoint.HEIGHT + Checkpoint.SHELL;
+    }
+
+    /** A level cut to part of the band (the cost test's floors, ADR 0086) may not hold the hall's rows. */
+    private static boolean isHeldBy(WorldGenLevel level, BlockPos middle) {
+        return low(middle) >= level.getMinY() && high(middle) < level.getMinY() + level.getHeight();
+    }
+
+    /** Each cell of the box the hall lies in, its rock included, ends as {@link #cell} says. */
+    @Override
+    public Optional<Drawn> around(WorldGenLevel level, ChunkPos home) {
+        return CheckpointSites.middle(level.getLevel())
+                .filter(middle -> isHeldBy(level, middle))
+                .filter(middle -> middle.getX() + LENGTH >= home.getMinBlockX() - 16
+                        && middle.getX() - LENGTH <= home.getMaxBlockX() + 16
+                        && middle.getZ() + WIDTH >= home.getMinBlockZ() - 16
+                        && middle.getZ() - WIDTH <= home.getMaxBlockZ() + 16)
+                .map(middle -> new Drawn() {
+                    @Override
+                    public boolean hasRow(int y) {
+                        return y >= low(middle) && y <= high(middle);
+                    }
+
+                    @Override
+                    public Cell at(int x, int y, int z) {
+                        int u = x - middle.getX();
+                        int v = z - middle.getZ();
+                        if (Math.abs(u) > LENGTH || Math.abs(v) > WIDTH) {
+                            return Cell.LEFT;
+                        }
+                        return AirFaceLiningFeature.isOpen(cell(u, y - middle.getY(), v)) ? Cell.OPEN : Cell.CLOSED;
+                    }
+                });
     }
 
     /** What stands {@code u} east, {@code v} south and {@code h} rows over the floor from the hall's middle. */

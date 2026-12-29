@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
+import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
@@ -87,6 +88,7 @@ import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.metadata.gui.GuiMetadataSection;
 import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
+import net.minecraft.core.BlockPos;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -224,6 +226,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 expectTheRibbonFitsEveryGuiScaleOfEveryWindow(context);
                 expectTheAltimeterIsSmallPixelDigitsInItsRecessAtGuiScales(context);
                 expectEveryPlateMessageIsAPlateCase();
+                expectTheCrackLineSuitsItsReader();
                 expectThePlateHoldsEveryLineClearOfItsBorder(context);
                 expectThePlateStopsAboveTheOffHandSlot(context);
                 expectTheRibbonIsTheDefaultSeatedHud(context);
@@ -310,6 +313,14 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "seepage_beside",
                         "seepage_bleeding",
                         "lining_dry",
+                        "lining_cracks",
+                        "lining_cracks_dry",
+                        "lining_cracks_seen",
+                        "lining_cracks_alone",
+                        "lining_weeps",
+                        "lining_weeps_dry",
+                        "lining_weeps_seen",
+                        "lining_weeps_alone",
                         "hard_landing",
                         "glaze_holding",
                         "glaze_spent",
@@ -317,6 +328,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "coolant_low",
                         "coolant_priming",
                         "drifter_alarm",
+                        "lattice_alarm",
                         "lava_alarm",
                         "soot_limp",
                         "undertow_stirs",
@@ -367,7 +379,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
             throw new AssertionError(
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
-                            + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a hard"
+                            + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a cracked one, a hard"
                             + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow, a bore the Scabs shut and fuel to put in: got "
                             + alerts);
         }
@@ -1145,6 +1157,35 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         return found;
     }
 
+    /** The key and the brick count are for the one whose press lays the brick (#715). */
+    private static void expectTheCrackLineSuitsItsReader() {
+        String[][] rows = {
+            {"HAIRLINE", "", "", "", ""},
+            {"WARNING", "lining_cracks", "lining_cracks_dry", "lining_cracks_seen", "lining_cracks_alone"},
+            {"WEEPING", "lining_weeps", "lining_weeps_dry", "lining_weeps_seen", "lining_weeps_alone"},
+        };
+        for (String[] row : rows) {
+            LiningStrain.Phase phase = LiningStrain.Phase.valueOf(row[0]);
+            LiningStrain.Sign stocked = new LiningStrain.Sign(BlockPos.ZERO, phase, false, true);
+            LiningStrain.Sign dry = new LiningStrain.Sign(BlockPos.ZERO, phase, false, false);
+            List<String> shown = Stream.of(
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.PILOT),
+                            PodStatusHud.crackLine(dry, PodStatusHud.CrackReader.PILOT),
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.RIDER),
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.WITHOUT_PILOT))
+                    .map(line -> line.map(text -> ((TranslatableContents) text.getContents())
+                                    .getKey()
+                                    .replace("hud.deepcharter.pod.", ""))
+                            .orElse(""))
+                    .toList();
+            if (!shown.equals(List.of(row).subList(1, 5))) {
+                throw new AssertionError(
+                        "The pilot with brick, the pilot without, another rider and one with no pilot read " + shown
+                                + " of a crack that is " + phase);
+            }
+        }
+    }
+
     /**
      * The plate cases cover every message the plate can show: the lang keys of their lines are the readout's lines ({@link PodStatusHud#KINDS}, less the four the plain HUD
      * shows and the plate shows as its tally instead) and the two tags, so a new readout line is not silently left out of the fit checks.
@@ -1699,6 +1740,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("glaze_holding", 12),
                 line("glaze_spent"),
                 line("drifter_alarm", alarmSeconds),
+                line("lattice_alarm", alarmSeconds),
                 line("soot_limp"),
                 line("undertow_stirs", 10),
                 line("undertow_drifts", 3),
@@ -1794,6 +1836,18 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         }
         // The lining shows one part at a time (#1673): the lava line stands for it among the notes, and the lid and the
         // ring are fitted alone.
+        // A cracked brick (#715), by the widest key a player binds, by none, and with no brick aboard.
+        for (String key : List.of("Right Control", "Not Bound")) {
+            cases.add(rowsOf(head, List.of(line("lining_cracks", key))));
+            cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps", key))));
+        }
+        cases.add(rowsOf(head, List.of(line("lining_cracks_dry"))));
+        cases.add(rowsOf(head, List.of(line("lining_cracks_seen"))));
+        cases.add(rowsOf(head, List.of(line("lining_cracks_alone"))));
+        cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_seen"))));
+        cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_alone"))));
+        cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_dry"))));
+        cases.add(rowsOf(head, List.of(line("lining_crack", 1))));
         cases.add(rowsOf(head, List.of(line("lining_lid", 4))));
         cases.add(rowsOf(head, List.of(line("lining_ring", PodLining.rackSize(0)))));
         cases.add(rowsOf(head, List.of(line("lining_mouth", PodLining.rackSize(0)))));

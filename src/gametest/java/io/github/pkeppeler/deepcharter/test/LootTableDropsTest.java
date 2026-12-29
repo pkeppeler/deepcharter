@@ -113,6 +113,7 @@ public class LootTableDropsTest {
             Map.entry("hornfels", "hornfels"),
             Map.entry("chalcedony", "chalcedony"),
             Map.entry("lattice_crystal", "lattice_crystal"),
+            Map.entry("damped_crystal", "damped_crystal"),
             Map.entry("crystal_cluster", "crystal_cluster"),
             Map.entry("crystal_thread", "crystal_thread"),
             Map.entry("columnar_basalt", "columnar_basalt"),
