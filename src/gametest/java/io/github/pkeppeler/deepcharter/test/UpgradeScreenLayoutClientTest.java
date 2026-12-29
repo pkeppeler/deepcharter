@@ -89,6 +89,10 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 context.runOnClient(client -> checkLayout(screen, track));
                 context.runOnClient(client -> screen.resize(NARROW, HEIGHT));
                 context.runOnClient(client -> checkLayout(screen, track));
+                if (track == ComponentTrack.LOCATOR) {
+                    context.waitTicks(2);
+                    context.runOnClient(client -> checkRangeKeepsItsUnit(screen));
+                }
                 context.runOnClient(client -> screen.resize(WIDTH, HEIGHT));
             }
             context.runOnClient(client -> checkScrolling(screen));
@@ -198,6 +202,18 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
     private static boolean namesHornfels(Minecraft client) {
         return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
                 .anyMatch(line -> line.text().contains("HORNFELS"));
+    }
+
+    /** The locator's range and its unit stay on one line of the narrow window (#2736): "128 / M" reads as nothing. */
+    private static void checkRangeKeepsItsUnit(UpgradeScreen screen) {
+        List<String> drawn =
+                DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
+        require(
+                drawn.stream().anyMatch(line -> line.matches(".*\\d\\u00a0M.*"))
+                        && drawn.stream()
+                                .noneMatch(line -> line.strip().startsWith("M ")
+                                        || line.strip().equals("M")),
+                "the locator's range should keep its unit on its line, drew " + drawn);
     }
 
     /** The list scrolls to its ends with the wheel: the first track leaves the screen when the last one comes in, and the hint says which tracks are shown. */

@@ -861,6 +861,12 @@ class BuildNeededTest(unittest.TestCase):
         self.assertEqual("true", self.needed(".github/workflows/ci.yml"))
         self.assertEqual("true", self.needed("docs/a.md", head_ref="batch/20261127T101500Z"))
 
+    def test_a_tool_that_picks_what_code_the_jobs_run_is_not_left_to_the_pr_tier(self):
+        # tools/ci-gradle-actions.sh holds the pin of gradle/actions: a bump of it is run by its own PR's CI only if it runs everything.
+        self.assertTrue(any(pattern.match("tools/ci-gradle-actions.sh") for pattern in affected._EVERYTHING))
+        seed = (REPO / ".github/workflows/cache-seed.yml").read_text()
+        self.assertIn("      - tools/ci-gradle-actions.sh\n", seed)
+
     def test_the_deny_list_is_the_fingerprints(self):
         script = (REPO / "tools/ci-reuse-compiled.sh").read_text()
         shell = re.search(r"^DENY=\$'\^\[\^\\t\]\*\\t\((.*)\)'$", script, re.M)[1].replace("\\\\", "\\")

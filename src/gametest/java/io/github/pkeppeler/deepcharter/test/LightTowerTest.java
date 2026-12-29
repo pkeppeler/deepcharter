@@ -21,6 +21,8 @@ import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpetTuning;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -34,6 +36,8 @@ import io.github.pkeppeler.deepcharter.test.support.TowerRoom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -298,13 +302,16 @@ public class LightTowerTest {
                             && room.glowsInRoom() == 0
                             && blockLight(level, room.cell(10, 0, 0)) == 0
                             && blockLight(level, room.cell(0, 0, 0)) == 0;
+                    // The dark line waits out the quiet after the low one, which a coal gives on the first tick.
+                    boolean told = heard(room.person(), "message.deepcharter.light_tower.out");
                     deadline.await(
                             helper,
                             level,
-                            dark,
-                            () -> "the dry tower's light never went: " + room.glowsInRoom() + " glows left, light "
-                                    + blockLight(level, room.cell(10, 0, 0)) + " 10 blocks off");
-                    if (dark) {
+                            dark && told,
+                            () -> "the dry tower's light never went, or nobody was told: " + room.glowsInRoom()
+                                    + " glows left, light " + blockLight(level, room.cell(10, 0, 0))
+                                    + " 10 blocks off");
+                    if (dark && told) {
                         // A coal is under the warning's minute from the first tick: the lamp said so, in its own voice.
                         expect(
                                 helper,
@@ -315,11 +322,6 @@ public class LightTowerTest {
                                                                 .location())
                                                 && sound.at().closerThan(lamp, 1)),
                                 "the person in the light did not hear the tower's low warning at its lamp");
-                        // The mock reads what it was sent on its own tick: the line came a tick or more ago.
-                        expect(
-                                helper,
-                                heard(room.person(), "message.deepcharter.light_tower.out"),
-                                "the person in the light was not told the tower went dark");
                         helper.succeed();
                     }
                 });
@@ -669,6 +671,281 @@ public class LightTowerTest {
     }
 
     /**
+     * Two towers that run low and then dry on the same ticks: the person gets one line each time, with the count, and
+     * one sound, not one a tower (#2736).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void towersThatWarnOnOneTickTellOnceWithTheirNumber(GameTestHelper helper) {
+        LightTowerTuning shortBurn = TowerRoom.withBurn(6f);
+        TowerRoom.start(
+                helper,
+                roomX(9),
+                room -> {
+                    LightTowerBlockEntity other = twoShortTowers(helper, room, shortBurn);
+                    LightTowerBlockEntity first = Objects.requireNonNull(room.tower());
+                    TowerRoom.reload(room.level(), other, saved -> saved.putFloat("litres", first.litres()));
+                },
+                room -> {
+                    List<TranslatableContents> told = warnings(room.person());
+                    if (told.stream().noneMatch(words -> words.getKey().endsWith(".out_many"))) {
+                        return;
+                    }
+                    List<String> keys = kinds(told);
+                    expect(
+                            helper,
+                            keys.equals(List.of("low_many", "out_many")),
+                            "two towers should tell once low and once dark, the person was told %s",
+                            keys);
+                    expect(helper, Integer.valueOf(2).equals(told.getFirst().getArgs()[0]), "the low line counts 2");
+                    expect(helper, Integer.valueOf(2).equals(told.getLast().getArgs()[0]), "the dark line counts 2");
+                    for (DeepSound sound : List.of(DeepSound.LIGHT_LOW, DeepSound.LIGHT_OUT)) {
+                        long times = room.person().soundsInTheWorld().stream()
+                                .filter(sound.event().location()::equals)
+                                .count();
+                        expect(helper, times == 1, "%s sounded %s times, not once", sound, times);
+                    }
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * Towers fed by hand run out seconds apart: the first warning is told at once, then nothing for 10 seconds, then
+     * one line that counts both (#2736).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTowerThatWarnsSoonAfterAnotherIsToldWithItTenSecondsOn(GameTestHelper helper) {
+        LightTowerTuning shortBurn = TowerRoom.withBurn(6f);
+        @Nullable LightTowerBlockEntity[] second = {null};
+        List<Integer> toldAt = new ArrayList<>();
+        TowerRoom.start(helper, roomX(10), room -> second[0] = twoShortTowers(helper, room, shortBurn), room -> {
+            if (room.ticks() == 40) {
+                TowerRoom.reload(
+                        room.level(), Objects.requireNonNull(second[0]), saved -> saved.putFloat("litres", 1f));
+            }
+            List<TranslatableContents> told = warnings(room.person());
+            while (toldAt.size() < told.size()) {
+                toldAt.add(room.ticks());
+            }
+            if (told.size() < 2) {
+                return;
+            }
+            List<String> keys = kinds(told);
+            expect(
+                    helper,
+                    keys.equals(List.of("low", "out_and_low")),
+                    "one low, then one line for both, the person was told %s",
+                    keys);
+            // A tick of slack: the mock reads what it was sent on its own tick.
+            expect(
+                    helper,
+                    toldAt.get(1) - toldAt.get(0) >= 199,
+                    "the second line came %s ticks after the first",
+                    toldAt.get(1) - toldAt.get(0));
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A dark tower too far off to hear does not take the sound from one running low close by, and the line counts both
+     * (#2736).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aDarkTowerOutOfEarshotLeavesTheSoundToALowOneNearby(GameTestHelper helper) {
+        TowerRoom.start(
+                helper,
+                roomX(11),
+                room -> {
+                    expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
+                    LightTowerBlockEntity near = room.tower();
+                    if (near == null) {
+                        throw failure(helper, "placing tower A left no tower");
+                    }
+                    // Both warn on the next tick: A is under its minute, B has less than a tick's fuel.
+                    TowerRoom.reload(room.level(), near, saved -> saved.putFloat("litres", 0.1f));
+                    standWith(helper, room.level(), room.cell(30, 0, 0), 1.0E-6f);
+                },
+                room -> {
+                    List<TranslatableContents> told = warnings(room.person());
+                    if (told.isEmpty()) {
+                        return;
+                    }
+                    expect(
+                            helper,
+                            told.getFirst().getKey().endsWith(".out_and_low"),
+                            "one dark and one low, the person was told %s",
+                            told.getFirst().getKey());
+                    expect(
+                            helper,
+                            room.person()
+                                    .soundsInTheWorld()
+                                    .contains(DeepSound.LIGHT_LOW.event().location()),
+                            "the low tower nearby made no sound: %s",
+                            room.person().soundsInTheWorld());
+                    helper.succeed();
+                });
+    }
+
+    /** A person a creature holds is told of a tower only once they are free: how to get free comes first (#2736). */
+    @GameTest(maxTicks = MAX_TICKS + GRAB_TICKS)
+    public void aHeldPersonIsToldOfADarkTowerOnceFree(GameTestHelper helper) {
+        LamplessFigure[] figure = {null};
+        PodEntity[] pod = {null};
+        MockPlayer[] pilot = {null};
+        int[] warnedAt = {-1};
+        int[] freedAt = {-1};
+        TowerRoom.start(
+                helper,
+                roomX(13),
+                room -> {
+                    ServerLevel level = room.level();
+                    pod[0] = TestEntities.create(PodRegistry.POD, level);
+                    pod[0].setPos(Vec3.atBottomCenterOf(room.cell(8, 0, 0)));
+                    level.addFreshEntity(pod[0]);
+                    pilot[0] = MockPlayers.join(helper, "tower-told-once-free");
+                    pilot[0].teleportTo(level, pod[0].position(), 0f, 0f);
+                    if (!pilot[0].player().startRiding(pod[0])) {
+                        throw failure(helper, "the pilot could not mount the pod");
+                    }
+                    figure[0] = TestEntities.mob(CreatureRegistry.LAMPLESS_FIGURE, level);
+                    figure[0].setPos(Vec3.atBottomCenterOf(room.cell(12, 0, 0)));
+                    figure[0].setHeading(Direction.WEST);
+                    level.addFreshEntity(figure[0]);
+                },
+                room -> {
+                    boolean told = !warnings(pilot[0]).isEmpty();
+                    if (warnedAt[0] < 0) {
+                        if (figure[0].isClinging()) {
+                            // Past the figure's light-free reach, within a tower's telling: it warns on the next tick.
+                            standWith(helper, room.level(), room.cell(-35, 0, 0), 0.1f);
+                            warnedAt[0] = room.ticks();
+                        } else if (room.ticks() > GRAB_TICKS) {
+                            throw failure(helper, "the figure never took hold of the dark pod");
+                        }
+                    } else if (freedAt[0] < 0) {
+                        expect(helper, !told, "a held person was told of the tower");
+                        if (room.ticks() - warnedAt[0] >= 40) {
+                            figure[0].discard();
+                            freedAt[0] = room.ticks();
+                        }
+                    } else if (told) {
+                        pilot[0].leave();
+                        pod[0].discard();
+                        helper.succeed();
+                    }
+                });
+    }
+
+    /**
+     * A limpet on the suit is a hold too. A tower fed while its line waits for the person to be free has nothing left
+     * to say (#2736).
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aTowerFedWhileItsLineWaitedSaysNothing(GameTestHelper helper) {
+        @Nullable LightTowerBlockEntity[] tower = {null};
+        TowerRoom.start(
+                helper,
+                roomX(14),
+                room -> {
+                    SuitLimpet.settle(room.person().player());
+                    tower[0] = standWith(helper, room.level(), room.cell(0, 0, 0), 0.1f);
+                },
+                room -> {
+                    expect(
+                            helper,
+                            warnings(room.person()).isEmpty(),
+                            "nothing to tell, the person was told %s",
+                            warnings(room.person()));
+                    if (room.ticks() == 30) {
+                        TowerRoom.reload(room.level(), Objects.requireNonNull(tower[0]), saved -> {
+                            saved.putFloat("litres", TUNING.tankLitres());
+                            saved.putBoolean("warned", false);
+                        });
+                        for (int pull = 0; pull < SuitLimpetTuning.DEFAULT.pulls(); pull++) {
+                            SuitLimpet.pull(
+                                    room.person().player(), room.person().player());
+                        }
+                        expect(helper, !SuitLimpet.on(room.person().player()), "the limpet should be off");
+                    }
+                    // Past the next look at a held person, which is a second after the last.
+                    if (room.ticks() == 70) {
+                        helper.succeed();
+                    }
+                });
+    }
+
+    /** Leaving ends the quiet: a person back within its 10 seconds is told of the next tower at once (#2736). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPersonWhoLeftHasNoQuietWhenTheyReturn(GameTestHelper helper) {
+        MockPlayer[] back = {null};
+        UUID[] id = new UUID[1];
+        int[] leftAt = {-1};
+        TowerRoom.start(
+                helper,
+                roomX(15),
+                room -> {
+                    back[0] = MockPlayers.join(helper, "tower-leaver");
+                    back[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, 5)), 0f, 0f);
+                    id[0] = back[0].player().getUUID();
+                    standWith(helper, room.level(), room.cell(0, 0, 0), 0.1f);
+                },
+                room -> {
+                    if (leftAt[0] < 0) {
+                        if (!warnings(back[0]).isEmpty()) {
+                            back[0].leave();
+                            back[0] = MockPlayers.join(helper, "tower-leaver", id[0]);
+                            back[0].teleportTo(room.level(), Vec3.atBottomCenterOf(room.cell(0, 0, 5)), 0f, 0f);
+                            standWith(helper, room.level(), room.cell(4, 0, 0), 0.1f);
+                            leftAt[0] = room.ticks();
+                        }
+                    } else if (!warnings(back[0]).isEmpty()) {
+                        back[0].leave();
+                        helper.succeed();
+                    } else {
+                        expect(
+                                helper,
+                                room.ticks() - leftAt[0] < 40,
+                                "a person back again was not told of a tower for 2 seconds");
+                    }
+                });
+    }
+
+    /**
+     * Places tower A, stands tower B {@link #SECOND_TOWER_DX} along, sets both to {@code tuning} and gives A a coal.
+     * Returns B.
+     */
+    private static LightTowerBlockEntity twoShortTowers(
+            GameTestHelper helper, TowerRoom room, LightTowerTuning tuning) {
+        expect(helper, room.placeTower().consumesAction(), "the person could not place tower A");
+        LightTowerBlockEntity first = room.tower();
+        LightTowerBlockEntity second = TowerRoom.stand(room.level(), room.cell(SECOND_TOWER_DX, 0, 0));
+        if (first == null || second == null) {
+            throw failure(helper, "two towers should stand");
+        }
+        first.useTuning(tuning);
+        second.useTuning(tuning);
+        expect(helper, room.useOnTower(new ItemStack(Items.COAL)).consumesAction(), "A refused a coal");
+        return second;
+    }
+
+    /** The end of each warning's key, after the tower's own prefix. */
+    private static List<String> kinds(List<TranslatableContents> told) {
+        return told.stream()
+                .map(words -> words.getKey().replaceFirst(".*light_tower\\.", ""))
+                .toList();
+    }
+
+    /** The warnings {@code person} has been sent, oldest first: not the reading a use of the tower gives. */
+    private static List<TranslatableContents> warnings(MockPlayer person) {
+        return person.actionBarMessages().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .filter(words -> words.getKey().startsWith("message.deepcharter.light_tower.")
+                        && !words.getKey().endsWith(".status"))
+                .toList();
+    }
+
+    /**
      * Two towers whose lights overlap: when one goes dark, the glows the other's light covers stay, so the light that
      * still burns has no gap while its own pass comes round.
      */
@@ -803,12 +1080,19 @@ public class LightTowerTest {
 
     /** Stands a tower at {@code footing} with a full tank, by the blocks alone, and returns the tick it was lit. */
     private static long light(GameTestHelper helper, ServerLevel level, BlockPos footing) {
+        standWith(helper, level, footing, TUNING.tankLitres());
+        return helper.getTick();
+    }
+
+    /** Stands a tower at {@code footing} with {@code litres} in its tank, by the blocks alone. */
+    private static LightTowerBlockEntity standWith(
+            GameTestHelper helper, ServerLevel level, BlockPos footing, float litres) {
         LightTowerBlockEntity tower = TowerRoom.stand(level, footing);
         if (tower == null) {
             throw failure(helper, "no tower stood at %s", footing.toShortString());
         }
-        TowerRoom.reload(level, tower, saved -> saved.putFloat("litres", TUNING.tankLitres()));
-        return helper.getTick();
+        TowerRoom.reload(level, tower, saved -> saved.putFloat("litres", litres));
+        return tower;
     }
 
     /** The first chunk three rings from the forced chunk that is loaded, as text, or null when none is. */

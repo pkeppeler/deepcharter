@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.CreatureTuning;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.Tallies;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.creature.TallyTuning;
@@ -472,6 +473,9 @@ public class TallyTest {
             if (clampedAt[0] < 0) {
                 if (arena.tally.isClamped()) {
                     clampedAt[0] = arena.age(helper);
+                    if (!PlayerHolds.any(arena.holder.player())) {
+                        throw failure(helper, "a Tally on the pack is a hold on the person (#2736)");
+                    }
                 } else if (arena.age(helper) > CLAMP_BUDGET_TICKS) {
                     throw failure(helper, "the Tally had not clamped to the pack");
                 }

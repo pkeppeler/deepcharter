@@ -28,7 +28,7 @@ permissions:
 
 env:
   # The shards of a full run; a PR-tier run takes as many as its classes need (the changes job).
-  CLIENT_SHARDS: 79
+  CLIENT_SHARDS: 86
 
 jobs:
   changes:
@@ -58,14 +58,63 @@ jobs:
         && (steps.plan.outputs.client-compile == 'true' || steps.seeded.outputs.cache-matched-key == '') }}
     steps:
       # The PR head merged with the real main (#979): main-sha..HEAD is exactly the PR's changes.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # git never gives up a dead or slow transfer by itself; under 200,000 bytes a second for 15 s it does
+      # (#2746, #2755).
+      # actions/checkout then tries its own fetch again, but not the one `git checkout` makes for the file contents
+      # (blob:none, which sparse-checkout implies), so a second step does, when the first failed or ran a minute. The
+      # runner signals only the action, so a step between them kills the git it left. test_ci_checkout.py holds this.
+      - &checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        env: &git-limit
+          GIT_HTTP_LOW_SPEED_LIMIT: 200000
+          GIT_HTTP_LOW_SPEED_TIME: 15
+          # The stall drill (merging.md): under the label, shard 1's first two tries cannot reach GitHub here.
+          GIT_CONFIG_COUNT: ${{ contains(github.event.pull_request.labels.*.name, 'stall-drill') && matrix.shard == 1 && github.job != 'client-shard-third' && '1' || '' }}
+          GIT_CONFIG_KEY_0: http.proxy
+          GIT_CONFIG_VALUE_0: http://127.0.0.1:9
+        continue-on-error: true
+        timeout-minutes: 1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - id: merge
-        uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+      - &checkout-kill
+        if: steps.checkout.outcome == 'failure'
+        run: pkill -KILL '^git' || true
+      - &checkout-again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        env: *git-limit
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      # tools/ci-merge-main.sh as the pinned commit of main has it (ADR 0298), so a head cannot swap the script. It is
+      # read out of the checkout's own history: an action of this repository would make the runner download all of it
+      # (#2755). The blob is fetched lazily, so it has the checkouts' speed limit, a time limit and tries of its own.
+      # test_ci_action_pin.py says when the pin moves.
+      - &merge-main
+        id: merge
+        env:
+          MERGE_MAIN_PIN: 6f0fc8510a9ad3b65e64cbad98713923cbc3c1fd # main@2026-12-29
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MAIN_SHA: ${{ needs.changes.outputs.main-sha }}
+        run: |
+          # A pin that no commit here holds is a mistake of ours, not the network's (trees are here; no fetch).
+          GIT_NO_LAZY_FETCH=1 git rev-parse -q --verify "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > /dev/null \
+            || { echo "::error::MERGE_MAIN_PIN $MERGE_MAIN_PIN is no commit of this checkout that holds tools/ci-merge-main.sh: correct the pin"; exit 1; }
+          script="$RUNNER_TEMP/ci-merge-main.sh"
+          for attempt in 1 2 3 4; do
+            GIT_HTTP_LOW_SPEED_LIMIT="${GIT_HTTP_LOW_SPEED_LIMIT:-200000}" GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-15}" \
+              timeout -k 5 "${CI_FETCH_TRY_SECONDS:-30}" git show "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > "$script" && break
+            [ "$attempt" != 4 ] || { echo "::error::Network failure: could not read tools/ci-merge-main.sh at $MERGE_MAIN_PIN (the error is above)"; exit 1; }
+            sleep $((attempt * 5))
+          done
+          bash "$script" "$HEAD_SHA" ${MAIN_SHA:+"$MAIN_SHA"}
       - id: decide
         env:
           # A batch PR counts as labelled: its label lands after `opened`, the one run it gets.
@@ -108,20 +157,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.changes.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: tools/ci-gradle-actions.sh
+      - uses: ./.ci-actions/gradle/setup-gradle
         # Reads the seed's entry, as ci.yml's compile job does (#2686).
         env:
           GRADLE_BUILD_ACTION_CACHE_KEY_JOB: build
@@ -162,15 +207,10 @@ jobs:
     steps:
       # The tree every other job runs: the PR head merged with the run's pinned main. The head alone fails on a branch cut before
       # tools/ci_await.py existed (#1826), while main's copy is in every merged tree.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.changes.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/setup-python-uv
       - env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -210,15 +250,10 @@ jobs:
           worker=$(ps -C Runner.Worker -o etimes= | head -n 1 || true)
           echo "Runner.Worker had run for ${worker:-(no such process found) 0} s before this step"
           echo "JOB_START=$(( $(date +%s) - ${worker:-0} ))" >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.changes.outputs.main-sha }}
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       # With the compile job planned, the action resolves, then waits for its artifact and downloads it.
       - uses: ./.github/actions/client-gametest
         with:
@@ -232,7 +267,7 @@ jobs:
 
   # Which shards GitHub held up before their tests began (#2670, ADR 0303). It runs only when a shard did not succeed,
   # so a good run spends no runner on it. tools/ci_stalled.py is the whole rule: one failed test, crash or heavy
-  # shard, and nothing gets a second try.
+  # shard, and nothing gets another try.
   client-stalls:
     name: client-gametest-stalls
     needs: [changes, compile, compile-gate, client-shard]
@@ -244,27 +279,24 @@ jobs:
     permissions:
       contents: read
       actions: read
-    outputs:
+    outputs: &stalls-outputs
       again: ${{ steps.stalled.outputs.client-gametest-shard }}
       stalled: ${{ steps.stalled.outputs.stalled }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - uses: pkeppeler/deepcharter/.github/actions/merge-main@9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
-        with:
-          main-sha: ${{ needs.changes.outputs.main-sha }}
+    steps: &stalls-steps
+      - *checkout
+      - *checkout-kill
+      - *checkout-again
+      - *merge-main
       - uses: ./.github/actions/setup-python-uv
       - id: stalled
         env:
           GITHUB_TOKEN: ${{ github.token }}
           COUNT: ${{ needs.changes.outputs.client-count }}
-        run: tools/py tools/ci_stalled.py client "$COUNT"
+          # Empty in client-stalls; in client-stalls-again, the shards whose second try is judged.
+          SECOND_TRIES: ${{ needs.client-stalls.outputs.stalled }}
+        run: tools/py tools/ci_stalled.py client "$COUNT" ${SECOND_TRIES:+"$SECOND_TRIES"}
 
-  # The second and last try of each stalled shard: the same steps, so the same classes and the same compiled output.
+  # The second try of each stalled shard: the same steps, so the same classes and the same compiled output.
   # The name is the first try's too, and the merge gate judges a name by its newest run (tools/lib/ci-gate.sh), so a
   # pass here takes the place of the stalled run. When it is skipped GitHub lists it under its template name, which
   # the gate drops.
@@ -284,13 +316,45 @@ jobs:
         shard: ${{ fromJSON(needs.client-stalls.outputs.again) }}
     steps: *shard-steps
 
+  # The same rule over the second tries, when one failed (#2755): a shard that GitHub stalled twice gets a third and
+  # last try. The name is the first stalls job's, which the merge gate drops.
+  client-stalls-again:
+    name: client-gametest-stalls
+    needs: [changes, client-stalls, client-shard-again]
+    if: >-
+      ${{ !cancelled() && needs.client-stalls.outputs.again != ''
+      && (needs.client-shard-again.result == 'failure' || needs.client-shard-again.result == 'cancelled') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs: *stalls-outputs
+    steps: *stalls-steps
+
+  client-shard-third:
+    name: client-gametest-shard ${{ matrix.shard }}
+    needs: [changes, client-stalls-again]
+    if: ${{ !cancelled() && needs.client-stalls-again.outputs.again != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        shard: ${{ fromJSON(needs.client-stalls-again.outputs.again) }}
+    steps: *shard-steps
+
   # The one name tools/merge-pr.sh requires for the suite (#1079). Succeeds only when every shard did, a stalled one
-  # at its second try; skipped when the shards were (the changes job decided no run), which the gate reads as
+  # at a later try; skipped when the shards were (the changes job decided no run), which the gate reads as
   # "skipping" like any skipped run. The gate reads each shard's own `merged-main` notice, so this records one only
   # when no shard ran. It never merges main itself (that could record a sha nothing tested).
   client-gametest:
     name: client-gametest
-    needs: [changes, compile, compile-gate, client-shard, client-stalls, client-shard-again]
+    needs: [changes, compile, compile-gate, client-shard, client-stalls, client-shard-again, client-stalls-again, client-shard-third]
     if: ${{ always() && needs.changes.outputs.run == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -305,6 +369,8 @@ jobs:
           SHARDS: ${{ needs.client-shard.result }}
           STALLED: ${{ needs.client-stalls.outputs.stalled }}
           AGAIN: ${{ needs.client-shard-again.result }}
+          STALLED_AGAIN: ${{ needs.client-stalls-again.outputs.stalled }}
+          THIRD: ${{ needs.client-shard-third.result }}
         # tools/tests/test_client_shards.py runs this script over every combination of its inputs.
         run: |
           [ "$COUNT" != 0 ] || exit 0
@@ -322,13 +388,18 @@ jobs:
             exit 1
           fi
           if [ "$SHARDS" != success ]; then
-            # client-gametest-stalls names shards only when every shard that failed was stalled, so their second try
-            # decides the suite.
-            if [ -z "$STALLED" ] || [ "$AGAIN" != success ]; then
-              echo "::error::the client shards finished as '$SHARDS' ($COUNT selected; stalled: ${STALLED:-none}, their second try: $AGAIN): read the failed shard's log, and client-gametest-stalls for why it did or did not count as stalled"
+            # A stalls job names shards only when every shard that failed was stalled, so their next try decides the
+            # suite. STALLED_AGAIN are those whose second try stalled too.
+            passed_second=false passed_third=false
+            if [ -n "$STALLED" ] && [ "$AGAIN" = success ]; then passed_second=true; fi
+            if [ -n "$STALLED_AGAIN" ] && [ "$THIRD" = success ]; then passed_third=true; fi
+            if [ "$passed_second" != true ] && [ "$passed_third" != true ]; then
+              echo "::error::the client shards finished as '$SHARDS' ($COUNT selected; stalled once: ${STALLED:-none}, their second try: $AGAIN; stalled twice: ${STALLED_AGAIN:-none}, their third try: $THIRD): read the failed shard's log, and client-gametest-stalls for why it did or did not count as stalled"
               exit 1
             fi
-            echo "::notice title=stalled client shards::GitHub held up the set-up of $STALLED; each ran once more and passed"
+            twice=
+            if [ "$passed_second" != true ]; then twice="; of those $STALLED_AGAIN twice"; fi
+            echo "::notice title=stalled client shards::GitHub held up the set-up of $STALLED; each passed at a later try$twice"
           fi
       # With no class selected no shard ran, so the changes job's main is the one tested: the gate reads it here.
       - env:

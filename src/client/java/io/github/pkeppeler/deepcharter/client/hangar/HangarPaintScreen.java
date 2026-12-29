@@ -76,7 +76,7 @@ public final class HangarPaintScreen extends TerminalViewScreen {
                 BACK_WIDTH,
                 BUTTON_HEIGHT,
                 Component.translatable("screen.deepcharter.hangar.paint.back"),
-                button -> minecraft.gui.setScreen(new HangarScreen(view))));
+                button -> onClose()));
         HangarView.PaintOffer offer = offer();
         Optional<PodChoice.Option> pod = view.pods().current();
         lines = CrtText.wrap(font, status(offer, pod), contentWidth(MARGIN));
@@ -120,6 +120,12 @@ public final class HangarPaintScreen extends TerminalViewScreen {
             }
             addRenderableWidget(button);
         }
+    }
+
+    /** Escape does what BACK does: one screen back (#2736). */
+    @Override
+    public void onClose() {
+        minecraft.gui.setScreen(new HangarScreen(view));
     }
 
     /** The price of a repaint, of the status lines a refusal stands in place of. */

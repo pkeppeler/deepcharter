@@ -3,7 +3,9 @@ exactly once, no part may outweigh gradle/ci-budget.txt's tool-part-seconds, and
 parts as the matrix has. The selection itself is tools/ci_tool_parts.py."""
 import importlib
 import itertools
+import os
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -74,17 +76,34 @@ class ToolTestPartsTest(unittest.TestCase):
         self.assertIn('ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"', WORKFLOW)
         # The matrix's parts always, and the gate-check jobs when the plan ran them (nothing Gradle reads changed: they are skipped).
         self.assertIn(f"build-needed == 'true' && '{len(matrix()) + gate_jobs}' || '{len(matrix())}'", WORKFLOW)
-        self.assertIn("needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again]", WORKFLOW)
+        self.assertIn("needs: [plan, tool-part, tool-gates, ci-stalls, tool-gates-again, ci-stalls-again, tool-gates-third]", WORKFLOW)
         self.assertIn("needs.tool-gates.result", WORKFLOW)
 
-    def test_the_aggregate_takes_a_stalled_gate_check_jobs_second_try_and_nothing_else(self):
+    def test_the_aggregate_takes_a_stalled_gate_check_jobs_later_try_and_nothing_else(self):
         script = aggregate_script("tool-tests")
         results = ("success", "failure", "cancelled", "skipped")
-        for tool_parts, gates, needed, stalled, again in itertools.product(results, results, ("true", "false"), ("", "tool-tests-gates 17"), results):
-            env = {"PARTS": tool_parts, "GATES": gates, "NEEDED": needed, "STALLED": stalled, "GATES_AGAIN": again}
-            gates_ok = gates == "success" or gates == "skipped" and needed == "false" or stalled != "" and again == "success"
+        stalls = ("", "tool-tests-gates 17")
+        for tool_parts, gates, needed, stalled, again, twice, third in itertools.product(
+                results, results, ("true", "false"), stalls, results, stalls, results):
+            env = {"PARTS": tool_parts, "GATES": gates, "NEEDED": needed, "STALLED": stalled, "GATES_AGAIN": again,
+                   "STALLED_AGAIN": twice, "GATES_THIRD": third}
+            later = stalled != "" and again == "success" or twice != "" and third == "success"
+            gates_ok = gates == "success" or gates == "skipped" and needed == "false" or later
             with self.subTest(**env):
                 self.assertEqual(tool_parts == "success" and gates_ok, passes(script, env))
+
+    def test_a_tool_tests_aggregate_that_passes_after_a_stall_names_what_stalled_how_often(self):
+        script = aggregate_script("tool-tests")
+        env = {"PARTS": "success", "GATES": "failure", "NEEDED": "true", "STALLED": "tool-tests-gates 17", "GATES_AGAIN": "failure",
+               "STALLED_AGAIN": "tool-tests-gates 17", "GATES_THIRD": "success"}
+        done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
+        self.assertEqual((0, "::notice title=stalled jobs::GitHub held up the set-up of tool-tests-gates 17; "
+                             "of those tool-tests-gates 17 twice\n"), (done.returncode, done.stdout), done.stderr)
+        # A shard of the build stalled too and is still red: this aggregate does not judge it, so it says nothing passed.
+        other = {**env, "STALLED": "build-shard 3, tool-tests-gates 17"}
+        done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **other}, capture_output=True, text=True, check=False)
+        self.assertEqual(0, done.returncode, done.stderr)
+        self.assertNotIn("passed", done.stdout)
 
     def test_every_test_file_is_in_exactly_one_part_and_no_part_is_empty(self):
         for kind, pattern in parts.KINDS.items():

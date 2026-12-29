@@ -16,6 +16,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 
 /**
  * The fitter's watch (#713): from the fourth seat they cover lava with slag brick as the pod meets it, while the pilot
@@ -91,6 +92,11 @@ public final class PodFitter {
     /** The watch in {@code pod}, or {@link State#NONE}. */
     public static State of(PodEntity pod) {
         return Versioned.readable(pod, STATE).orElse(State.NONE);
+    }
+
+    /** Whether {@code rider} is the fitter who keeps {@code pod}'s lava watch. */
+    static boolean isOnWatch(PodEntity pod, Entity rider) {
+        return of(pod).by().filter(rider.getUUID()::equals).isPresent();
     }
 
     /** Whether a fitter is aboard who has a brick to lay, of the rack or of their pack. Server side. */

@@ -999,7 +999,7 @@ public class PodLinerTest {
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + RING_TICKS)
-    public void theLinerCoversTheFloorOverACrewFarBelow(GameTestHelper helper) {
-        overAPod(helper, 6404, 20, true, true);
+    public void theLinerLeavesTheShaftOfACrewFarBelowOpen(GameTestHelper helper) {
+        overAPod(helper, 6404, 20, true, false);
     }
 }

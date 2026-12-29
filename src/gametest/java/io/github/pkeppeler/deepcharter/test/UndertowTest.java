@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.creature.Limpets;
+import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
@@ -212,6 +213,8 @@ public class UndertowTest {
                     if (does == Does.COILS && at[2] < 0) {
                         at[2] = now;
                         expect(helper, hull >= 1, "the draw costs no hull, %s is left", hull);
+                        // How to cut free is said once: a line that can wait must not cover it (#2736).
+                        expect(helper, PlayerHolds.any(pilot[0].player()), "a coiled pod holds its pilot");
                     }
                     if (at[2] >= 0 && now - at[2] == TUNING.coil().graceTicks() - 3) {
                         expect(helper, hull >= 1, "the grace costs no hull, %s is left", hull);

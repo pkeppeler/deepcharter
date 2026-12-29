@@ -48,6 +48,8 @@
   "deepcharter.pod.lining.crack_fitter_minds": "A lining brick cracks: tell the fitter",
   "deepcharter.pod.lining.crack_fitter": "A lining brick cracks. Lay it again: %s",
   "deepcharter.pod.lining.crack_foot": "Step back from the glow, or use slag brick on the crack",
+  "deepcharter.pod.lining.crew_below": "Crew %s m below: lava left open. Lining by hand traps them",
+  "deepcharter.pod.lining.crew_below_boiled": "Crew %s m below: lava boiled off, not plugged. Move off",
   "deepcharter.pod.lining.done": "Slab lined: %s slag brick placed, %s left",
   "deepcharter.pod.lining.fitter_works": "The fitter is on the lining: they stop it first",
   "deepcharter.pod.lining.first_crack": "Lava leans on this wall. A pod that lingers cracks a brick, and then it spits. Move off, or lay it again with slag brick (%s).",

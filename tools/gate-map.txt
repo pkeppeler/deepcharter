@@ -38,11 +38,11 @@ tools/tests/test_environment_ids.py  unittest
 tools/tests/test_money_args.py  unittest
 tools/tests/test_pod_pick.py  unittest
 tools/tests/test_loaded_chunks.py  unittest
-tools/tests/test_client_disconnect_door.py  unittest
+tools/tests/test_disconnect_doors.py  unittest
 tools/tests/test_translatable_args.py  unittest
 tools/tests/test_shown_prices.py  unittest
 tools/tests/test_map_prices.py  unittest
-tools/tests/java_scan.py  unittest tools/tests/test_client_disconnect_door.py; unittest tools/tests/test_shown_prices.py; unittest tools/tests/test_money_args.py; unittest tools/tests/test_translatable_args.py; unittest tools/tests/test_director_lines.py; unittest tools/tests/test_pod_pick.py; unittest tools/tests/test_loaded_chunks.py; unittest tools/tests/test_environment_ids.py; unittest tools/tests/test_java_scan.py
+tools/tests/java_scan.py  unittest tools/tests/test_disconnect_doors.py; unittest tools/tests/test_shown_prices.py; unittest tools/tests/test_money_args.py; unittest tools/tests/test_translatable_args.py; unittest tools/tests/test_director_lines.py; unittest tools/tests/test_pod_pick.py; unittest tools/tests/test_loaded_chunks.py; unittest tools/tests/test_environment_ids.py; unittest tools/tests/test_java_scan.py
 tools/tests/test_stable_floats.py  unittest
 tools/tests/no-*.test.sh  shell
 tools/tests/portable-shell.test.sh  shell
@@ -50,6 +50,7 @@ tools/tests/ci-gradle-resolve-gate.test.sh  shell
 tools/tests/ci-merge-main-uses.test.sh  shell
 tools/tests/test_ci_action_pin.py  unittest
 tools/tests/gradle-worktree-isolation.test.sh  shell
+tools/tests/test_ci_checkout.py  unittest
 tools/tests/*  ignore
 
 .githooks/pre-push  unswept a hook, not a build task: read its diff against each open PR by hand

@@ -44,7 +44,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -819,34 +818,6 @@ public class FitterSeatTest {
                 .thenSucceed();
     }
 
-    /** Lava in the floor of a pod over another's shaft: a brick there would shut the lower crew in. */
-    @GameTest(maxTicks = 200, skyAccess = true)
-    public void theWatchClosesNoFloorOverAnotherCrew(GameTestHelper helper) {
-        AbsoluteWrites.restoreOnFinish(helper);
-        Rig rig = rig(helper, 4, 0, 24);
-        hover(rig, 7);
-        PodEntity lower = helper.spawn(PodRegistry.POD, POD_AT);
-        TestCleanups.onFinish(helper, lower::discard);
-        MockPlayer digger = MockPlayers.join(helper, "Below" + PLAYERS.incrementAndGet());
-        TestCleanups.onFinish(helper, digger::leave);
-        expect(helper, digger.player().startRiding(lower, true, false), "the digger could not board");
-        BlockPos lava = new BlockPos(4, TOP + 1 + 7 - 1, 4);
-        helper.startSequence()
-                .thenIdle(3)
-                .thenExecute(() -> {
-                    PodLining.toggle(rig.player(3));
-                    setAbove(helper, lava, Blocks.LAVA);
-                })
-                .thenIdle(3 * LAY)
-                .thenExecute(() -> {
-                    expect(helper, isLava(helper, lava), "over a crew the floor stays open");
-                    digger.player().stopRiding();
-                })
-                .thenIdle(3 * LAY)
-                .thenExecute(() -> expect(helper, !isLava(helper, lava), "over an empty pod it is covered"))
-                .thenSucceed();
-    }
-
     /** A pod in the air beside a passage of the bore's size, lava just inside it: the way in stays open. */
     @GameTest(maxTicks = 200, skyAccess = true)
     public void aFlyingPodIsNotWalledOffFromAPassage(GameTestHelper helper) {
@@ -880,10 +851,6 @@ public class FitterSeatTest {
         rig.pod().setNoGravity(true);
         rig.pod().setPos(rig.pod().position().add(0, up, 0));
         rig.pod().setOnGround(false);
-    }
-
-    private static boolean isLava(GameTestHelper helper, BlockPos relative) {
-        return helper.getLevel().getFluidState(helper.absolutePos(relative)).is(FluidTags.LAVA);
     }
 
     private static boolean isOpen(GameTestHelper helper, BlockPos relative) {
