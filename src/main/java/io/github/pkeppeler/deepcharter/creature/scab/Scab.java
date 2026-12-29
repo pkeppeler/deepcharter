@@ -20,8 +20,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.BodyRotationControl;
-import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -49,8 +47,6 @@ public final class Scab extends PathfinderMob {
                     .build(KEY));
 
     private static final int EMBER_TICKS = 10;
-    /** Degrees a tick it turns, and rears up to a wall or down from it. */
-    private static final float TURN = 15f;
     /** Ticks after which one on its way home is gone, wherever it got to. */
     private static final int HOME_TICKS = 1200;
 
@@ -66,7 +62,6 @@ public final class Scab extends PathfinderMob {
     public Scab(EntityType<? extends Scab> type, Level level) {
         super(type, level);
         setNoGravity(true);
-        lookControl = new Bearing(this);
     }
 
     static void register() {
@@ -130,10 +125,8 @@ public final class Scab extends PathfinderMob {
         double speed = ScabTuning.DEFAULT.draw().speed();
         setDeltaMovement(to.lengthSqr() <= speed * speed ? to : to.normalize().scale(speed));
         if (to.horizontalDistanceSqr() > 1e-4) {
-            setYRot(Mth.approachDegrees(getYRot(), (float) (Mth.atan2(-to.x, to.z) * Mth.RAD_TO_DEG), TURN));
+            setYRot((float) (Mth.atan2(-to.x, to.z) * Mth.RAD_TO_DEG));
         }
-        float slope = to.lengthSqr() > 1e-4 ? (float) (Mth.atan2(-to.y, to.horizontalDistance()) * Mth.RAD_TO_DEG) : 0f;
-        setXRot(Mth.approachDegrees(getXRot(), slope, TURN));
     }
 
     /** Whether it moves: at the lava's edge and in the hole it lies still. */
@@ -169,37 +162,6 @@ public final class Scab extends PathfinderMob {
         super.die(source);
         if (level() instanceof ServerLevel server) {
             DrifterAlarm.raise(server, getBlockY());
-        }
-    }
-
-    @Override
-    protected BodyRotationControl createBodyControl() {
-        return new Whole(this);
-    }
-
-    /** Its slope is the way's, which a look at nothing would level again each tick. */
-    private static final class Bearing extends LookControl {
-        Bearing(Scab scab) {
-            super(scab);
-        }
-
-        @Override
-        public void tick() {}
-    }
-
-    /** It has no neck: the body lies the way it goes. */
-    private static final class Whole extends BodyRotationControl {
-        private final Scab scab;
-
-        Whole(Scab scab) {
-            super(scab);
-            this.scab = scab;
-        }
-
-        @Override
-        public void clientTick() {
-            scab.yBodyRot = scab.getYRot();
-            scab.yHeadRot = scab.getYRot();
         }
     }
 

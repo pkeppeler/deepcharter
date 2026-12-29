@@ -13,19 +13,23 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.EvidencePins;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "scab-visit" (#931): the Scabs themselves, in a hall of layer 6 with lamps in its roof. Seen by
  * somebody on foot: a real pair comes out of the lava, crosses to the mouth and shuts five rows over a pod that drills
  * on; a second one turns back from a flare; the next is killed, the alarm rings and three come; and they climb down an
  * old shaft. Then from the seat of a pod that is parked beside their way.
+ * The last still is of one under a roof.
  */
 public class ScabVisitScenario extends EvidenceScenario {
     /** Rows of the old shaft. */
@@ -56,6 +60,7 @@ public class ScabVisitScenario extends EvidenceScenario {
             killed(context, world, pilot);
             downAnOldShaft(context, world, pilot);
             fromASeat(context, world, pilot);
+            underTheRoof(context, world);
         } finally {
             EvidencePins.reset();
         }
@@ -198,6 +203,30 @@ public class ScabVisitScenario extends EvidenceScenario {
         ScabHall.film(this, context, 30);
         away(world, pilot, pod);
         ScabHall.leave(context, world);
+    }
+
+    /** One under the hall's roof, set there and moved by hand: a hall this small has a floor to go by. */
+    private void underTheRoof(ClientGameTestContext context, TestSingleplayerContext world) {
+        ScabHall.stand(context, world, new BlockPos(4, 0, 4), 0, -100f, -32f);
+        Vec3 from = Vec3.atBottomCenterOf(ScabHall.shaft().offset(15, 6, 3));
+        int id = world.getServer().computeOnServer(server -> {
+            Scab scab = TestEntities.create(Scab.TYPE, TestLayers.level(server, ScabHall.LAYER));
+            scab.setNoAi(true);
+            scab.setPos(from);
+            scab.setYRot(90f);
+            scab.level().addFreshEntity(scab);
+            return scab.getId();
+        });
+        for (int shot = 1; shot <= 20; shot++) {
+            Vec3 at = from.subtract(0.2 * shot, 0, 0);
+            world.getServer()
+                    .runOnServer(server -> Objects.requireNonNull(
+                                    TestLayers.level(server, ScabHall.LAYER).getEntity(id), "the Scab is gone")
+                            .setPos(at));
+            ScabHall.film(this, context, 1);
+        }
+        ScabHall.clean(this, context, "12-under-a-roof", false);
+        world.getServer().runOnServer(server -> ScabHall.scabs(server).forEach(Scab::discard));
     }
 
     /** {@code pilot}'s pod at the shaft, drilling, until a pair is out; the player watches from the corner behind. */
