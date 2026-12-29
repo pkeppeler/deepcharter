@@ -86,7 +86,8 @@ public final class MockPlayer {
     private final Map<ParticleType<?>, Long> particles = new HashMap<>();
     private final List<Identifier> soundsInTheWorld = new ArrayList<>();
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
-    private final List<Packet<?>> packets = new ArrayList<>();
+    /** What {@link #sequence} answers, never a chunk packet itself: see {@link ChunkSent}. */
+    private final List<Object> sequence = new ArrayList<>();
     private final Map<ChunkPos, Integer> chunksSent = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<ChunkPos, Integer>> chunksSentByLevel = new HashMap<>();
     private final List<ChunkPos> forgetsAfterRespawn = new ArrayList<>();
@@ -278,23 +279,18 @@ public final class MockPlayer {
     }
 
     /**
-     * Every packet of {@code type} the server has sent this player so far, oldest first, with a bundle's packets taken
-     * apart. Read on the mock's tick, so it lags by one.
+     * Stands for a chunk packet in {@link #sequence}. The packet itself carries the chunk's blocks and light, some 300 KB in
+     * the tall campaign world: kept for every chunk, they came to 95 MB a mock and ran the whole suite out of its heap
+     * (#2808). The light is in {@link #clientLight}, the latest of each chunk only.
      */
-    private <T extends Packet<?>> List<T> packetsOf(Class<T> type) {
-        return packets.stream().filter(type::isInstance).map(type::cast).toList();
-    }
+    public record ChunkSent(int x, int z) {}
 
     /**
-     * Every packet the server has sent this player so far, oldest first, a custom payload as its payload, a bundle
-     * taken apart: for a test of the order packets came in. Read on the mock's tick, so it lags by one.
+     * Every packet the server has sent this player so far, oldest first, a custom payload as its payload, a chunk packet
+     * as a {@link ChunkSent}, a bundle taken apart: for a test of the order packets came in. Read on the mock's tick, so it lags by one.
      */
     public List<Object> sequence() {
-        List<Object> sequence = new ArrayList<>();
-        for (Packet<?> packet : packets) {
-            sequence.add(packet instanceof ClientboundCustomPayloadPacket custom ? custom.payload() : packet);
-        }
-        return sequence;
+        return new ArrayList<>(sequence);
     }
 
     /**
@@ -302,7 +298,9 @@ public final class MockPlayer {
      * by one.
      */
     public int respawns() {
-        return packetsOf(ClientboundRespawnPacket.class).size();
+        return (int) sequence.stream()
+                .filter(ClientboundRespawnPacket.class::isInstance)
+                .count();
     }
 
     /**
@@ -482,8 +480,12 @@ public final class MockPlayer {
     private void record(Object outbound) {
         if (outbound instanceof ClientboundBundlePacket bundle) {
             bundle.subPackets().forEach(this::record);
-        } else if (outbound instanceof Packet<?> packet) {
-            packets.add(packet);
+        } else if (outbound instanceof ClientboundLevelChunkWithLightPacket chunk) {
+            sequence.add(new ChunkSent(chunk.x(), chunk.z()));
+        } else if (outbound instanceof ClientboundCustomPayloadPacket custom) {
+            sequence.add(custom.payload());
+        } else if (outbound instanceof Packet<?>) {
+            sequence.add(outbound);
         }
     }
 
