@@ -2,17 +2,19 @@
 """Usage: tools/py tools/snapshot_figures.py check|write   (#2622)
 
 Holds the figures in docs/design/*.md to balance/snapshot.txt and balance/limits.txt. A figure is wrapped in a comment
-that a reader of the rendered page does not see:
+that a reader of the rendered page does not see. A compared figure is named by the words beside it in its line, never
+by its place, so a line that gains a figure moves none:
 
-    <!--fig answer pace layer 2 #1-->60<!--/fig-->     figure 1 after the colon of that snapshot line
-    <!--fig payoff_least #1-->5%<!--/fig-->            a limits line; a fraction may be shown as a percentage
-    <!--fig at #2428-->$239<!--/fig-->                 measured or agreed then (an issue, a PR or a date): not compared
+    <!--fig answer pace layer 2 | ready after {} min-->60<!--/fig-->   the line, then `|`, then words of it: `{}` is the
+                                                                       figure and `*` any other figure
+    <!--fig payoff_least-->5%<!--/fig-->        a line with one figure needs no words; a fraction may be a percentage
+    <!--fig at #2428-->$239<!--/fig-->          measured or agreed then (an issue, a PR or a date): not compared
     <!--fig of balance/cave-ore.txt-->25<!--/fig-->    a value that file sets: not compared
 
-`check` fails a figure that differs from its line. `write` (tools/balance.sh runs it) puts the line's figure in. In
-docs/design/balance.md, the page of today's figures, `check` also fails a number with no wrapper; the numbers of layers,
-tiers, parts, issues and ADRs and dates need none. In docs/design/mechanics.md, a log, a section with a table of money
-names its issue in its heading, which dates the table.
+`check` fails a figure that differs from its line, and words that a line holds not at all or twice. `write`
+(tools/balance.sh runs it) puts the line's figure in. A rule of the model after `WARNING` cannot be quoted: the warning
+may clear. In docs/design/balance.md, the page of today's figures, `check` also fails a number with no wrapper; the
+numbers of layers, tiers, parts, issues and ADRs and dates need none.
 
 Not seen: a figure written in words ("half", "one time in twenty"), whether the words around a figure are still true,
 whether an `at` or `of` figure is right, and an unwrapped quote of the snapshot outside balance.md.
@@ -26,13 +28,17 @@ ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = "balance/snapshot.txt"
 LIMITS = "balance/limits.txt"
 CURRENT = "docs/design/balance.md"
-LOG = "docs/design/mechanics.md"
 FIX = "tools/py tools/snapshot_figures.py write"
 
 FIGURE = re.compile(r"<!--fig (.*?)-->([^<]*)<!--/fig-->")
-NUMBER = re.compile(r"(?<![\w.])[+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?%?")
-OF_A_LINE = re.compile(r"(.+) #([1-9]\d*)")
+ONE = r"[+-]?\$?\d+(?:,\d{3})*(?:\.\d+)?%?"
+NUMBER = re.compile(rf"(?<![\w.]){ONE}")
+# A figure among the words of a marker: never a piece of a longer one.
+WHOLE = rf"(?<![\w.$+-])(?<!\d,){ONE}(?![\d%]|[.,]\d)"
 AT = re.compile(r"at (?:#\d+|\d{4}-\d\d-\d\d)")
+# A number that a unit follows is a figure, whatever stands before it.
+NO_UNIT = (r"(?![\d%]|[,.]\d|\s*(?:%|(?:minutes?|min|seconds?|s|dives?|times|m|blocks?|bricks?|litres?|L|points?|starts|"
+           r"dollars?)\b))")
 # What holds a digit and is no figure.
 NAMES = (
     re.compile(r"\]\([^)]*\)"),
@@ -40,14 +46,14 @@ NAMES = (
     re.compile(r"\d{4}-\d\d-\d\d"),
     re.compile(r"(?:#|\bADR )\d+"),
     re.compile(r"^\s*\d+\. "),
-    re.compile(r"\b(?:[Ll]ayers?|[Tt]iers?|drill|liner|coolant|heat|pressure|air|hull|radiator) \d(?![\d,.%]\d|%)"
-               r"(?:(?: and | to |, )\d(?![\d%]|[,.]\d))*"),
+    re.compile(rf"\b(?:[Ll]ayer|[Tt]ier|drill|liner|coolant|heat|pressure|air|hull|radiator) \d{NO_UNIT}"),
+    re.compile(rf"\b(?:[Ll]ayers|[Tt]iers) \d{NO_UNIT}(?:(?: and | to |, )\d{NO_UNIT})*"),
 )
 
 
-def facts(root: Path) -> dict[str, tuple[str, int, list[str]]]:
-    """Each line a marker can name, by its name: the file, the line number and the line's figures in order."""
-    found: dict[str, tuple[str, int, list[str]]] = {}
+def facts(root: Path) -> dict[str, tuple[str, int, str]]:
+    """Each line a marker can name, by its name: the file, the line number and what the line says after its name."""
+    found: dict[str, tuple[str, int, str]] = {}
     for path in (SNAPSHOT, LIMITS):
         for number, line in enumerate((root / path).read_text(encoding="utf-8").splitlines(), 1):
             if line.startswith("#") or not line.strip():
@@ -62,7 +68,7 @@ def facts(root: Path) -> dict[str, tuple[str, int, list[str]]]:
                 continue
             if name in found:
                 raise SystemExit(f"{path}:{number}: a second line named `{name}`, so no marker can say which it means")
-            found[name] = (path, number, NUMBER.findall(value))
+            found[name] = (path, number, value)
     return found
 
 
@@ -73,26 +79,50 @@ def shown(token: str, value: str) -> str:
     return token
 
 
-def lookup(source: str, value: str, lines: dict[str, tuple[str, int, list[str]]], root: Path) -> tuple[str, str] | str | None:
+def figures(words: str, text: str) -> list[tuple[str, int]]:
+    """Every figure of `text` that stands at the `{}` of `words`, and where."""
+    pieces = {"{}": f"({WHOLE})", "*": f"(?:{WHOLE})"}
+    pattern = "".join(pieces.get(piece, re.escape(piece)) for piece in re.split(r"(\{\}|\*)", words))
+    start = r"(?<![A-Za-z])" if words[:1].isalpha() else ""
+    return [(match[1], match.start(1)) for match in re.finditer(f"{start}(?={pattern})", text)]
+
+
+def lookup(source: str, value: str, lines: dict[str, tuple[str, int, str]], root: Path) -> tuple[str, str] | str | None:
     """(the figure it has to be, where it is from); None for one that is not compared; or why the marker is wrong."""
-    if source.startswith("at "):
-        return None if AT.fullmatch(source) else f"`{source}` is not `at #<issue or PR>` or `at <yyyy-mm-dd>`"
-    if source.startswith("of "):
+    if source.startswith(("at ", "of ")):
+        if not NUMBER.fullmatch(value):
+            return f"`{source}` wraps `{value}`, and a marker takes one number"
+        if source.startswith("at "):
+            return None if AT.fullmatch(source) else f"`{source}` is not `at #<issue or PR>` or `at <yyyy-mm-dd>`"
         return None if (root / source[3:]).is_file() else f"`{source}` names no file of the repo"
-    named = OF_A_LINE.fullmatch(source)
-    if not named or named[1] not in lines:
-        return f"`{source}` names no line of {SNAPSHOT} or {LIMITS} (the words before the colon, then ` #<which figure>`)"
-    path, number, tokens = lines[named[1]]
-    if int(named[2]) > len(tokens):
-        return f"`{source}`: {path}:{number} has only {len(tokens)} figures"
-    return shown(tokens[int(named[2]) - 1], value), f"{path}:{number} `{named[1]}` #{named[2]}"
+    name, bar, words = source.partition(" | ")
+    if name not in lines:
+        return f"`{source}` names no line of {SNAPSHOT} or {LIMITS} (the words before the colon)"
+    path, number, text = lines[name]
+    if bar and words.count("{}") != 1:
+        return f"`{source}`: the words after `|` need one `{{}}`, where the figure is"
+    found = figures(words, text) if bar else [(match[0], match.start()) for match in NUMBER.finditer(text)]
+    if len(found) != 1:
+        how = (f"those words are there {len(found)} times" if bar else
+               f"the line holds {len(found)} figures: name one by the words beside it, as `{name} | words {{}}`")
+        return f"`{source}`: {how}. {path}:{number} is `{name}: {text}`"
+    token, place = found[0]
+    if "WARNING" in text[:place]:
+        return (f"`{source}` quotes a warning of {path}:{number}, which may clear: that is a rule of the model, so name "
+                "its file with `of`")
+    return shown(token, value), f"{path}:{number} `{name}`"
 
 
-def problems(name: str, text: str, lines: dict[str, tuple[str, int, list[str]]], root: Path) -> list[str]:
+def problems(name: str, text: str, lines: dict[str, tuple[str, int, str]], root: Path) -> list[str]:
     found = []
-    heading, money = "", set()
+    fenced = False
     for number, line in enumerate(text.splitlines(), 1):
         at = f"{name}:{number}"
+        fence = line.lstrip().startswith("```")
+        fenced ^= fence
+        if FIGURE.search(line) and (fenced or fence or any("<!--fig" in span for span in re.findall(r"`[^`]*`", line))):
+            found.append(f"{at}: a figure marker inside code shows as raw text: take it out of the code")
+            continue
         for source, value in FIGURE.findall(line):
             result = lookup(source, value, lines, root)
             if isinstance(result, str):
@@ -111,14 +141,8 @@ def problems(name: str, text: str, lines: dict[str, tuple[str, int, list[str]]],
                 rest = pattern.sub(" ", rest)
             bare = NUMBER.findall(rest)
             if bare:
-                found.append(f"{at}: {', '.join(bare)} with no marker. Wrap each as `<!--fig <line of {SNAPSHOT}> "
-                             "#<which figure>-->value<!--/fig-->`, or `<!--fig at #<PR>-->` for one measured elsewhere")
-        if line.startswith("## "):
-            heading = line
-        if name == LOG and line.startswith("|") and re.search(r"\$\d", line) and not re.search(r"#\d", heading):
-            money.add(heading)
-    found += [f"{name}: the section `{title}` has a table of money and no issue in its heading, so nothing dates it. "
-              "Name the issue, as in `(#123)`" for title in sorted(money)]
+                found.append(f"{at}: {', '.join(bare)} with no marker. Wrap each as `<!--fig <line of {SNAPSHOT}> | "
+                             "words {}-->value<!--/fig-->`, or `<!--fig at #<PR>-->` for one measured elsewhere")
     return found
 
 
