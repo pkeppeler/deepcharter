@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.test.support.balance.Entries;
+import io.github.pkeppeler.deepcharter.transmission.ActThree;
 import io.github.pkeppeler.deepcharter.transmission.Transmission;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -57,6 +58,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.SharedConstants;
@@ -208,7 +210,7 @@ public class TransmissionsTest {
     }
 
     /**
-     * The data file says what the script's trigger lines say: T01 to T33, then the surface arrival, each with its
+     * The data file says what the script's trigger lines say: T01 to T38, then the surface arrival, each with its
      * sender, framing, trigger, bonus tier, and whether it replays (the power-on, which is world-wide). T03 to T05
      * announced the later repairs and went with them (#2198).
      */
@@ -261,13 +263,19 @@ public class TransmissionsTest {
         expected.put("t31", live("many_sources", zone(5, 1, false)));
         expected.put("t32", live("many_sources_hal", zone(5, 2, false)));
         expected.put("t33", live("template_0", zone(5, 2, false)));
+        expected.put("t34", live("company", new Transmission.Trigger.Breach(6)));
+        expected.put("t35", live("chairman", zone(6, 0, false)));
+        expected.put("t36", framed(Transmission.Framing.UNKNOWN, "unknown", zone(6, 1, false)));
+        expected.put("t37", live("chairman", zone(6, 1, false)));
+        // By the wardens' recording, which is not all of the zone it stands in.
+        expected.put("t38", live("checkpoint_6", event));
         expected.put("surface_arrival", live("company", new Transmission.Trigger.Breach(LayerChain.SURFACE)));
 
         List<Identifier> order =
                 TransmissionCatalog.all().stream().map(Transmission::id).toList();
         if (!order.equals(expected.keySet().stream().map(TransmissionsTest::id).toList())) {
             throw helper.assertionException(
-                    "the catalog should list T01 to T33 in order, then the surface arrival, lists %s", order);
+                    "the catalog should list T01 to T38 in order, then the surface arrival, lists %s", order);
         }
         expected.forEach((name, canon) -> {
             Transmission transmission = TransmissionCatalog.require(id(name));
@@ -463,6 +471,37 @@ public class TransmissionsTest {
                 .thenSucceed();
     }
 
+    /**
+     * A crew that is in the Arteries already as its messages come to its world has all of layer 6's so far, the
+     * Chairman's first notice among them, and hears his second. Checkpoint's own is left to its wardens.
+     */
+    @GameTest
+    public void aCrewInTheArteriesIsInActThreeAtOnce(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        TransmissionData data = new TransmissionData();
+        CharterId charter = directCharter(helper, UUID.randomUUID());
+        IntStream.rangeClosed(1, 5)
+                .boxed()
+                .flatMap(layer -> Stream.concat(
+                        TransmissionCatalog.forBreach(layer).stream(),
+                        IntStream.range(0, Zones.count(layer))
+                                .boxed()
+                                .flatMap(zone -> TransmissionCatalog.forZone(layer, zone, true).stream())))
+                .forEach(passed -> data.fire(charter, passed));
+        int before = data.progress(charter).fired().size();
+        Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(6, 1));
+        TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
+        TransmissionData.Progress now = data.progress(charter);
+        List<Identifier> added = now.fired().subList(before, now.fired().size());
+        if (!added.equals(ids("t34", "t35", "t36", "t37")) || !now.filed().containsAll(ids("t34", "t35", "t36"))) {
+            throw helper.assertionException("it is told %s, of which filed %s", added, now.filed());
+        }
+        if (now.filed().contains(id("t37"))) {
+            throw helper.assertionException("the second notice should play");
+        }
+        helper.succeed();
+    }
+
     /** A crew that has passed only the place it is in is not caught up: its messages play as it stands there. */
     @GameTest
     public void aSinglePlaceIsLeftToPlayAsTheCrewStandsThere(GameTestHelper helper) {
@@ -495,6 +534,10 @@ public class TransmissionsTest {
                 Charters.recordDeepestPoint(
                         server, charter, Depth.of(server.overworld(), TestLaterStart.foot(server.overworld(), stage)));
                 List<Identifier> passed = data.progress(charter).fired();
+                // No stage begins past the Chairman's first notice: that one is still to come, by the zone.
+                if (ActThree.entered(server, charter)) {
+                    throw helper.assertionException("%s begins in act 3, with %s", stage, passed);
+                }
                 TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
                 if (!data.progress(charter).fired().equals(passed) || account(helper, charter) != 0) {
                     throw helper.assertionException(
@@ -1198,6 +1241,26 @@ public class TransmissionsTest {
         helper.succeed();
     }
 
+    /** Act 3 begins with the Chairman's first notice and with nothing before it, for the charter that got it alone. */
+    @GameTest
+    public void theFirstNoticeBeginsActThree(GameTestHelper helper) {
+        MinecraftServer server = server(helper);
+        CharterId charter = directCharter(
+                helper, MockPlayers.join(helper, "tx-act-three").player().getUUID());
+        CharterId other = directCharter(
+                helper, MockPlayers.join(helper, "tx-act-two").player().getUUID());
+        TransmissionData data = TransmissionData.get(server);
+        data.fire(charter, TransmissionCatalog.require(id("t34")));
+        if (ActThree.entered(server, charter)) {
+            throw helper.assertionException("an earlier message begins act 3");
+        }
+        data.fire(charter, TransmissionCatalog.require(id("t35")));
+        if (!ActThree.entered(server, charter) || ActThree.entered(server, other)) {
+            throw helper.assertionException("the first notice should begin act 3 for its own charter alone");
+        }
+        helper.succeed();
+    }
+
     /**
      * With unreadable data in the world, nothing a player does may throw: a zone poll, a login, a crossing, a founding and a direct fire
      * each do nothing and leave the data as it was. Only an explicit read of the data throws.
@@ -1224,6 +1287,16 @@ public class TransmissionsTest {
                 "power poll",
                 () -> WorldData.with(
                         server, TownPower.TYPE, TownPowers.on(), () -> TransmissionTriggers.pollPower(server)));
+        paths.put("act 3", () -> {
+            if (ActThree.entered(server, charter)) {
+                throw helper.assertionException("nobody is in act 3 by data that cannot be read");
+            }
+        });
+        paths.put("a warden's palm", () -> {
+            if (TransmissionTriggers.onHalted(server, crew.player())) {
+                throw helper.assertionException("Checkpoint's recording is not sent by data that cannot be read");
+            }
+        });
         paths.put("login", () -> Transmissions.deliverOnLogin(server, crew.player()));
         paths.put("crossing", () -> BreachEvents.CROSSED.invoker().onCrossed(crew.player(), one, two, 1, 2));
         paths.put("fire", () -> Transmissions.fire(charter, id("t01")));

@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Input;
@@ -37,8 +38,11 @@ public final class PodMovement {
             throw new IllegalStateException("pod cargo mass must not be negative, got " + pod.cargoMass());
         }
         PodTuning.Movement tuning = PodTuning.DEFAULT.movement();
-        // A pod without power (stranded, or a PodEvents listener says so) ignores its pilot.
-        ServerPlayer pilot = PodEvents.isPowered(pod) && pod.getControllingPassenger() instanceof ServerPlayer player
+        // A pod without power (stranded, or a PodEvents listener says so) ignores its pilot, and so does one that a
+        // Recovery unit holds: its drill keys, which cut the clamp, are PodDrill's to read.
+        ServerPlayer pilot = PodEvents.isPowered(pod)
+                        && !RecoveryUnits.holds(pod)
+                        && pod.getControllingPassenger() instanceof ServerPlayer player
                 ? player
                 : null;
         Input input = pilot == null ? Input.EMPTY : pilot.getLastClientInput();

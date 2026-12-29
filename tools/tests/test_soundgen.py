@@ -802,6 +802,22 @@ class ListenerHeardTest(unittest.TestCase):
                 self.assertNotIn(f"creature/listener_{event}", close)
 
 
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed to measure loudness")
+class RecoveryHeardTest(unittest.TestCase):
+    """#930: the chime is all the notice a pilot has of a Recovery unit, and the clamp says that it is there."""
+
+    def test_the_chime_and_the_clamp_are_heard_over_the_drill(self):
+        drill = max(OwnCuesTest.loudest(loop) for loop in OwnCuesTest.DRILLS)
+        self.assertGreater(OwnCuesTest.loudest("creature.recovery_chime"), drill + 1)
+        # On the roof of a Badger, about 4 blocks over who sits in it.
+        self.assertGreater(OwnCuesTest.heard_at("creature.recovery_clamp", 1, 1, 4), drill)
+
+    def test_none_is_over_the_hull_alarm(self):
+        for event in ("chime", "clamp", "siphon", "blow", "let_go", "break"):
+            with self.subTest(event=event):
+                self.assertLess(OwnCuesTest.loudest(f"creature.recovery_{event}"), OwnCuesTest.as_called(OwnCuesTest.HULL_ALARM))
+
+
 class GreatListenerHeardTest(unittest.TestCase):
     """#929: a leg over the pod is its crew's only warning beside the dust, so it is heard over their drill, and so is the blow."""
 

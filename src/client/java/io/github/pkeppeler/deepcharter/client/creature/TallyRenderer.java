@@ -37,6 +37,7 @@ public final class TallyRenderer extends GeoReplacedEntityRenderer<TallyAnimatab
     public void extractRenderState(Tally tally, TallyRenderState state, float partialTick) {
         state.fade = tally.fadeFraction();
         state.clamped = tally.isClamped();
+        state.watching = tally.isWatching();
         super.extractRenderState(tally, state, partialTick);
     }
 

@@ -261,7 +261,7 @@ Zones: **Cinder Crust → the Arteries → Checkpoint.**
 - **Checkpoint:** a gate in the rock, booths, and a sign asking HAVE YOU BEEN AUTHORISED? The recording refuses you and lets you through anyway. Roz's Crawler is here; her log says she went on alone, on foot.
 - The Chairman's first messages: polite, then "turn back," always with a receipt. Handbook Rev. 3.
 - A lampless figure carrying a radio that crackles on your channel.
-- Altimeter: the label changes to DISTANCE FROM AUTHORISED AREA.
+- Altimeter: the label changes to PAST AUTHORISED AREA, with the metres.
 - Catalyst (proposal): Haemium.
 
 ### 7 · The Ossuary (bone)

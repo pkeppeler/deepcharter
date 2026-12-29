@@ -1,13 +1,21 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
+import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
+import io.github.pkeppeler.deepcharter.ore.OreRegistry;
+import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
+import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -16,12 +24,14 @@ import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodTroubles;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -1033,5 +1043,78 @@ public class LiningStrainTest {
             expect(helper, whole.equals(List.of(bore.brick(), dry)), "the ring takes %s", whole);
             finish(helper, bore);
         });
+    }
+
+    /**
+     * In a Recovery unit's clamp the strain stands still: the pod cannot move off. Before that the wall strains, and
+     * the crack at work is a trouble that keeps a unit away.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aClampStopsTheStrainAndACrackKeepsItAway(GameTestHelper helper) {
+        int[] clamped = {-1};
+        double[] share = {0};
+        RecoveryUnit[] unit = {null};
+        stage(
+                helper,
+                33,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    // A unit has to have a way of its own to the pod.
+                    BlockPos feet = bore.brick().offset(-1, -1, 0);
+                    // It is lined with stone, as the layer has lava of its own to spill into it.
+                    for (BlockPos cell : BlockPos.betweenClosed(feet.offset(-3, 4, -3), feet.offset(2, 47, 2))) {
+                        BlockPos in = cell.subtract(feet);
+                        boolean open = in.getX() >= -1
+                                && in.getX() <= 0
+                                && in.getZ() >= -1
+                                && in.getZ() <= 0
+                                && in.getY() < 46;
+                        // room-carver: a shaft up from this test's own bore
+                        bore.level()
+                                .setBlock(
+                                        cell,
+                                        (open ? Blocks.AIR : Blocks.STONE).defaultBlockState(),
+                                        Block.UPDATE_CLIENTS);
+                    }
+                    CharterId charter = TestCharters.found(
+                            helper, bore.level().getServer(), bore.pilot().player());
+                    PodComponents.register(bore.pod(), charter);
+                    bore.pod().cargo().tryAdd(bore.pod(), HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM));
+                },
+                (bore, tick) -> {
+                    if (tick == 40) {
+                        expect(helper, bore.state().share() > 0, "the wall strains");
+                        unit[0] = RecoveryUnits.send(bore.level(), bore.pod())
+                                .orElseThrow(() -> failure(
+                                        helper, "none is sent: %s", RecoveryUnits.refusal(bore.level(), bore.pod())));
+                    }
+                    if (tick > 40 && clamped[0] < 0) {
+                        bore.strain(40);
+                        if (RecoveryUnits.holds(bore.pod())) {
+                            clamped[0] = tick;
+                            share[0] = bore.state().share();
+                        }
+                    }
+                    if (clamped[0] < 0) {
+                        return;
+                    }
+                    if (tick < clamped[0] + 100) {
+                        expect(helper, RecoveryUnits.holds(bore.pod()), "the clamp holds");
+                        expect(
+                                helper,
+                                bore.state().share() == share[0],
+                                "the strain goes from %s to %s in the clamp",
+                                share[0],
+                                bore.state().share());
+                        expect(helper, !PodTroubles.any(bore.pod()), "there is no trouble yet");
+                    } else if (tick == clamped[0] + 100) {
+                        unit[0].discard();
+                        bore.strain(LIMIT - TUNING.lookTicks());
+                    } else if (bore.phase().isPresent()) {
+                        expect(helper, PodTroubles.any(bore.pod()), "a crack at work is a trouble");
+                        finish(helper, bore);
+                    }
+                });
     }
 }

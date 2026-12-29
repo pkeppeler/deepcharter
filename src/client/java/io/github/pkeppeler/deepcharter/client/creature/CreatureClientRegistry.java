@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.creature;
 
+import io.github.pkeppeler.deepcharter.client.creature.machine.RecoveryUnitRenderer;
+import io.github.pkeppeler.deepcharter.client.creature.machine.WardenRenderer;
 import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowScope;
 import io.github.pkeppeler.deepcharter.client.creature.undertow.UndertowSilt;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
@@ -16,6 +18,8 @@ public final class CreatureClientRegistry {
         EntityRendererRegistry.register(CreatureRegistry.TALLY, TallyRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LIMPET, LimpetRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.LISTENER, ListenerRenderer::new);
+        EntityRendererRegistry.register(CreatureRegistry.RECOVERY_UNIT, RecoveryUnitRenderer::new);
+        EntityRendererRegistry.register(CreatureRegistry.WARDEN, WardenRenderer::new);
         EntityRendererRegistry.register(CreatureRegistry.GREAT_LISTENER, GreatListenerRenderer::new);
         GreatListenerRings.register();
         SporeGasParticles.register();

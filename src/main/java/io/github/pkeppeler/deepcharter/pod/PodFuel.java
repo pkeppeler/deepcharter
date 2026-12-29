@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.OptionalDouble;
@@ -75,9 +76,12 @@ public final class PodFuel {
         return fuelPercent <= PodTuning.DEFAULT.fuel().lowFuelPercent();
     }
 
-    /** Called every pod tick, on the server only; a pod burns fuel only while powered with a player aboard (#1434). */
+    /**
+     * Called every pod tick, on the server only; a pod burns fuel only while powered with a player aboard (#1434), and
+     * none in a Recovery unit's clamp (#930).
+     */
     static void tick(PodEntity pod, PodStats stats) {
-        if (!PodEvents.isPowered(pod) || !pod.hasPassenger(Player.class::isInstance)) {
+        if (!PodEvents.isPowered(pod) || !pod.hasPassenger(Player.class::isInstance) || RecoveryUnits.holds(pod)) {
             return;
         }
         // A fouled engine burns more, and so does a sprint (#1276); what the engine burns is what leaves soot (#1280).

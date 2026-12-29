@@ -55,6 +55,32 @@ creature.deepcharter.limpet_suit  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_gives  2
 creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_off
+creature.deepcharter.recovery_comes_pilot  @key.keyboard.right.control
+creature.deepcharter.recovery_comes_operator  @key.keyboard.right.control
+creature.deepcharter.recovery_comes_navigator
+creature.deepcharter.recovery_comes_rider
+creature.deepcharter.recovery_clamps_pilot  @key.keyboard.right.control
+creature.deepcharter.recovery_clamps_operator  @key.keyboard.right.control
+creature.deepcharter.recovery_clamps_navigator
+creature.deepcharter.recovery_clamps_rider
+creature.deepcharter.recovery_comes_foot  3
+creature.deepcharter.recovery_shackled  3
+creature.deepcharter.recovery_foot_ore  2 | 3
+creature.deepcharter.recovery_gives_up
+creature.deepcharter.recovery_less  6
+creature.deepcharter.recovery_off
+creature.deepcharter.recovery_let_go
+creature.deepcharter.recovery_foot_let_go
+creature.deepcharter.recovery_foot_off
+creature.deepcharter.recovery_takes  6 | 10
+creature.deepcharter.recovery_foot_takes  2 | 3
+creature.deepcharter.recovery_broken
+creature.deepcharter.recovery_won_back  6
+creature.deepcharter.recovery_spilled  6 | 6
+creature.deepcharter.recovery_blow  2
+creature.deepcharter.recovery_blow_shackle  2
+creature.deepcharter.recovery_blow_free  2
+creature.deepcharter.recovery_freed
 creature.deepcharter.great_listener_burst_tight
 creature.deepcharter.great_listener_by_hand
 creature.deepcharter.great_listener_call  192 | NW
@@ -112,6 +138,9 @@ creature.deepcharter.undertow_wall
 creature.deepcharter.tally_approach
 creature.deepcharter.tally_bitten
 creature.deepcharter.tally_broken
+creature.deepcharter.tally_watches  15
+creature.deepcharter.tally_called
+creature.deepcharter.tally_watch_broken
 creature.deepcharter.tally_clamp_foot
 creature.deepcharter.tally_clamp_pod
 creature.deepcharter.tally_sample  @item.deepcharter.einsteinium

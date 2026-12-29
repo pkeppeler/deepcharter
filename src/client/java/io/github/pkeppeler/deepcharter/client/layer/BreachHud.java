@@ -11,8 +11,11 @@ import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
+import io.github.pkeppeler.deepcharter.layer.AuthorisedArea;
+import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
@@ -32,6 +35,9 @@ import net.minecraft.resources.Identifier;
 public final class BreachHud {
     private static final Identifier ALTIMETER = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "altimeter");
     private static final Identifier BREACH = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "breach_fade");
+
+    /** GUI pixels between the altimeter, or the ribbon it is in, and the row under it. */
+    private static final int ROW_GAP = 2;
 
     private BreachHud() {}
 
@@ -83,10 +89,59 @@ public final class BreachHud {
                 .map(Reading::box);
     }
 
-    /** The altimeter, wherever the breach's shake can put it. */
+    /**
+     * The two lines under the altimeter below the authorised area ({@link AuthorisedArea}), which say how far below,
+     * or, in Checkpoint's hall, to go on; short, as the scanner's bezel leaves little room beside them. Empty inside
+     * the area, and wherever the altimeter is. In the cockpit they hang under the gauge titles, where a fast sink's
+     * plate takes their place while it is up.
+     */
+    private static Optional<Reading> pastAuthorised(
+            Minecraft client, int guiWidth, int guiHeight, BreachEffects.Offset jitter) {
+        if (client.player == null || client.level == null) {
+            return Optional.empty();
+        }
+        boolean waved = CheckpointPresence.isInside(client.player);
+        int past = AuthorisedArea.metresPast(client.level, client.player.getBlockY());
+        Optional<Integer> top = CockpitHud.seated(client, guiWidth, guiHeight).isPresent()
+                ? CockpitHud.underTitles(client, guiWidth, guiHeight)
+                : altimeterBox(client, guiWidth, guiHeight).map(HudKeepClear.Rect::bottom);
+        if ((past == 0 && !waved) || top.isEmpty()) {
+            return Optional.empty();
+        }
+        return CockpitHud.altimeter(
+                        client,
+                        guiWidth,
+                        guiHeight,
+                        waved
+                                ? Component.translatable("deepcharter.breach.proceed")
+                                : Component.translatable("deepcharter.breach.past_authorised", Altimeter.number(-past)))
+                .map(Component::getString)
+                .map(text -> {
+                    List<String> lines = text.lines().toList();
+                    int width =
+                            lines.stream().mapToInt(client.font::width).max().orElse(0);
+                    return new Reading(
+                            text,
+                            new HudKeepClear.Rect(
+                                    "past authorised",
+                                    (guiWidth - width) / 2 + jitter.x(),
+                                    top.get() + ROW_GAP + jitter.y(),
+                                    width,
+                                    lines.size() * client.font.lineHeight));
+                });
+    }
+
+    /** Where the row under the altimeter stands, unshaken; empty when not drawn. */
+    public static Optional<HudKeepClear.Rect> pastAuthorisedBox(Minecraft client, int guiWidth, int guiHeight) {
+        return pastAuthorised(client, guiWidth, guiHeight, new BreachEffects.Offset(0, 0))
+                .map(Reading::box);
+    }
+
+    /** The altimeter and the row under it, wherever the breach's shake can put them. */
     private static void keepClear(Minecraft client, int guiWidth, int guiHeight, List<HudKeepClear.Rect> into) {
-        altimeterBox(client, guiWidth, guiHeight)
-                .ifPresent(box -> into.add(box.grow(BreachLook.current().jitterPixels())));
+        Stream.of(altimeterBox(client, guiWidth, guiHeight), pastAuthorisedBox(client, guiWidth, guiHeight))
+                .flatMap(Optional::stream)
+                .forEach(box -> into.add(box.grow(BreachLook.current().jitterPixels())));
     }
 
     public static void extractAltimeter(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
@@ -99,6 +154,15 @@ public final class BreachHud {
                         reading.box().y(),
                         HudLook.current().altimeterColor(),
                         CockpitLook.current().digits()));
+        pastAuthorised(client, graphics.guiWidth(), graphics.guiHeight(), BreachEffects.jitter())
+                .ifPresent(row -> {
+                    int y = row.box().y();
+                    for (String line : row.text().lines().toList()) {
+                        int x = row.box().x() + (row.box().width() - client.font.width(line)) / 2;
+                        graphics.text(client.font, line, x, y, HudLook.current().altimeterColor(), true);
+                        y += client.font.lineHeight;
+                    }
+                });
     }
 
     private static void extractBreach(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

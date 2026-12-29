@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.creature.Limpets;
 import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowData;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
@@ -1992,6 +1993,11 @@ public class UndertowTest {
                     if (coiledAt[0] < 0 && does(pod[0]) == Does.COILS) {
                         coiledAt[0] = pool.ticks();
                         HullArm.press(pod[0]);
+                        expect(
+                                helper,
+                                RecoveryUnits.refusal(pool.level(), pod[0])
+                                        .equals(Optional.of(RecoveryUnits.Refusal.HELD)),
+                                "no Recovery unit comes to a pod in the Undertow's coils");
                     }
                     if (coiledAt[0] >= 0 && pool.ticks() - coiledAt[0] == PodLimpetTuning.DEFAULT.armTicks() + 3) {
                         expect(

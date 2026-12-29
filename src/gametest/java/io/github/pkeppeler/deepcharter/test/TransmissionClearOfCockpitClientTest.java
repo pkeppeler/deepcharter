@@ -105,12 +105,17 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     allowed(ON_FOOT, 320, "t09", "status rows"),
                     allowed(ON_FOOT, 320, "t11", "status rows"),
                     allowed(ON_FOOT, 320, "t17", "status rows"),
-                    // Joy's last recording is the longest text of the script.
+                    // Joy's last recording and the Chairman's first notice are the longest texts of the script.
                     allowed(ON_FOOT, 320, "t33", "status rows", "hotbar"),
+                    allowed(ON_FOOT, 320, "t35", "status rows", "hotbar"),
+                    allowed(ON_FOOT, 320, "t37", "status rows"),
                     allowed(IN_POD, 320, "t17", "hotbar"),
                     allowed(IN_POD, 320, "t33", "hotbar"),
+                    // Five pixels of the bezel's edge, and nothing of its window.
+                    allowed(IN_POD, 320, "t35", "hotbar", "cockpit scanner bezel"),
                     allowed(ON_FOOT, 427, "t17", "status rows"),
-                    allowed(ON_FOOT, 427, "t33", "status rows"))
+                    allowed(ON_FOOT, 427, "t33", "status rows"),
+                    allowed(ON_FOOT, 427, "t35", "status rows"))
             .flatMap(each -> each)
             .collect(Collectors.toUnmodifiableSet());
 

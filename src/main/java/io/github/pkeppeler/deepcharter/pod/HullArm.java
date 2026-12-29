@@ -2,10 +2,15 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryGrip;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.netty.buffer.ByteBuf;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
@@ -60,14 +65,36 @@ public final class HullArm {
     }
 
     /**
-     * What the arm would take now: a coil of the Undertow's, over the roof, before anything else (#922), or the limpet
-     * on the hull longest. Either side.
+     * Something the arm takes off a hull.
+     *
+     * @param next where the next of it is on a pod; empty with none. Either side
+     * @param pry  takes that one off the spot, with a sound of its own; false when it is gone
      */
-    public static Optional<HullSpot> next(PodEntity pod) {
-        if (Undertow.coils(pod) > 0) {
-            return Optional.of(HullSpot.TOP);
+    private record Work(Function<PodEntity, Optional<HullSpot>> next, BiPredicate<PodEntity, HullSpot> pry) {}
+
+    /** What the arm takes, the most urgent first. */
+    private static final List<Work> WORK = List.of(
+            // A coil of the Undertow's lies over the roof (#922).
+            new Work(
+                    pod -> Undertow.coils(pod) > 0 ? Optional.of(HullSpot.TOP) : Optional.empty(),
+                    (pod, spot) -> Undertow.pry(pod)),
+            new Work(pod -> RecoveryGrip.of(pod).map(RecoveryGrip::spot), (pod, spot) -> RecoveryUnits.pry(pod)),
+            // The limpet that has been on longest.
+            new Work(
+                    pod -> PodLimpets.of(pod).grips().stream().findFirst().map(PodLimpets.Grip::spot),
+                    HullArm::pryLimpet));
+
+    private static boolean pryLimpet(PodEntity pod, HullSpot spot) {
+        if (!PodLimpets.pry(pod, spot)) {
+            return false;
         }
-        return PodLimpets.of(pod).grips().stream().findFirst().map(PodLimpets.Grip::spot);
+        play(pod, spot, DeepSound.CREATURE_LIMPET_PRY);
+        return true;
+    }
+
+    /** Where the arm would go now: to the first of its {@link #WORK} there is. Either side. */
+    public static Optional<HullSpot> next(PodEntity pod) {
+        return WORK.stream().flatMap(work -> work.next().apply(pod).stream()).findFirst();
     }
 
     /** {@code player} pressed the button: the arm of the pod they operate goes to work, or nothing happens. */
@@ -93,9 +120,11 @@ public final class HullArm {
             return;
         }
         HullSpot spot = swing.get().spot().orElseThrow();
-        // A coil's own end has its own sound.
-        if (!Undertow.pry(pod) && PodLimpets.pry(pod, spot)) {
-            play(pod, spot, DeepSound.CREATURE_LIMPET_PRY);
+        // The first that is still there; it says itself that it is off.
+        for (Work work : WORK) {
+            if (work.pry().test(pod, spot)) {
+                return;
+            }
         }
     }
 

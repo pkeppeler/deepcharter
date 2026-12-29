@@ -99,6 +99,7 @@ public final class Transmissions {
         }
         // The bonus follows the fired set's answer, which is "once" even across a restart, so it is credited only here.
         fired.bonus().ifPresent(bonus -> credit(server, data, charter, bonus));
+        tellFired(server, charter, fired);
         deliver(server, data, found);
     }
 
@@ -120,9 +121,19 @@ public final class Transmissions {
                     data.file(charter, transmission.id());
                 }
                 transmission.bonus().ifPresent(bonus -> credit(server, data, charter, bonus));
+                tellFired(server, charter, transmission);
             }
         }
         deliver(server, data, found);
+    }
+
+    /** A listener that throws is logged, as a delivery's is: it does not keep the message from the crew. */
+    private static void tellFired(MinecraftServer server, CharterId charter, Transmission transmission) {
+        try {
+            TransmissionEvents.FIRED.invoker().onFired(server, charter, transmission);
+        } catch (RuntimeException e) {
+            DeepCharter.LOGGER.error("A listener failed on transmission {}", transmission.id(), e);
+        }
     }
 
     /** A member of a charter has died: counted for the charter, for {@code [DEATHS]}. Never throws. */

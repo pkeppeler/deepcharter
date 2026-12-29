@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
@@ -253,7 +254,8 @@ public final class LiningStrain {
 
     /**
      * Adds the time since the last look to the strain of a pod beside a lining that holds lava back. Away from every
-     * one the strain runs off. A pod without power neither gathers nor loses any.
+     * one the strain runs off. A pod without power neither gathers nor loses any, nor does one that a Recovery unit
+     * holds beside it: it cannot move off.
      */
     private static void look(ServerLevel level, PodEntity pod) {
         Optional<State> read = Versioned.readable(pod, STATE);
@@ -265,7 +267,7 @@ public final class LiningStrain {
         int layer = layerAt(level, pod.getBlockY());
         boolean strains = tuning.limitTicks(layer, 0) > 0;
         boolean gathers = strains && isAboard(pod) && !isOut(pod) && isStaying(pod);
-        if (!PodEvents.isPowered(pod) || (!gathers && state.share() == 0)) {
+        if (!PodEvents.isPowered(pod) || RecoveryUnits.holds(pod) || (!gathers && state.share() == 0)) {
             return;
         }
         List<BlockPos> holding = strains ? holding(level, pod) : List.of();

@@ -8,9 +8,10 @@ import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Draws the glowmask of the Tally's eye at full bright, so that a small amber point shows from far off in the dark with vanilla lighting and
- * no light source. A Tally that is coming apart draws nothing: the eye goes out as it goes. GeckoLib draws it with vanilla's {@code eyes}
- * render type on macOS and Linux (docs/tooling/geckolib-audit.md), so the mask is designed for {@code eyes}.
+ * Draws the glowmask of the Tally's eye at full bright, so that a small point shows from far off in the dark with
+ * vanilla lighting and no light source: amber, and red while it watches for the Recovery units. A Tally that is coming
+ * apart draws nothing: the eye goes out as it goes. GeckoLib draws it with vanilla's {@code eyes} render type on macOS
+ * and Linux (docs/tooling/geckolib-audit.md), so the mask is designed for {@code eyes}.
  */
 final class TallyGlowLayer extends AutoGlowingGeoLayer<TallyAnimatable, Tally, TallyRenderState> {
     TallyGlowLayer(GeoRenderer<TallyAnimatable, Tally, TallyRenderState> renderer) {
@@ -19,7 +20,7 @@ final class TallyGlowLayer extends AutoGlowingGeoLayer<TallyAnimatable, Tally, T
 
     @Override
     protected Identifier getTextureResource(TallyRenderState renderState) {
-        return TallyAssets.glowmask();
+        return renderState.watching ? TallyAssets.watchingGlowmask() : TallyAssets.glowmask();
     }
 
     @Override

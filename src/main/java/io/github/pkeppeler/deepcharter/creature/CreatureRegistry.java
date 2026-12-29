@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.creature;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerBody;
 import io.github.pkeppeler.deepcharter.creature.listener.Listener;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnit;
+import io.github.pkeppeler.deepcharter.creature.warden.Warden;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
@@ -102,6 +104,42 @@ public final class CreatureRegistry {
                     .clientTrackingRange(5)
                     .build(LISTENER_KEY));
 
+    private static final ResourceKey<EntityType<?>> RECOVERY_UNIT_KEY = ResourceKey.create(
+            Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "recovery_unit"));
+
+    /**
+     * A Recovery unit (#930). Made by {@code RecoveryUnits}, never by the game's spawner, and not saved: the pod it
+     * held is free, with all its ore. The sonar's ore tag names it: a Company machine echoes as what was sold.
+     */
+    public static final EntityType<RecoveryUnit> RECOVERY_UNIT = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            RECOVERY_UNIT_KEY,
+            EntityType.Builder.<RecoveryUnit>of(RecoveryUnit::new, MobCategory.MONSTER)
+                    .sized(0.9f, 0.7f)
+                    .notInPeaceful()
+                    .noSave()
+                    .fireImmune()
+                    .clientTrackingRange(8)
+                    .build(RECOVERY_UNIT_KEY));
+
+    private static final ResourceKey<EntityType<?>> WARDEN_KEY =
+            ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "warden"));
+
+    /**
+     * A warden of Checkpoint (#930), a presence that harms nobody and that nothing harms. Not saved: {@code Wardens}
+     * puts it at its post as the ground loads.
+     */
+    public static final EntityType<Warden> WARDEN = Registry.register(
+            BuiltInRegistries.ENTITY_TYPE,
+            WARDEN_KEY,
+            EntityType.Builder.<Warden>of(Warden::new, MobCategory.MISC)
+                    .sized(0.8f, 3f)
+                    .eyeHeight(2.7f)
+                    .noSave()
+                    .fireImmune()
+                    .clientTrackingRange(5)
+                    .build(WARDEN_KEY));
+
     private static final ResourceKey<EntityType<?>> GREAT_LISTENER_KEY = ResourceKey.create(
             Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "great_listener"));
 
@@ -166,6 +204,9 @@ public final class CreatureRegistry {
         FabricDefaultAttributeRegistry.register(LIMPET, Limpet.attributes());
         Listener.init();
         FabricDefaultAttributeRegistry.register(LISTENER, Listener.attributes());
+        RecoveryUnit.init();
+        FabricDefaultAttributeRegistry.register(RECOVERY_UNIT, RecoveryUnit.attributes());
+        Warden.init();
         GreatListenerBody.init();
     }
 }

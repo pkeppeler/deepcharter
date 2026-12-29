@@ -215,6 +215,30 @@
     "ogg_sha256": "6ca76f3e2590adb0356ac517083655b8d44a07ca99f1810765987f0b1ebbc234",
     "pcm_sha256": "b52d1332ffb6a5906f1813ca0eb2b2f801430c0ff041d23229aa316895c90348"
   },
+  "creature/recovery_blow": {
+    "ogg_sha256": "11f0457c38c37eb63794e2dc079823383c03fae7ef14c60b6497d9afa23422c5",
+    "pcm_sha256": "17f0b6439097441f0af25a9d88438bb04e7686503c38f1dcc4fc79d7552e9584"
+  },
+  "creature/recovery_break": {
+    "ogg_sha256": "5321d5d59fed01afd89e24e5102c9cc83097df04f687f26313d0d9a859cb84e0",
+    "pcm_sha256": "c2e3e272ab8cbce099fc57d31db11f22243537f970151dcc27dd9444ec567099"
+  },
+  "creature/recovery_chime": {
+    "ogg_sha256": "a54a28858f0b62278db14a667343d99c89dc8a84691b8c62907009a4fe230dda",
+    "pcm_sha256": "c5fc0f9470a3fdf4f6479029ed6c4a70bc0b693baa97da4232010210a578f847"
+  },
+  "creature/recovery_clamp": {
+    "ogg_sha256": "2afbd65ca7737b102befc577c789725def87990dfcd32166fb0632d333ce9922",
+    "pcm_sha256": "99b3115c00c58caddc3f00f4d88fd9b54bde1093a680665fc1058e2d4f0428a4"
+  },
+  "creature/recovery_let_go": {
+    "ogg_sha256": "ea38a788fd4d4ceec377d4a1ffba0b2399fed653841de07449d93babb2579563",
+    "pcm_sha256": "e6114ec9625af36a1b7feacd6a0bbf653072de214b7859fceeecce1e1521b8ae"
+  },
+  "creature/recovery_siphon": {
+    "ogg_sha256": "799c9f5512563a0d65ae2309a7706219e6514cbd5d2c0c694ea54f78eff59218",
+    "pcm_sha256": "a40baec620710fa9ed0d1b65353214105c9be1158f9635f18ae7020e0e0088ce"
+  },
   "creature/retained_dread_loop": {
     "ogg_sha256": "1853ff14b1c72beb93ce82f12c2f1c4f2f5fffef4a5247b3e36767684846cf4d",
     "pcm_sha256": "70766d474b49a02a1d1caad6d68d7b9e29e255c99fccce5fe21706ab0e9555d9"
@@ -274,6 +298,14 @@
   "creature/undertow_wall": {
     "ogg_sha256": "5840f5ebe184804c991e25640a1fb77bf32ba0552f922e6b550085b8b57b7f1c",
     "pcm_sha256": "da8bcb7055fc7825ef51ff3bb939361e93bc9514220a1cd7ecfb276a812465e2"
+  },
+  "creature/warden_refuse": {
+    "ogg_sha256": "741702dba344baefa10a339e062c1ce21556655ac1473d91519fb46ff234c5c6",
+    "pcm_sha256": "aacbb170984cf4471d77e34b18eefbde053ad526497de0afc2cf2353050dde2a"
+  },
+  "creature/warden_wave": {
+    "ogg_sha256": "e17d87ed8edc5715a2ab032e7e27b5f0e67fe63fc60991b01f8aaa1fe3c9b086",
+    "pcm_sha256": "4a745c95daee054b34daa4f083ecff457230e84f5ecb2d9f3215045b2afd9589"
   },
   "drill/blocked": {
     "ogg_sha256": "fe33bfe4027ab7569718075445a73b1b0b0d6f265142e50c22a70d696cdeb5db",

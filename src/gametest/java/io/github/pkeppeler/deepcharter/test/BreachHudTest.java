@@ -1,28 +1,47 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.client.layer.BreachEffects;
+import io.github.pkeppeler.deepcharter.client.layer.BreachHud;
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook.Decal;
+import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
+import io.github.pkeppeler.deepcharter.layer.AuthorisedArea;
+import io.github.pkeppeler.deepcharter.layer.CheckpointPresence;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.test.mixin.CheckpointSitesAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.ToIntFunction;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 
 /** Client GameTest: the altimeter string matches the depth maths, and a crossing in place shakes the HUD without a fade. */
 public class BreachHudTest implements FabricClientGameTest {
@@ -50,6 +69,9 @@ public class BreachHudTest implements FabricClientGameTest {
                     "the surface",
                     client -> SEA_LEVEL - ClientSession.player(client).getBlockY());
 
+            // Only below the authorised area is there a row under it.
+            assertPast(context, "the surface", false);
+
             // Low in layer 1. The depth is the surface's formula (ADR 0059): sea level minus Y, in the one level.
             teleport(singleplayer, 1, 5);
             ClientWait.until(context, "the client in layer 1", client -> TestLayers.clientIsIn(client, 1));
@@ -65,7 +87,7 @@ public class BreachHudTest implements FabricClientGameTest {
             float peak = 0;
             boolean shook = false;
             int inLayerTwoFor = 0;
-            for (int tick = 0; tick < PATIENCE && inLayerTwoFor <= BreachEffects.fadeTicks(); tick++) {
+            for (int step = 0; step < PATIENCE && inLayerTwoFor <= BreachEffects.fadeTicks(); step++) {
                 peak = Math.max(peak, context.computeOnClient(client -> BreachEffects.fadeAlpha(0f)));
                 shook |= !context.computeOnClient(
                         client -> BreachEffects.jitter().equals(new BreachEffects.Offset(0, 0)));
@@ -83,6 +105,144 @@ public class BreachHudTest implements FabricClientGameTest {
             if (!shook) {
                 throw new AssertionError("A crossing in place should shake the HUD");
             }
+
+            // 137 metres under the floor of layer 5, the last that the Company authorised.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(
+                        TestLayers.level(server, 5), X, TestLayers.worldY(5, 0) - 137, Z, Set.of(), 0, 0, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            ClientWait.until(
+                    context,
+                    "the client past the authorised area",
+                    client -> AuthorisedArea.metresPast(
+                                    ClientLight.clientLevel(client),
+                                    ClientSession.player(client).getBlockY())
+                            == 137);
+            assertPast(context, "the unbuilt depth", true);
+            int past = context.computeOnClient(client ->
+                    BreachHud.pastAuthorisedBox(client, 427, 240).orElseThrow().width());
+
+            // In Checkpoint's hall it asks the crew to go on, and says how far past once they have left it.
+            AtomicReference<Optional<BlockPos>> hall = new AtomicReference<>(Optional.empty());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                hall.set(Optional.ofNullable(CheckpointSitesAccess.deepcharter$middles()
+                        .put(player.level().dimension(), player.blockPosition())));
+            });
+            ClientWait.until(
+                    context,
+                    "the client in Checkpoint's hall",
+                    client -> CheckpointPresence.isInside(ClientSession.player(client)));
+            assertPast(context, "Checkpoint's hall", true);
+            context.takeScreenshot("checkpoint-please-proceed");
+            context.runOnClient(client -> {
+                int proceed = BreachHud.pastAuthorisedBox(client, 427, 240)
+                        .orElseThrow()
+                        .width();
+                if (proceed >= past) {
+                    throw new AssertionError("The row should read PLEASE PROCEED, is " + proceed + " wide");
+                }
+            });
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                hall.get()
+                        .ifPresentOrElse(
+                                middle -> CheckpointSitesAccess.deepcharter$middles()
+                                        .put(player.level().dimension(), middle),
+                                () -> CheckpointSitesAccess.deepcharter$middles()
+                                        .remove(player.level().dimension()));
+            });
+            ClientWait.until(
+                    context,
+                    "the client out of Checkpoint's hall",
+                    client -> !CheckpointPresence.isInside(ClientSession.player(client)));
+
+            // The same in a pod with a scanner, where the row hangs under the ribbon.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                // The unbuilt depth is rock: a shaft to hang and then fall in.
+                BlockPos at = player.blockPosition();
+                RoomCarver.carve(
+                        player.level(),
+                        at.getX() - 3,
+                        at.getX() + 3,
+                        at.getY() - 60,
+                        at.getY() + 4,
+                        at.getZ() - 3,
+                        at.getZ() + 3,
+                        Blocks.AIR);
+            });
+            ClientWait.lightSettled(context, singleplayer.getServer(), 5, (int) X, (int) Z, 4);
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SURVIVAL);
+                PodEntity pod = TestEntities.create(PodRegistry.POD, player.level());
+                pod.setNoGravity(true);
+                pod.setPos(player.position());
+                player.level().addFreshEntity(pod);
+                ScannerPods.fit(server, player, pod, 1);
+                if (!player.startRiding(pod)) {
+                    throw new AssertionError("the player could not mount the pod");
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the cockpit up",
+                    client -> CockpitHud.seated(client).isPresent());
+            context.waitTicks(20);
+            assertPast(context, "a pod in the unbuilt depth", true);
+            context.takeScreenshot("past-authorised-cockpit");
+
+            // A fall brings up the SINK plate in their place.
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> Objects.requireNonNull(server.getPlayerList()
+                                    .getPlayers()
+                                    .getFirst()
+                                    .getVehicle())
+                            .setNoGravity(false));
+            ClientWait.until(
+                    context,
+                    "the SINK plate",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && CockpitHud.sinkShown(pod));
+            context.runOnClient(client -> {
+                Optional<HudKeepClear.Rect> row = BreachHud.pastAuthorisedBox(client, 427, 240);
+                if (row.isPresent()) {
+                    throw new AssertionError("The authorised row should give way to the SINK plate, is " + row);
+                }
+            });
+
+            // An operator has no gauges, and their own panel.
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.stopRiding();
+                player.setGameMode(GameType.SPECTATOR);
+                player.teleportTo(player.level(), X, TestLayers.worldY(5, 0) - 137 - 60, Z, Set.of(), 0, 0, true);
+            });
+            ClientWait.arrived(context, singleplayer.getServer());
+            singleplayer.getServer().runOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                player.setGameMode(GameType.SURVIVAL);
+                PodEntity badger = TestEntities.create(PodRegistry.BADGER, player.level());
+                badger.setPos(player.position());
+                badger.setOnGround(true);
+                player.level().addFreshEntity(badger);
+                if (!player.startRiding(badger) || PodSeats.swap(badger, player) != PodSeats.Swap.TO_LAUNCHER) {
+                    throw new AssertionError("the player could not take the operator's seat");
+                }
+            });
+            ClientWait.until(
+                    context,
+                    "the operator's seat",
+                    client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod
+                            && PodSeat.isOperator(pod, ClientSession.player(client)));
+            context.waitTicks(20);
+            assertPast(context, "the operator's seat", true);
+            context.takeScreenshot("past-authorised-operator");
         }
     }
 
@@ -91,7 +251,7 @@ public class BreachHudTest implements FabricClientGameTest {
         context.runOnClient(client -> BreachEffects.begin(false));
         boolean shook = false;
         float peak = 0;
-        for (int tick = 0; tick <= BreachEffects.fadeTicks(); tick++) {
+        for (int step = 0; step <= BreachEffects.fadeTicks(); step++) {
             shook |= !context.computeOnClient(client -> BreachEffects.jitter().equals(new BreachEffects.Offset(0, 0)));
             peak = Math.max(peak, context.computeOnClient(client -> BreachEffects.fadeAlpha(0f)));
             context.waitTick();
@@ -161,6 +321,30 @@ public class BreachHudTest implements FabricClientGameTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Whether the row under the altimeter is there; where it is, it lies clear of the altimeter and in the GUI. */
+    private static void assertPast(ClientGameTestContext context, String where, boolean shown) {
+        context.runOnClient(client -> {
+            for (int[] gui : new int[][] {{300, 200}, {320, 240}, {427, 240}, {960, 540}}) {
+                Optional<HudKeepClear.Rect> row = BreachHud.pastAuthorisedBox(client, gui[0], gui[1]);
+                if (row.isPresent() != shown) {
+                    throw new AssertionError("The authorised row in " + where + " should be " + shown + ", is " + row);
+                }
+                row.ifPresent(box -> {
+                    HudKeepClear.Rect altimeter =
+                            BreachHud.altimeterBox(client, gui[0], gui[1]).orElseThrow();
+                    if (box.overlaps(altimeter) || box.x() < 0 || box.right() > gui[0]) {
+                        throw new AssertionError(box + " on " + altimeter + " in a GUI " + gui[0] + " wide");
+                    }
+                    for (HudKeepClear.Rect other : HudKeepClear.rects(client, gui[0], gui[1])) {
+                        if (!List.of("altimeter", "past authorised").contains(other.what()) && box.overlaps(other)) {
+                            throw new AssertionError(box + " on " + other + " in a GUI " + gui[0] + " wide");
+                        }
+                    }
+                });
+            }
+        });
     }
 
     /** Teleports the real player into layer {@code layer} at height {@code y}. */

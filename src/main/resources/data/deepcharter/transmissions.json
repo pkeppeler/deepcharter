@@ -332,6 +332,53 @@
 			"end": "end_of_template"
 		},
 		{
+			"id": "deepcharter:t34",
+			"sender": "company",
+			"framing": "live",
+			"trigger": {
+				"type": "breach",
+				"to_layer": 6
+			}
+		},
+		{
+			"id": "deepcharter:t35",
+			"sender": "chairman",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 6,
+				"zone": 0
+			}
+		},
+		{
+			"id": "deepcharter:t36",
+			"sender": "unknown",
+			"framing": "unknown",
+			"trigger": {
+				"type": "zone",
+				"layer": 6,
+				"zone": 1
+			}
+		},
+		{
+			"id": "deepcharter:t37",
+			"sender": "chairman",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 6,
+				"zone": 1
+			}
+		},
+		{
+			"id": "deepcharter:t38",
+			"sender": "checkpoint_6",
+			"framing": "live",
+			"trigger": {
+				"type": "event"
+			}
+		},
+		{
 			"id": "deepcharter:surface_arrival",
 			"sender": "company",
 			"framing": "live",

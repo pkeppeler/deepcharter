@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.netty.buffer.ByteBuf;
 import java.util.Optional;
@@ -112,9 +113,14 @@ public final class PodSprint {
         return input.sprint() && input.forward() && !input.backward();
     }
 
-    /** Sets the boost from the powered pod's pilot, and tells them once, on their first boost. */
+    /**
+     * Sets the boost from the pilot of a pod with power that no Recovery unit holds, and tells them once, on their
+     * first boost.
+     */
     private static void afterTick(PodEntity pod) {
-        ServerPlayer pilot = PodEvents.isPowered(pod) && pod.getControllingPassenger() instanceof ServerPlayer player
+        ServerPlayer pilot = PodEvents.isPowered(pod)
+                        && !RecoveryUnits.holds(pod)
+                        && pod.getControllingPassenger() instanceof ServerPlayer player
                 ? player
                 : null;
         boolean boosting = pilot != null && wants(pod, pilot.getLastClientInput());

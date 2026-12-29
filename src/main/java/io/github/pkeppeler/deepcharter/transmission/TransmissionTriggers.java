@@ -49,7 +49,8 @@ import net.minecraft.world.entity.Entity;
  *   <li>the town lit after the fuse went in: T02, to every charter. It pays nothing: no cash comes before the first
  *       dig;
  *   <li>a charter's first Mole: T06, fired by the hangar as it issues it ({@code MoleIssue});
- *   <li>the Prospector restored: T17, fired by the hangar from its tuning.
+ *   <li>the Prospector restored: T17, fired by the hangar from its tuning;
+ *   <li>a warden of Checkpoint refuses a member: T38, by its recording and not by the zone round it.
  * </ul>
  *
  * A player on no charter fires nothing.
@@ -66,6 +67,8 @@ public final class TransmissionTriggers {
     private static final Identifier FOUNDED_ROAD_LIT = id("t01_road_lit");
 
     private static final Identifier POWER_ON = id("t02");
+
+    private static final Identifier CHECKPOINT = id("t38");
 
     private TransmissionTriggers() {}
 
@@ -209,6 +212,19 @@ public final class TransmissionTriggers {
                             return dx * dx + dz * dz <= reach * reach;
                         })
                         .isPresent();
+    }
+
+    /** A warden of Checkpoint has raised its palm at {@code person}: their charter is told so, once. True that once. */
+    public static boolean onHalted(MinecraftServer server, ServerPlayer person) {
+        TransmissionData data = TransmissionData.get(server);
+        if (!data.isReadable()) {
+            return false;
+        }
+        Optional<CharterId> charter = Charters.readableCharterOf(server, person.getUUID())
+                .map(Charter::id)
+                .filter(id -> !data.progress(id).fired().contains(CHECKPOINT));
+        charter.ifPresent(id -> Transmissions.fire(server, data, id, CHECKPOINT));
+        return charter.isPresent();
     }
 
     /** Whether this server run has sent the power-on. A charter founded later has it from {@link #onFounded}. */

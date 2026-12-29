@@ -1053,6 +1053,119 @@ def tally_clamp():
     return _world(out, 0.3, 0.2)
 
 
+def recovery_chime():
+    """A Recovery unit is on its way (#930): a recorded chime out of a small worn speaker, three polite notes that go up as a
+    question does, and the hiss of the wire after them."""
+    rng = random.Random(9300)
+    out = [0.0] * dsp.seconds(1.9)
+    for at, freq in ((0.0, 659.0), (0.26, 784.0), (0.52, 1047.0)):
+        _place(out, at, _brass(dsp.seconds(1.2), freq, ((1.0, 1.0, 0.32), (2.0, 0.35, 0.16), (3.0, 0.15, 0.08))), 0.8)
+    wire = dsp.scale(dsp.fade(dsp.filt(dsp.noise(rng, len(out)), "bp", 2400, 0.8), 0.02, 0.5), 0.05)
+    speaker = [math.tanh(1.8 * v) for v in dsp.filt(dsp.filt(dsp.plus(out, wire), "hp", 420, 0.7), "lp", 3000, 0.7)]
+    # Polite: well under the pod's alarms, and still over its drill.
+    return _world(speaker, 0.3, 0.15, 0.28)
+
+
+def recovery_clamp():
+    """A Recovery unit takes hold (#930): six iron feet come down one after another, and its mouth seals on the hatch."""
+    rng = random.Random(9301)
+    out = [0.0] * dsp.seconds(1.1)
+    for step, at in enumerate((0.0, 0.05, 0.11, 0.15, 0.22, 0.27)):
+        foot = dsp.seconds(0.3)
+        _place(out, at, _thump(rng, foot, 105 + 9 * (step % 3), 0.05), 0.8)
+        _place(out, at, _brass(foot, 430 + 40 * (step % 3), ((1.0, 0.8, 0.05), (2.7, 0.5, 0.03), (4.4, 0.3, 0.02))), 0.5)
+    seal = dsp.seconds(0.45)
+    _place(out, 0.42, dsp.times(_rush(rng, seal, 1400, 300, 1.4), dsp.decay(seal, 0.12)), 0.9)
+    _place(out, 0.5, _thump(rng, seal, 80, 0.09), 1.0)
+    return _world(out, 0.3, 0.2)
+
+
+def recovery_siphon():
+    """An ore goes up its hose (#930): a gulp of air, the lump that knocks from coil to coil, and the counter's tick."""
+    rng = random.Random(9302)
+    out = [0.0] * dsp.seconds(0.95)
+    gulp = dsp.seconds(0.35)
+    _place(out, 0.0, dsp.times(_rush(rng, gulp, 260, 900, 1.8), dsp.swell(gulp, 1.0)), 1.4)
+    for step, at in enumerate((0.3, 0.4, 0.49, 0.57)):
+        _place(out, at, _thump(rng, dsp.seconds(0.14), 170 + 25 * step, 0.03), 0.7 - 0.1 * step)
+    _place(out, 0.68, _tick(rng, 0.05, 2800, 0.004), 1.0)
+    return _world(out, 0.25, 0.2)
+
+
+def recovery_blow():
+    """Somebody strikes a Recovery unit (#930): a hollow riveted tank, half full."""
+    rng = random.Random(9303)
+    out = [0.0] * dsp.seconds(0.6)
+    ring = dsp.seconds(0.5)
+    _place(out, 0.0, _tick(rng, 0.03, 1900, 0.005), 0.9)
+    _place(out, 0.0, _brass(ring, 290, ((1.0, 1.0, 0.11), (2.32, 0.6, 0.07), (3.61, 0.4, 0.04), (5.2, 0.2, 0.02))), 0.8)
+    _place(out, 0.0, _thump(rng, ring, 95, 0.06), 0.7)
+    return _world(out, 0.3, 0.2)
+
+
+def recovery_let_go():
+    """A Recovery unit lets go (#930): the seal sighs open, the feet lift off, and its feed punches a receipt."""
+    rng = random.Random(9304)
+    out = [0.0] * dsp.seconds(1.2)
+    sigh = dsp.seconds(0.4)
+    _place(out, 0.0, dsp.times(_rush(rng, sigh, 350, 1500, 1.2), dsp.decay(sigh, 0.14)), 0.9)
+    for at in (0.22, 0.3, 0.39):
+        _place(out, at, _brass(dsp.seconds(0.2), 460, ((1.0, 0.8, 0.04), (2.7, 0.5, 0.03))), 0.5)
+    for step in range(5):
+        _place(out, 0.6 + 0.055 * step, _tick(rng, 0.04, 2300, 0.005), 0.7)
+    _place(out, 0.92, _thump(rng, dsp.seconds(0.2), 120, 0.03), 0.7)
+    return _world(out, 0.3, 0.2)
+
+
+def recovery_break():
+    """A Recovery unit comes apart (#930): the tank splits, its plates fall, and the hose lets out what air it had."""
+    rng = random.Random(9305)
+    out = [0.0] * dsp.seconds(1.5)
+    split = dsp.seconds(0.4)
+    _place(out, 0.0, _thump(rng, split, 75, 0.12), 1.0)
+    _place(out, 0.0, dsp.times(dsp.filt(dsp.noise(rng, split), "bp", 900, 0.7), dsp.decay(split, 0.05)), 1.1)
+    for n in range(7):
+        at = 0.12 + 0.13 * n + rng.uniform(0.0, 0.05)
+        plate = _brass(dsp.seconds(0.35), rng.uniform(260, 620), ((1.0, 1.0, 0.07), (2.4, 0.6, 0.05), (3.9, 0.3, 0.03)))
+        _place(out, at, plate, 0.6 - 0.06 * n)
+    air = dsp.seconds(0.9)
+    _place(out, 0.25, dsp.times(_rush(rng, air, 1600, 350, 1.3), dsp.decay(air, 0.25)), 0.5)
+    return _world(out, 0.4, 0.25)
+
+
+def _turnstile(rng, out, at, steps, slowing):
+    """The ratchet of a turnstile: `steps` clicks, each a little later than the one before."""
+    for step in range(steps):
+        _place(out, at, _tick(rng, 0.05, 1500 - 60 * step, 0.007), 0.8)
+        _place(out, at, _brass(dsp.seconds(0.12), 520, ((1.0, 0.6, 0.02), (2.8, 0.4, 0.015))), 0.4)
+        at += 0.05 + slowing * step
+    return at
+
+
+def warden_refuse():
+    """A warden of Checkpoint raises its palm (#930): its ratchet runs up and locks, and its speaker gives one flat, low note."""
+    rng = random.Random(9306)
+    out = [0.0] * dsp.seconds(1.5)
+    locked = _turnstile(rng, out, 0.0, 6, 0.004)
+    _place(out, locked, _thump(rng, dsp.seconds(0.3), 100, 0.07), 1.0)
+    note = [math.tanh(3 * v) for v in dsp.sine(dsp.seconds(0.55), 233.0)]
+    speaker = dsp.filt(dsp.filt(note, "hp", 300, 0.7), "lp", 1800, 0.7)
+    _place(out, locked + 0.12, dsp.fade(speaker, 0.02, 0.12), 0.5)
+    return _world(out, 0.8, 0.3)
+
+
+def warden_wave():
+    """A warden waves you through (#930): the lock drops, the turnstile runs round and slows, and the speaker goes up a fourth."""
+    rng = random.Random(9307)
+    out = [0.0] * dsp.seconds(2.0)
+    _place(out, 0.0, _thump(rng, dsp.seconds(0.25), 130, 0.05), 0.8)
+    slowed = _turnstile(rng, out, 0.08, 9, 0.012)
+    for at, freq in ((slowed, 311.0), (slowed + 0.22, 415.0)):
+        note = [math.tanh(2 * v) for v in dsp.sine(dsp.seconds(0.24), freq)]
+        _place(out, at, dsp.fade(dsp.filt(dsp.filt(note, "hp", 300, 0.7), "lp", 2000, 0.7), 0.02, 0.08), 0.45)
+    return _world(out, 0.8, 0.3, 0.4)
+
+
 def launcher_fire():
     """The operator's launcher (#923): a catch lets go, a slug of compressed air punches the charge out of its tube, and
     the tube rings hollow while the air bleeds off."""
@@ -2355,6 +2468,14 @@ RECIPES = {
     "creature/tally_click_2": tally_click_2,
     "creature/tally_clamp": tally_clamp,
     "creature/tally_break": tally_break,
+    "creature/recovery_chime": recovery_chime,
+    "creature/recovery_clamp": recovery_clamp,
+    "creature/recovery_siphon": recovery_siphon,
+    "creature/recovery_blow": recovery_blow,
+    "creature/recovery_let_go": recovery_let_go,
+    "creature/recovery_break": recovery_break,
+    "creature/warden_refuse": warden_refuse,
+    "creature/warden_wave": warden_wave,
     "creature/limpet_stir": limpet_stir,
     "creature/limpet_knock": limpet_knock,
     "creature/limpet_pry": limpet_pry,
@@ -2458,6 +2579,14 @@ MONO = frozenset(
         "creature/tally_click_2",
         "creature/tally_clamp",
         "creature/tally_break",
+        "creature/recovery_chime",
+        "creature/recovery_clamp",
+        "creature/recovery_siphon",
+        "creature/recovery_blow",
+        "creature/recovery_let_go",
+        "creature/recovery_break",
+        "creature/warden_refuse",
+        "creature/warden_wave",
         "creature/hush_ripple",
         "creature/hush_lower",
         "creature/hush_hold",

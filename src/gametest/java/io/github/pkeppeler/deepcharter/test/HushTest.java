@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushData;
 import io.github.pkeppeler.deepcharter.creature.hush.HushRipplePayload;
 import io.github.pkeppeler.deepcharter.creature.hush.HushTuning;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryUnits;
 import io.github.pkeppeler.deepcharter.ore.GasHazard;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -313,6 +314,11 @@ public class HushTest {
                             pilot[0].send(new SonarBurstPayload());
                         }
                         expect(helper, Hush.isHeld(pod[0]), "a pod that strains stays held");
+                        expect(
+                                helper,
+                                RecoveryUnits.refusal(arena.level(), pod[0])
+                                        .equals(Optional.of(RecoveryUnits.Refusal.HELD)),
+                                "no Recovery unit comes to a pod in the Hush's hold");
                     } else if (since == 80) {
                         expect(
                                 helper,

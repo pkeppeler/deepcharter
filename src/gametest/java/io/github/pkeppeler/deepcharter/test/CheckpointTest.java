@@ -3,10 +3,13 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import com.mojang.serialization.JsonOps;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
@@ -23,6 +26,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Server GameTests for where Checkpoint's hall lies (#2717, ADR 0309): one in each world, whole, at the first of the
@@ -51,6 +55,35 @@ public class CheckpointTest {
             last = Math.max(last, far);
         }
         helper.succeed();
+    }
+
+    /** Each warden stands on the floor of the hall as it is drawn, with room for all of it: in no booth and no wall. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 20)
+    public void theWardensStandInTheOpen(GameTestHelper helper) {
+        ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_sample");
+        BlockPos middle = CheckpointSites.middle(level).orElseThrow();
+        List<AABB> bodies = Wardens.posts(middle).stream()
+                .map(post -> CreatureRegistry.WARDEN.getDimensions().makeBoundingBox(post.at()))
+                .toList();
+        List<FarChunks.At> chunks = bodies.stream()
+                .flatMap(body -> BlockPos.betweenClosedStream(body).map(cell -> ChunkPos.containing(cell)))
+                .distinct()
+                .map(chunk -> new FarChunks.At(level, chunk.x(), chunk.z()))
+                .toList();
+        FarChunks.whenBlocksLoaded(helper, chunks, () -> {
+            for (AABB body : bodies) {
+                BlockPos.betweenClosed(body)
+                        .forEach(cell -> expect(
+                                helper,
+                                level.getBlockState(cell).isAir(),
+                                "%s stands in the way of a warden at %s",
+                                level.getBlockState(cell),
+                                cell));
+                BlockPos floor = BlockPos.containing(body.getCenter().x, body.minY - 0.5, body.getCenter().z);
+                expect(helper, level.getBlockState(floor).isSolidRender(), "a warden hangs over %s", floor);
+            }
+            helper.succeed();
+        });
     }
 
     /** A saved chunk at a site, finished or not, is ground the hall would lie in with a piece missing. */

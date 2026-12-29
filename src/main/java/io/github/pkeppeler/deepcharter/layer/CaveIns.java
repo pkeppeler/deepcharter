@@ -269,6 +269,12 @@ public final class CaveIns {
         }
     }
 
+    /** Whether {@code person} stands under a roof that has been heard to come down. */
+    public static boolean isWarned(ServerPlayer person) {
+        return PENDING.getOrDefault(person.level().dimension(), List.of()).stream()
+                .anyMatch(cave -> underRoof(person.level(), cave.feet()).contains(person));
+    }
+
     private static List<ServerPlayer> underRoof(ServerLevel level, BlockPos feet) {
         int radius = CaveInTuning.DEFAULT.stretchRadius();
         return level.players().stream()

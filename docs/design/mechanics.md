@@ -4685,6 +4685,110 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
 
+## Recovery units (#930, A)
+
+**Problem.** Layer 6 is where the Company turns on the crew that feeds it, and nothing in the game takes what a pod carries but a Tally's pinch. CREATURES gives act 3 the Recovery unit: a machine that takes cargo outright and bills you for it.
+
+**When it begins.** Act 3 begins with the Chairman's first notice, as a member first stands in the Cinder Crust. Two minutes pass before the first may come, as after a visit: time to read the notice. A crew that is past it already as the messages come to its world is told of all it passed at once, and has the same two minutes.
+
+**Its body.** A riveted tank on six legs with a hose on its back, lit by its own amber lamps, so that it is seen in the dark. Each thing it does has a look of its own. Coming, it walks. On a hull it lies flat and its lamps turn red. From a roof it lets its mouth down over the windscreen, red in the throat, as a pilot sees nothing of a roof. It stands on the face of the pod's box, its legs drawn out to the roof under it, so that what a crewmate sees is what they hit. It sits on a pod's back, which no seat sees, only in a sideways bore of the pod's own width, where nothing else has room: no hose fits between the roof and the rock there, so the pilot has the readout alone. Its hose swallows while it drinks, and stands still while nobody is aboard. Before a person it rears up. With a person's ore it stands low before them for 3 s, its back to them, and winds in its hose. With ore it leaves low, its hose full. A blow makes it reel. When it lets go it draws its mouth up and gets off the hull in half a second. It comes to a person and leaves them on the side, with a block between it and their eyes where there is room, and never through them. While it holds them it goes round to where they look, as far as there is room, and is never in the rock they face. In a hole of their own width it sits over their head. Its sounds are its own: a polite recorded chime, six iron feet and a seal, a gulp for each ore, a hollow tank under a blow, a receipt as it lets go. The chime is over the drill and well under the pod's alarms.
+
+**A visit, in order.**
+
+| When | What happens | What the crew sees and hears |
+|---|---|---|
+| 0 s | It sets out through open space at 3 blocks a second, from 36 cells off or more | the chime, a line for each seat that names what that seat can do, and, once that line has gone, once ever a chat line with the whole rule and the fee |
+| 12 s at the earliest | It clamps a pod that stands on something. It trails one in the air | the clamp; "CLAMPED: TAKES AN ORE IN 10 S" and "HOLD Left Control: CUT FREE IN 6 S" on the readout |
+| 10 s later | The first ore is in its hose | a click, and the count on the readout |
+| each 4 s after | One more, the cheapest first, six at most | the same |
+| 30 s after the clamp at the latest | It lets go, and only now does the ore leave the hold | what it has, and how long it can still be broken |
+| 10 s after that | It has got away. Only now does the pod's charter pay the recovery fee: $1,000, or what the account has if that is less, and never into debt. A visit that got away with nothing is free | the receipt in the chat, with the fee that was really taken, and in words when that was all the account held or nothing. Once it has got away, everybody it robbed reads it, wherever they are by then, and so does whoever stands near |
+
+**What it leaves alone.** The hull, the tank and the pod's place: a held pod burns nothing, bores nothing and cannot fall. No ore is ever between the hold and the unit, so a crash, a logout or an unloaded chunk costs nothing.
+
+**The ways to answer it.**
+
+| Who | How | What it costs |
+|---|---|---|
+| The pilot | the drill key, held for 6 s in all: letting go keeps what is cut. It cuts the clamp and no rock, so a full hold, a full hopper or rock the drill cannot cut makes no difference | the 6 s; the unit breaks and all the ore is aboard |
+| The pilot | takes off before it arrives: it gives up after 20 s without coming nearer, and 90 s after the chime however the pod moves | the time |
+| The operator | the arm, 1 s | what is in the hose, so nothing in the first 10 s |
+| Anyone on foot | three blows on it | the same |
+| A blast | breaks it on its way, on the hull or as it leaves, where the blast reaches it or the pod it holds: 3 blocks, as far as it hurts a hull | the charge, and what it does to the hull |
+| A friend's cable, at either end | it lets go at once | what is in the hose, as with the arm |
+| A teleporter | a held pod that is suddenly more than 2 blocks off is not pulled back | the teleporter; all the ore is aboard |
+
+**What is won back.** One broken in the 10 s it takes to leave gives back what it carried: into the hold it came from within 16 blocks, as far as there is room, and on the ground otherwise. On foot the first 3 of those 10 s are spent within reach of their hand, long enough for three blows. Then nothing is billed. It drops nothing of its own.
+
+**On foot (A).** One comes to a person with loose ore in the pack in the same way, and shackles them where they stand: they cannot walk, jump or board a pod. The first ore is in its hose after 4 s, the second after 7 s, and it lets go after 8 s at most. Three blows, the person's or a crewmate's, free them, and it leaves with what is in the hose. Broken as it leaves, it gives that back to the pack. Their own charter pays the same fee. It cannot cost a life: it takes no hold of anybody with less than half of their suit or breath left, and lets go with nothing of one who comes to that, or is hurt by anything. What is in a box or a bundle it leaves alone. What the cursor has picked up, or lies in the crafting grid, it takes like the rest. The view stays as wide as it was.
+
+**What is no way out (A).** Getting off once it holds: with nobody aboard the siphon stands still, but the 30 s run on. Getting out before it arrives does avoid the visit: the crew then stands on foot, beside whatever is there, for as long as it waits. Throwing ore out: it holds on, takes what is there when its time comes, and goes with nothing where there is nothing. A pod that leaves the game with its last rider comes back free, with all its ore. The steering keys do nothing while it holds; the drill keys cut.
+
+**Where none comes.** To a pod with nobody aboard, no charter, no power or no ore; a wreck; a pod that something else holds (`PodHolds`: the Hush, the Undertow's coils, a Tally on the hatch); a pod that tows or is towed; one with another crew's pod within 12 rows under it, whose way up a held pod would shut; one in a light tower's light; one in Checkpoint's hall; and one with no way of 36 cells to it. All of this is asked again as it arrives and once a second while it holds. So a pod that no longer qualifies is not clamped, and one it holds is let go with all its ore: when another crew comes under it, a tower is lit on it, or something bigger takes it. It goes through no fluid, tower's light or block with a collision shape (a sign or a rail does not stop it), and starts at least 10 blocks from everybody, 24 where they could see it. Pod lights and flares do not keep it off: its draw is not the dark.
+
+**Trade-offs.** The drill answers it alone, so a lone pilot is never helpless; a crew is quicker by a second seat. It collides with nothing, so it never blocks a bore.
+
+**Measured** (`RecoveryUnitTest`): 240 ticks from the chime to the clamp down a straight shaft, the first ore 200 ticks later, 600 ticks held when left alone, 120 ticks of the drill key, 20 ticks for the arm.
+
+**What brings one (A).** In act 3 each crewed pod with ore, and each person on foot with ore, has a chance of a visit every 5 s, by the zone it is in:
+
+| Zone | Mean wait for a visit, once the pause is over | From visit to visit | By the Conduit |
+|---|---|---|---|
+| Cinder Crust | 3.5 min | 5.9 min | 3.9 min |
+| The Arteries | 3.5 min | 5.9 min | 3.9 min |
+| Checkpoint | 2.5 min | 4.9 min | 3.7 min |
+
+The first column is what is set. The other two are worked out from it, for a pilot who answers with the drill, by rolling 20,000 visits; the Conduit's has the Tallies that call one. 
+
+**Measured** (`RecoveryDiveTest`, 20 bores by a Hauler in each zone's own rock): the share of a dive in which one could come, and what that makes of the balance model's dive.
+
+| Zone | One could come | Why not, else | Model's dive | Dives with a visit | Time it takes of a dive, cut off in 8 s |
+|---|---|---|---|---|---|
+| Cinder Crust | 50% | 44% no way: the pod's own shaft is under 36 rows long there | 1.5 min | 19% | 1.7% |
+| Arteries | 81% | 14% no way | 2.6 min | 45% | 2.3% |
+| Checkpoint | 95% | | 2.0 min | 53% | 3.5% |
+
+Lava at the pod took 5 to 6% of the looks, with a bot that never sees it coming, so one trouble at a time spares nobody for long. A model dive is shorter than the pause after a visit, so it has one at most.
+
+**More often the further below, by the dive.** A pilot who gets further meets more of them: 19, 45 and 53 of 100 dives. The time between visits is set the same in the Crust and the Arteries, on purpose. What makes them fewer in the Crust is its bores, which leave less open way for one to come by, 50 of 100 looks against 81. A slower rate there as well would count the same thing twice. The fee is a twelfth of what the poorest dive here brings. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None is sent, to a pod or a person, in the cases below. All but the last count only as one is sent: they do not call off a unit that is on its way or holds.
+
+- within 2 minutes of the end of a visit to their charter or to anybody aboard; 10 minutes on foot for a person who was visited on foot, which spares no pod they get into;
+- while three of them are in the level;
+- in the hall of an outpost;
+- to a pod whose tank would not last the climb to sea level. That is 7.4 L from the line and 8.8 L from layer 6's floor. A Hauler's best tank holds 50 L, and the balance model's lands with 47% of it, so an average dive never comes to this. A pod too heavy to climb is not short of fuel, or a full hold would keep every unit away;
+- to a person alone, unless an open way leads to a pod of their charter within 64 blocks. A crewmate within 32 blocks is help enough;
+- while another trouble asks for the crew: lava coming at the pod, a crack in the lining (`PodTroubles`), a cave-in warning, a limpet on the suit. One that starts while a unit holds ends the hold, with nothing taken. Lava counts only while it comes nearer. A pod's trouble counts until a minute after it began, however often it comes and goes in that time, so a crack that a crew leaves open does not keep units away for ever, spits or not. One that has settled does not count again until it has been gone for 30 s. A cave-in warning and a limpet on the suit are a person's, and count for as long as they last. A pod that burns is in trouble for as long as it burns: it costs hull or coolant all the while, so it is no free shield.
+
+Beside a lining that holds lava back, a held pod gathers no strain: it cannot move off.
+
+**Tallies as spotters (A).** Below the line, within 48 blocks of the Conduit, a Tally may come to a pod with ore, lit or not. It takes nothing. Its eye turns red, its clicks come faster, and after 15 s it calls: a unit sets out within 20 s, if one can come at all. One blow breaks it, and it calls nobody. Nobody seated can strike it: it keeps 3 blocks off, and a charge leaves it whole. It calls nobody either for a pod that leaves the Conduit or empties its hold. One comes after 2 minutes by the Conduit on average, and never during a pause, when its call could not be answered. A crew that breaks one has 2 minutes without another.
+
+**The line (A).** The authorised area ends at the floor of layer 5, for every charter and in every act, and never moves (`AuthorisedArea`): a line that rose would send units after a crewmate in layer 1. Below it two short lines under the altimeter say how far past it the player is ("137 m PAST / AUTHORISED AREA"), on foot and in a pod. The true depth stays above them. In the cockpit they give way to the SINK plate. **Act 3** begins for a charter with the Chairman's first notice, T35 (`ActThree`), which is saved with its messages. A charter whose messages cannot be read is not in act 3.
+
+**The search** goes round the hull ring by ring, to 4,000 cells. Only where there is more room than that does it go on outward, for 4,000 more. Measured over 1,600 places in the caves of layers 1, 2, 3 and 5: 1 to 2 ms a search, 28 ms for the slowest while the server was warming up. Every place that had a way showed it within 6,412 cells. In layer 4 no dry floor was found to stand a pod on. One unit searches once a second at the most, and every 8 s where it finds no way, so four at once cost under 8 ms a second. The bad case, 8,000 cells with no start allowed and four people about, costs 4 ms: a search looks from where people stand at 48 cells at most, one in four along the way. Without that bound it was 29 ms.
+
+**Knobs.** `RecoveryTuning`: `Draw` (the rates, the pauses, the cap, the Tally's watch), `Way` (notice, speed, steps, patience, the way out), `Foot` (its hose, the least suit and breath) and `Clamp` (first ore, the next, the most, the hold, the cut, the blows, the reach of what is won back), and `feeDollars`. Decided in [ADR 0322](../adr/0322-a-recovery-unit-holds-a-pod-only-while-it-may-and-the-ore-stays-aboard-until-it-goes.md).
+
+## Checkpoint's wardens (#930, A)
+
+**Problem.** The Chairman orders a crew home, and his own checkpoint waves it through. LORE needs the two wills seen side by side, by something that asks nothing of the player.
+
+**What one does.** It stands at its post and turns to whoever is nearest within 24 blocks, 5 degrees a tick. Whoever comes within 16, in its sight, is refused, palm up, for 2.5 s, and then waved through for 3.5 s: it turns to the gate and sweeps its arm that way. Once for each time they come: it does so again only for somebody who has gone past 24 blocks and returned. A crew that comes together is refused together.
+
+**Its body.** A tall, narrow bronze coat with a speaker's grille for a face, a small amber lamp, and one long arm. A second lamp in its palm is red as it refuses, so that the hand is seen across the hall. A ratchet and one flat note go with the refusal, a turnstile that runs round and two rising notes with the wave.
+
+**What it never does.** It harms nobody and holds nobody. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
+
+**Where they stand.** Four, on the side of the gate that a crew comes from: one before each booth and one to each side of the gate, with the arm on the gate's side. None stands inside a booth, whose barred windows hide a palm and a wave. `Wardens` puts one at each post with somebody within 96 blocks. They are not saved. Glass hides nobody from them.
+
+**The hall itself.** No Recovery unit comes to anybody in it, none goes through it, and one that holds a pod or a person there lets go with nothing. The altimeter reads PLEASE PROCEED under the depth instead of how far past the authorised area the crew is (`CheckpointPresence`).
+
+**What they say.** The first time they refuse a member of a charter, Checkpoint's recording comes to all of it (T38, once for each charter). Its panel lies over the gate, so each that has refused keeps its palm up until the 10 s are over that it is on the screen, and waves then: HALT goes with the palm, and Please proceed with the wave. Nobody has to wait for it. From then on they refuse for 2.5 s and say nothing.
+
+**Knobs.** `WardenTuning`.
+
+**Tests:** `WardenTest`, `CompanyMachinesClientTest`.
+
 ## Flare and decoy rounds (#2469, A)
 
 **Problem.** The launcher cleared rock and hurt what it struck, and did nothing about what a charge is the wrong answer to: the Retained and the Tallies, which want the dark, and what comes to the drill.

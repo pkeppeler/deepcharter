@@ -35,6 +35,7 @@ import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
@@ -106,6 +107,24 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         require(
                 header().equals("▌INCOMING — PERSONNEL, TEMPLATE 0\n▌ECHO — 0 ETALPMET ,LENNOSREP"),
                 "T33 echoes: " + header());
+        for (Map.Entry<String, String> sent : Map.of(
+                        "t34", "H. COLOM & CO.",
+                        "t35", "THE CHAIRMAN",
+                        "t36", "[SOURCE UNKNOWN]",
+                        "t37", "THE CHAIRMAN",
+                        "t38", "CHECKPOINT 6, H. COLOM & CO.")
+                .entrySet()) {
+            String name = sent.getKey();
+            String body = bodyOf(name, CREW, 0);
+            require(
+                    body.endsWith(name.equals("t36") ? "\n\n▌SIGNAL LOST" : "\n\n▌END OF MESSAGE"),
+                    name + " ends: " + body);
+            // Nothing echoes any more under the Lattice.
+            require(header().equals("▌INCOMING — " + sent.getValue()), name + " is from: " + header());
+        }
+        require(
+                bodyOf("t34", CREW, 0).contains("no longer be handling Story Crew."),
+                "T34 names the charter: " + bodyOf("t34", CREW, 0));
         // How long the longest of the script stays: typed out, then held.
         double seconds =
                 (header().length() + t33.length()) / CrtTuning.current().lettersPerSecond()

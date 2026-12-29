@@ -34,6 +34,7 @@ public final class PodInit {
         PodPress.init();
         PodLiner.init();
         LiningStrain.init();
+        PodTroubles.register(pod -> LiningStrain.sign(pod).isPresent());
         PodSounder.init();
         PodSeats.init();
         PodSonar.init();
@@ -41,6 +42,9 @@ public final class PodInit {
         PodStrongbox.init();
         PodHolder.init();
         PodLavaWatch.init();
+        PodTroubles.register(PodLavaWatch::isComing, PodLavaWatch::seesAny);
+        PodTroubles.registerCostly(PodEntity::hullBurning);
+        PodTroubles.init();
         PodBrace.init();
         PodHeatShield.init();
         PodCoolant.init();

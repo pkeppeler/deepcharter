@@ -94,6 +94,20 @@ public class TallyClientTest implements FabricClientGameTest {
                 requireTally(client, tally).deathTime = 0;
             });
 
+            require(
+                    !context.computeOnClient(client -> extract(client, requireTally(client, tally)).watching),
+                    "the eye of one that only drifts is amber");
+            server.runOnServer(minecraftServer -> {
+                ServerPlayer player =
+                        minecraftServer.getPlayerList().getPlayers().getFirst();
+                PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+                TestEntities.require(player.level(), tally, Tally.class).watch(pod, pod.blockPosition());
+            });
+            ClientWait.until(
+                    context,
+                    "the Tally's eye is drawn red as it watches",
+                    client -> extract(client, requireTally(client, tally)).watching);
+
             context.waitTicks(2 * TUNING.rescanTicks() + 2); // tick-wait: the HUD rescans on its own interval
             HudShot with = HudShot.take(context, "tally-echo", ScannerHudTest.TIER_ONE);
             require(

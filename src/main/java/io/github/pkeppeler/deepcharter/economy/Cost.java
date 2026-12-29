@@ -62,6 +62,15 @@ public sealed interface Cost extends EconomyEntry {
             return new Price(this, 1, dollars);
         }
 
+        /** As much of it as {@code account} dollars cover, for what is never owed. There has to be a dollar there. */
+        public Price priceUpTo(long account) {
+            if (account < 1) {
+                throw new IllegalArgumentException("nothing of " + id + " can be paid from $" + account);
+            }
+            long paid = Math.min(account, dollars);
+            return new Price(this, (double) paid / dollars, paid);
+        }
+
         @Override
         public String toString() {
             return id.getPath();

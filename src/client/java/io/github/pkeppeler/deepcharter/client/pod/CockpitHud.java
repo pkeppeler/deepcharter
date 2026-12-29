@@ -870,6 +870,33 @@ public final class CockpitHud {
         return sinkHold > 0 && !pod.onGround();
     }
 
+    /**
+     * The row under the ribbon and the gauge titles that hang from it, where a line in the middle is clear of them;
+     * empty while the SINK plate hangs there.
+     */
+    public static Optional<Integer> underTitles(Minecraft client, int guiWidth, int guiHeight) {
+        PodEntity pod = seatedPod(client);
+        Optional<Layout> seated = seated(client, guiWidth, guiHeight);
+        if (seated.isEmpty() || pod == null) {
+            return Optional.empty();
+        }
+        Layout layout = seated.get();
+        int under = layout.band().top(guiHeight) + layout.band().height();
+        if (!showsReadout(client, guiWidth, guiHeight)) {
+            return Optional.of(under);
+        }
+        if (sinkShown(pod)) {
+            return Optional.empty();
+        }
+        for (Meter gauge : Meter.values()) {
+            if (gauge.bar(layout).on()) {
+                Box title = titleBox(client.font, layout, CockpitLook.current(), gauge, guiWidth, guiHeight);
+                under = Math.max(under, title.top() + title.height());
+            }
+        }
+        return Optional.of(under);
+    }
+
     private static Component sinkTitleText() {
         return Component.translatable("hud.deepcharter.cockpit.sink");
     }

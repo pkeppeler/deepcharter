@@ -8,4 +8,6 @@ public class TallyRenderState extends EntityRenderState {
     public float fade;
     /** The Tally holds a hatch or a pack. */
     public boolean clamped;
+    /** It watches a pod for the Recovery units. */
+    public boolean watching;
 }

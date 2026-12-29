@@ -59,6 +59,15 @@ class Shape(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_a_watching_eye_is_red_where_a_counting_one_is_amber(self):
+        model, _ = t.build()
+        for eye, amber in ((t.COUNTING, True), (t.WATCHING, False)):
+            _, glow = t.paint(model, eye)
+            lit = [glow.get(x, y) for y in range(glow.size) for x in range(glow.size) if glow.get(x, y)[3]]
+            self.assertTrue(lit)
+            for red, green, *_ in lit:
+                self.assertEqual(amber, green > red / 3)
+
     def test_a_glowmask_with_no_eye_fails(self):
         model, _ = t.build()
         canvas, glow = t.paint(model)

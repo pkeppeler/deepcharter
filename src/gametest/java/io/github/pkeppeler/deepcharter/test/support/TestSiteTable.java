@@ -502,10 +502,12 @@ final class TestSiteTable {
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
         row("LiningStrainPassingTest", 5, 37638, 37656, 32, 3, 35598, 35616);
-        row("LiningStrainTest", 5, 35590, 35608, 32, 33, 35590, 35608);
+        row("LiningStrainTest", 5, 35590, 35608, 32, 34, 35590, 35608);
         row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
         row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
+        row("RecoveryDiveTest", 6, 61008, 61023, 64, 60, 61008, 61023);
+        row("RecoveryComesTest", 6, 61008, 61023, 64, 8, 61136, 61151);
         claim("HardRockTest", 5, 33600, 33600, 33600, 33600);
         claim("OldChunkFloorTest", 4, 33395, 33405, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33395, 33405, 33395, 33405);
@@ -846,6 +848,11 @@ final class TestSiteTable {
         claim("TallyTest", 0, 52000, 52015, 52000, 52015);
         claim("TallyTest", 1, 6800, 6815, 7824, 7839);
         claim("TallyTest", 1, 6800, 6815, 7888, 7903);
+
+        // One block of stone with a shaft each, two chunks wide.
+        row("RecoveryUnitTest", 0, 61008, 61039, 64, 90, 61008, 61039);
+        row("WardenTest", 0, 61008, 61023, 128, 9, 61232, 61279);
+        row("RecoveryDrawTest", 0, 61008, 61023, 64, 22, 61136, 61151);
 
         claim("TeleportArrivalTest", 0, 13984, 14031, -16, 31);
 

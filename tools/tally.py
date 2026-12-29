@@ -7,7 +7,8 @@ Usage:
 
 A Tally is a palm-sized brass disc under a dome, with a counting wheel round its waist, two clamp arms folded under it and one small amber
 eye on its front. The eye is dark in the texture and lit in the glowmask, a dull amber the renderer draws at full bright, so the drone shows
-as a point of amber in the dark of a bore with vanilla lighting and no light source. It is Moloch's: it counts what was sold and means no harm.
+as a point of amber in the dark of a bore with vanilla lighting and no light source. A second glowmask has it red, for a Tally that watches a
+pod for the Recovery units (#930). It is Moloch's: it counts what was sold and means no harm.
 
 The output is plain Blockbench-compatible data on the same path as the lampless figure (tools/lampless_figure.py): a Bedrock geometry with
 box UV and named bones, a texture, and a GeckoLib animation file with an idle, a fly and a clamp. Model space is Bedrock's: pixels, y up,
@@ -29,6 +30,7 @@ ID = "tally"
 MODEL_FILE = ASSETS / f"geckolib/models/creature/{ID}.geo.json"
 TEXTURE_FILE = ASSETS / f"textures/entity/{ID}.png"
 GLOWMASK_FILE = ASSETS / f"textures/entity/{ID}_glowmask.png"
+WATCHING_FILE = ASSETS / f"textures/entity/{ID}_watching_glowmask.png"
 ANIMATION_FILE = ASSETS / f"geckolib/animations/creature/{ID}.animation.json"
 TEXTURE_SIZE = 64
 # The drone fits its hitbox (0.5 x 0.4 blocks): at most this many pixels tall and across, with the wheel.
@@ -61,11 +63,19 @@ def dark_glass(canvas, face, rng):
             canvas.set(face.x + i, face.y + j, (grey + 8, grey + 3, grey - 4))
 
 
-def lit_glass(canvas, face, rng):
-    for j in range(face.h):
-        for i in range(face.w):
-            heat = 1.0 - rng.random() * 0.1
-            canvas.set(face.x + i, face.y + j, (round(190 * heat), round(112 * heat), round(34 * heat)))
+def lit(colour):
+    def paint(canvas, face, rng):
+        for j in range(face.h):
+            for i in range(face.w):
+                heat = 1.0 - rng.random() * 0.1
+                canvas.set(face.x + i, face.y + j, tuple(round(part * heat) for part in colour))
+
+    return paint
+
+
+# The eye as it counts, and as it watches a pod for the Recovery units (#930).
+COUNTING = lit((190, 112, 34))
+WATCHING = lit((214, 30, 16))
 
 
 MATERIALS = {
@@ -74,7 +84,6 @@ MATERIALS = {
     "iron": ramp_paint("iron", 2),
     "glass": dark_glass,
 }
-GLOWS = {"glass": lit_glass}
 
 
 class TallyBone(pc.Bone):
@@ -136,14 +145,14 @@ def check(model, glow):
             raise ValueError(f"a glowmask texel {tuple(texel[:3])} has luma {pc.luma(texel):.0f}, not {MIN_GLOW_LUMA} to {MAX_GLOW_LUMA}")
 
 
-def paint(model):
+def paint(model, eye=COUNTING):
     canvas = pc.Canvas(model.texture)
     glow = pc.Canvas(model.texture)
     for bone, cube in model.cubes():
         for face in pc.faces_of(cube):
             MATERIALS[cube.material](canvas, face, random.Random(f"{model.name}:{bone.name}:{face.kind}"))
-            if cube.material in GLOWS:
-                GLOWS[cube.material](glow, face, random.Random(f"glow:{model.name}:{face.kind}"))
+            if cube.material == "glass":
+                eye(glow, face, random.Random(f"glow:{model.name}:{face.kind}"))
     return canvas, glow
 
 
@@ -206,10 +215,13 @@ def build():
     pc.pack(model)
     canvas, glow = paint(model)
     check(model, glow)
+    _, red = paint(model, WATCHING)
+    check(model, red)
     files = {
         MODEL_FILE: pc.geo_json(model).encode(),
         TEXTURE_FILE: canvas.png(),
         GLOWMASK_FILE: glow.png(),
+        WATCHING_FILE: red.png(),
         ANIMATION_FILE: animation_json().encode(),
     }
     return model, files

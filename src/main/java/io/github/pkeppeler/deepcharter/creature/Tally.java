@@ -1,5 +1,7 @@
 package io.github.pkeppeler.deepcharter.creature;
 
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryDraw;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
 import io.github.pkeppeler.deepcharter.layer.ReadsLight;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
@@ -49,12 +51,19 @@ public final class Tally extends PathfinderMob {
     /** Whether the Tally holds a hatch or a pack. Synced, for the client's pose. */
     private static final EntityDataAccessor<Boolean> CLAMPED =
             SynchedEntityData.defineId(Tally.class, EntityDataSerializers.BOOLEAN);
+    /** Whether it watches a pod for the Recovery units. Synced, for the client's red eye. */
+    private static final EntityDataAccessor<Boolean> WATCHING =
+            SynchedEntityData.defineId(Tally.class, EntityDataSerializers.BOOLEAN);
 
     /** Ticks a dead Tally takes to fall apart: the game's own length of a death. */
     private static final int DISSOLVE_TICKS = 20;
 
     private static final int WANDER_TICKS = 40;
     private static final int WANDER_BLOCKS = 6;
+    private static final int SECOND_TICKS = 20;
+    /** Ticks between the clicks of one that watches, at the fastest. */
+    private static final int FASTEST_CLICK_TICKS = 6;
+
     private static final int SPARKS = 10;
     /** How far off the hull the Tally sits, beyond the half width of the pod, and how high on it. */
     private static final double HATCH_GAP = 0.3;
@@ -74,6 +83,8 @@ public final class Tally extends PathfinderMob {
         DRIFT,
         TRAIL,
         CLAMP,
+        /** Watches a pod for the Recovery units, and takes nothing. */
+        WATCH,
         LEAVE
     }
 
@@ -90,6 +101,9 @@ public final class Tally extends PathfinderMob {
     private int leaving;
     private int biteIn;
     private boolean cued;
+    /** The casing of the Conduit by which it watches: it does not leave it. */
+    private BlockPos post = BlockPos.ZERO;
+
     private boolean bitten;
 
     public Tally(EntityType<? extends Tally> type, Level level) {
@@ -114,6 +128,7 @@ public final class Tally extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(CLAMPED, false);
+        builder.define(WATCHING, false);
     }
 
     @Override
@@ -186,8 +201,10 @@ public final class Tally extends PathfinderMob {
             case DRIFT -> drift(level);
             case TRAIL -> trail();
             case CLAMP -> clamp();
+            case WATCH -> watch(level);
             case LEAVE -> leave();
         }
+        entityData.set(WATCHING, phase == Phase.WATCH);
     }
 
     private void drift(ServerLevel level) {
@@ -250,17 +267,23 @@ public final class Tally extends PathfinderMob {
             forget();
             return;
         }
+        follow(followed, distance);
+        // It latches only from beside the mark: a Tally that cannot get there (walled off, or held back by rock) goes
+        // on trailing and never clamps.
+        if (trailed >= tuning.trailTicks() && distance <= tuning.trailGapBlocks() + 1) {
+            latch(followed);
+        }
+    }
+
+    /** Flies after its mark, to the trail's gap from it, and keeps its eye on it. */
+    private void follow(Entity followed, double distance) {
+        TallyTuning tuning = TallyTuning.DEFAULT;
         if (distance > tuning.trailGapBlocks() && tickCount % CreatureTuning.DEFAULT.senseCheckTicks() == 0) {
             getNavigation().moveTo(followed.getX(), followed.getY() + 1.0, followed.getZ(), 1.0);
         } else if (distance <= tuning.trailGapBlocks()) {
             getNavigation().stop();
         }
         face(followed);
-        // It latches only from beside the mark: a Tally that cannot get there (walled off, or held back by rock) goes
-        // on trailing and never clamps.
-        if (trailed >= tuning.trailTicks() && distance <= tuning.trailGapBlocks() + 1) {
-            latch(followed);
-        }
     }
 
     private void forget() {
@@ -270,6 +293,52 @@ public final class Tally extends PathfinderMob {
         lost = 0;
         cued = false;
         getNavigation().stop();
+    }
+
+    /** Sets it to watch {@code pod} from by the casing at {@code casing}, and tells the crew. */
+    // test-seam: the tests set one at a pod of theirs
+    public void watch(PodEntity pod, BlockPos casing) {
+        mark = pod;
+        post = casing;
+        phase = Phase.WATCH;
+        entityData.set(WATCHING, true);
+        trailed = 0;
+        lost = 0;
+        tell(
+                pod,
+                Component.translatable(
+                        "creature.deepcharter.tally_watches",
+                        RecoveryTuning.DEFAULT.draw().watchTicks() / SECOND_TICKS));
+    }
+
+    /**
+     * Follows the pod with its eye red and its clicks ever faster, and calls once it has seen it for long enough. A pod
+     * that gets away from it or from the Conduit, or that no unit would come to any more, is not called for.
+     */
+    private void watch(ServerLevel level) {
+        TallyTuning tuning = TallyTuning.DEFAULT;
+        int needs = RecoveryTuning.DEFAULT.draw().watchTicks();
+        if (!(mark instanceof PodEntity pod)
+                || pod.isRemoved()
+                || !Tallies.nearCasing(pod, post)
+                || !RecoveryDraw.isWorthACall(level, pod)
+                || lost > tuning.forgetTicks()) {
+            flyOff();
+            return;
+        }
+        double distance = distanceTo(pod);
+        boolean sees = distance <= tuning.senseBlocks();
+        trailed += sees ? 1 : 0;
+        lost = sees ? 0 : lost + 1;
+        follow(pod, distance);
+        if (tickCount % Math.max(FASTEST_CLICK_TICKS, WANDER_TICKS * (needs - trailed) / needs) == 0) {
+            level.playSound(null, getX(), getY(), getZ(), DeepSound.CREATURE_TALLY_CLICK.event(), SoundSource.HOSTILE);
+        }
+        if (trailed >= needs) {
+            RecoveryDraw.call(level, pod);
+            tell(pod, Component.translatable("creature.deepcharter.tally_called"));
+            flyOff();
+        }
     }
 
     private void latch(Entity held) {
@@ -367,9 +436,7 @@ public final class Tally extends PathfinderMob {
             tell(held, Component.translatable("creature.deepcharter.tally_sample", name));
         }
         unclamp();
-        mark = null;
-        phase = Phase.LEAVE;
-        leaving = 0;
+        flyOff();
     }
 
     /** The cheapest ore in the bay, the oldest of equals: a sample is a pinch, and the Company counts, it does not pick the best. */
@@ -436,6 +503,12 @@ public final class Tally extends PathfinderMob {
         entityData.set(CLAMPED, false);
     }
 
+    private void flyOff() {
+        mark = null;
+        phase = Phase.LEAVE;
+        leaving = 0;
+    }
+
     private void leave() {
         if (leaving++ == 0) {
             getNavigation().moveTo(getX(), getY() + LEAVE_CLIMB, getZ(), 1.0);
@@ -459,7 +532,8 @@ public final class Tally extends PathfinderMob {
                     // action-bar: creature.deepcharter.tally_approach creature.deepcharter.tally_clamp_pod
                     // action-bar: creature.deepcharter.tally_clamp_foot creature.deepcharter.tally_bitten
                     // action-bar: creature.deepcharter.tally_sample creature.deepcharter.tally_broken
-                    // action-bar: creature.deepcharter.tower_release
+                    // action-bar: creature.deepcharter.tower_release creature.deepcharter.tally_watches
+                    // action-bar: creature.deepcharter.tally_called creature.deepcharter.tally_watch_broken
                     player.sendOverlayMessage(line);
                 }
             }
@@ -502,6 +576,11 @@ public final class Tally extends PathfinderMob {
         }
         if (held != null && phase == Phase.CLAMP) {
             tell(held, Component.translatable("creature.deepcharter.tally_broken"));
+        } else if (held != null && phase == Phase.WATCH) {
+            tell(held, Component.translatable("creature.deepcharter.tally_watch_broken"));
+            if (held instanceof PodEntity pod) {
+                RecoveryDraw.broken(level, pod);
+            }
         }
         unclamp();
         mark = null;
@@ -564,7 +643,7 @@ public final class Tally extends PathfinderMob {
         return Math.min(1f, deathTime / (float) DISSOLVE_TICKS);
     }
 
-    /** Whether a Tally holds {@code person}'s pack, or the hatch of the pod they ride. Server only. */
+    /** Whether a Tally holds {@code person}'s pack, or the hatch of the pod they ride; or a pod's own. Server only. */
     public static boolean clamps(Entity person) {
         Entity body = person.getRootVehicle();
         // entity-query: a clamped Tally sits on what it holds, so it is in that one's loaded chunks
@@ -579,5 +658,10 @@ public final class Tally extends PathfinderMob {
     /** Whether the Tally holds a hatch or a pack. */
     public boolean isClamped() {
         return entityData.get(CLAMPED);
+    }
+
+    /** Whether it watches a pod, to call a Recovery unit to it. Both sides. */
+    public boolean isWatching() {
+        return entityData.get(WATCHING);
     }
 }

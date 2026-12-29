@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.SonarLook;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryGrip;
+import io.github.pkeppeler.deepcharter.creature.recovery.RecoveryTuning;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
@@ -153,12 +155,17 @@ public final class OperatorHud {
                 PodLimpets.State state = PodLimpets.of(pod);
                 int on = state.grips().size();
                 int coils = Undertow.coils(pod);
+                Optional<RecoveryGrip> unit = RecoveryGrip.of(pod);
                 Component what = coils > 0
                         ? Component.translatable(COILS, coils)
-                        : state.nextCrack().isPresent() && !UndertowSigns.isNear(pod)
-                                ? Component.translatable(
-                                        LIMPETS_NEXT, on, state.nextCrack().getAsInt())
-                                : Component.translatable(LIMPETS, on);
+                        : unit.isPresent()
+                                ? Component.translatable(RECOVERY, unit.get().hose())
+                                : state.nextCrack().isPresent() && !UndertowSigns.isNear(pod)
+                                        ? Component.translatable(
+                                                LIMPETS_NEXT,
+                                                on,
+                                                state.nextCrack().getAsInt())
+                                        : Component.translatable(LIMPETS, on);
                 return List.of(
                         what,
                         busy ? line("arm_busy") : armOn(limpet.get()),
@@ -226,6 +233,7 @@ public final class OperatorHud {
     private static final String FIRE_DECOY = "hud.deepcharter.operator.fire_decoy";
     private static final String LIMPETS = "hud.deepcharter.operator.limpets";
     private static final String COILS = "hud.deepcharter.operator.coils";
+    private static final String RECOVERY = "hud.deepcharter.operator.recovery";
     private static final String LIMPETS_NEXT = "hud.deepcharter.operator.limpets_next";
     private static final String ARM = "hud.deepcharter.operator.arm";
     private static final Component ATTACK = Component.keybind("key.attack");
@@ -308,6 +316,8 @@ public final class OperatorHud {
                 Component.translatable(COVERS, MOST_METRES),
                 Component.translatable(OUTSIDE, MOST_METRES)));
         lines.add(Component.translatable(COILS, UndertowTuning.DEFAULT.coil().coils()));
+        lines.add(
+                Component.translatable(RECOVERY, RecoveryTuning.DEFAULT.clamp().mostOres()));
         lines.add(Component.translatable(LIMPETS, PodLimpetTuning.DEFAULT.most()));
         lines.add(Component.translatable(
                 LIMPETS_NEXT, PodLimpetTuning.DEFAULT.most(), PodLimpetTuning.DEFAULT.firstCrackSeconds()));
