@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
@@ -105,7 +106,7 @@ public final class LiningStrain {
      * @param quiet no spit that would begin before this many ticks comes
      * @param away  ticks that it has stood still, 0 while it does not
      */
-    private record Crack(BlockPos brick, int ticks, int quiet, int away) {
+    record Crack(BlockPos brick, int ticks, int quiet, int away) {
         private Phase phase() {
             LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
             return ticks >= tuning.weepTicks()
@@ -161,8 +162,12 @@ public final class LiningStrain {
                     .initializer(() -> Versioned.of(State.NONE)));
 
     /** Not saved: a pod loaded again starts with no crack at work, and so with the whole warning. */
-    private static final AttachmentType<Crack> CRACK =
+    static final AttachmentType<Crack> CRACK =
             AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_crack"));
+
+    /** The game time from which a full strain has waited for the Scabs (#931). Not saved: loaded again it waits anew. */
+    static final AttachmentType<Long> WAITS =
+            AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_waits"));
 
     /** Synced and not saved. */
     private static final AttachmentType<Versioned<Sign>> SIGN = AttachmentRegistry.create(
@@ -221,6 +226,33 @@ public final class LiningStrain {
                                 .filter(sign -> sign.brick().equals(pos))
                                 .isPresent())
                 .isEmpty();
+    }
+
+    /**
+     * Whether a crack is at work beside {@code pod} that a crew should be left alone with: one trouble at a time
+     * (#2732). Not for good: one that nobody mends holds nothing else off after {@link
+     * LiningStrainTuning#aloneTicks}.
+     */
+    public static boolean needsTheCrew(PodEntity pod) {
+        Crack crack = pod.getAttached(CRACK);
+        return crack != null && crack.ticks() + crack.away() < LiningStrainTuning.DEFAULT.aloneTicks();
+    }
+
+    /**
+     * Whether a wall about to crack beside {@code pod} waits: while Scabs are out for it or their lid is over it, but
+     * no longer than {@link LiningStrainTuning#waitTicks} in all.
+     */
+    private static boolean waits(ServerLevel level, PodEntity pod) {
+        if (!Scabs.trouble(pod)) {
+            return false;
+        }
+        long now = level.getGameTime();
+        Long since = pod.getAttached(WAITS);
+        if (since == null) {
+            pod.setAttached(WAITS, now);
+            return true;
+        }
+        return now - since < LiningStrainTuning.DEFAULT.waitTicks();
     }
 
     /** Whether a cracked brick spits lava onto {@code pod} now. Server side. */
@@ -288,6 +320,10 @@ public final class LiningStrain {
             pod.setAttached(STATE, Versioned.of(new State(share, state.place())));
             return;
         }
+        if (waits(level, pod)) {
+            return;
+        }
+        pod.removeAttached(WAITS);
         BlockPos brick = holding.getFirst();
         SlagBrickBlock.widen(level, brick, SlagBrickBlock.HAIRLINE);
         pod.setAttached(STATE, Versioned.of(new State(0, state.place())));

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature.scab;
 import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
@@ -99,8 +100,12 @@ public final class Scabs {
                         && pair.scabs().stream().anyMatch(scab -> scab.isAlive() && scab.arrived()));
     }
 
+    /** Whether the crew of {@code pod} has the Scabs to deal with: a pair is out for it, or a lid is over it. */
+    public static boolean trouble(PodEntity pod) {
+        return outFor(pod) || ScabLid.over(pod).isPresent();
+    }
+
     /** Whether a pair is out for {@code pod}. */
-    // test-seam: a pair sent home still walks about, so the Scabs in a level do not say whether one is at work
     public static boolean outFor(PodEntity pod) {
         return PAIRS.containsKey(pod);
     }
@@ -193,7 +198,7 @@ public final class Scabs {
         int come = Math.min(
                 DrifterAlarm.isRinging(level, pod.getBlockY()) ? tuning.alarmPair() : tuning.pair(),
                 tuning.most() - out);
-        if (come < tuning.pair()) {
+        if (come < tuning.pair() || LiningStrain.needsTheCrew(pod)) {
             return;
         }
         List<FreshBores.Row> bored = FreshBores.of(level, pod.getUUID());

@@ -3,9 +3,11 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
+import io.github.pkeppeler.deepcharter.pod.CrackProbe;
 import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
@@ -188,6 +190,51 @@ public class LiningStrainTest {
         expect(helper, bricksInFiveMinutes(5) == 2, "layer 5 asks for %s bricks", bricksInFiveMinutes(5));
         expect(helper, bricksInFiveMinutes(6) == 3, "layer 6 asks for %s bricks", bricksInFiveMinutes(6));
         helper.succeed();
+    }
+
+    /** One trouble at a time (#2732): under a lid of the Scabs a wall about to crack waits, and cracks once it is gone. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aWallWaitsForALid(GameTestHelper helper) {
+        underALid(helper, 33, 100, bore -> lid(bore, Blocks.AIR.defaultBlockState()));
+    }
+
+    /** A lid that never goes holds it off for so long and no longer. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aLidHoldsAWallOffOnlySoLong(GameTestHelper helper) {
+        underALid(helper, 34, 100, bore -> CrackProbe.waited(bore.pod(), TUNING.waitTicks()));
+    }
+
+    /** A wall one look from its crack stays whole under a lid until {@code then}, {@code after} ticks on. */
+    private static void underALid(GameTestHelper helper, int room, int after, Consumer<Bore> then) {
+        stage(
+                helper,
+                room,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    lid(bore, ScabCrust.BLOCK.defaultBlockState());
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                },
+                (bore, tick) -> {
+                    if (tick <= after) {
+                        expect(helper, bore.phase().isEmpty(), "the wall cracked under a lid after %s ticks", tick);
+                    }
+                    if (tick == after) {
+                        then.accept(bore);
+                    }
+                    if (tick > after && bore.phase().isPresent()) {
+                        finish(helper, bore);
+                    }
+                    expect(helper, tick < after + 3 * TUNING.lookTicks(), "it never cracked");
+                });
+    }
+
+    /** Fills the row of the bore over the pod. */
+    private static void lid(Bore bore, BlockState state) {
+        BlockPos low = bore.brick().offset(-2, 2, -1);
+        for (BlockPos cell : BlockPos.betweenClosed(low, low.offset(1, 0, 1))) {
+            bore.level().setBlock(cell, state, Block.UPDATE_CLIENTS);
+        }
     }
 
     /** For a pilot who re-lines as the warning comes. */

@@ -18,6 +18,9 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
+import io.github.pkeppeler.deepcharter.pod.CrackProbe;
+import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -52,6 +55,7 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -725,6 +729,36 @@ public class ScabsTest {
             }
             expect(helper, stage.scabs().isEmpty(), "a pair came to a lined mouth");
             return ticks - began[0] > 900;
+        });
+    }
+
+    /** One trouble at a time (#2732): while a brick beside the pod cracks none sets out, but not for good. */
+    @GameTest(environment = ALARM, maxTicks = MAX_TICKS)
+    public void aCrackHoldsThemOffForAWhile(GameTestHelper helper) {
+        BlockPos[] brick = {null};
+        int alone = 2 * DRAW.warmTicks() + DRAW.checkTicks();
+        drill(helper, 33, true, (stage, ticks) -> {
+            // The crack keeps up with the pod, which would leave a real one behind.
+            ServerLevel level = stage.level();
+            if (brick[0] != null) {
+                level.setBlock(brick[0], LayerBlocks.SCORIA.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(brick[0].west(), LayerBlocks.SCORIA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            brick[0] = BlockPos.containing(
+                    stage.shaft().getX() - 1,
+                    stage.pod().getY() + 1,
+                    stage.shaft().getZ() + 1);
+            BlockState cracked =
+                    SlagBrick.BLOCK.defaultBlockState().setValue(SlagBrickBlock.CRACK, SlagBrickBlock.HAIRLINE);
+            level.setBlock(brick[0], cracked, Block.UPDATE_CLIENTS);
+            level.setBlock(brick[0].west(), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+            boolean old = ticks > alone;
+            CrackProbe.crack(stage.pod(), brick[0], old ? LiningStrainTuning.DEFAULT.aloneTicks() : 0);
+            if (!old) {
+                expect(helper, stage.scabs().isEmpty(), "a pair came to a crew with a crack after %s ticks", ticks);
+            }
+            expect(helper, ticks < alone + 3 * DRAW.checkTicks(), "an old crack holds them off: %s", stage.state());
+            return old && Scabs.outFor(stage.pod());
         });
     }
 
