@@ -154,8 +154,7 @@ public final class PodLights {
         return toPresser;
     }
 
-    /** What the lamps do now; the parts are asked before the power. It reads only synced state, so the
-     * /* client agrees. */
+    /** What the lamps do now, the parts asked before the power. It reads only synced state, so the client agrees. */
     public static Lamps lamps(PodEntity pod) {
         if (partLevel(pod) <= 0) {
             return Lamps.NO_PART;
