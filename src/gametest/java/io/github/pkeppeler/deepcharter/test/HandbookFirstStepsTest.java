@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import com.google.gson.JsonParser;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
+import io.github.pkeppeler.deepcharter.charter.CharterData;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
@@ -299,6 +300,8 @@ public class HandbookFirstStepsTest {
         WorldData.swap(server)
                 .with(TownPower.TYPE, power)
                 .with(TransmissionData.TYPE, new TransmissionData())
+                // The power poll below walks every charter, and must not message the members of other tests.
+                .with(CharterData.TYPE, new CharterData())
                 .run(() -> {
                     try {
                         HandbookChaptersOneToFiveTest.foundCharter(helper, server, founder);
