@@ -68,6 +68,9 @@ public final class NotePlacer {
     /** A crew that went this far across the ground in that time goes sideways. */
     private static final double SIDEWAYS = 8;
 
+    /** Rows a crew has gone down in that time, at least, that is on its way down. */
+    private static final double SINKING = 2;
+
     /** Rows a floor lies under a crew, at least, for them to come down to it. */
     private static final int BELOW = 12;
 
@@ -210,16 +213,43 @@ public final class NotePlacer {
                 place.ifPresent(known -> sound(charter.id(), known.sheet(), crew));
             }
             List<ServerPlayer> there =
-                    crew.stream().filter(player -> isNearRows(note, player)).toList();
+                    crew.stream().filter(player -> isComing(note, player)).toList();
             if (!there.isEmpty() && (place.isEmpty() || isWanted(note, place.get()))) {
                 due.add(new Due(charter, note, there));
             }
         }
     }
 
-    private boolean isNearRows(PlacedNote note, ServerPlayer player) {
+    /**
+     * Whether {@code player} is in the Note's zone, or on the way down to it: one who explores the hall over it may go
+     * down anywhere yet.
+     */
+    private boolean isComing(PlacedNote note, ServerPlayer player) {
         Zones.Span rows = rows(note);
-        return player.getBlockY() >= rows.low() && player.getBlockY() <= rows.high() + tuning.approachRows();
+        int y = player.getBlockY();
+        if (y < rows.low() || y > rows.high() + tuning.approachRows()) {
+            return false;
+        }
+        Vec3 gone = gone(player);
+        return y <= rows.high()
+                ? note.by() != By.CONVOY || isByConvoy(player)
+                : gone.y <= -SINKING && !isSideways(gone);
+    }
+
+    /** How far {@code player} has come in the last ten seconds. */
+    private Vec3 gone(ServerPlayer player) {
+        Deque<Vec3> trail = trails.get(player.getUUID());
+        return trail == null || trail.isEmpty() ? Vec3.ZERO : player.position().subtract(trail.getLast());
+    }
+
+    private static boolean isSideways(Vec3 gone) {
+        return Math.hypot(gone.x, gone.z) > SIDEWAYS;
+    }
+
+    private boolean isByConvoy(ServerPlayer player) {
+        BlockPos at = player.blockPosition().atY(0);
+        return ConvoyNine.line(level).stops().stream()
+                .anyMatch(stop -> new BlockPos(stop.x(), 0, stop.z()).closerThan(at, CONVOY_NEAR));
     }
 
     private Zones.Span rows(PlacedNote note) {
@@ -254,8 +284,14 @@ public final class NotePlacer {
                 && !place.met()
                 && place.moves() < tuning.mostMoves()
                 && !(note.by() == By.CONVOY && place.sheet().lamp().isEmpty())
-                && level.players().stream()
-                        .noneMatch(player -> player.position().closerThan(Vec3.atCenterOf(at), tuning.awayBlocks()));
+                && isAlone(at);
+    }
+
+    /** Whether nobody is over, under or near {@code at}: a crew right over it is on its way there. */
+    private boolean isAlone(BlockPos at) {
+        return level.players().stream()
+                .noneMatch(player ->
+                        Math.hypot(player.getX() - at.getX(), player.getZ() - at.getZ()) < tuning.awayBlocks());
     }
 
     /** Whether the sheet lies there as it was set. Its chunk is loaded. */
@@ -269,9 +305,7 @@ public final class NotePlacer {
     /** Takes a sheet that nobody met, and its lamp, once nobody is near: only both, and only as they were set. */
     private void clearAway(PlacedNotesData data, CharterId charter, PlacedNote note, Sheet old) {
         BlockPos at = old.at().pos();
-        if (!ground.isLoaded(at, 2)
-                || level.players().stream()
-                        .anyMatch(player -> player.position().closerThan(Vec3.atCenterOf(at), tuning.awayBlocks()))) {
+        if (!ground.isLoaded(at, 2) || !isAlone(at)) {
             return;
         }
         Optional<BlockPos> lamp = old.lamp().filter(by -> ground.state(by).is(LayerBlocks.MINERS_LAMP));
@@ -346,12 +380,9 @@ public final class NotePlacer {
         Zones.Span rows = rows(due.note());
         int tried = tried(due);
         Vec3 from = member.position();
-        Vec3 gone = Optional.ofNullable(trails.get(member.getUUID()))
-                .map(trail -> from.subtract(trail.getLast()))
-                .orElse(Vec3.ZERO);
-        double across = Math.hypot(gone.x, gone.z);
+        Vec3 gone = gone(member);
         int top = Math.min(member.getBlockY(), rows.high());
-        boolean sideways = across > SIDEWAYS;
+        boolean sideways = isSideways(gone);
         if ((!sideways && tried % 2 == 0) || member.getBlockY() > rows.high()) {
             BlockPos column = member.blockPosition();
             Optional<Integer> floor = hallFloor(column, top, rows.low());
@@ -501,12 +532,6 @@ public final class NotePlacer {
      */
     private Optional<Sheet> besideConvoy(PlacedNote note, Due due, ServerPlayer member) {
         ConvoyNine.Line line = ConvoyNine.line(level);
-        BlockPos from = member.blockPosition().atY(0);
-        if (!line.stops().stream()
-                .map(stop -> new BlockPos(stop.x(), 0, stop.z()))
-                .anyMatch(stop -> stop.closerThan(from, CONVOY_NEAR))) {
-            return Optional.empty();
-        }
         Zones.Span rows = rows(note);
         List<ConvoyNine.Stop> followers = line.stops().subList(1, line.stops().size());
         for (ConvoyNine.Stop stop : followers) {

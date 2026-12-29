@@ -51,7 +51,7 @@ public class PlacedNotesCrewTest {
     }
 
     @GameTest(
-            environment = CampaignEnvironments.D,
+            environment = CampaignEnvironments.C,
             dimension = SAMPLE,
             maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TRIP_TICKS)
     public void aCrewThatExploresMeetsNearlyAll(GameTestHelper helper) {
@@ -68,11 +68,7 @@ public class PlacedNotesCrewTest {
             BlockPos column = new BlockPos(AT + crew * APART, top, explores ? AT + APART : AT);
             columns.add(column);
             chunks.addAll(FarChunks.overBlocks(
-                    level,
-                    column.getX() - reach,
-                    column.getZ() - reach,
-                    column.getX() + reach,
-                    column.getZ() + reach));
+                    level, column.getX() - reach, column.getZ() - reach, column.getX() + reach, column.getZ() + reach));
         }
         List<NoteCrewBot> going = new ArrayList<>();
         List<NoteCrewBot> down = new ArrayList<>();
@@ -82,6 +78,8 @@ public class PlacedNotesCrewTest {
                 // arrived-ok: a server GameTest's mock, sent into chunks the test holds
                 mock.teleportTo(level, Vec3.atBottomCenterOf(column), 0f, 0f);
                 mock.player().setGameMode(GameType.SURVIVAL);
+                // They wait in the rock, which would choke them.
+                mock.player().setInvulnerable(true);
                 going.add(new NoteCrewBot(
                         level,
                         mock.player(),
@@ -91,7 +89,10 @@ public class PlacedNotesCrewTest {
             }
         });
         TestTicks.each(helper, () -> {
-            going.removeIf(crew -> !crew.tick() && down.add(crew));
+            // Twice, so that a trip of ten minutes takes five.
+            for (int step = 0; step < 2; step++) {
+                going.removeIf(crew -> !crew.tick() && down.add(crew));
+            }
             if (down.size() == CREWS) {
                 report(helper, down, explores, least);
             }
@@ -103,15 +104,16 @@ public class PlacedNotesCrewTest {
         for (NoteCrewBot crew : crews) {
             crew.met().forEach(note -> met.merge(note, 1, Integer::sum));
             LOGGER.info(
-                    "[note-crews] {} at {}: met {} of 6, {}; lay {}; slowest look {} ms",
+                    "[note-crews] {} at {}: met {} of 6, {}; lay {}; {}",
                     explores ? "explores" : "straight down",
                     crew.player().blockPosition().atY(0).toShortString(),
                     crew.met().size(),
                     crew.met(),
                     crew.lay(),
-                    String.format("%.2f", crew.slowestMillis()));
+                    crew.cost());
         }
-        double mean = crews.stream().mapToInt(crew -> crew.met().size()).average().orElseThrow();
+        double mean =
+                crews.stream().mapToInt(crew -> crew.met().size()).average().orElseThrow();
         LOGGER.info("[note-crews] {}: {} crews met {} of 6 on average, {}", explores, crews.size(), mean, met);
         expect(helper, mean >= least, "crews met %s of 6 Notes on average, %s", mean, met);
         helper.succeed();

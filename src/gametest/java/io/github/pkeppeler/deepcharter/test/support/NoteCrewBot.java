@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * One player of a charter who goes from over layer 3 down to the last crust as a crew would, for how many of the placed
- * Notes (#2760) they meet: straight down one column, or with a walk in each hall. It cuts nothing: where a pod would
+ * Notes (#2760) they meet: straight down one column, or with a walk in each hall, on which they go to a lamp they see and to a radio they hear. It cuts nothing: where a pod would
  * bore it goes slowly through the rock, and there it sees nothing. It has a placer of its own, which looks as often as
  * the game's does. What it has met it works out itself, by the distance and the open way between.
  */
@@ -39,6 +39,10 @@ public final class NoteCrewBot {
     public static final int WALK_REACH = 40;
 
     private static final int HALL = 6;
+    /** Blocks from which a lamp is made out: inside the fog of all these zones but the Spore Fields, which is 20. */
+    private static final int LAMP_SEEN = 20;
+
+    private static final double HEARD = PlacedNotesTuning.DEFAULT.hearBlocks();
 
     private final ServerLevel level;
     private final ServerPlayer player;
@@ -51,6 +55,8 @@ public final class NoteCrewBot {
     private final Map<PlacedNote, BlockPos> lay = new EnumMap<>(PlacedNote.class);
     private final Set<PlacedNote> walked = EnumSet.noneOf(PlacedNote.class);
     private long slowest;
+    private long all;
+    private int looks;
     private int open;
     private int waits;
     private int walks;
@@ -73,12 +79,15 @@ public final class NoteCrewBot {
         if (++ticks % PlacedNotesTuning.DEFAULT.lookTicks() == 0) {
             long from = System.nanoTime();
             placer.look(List.of(player));
-            slowest = Math.max(slowest, System.nanoTime() - from);
+            long took = System.nanoTime() - from;
+            slowest = Math.max(slowest, took);
+            all += took;
+            looks++;
         }
         for (PlacedNote note : PlacedNote.values()) {
             place(note).ifPresent(at -> {
                 lay.put(note, at);
-                if (isBy(note, at)) {
+                if (isBy(note, at, PlacedNotesTuning.DEFAULT.metBlocks())) {
                     met.add(note);
                 }
             });
@@ -101,12 +110,12 @@ public final class NoteCrewBot {
                 .map(place -> place.sheet().at().pos());
     }
 
-    private boolean isBy(PlacedNote note, BlockPos at) {
+    private boolean isBy(PlacedNote note, BlockPos at, double range) {
         Vec3 to = note == PlacedNote.MOLE
                 ? Vec3.atLowerCornerWithOffset(at, 1, Mole0117Block.HEIGHT + 0.1, 1)
                 : Vec3.atBottomCenterOf(at).add(0, 0.2, 0);
         Vec3 eye = player.getEyePosition();
-        return eye.closerThan(to, PlacedNotesTuning.DEFAULT.metBlocks())
+        return eye.closerThan(to, range)
                 && isOpen(BlockPos.containing(eye))
                 && level.clip(new ClipContext(eye, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player))
                                 .getType()
@@ -148,8 +157,29 @@ public final class NoteCrewBot {
                 .findFirst();
     }
 
+    /**
+     * Turns to a lamp that they see and have not been to, as a light in these halls is what a crew goes to, and to the
+     * Mole's radio.
+     */
+    private void turnToALamp() {
+        for (PlacedNote note : PlacedNote.values()) {
+            Optional<BlockPos> at = place(note);
+            if (at.isPresent()
+                    && !met.contains(note)
+                    && (note == PlacedNote.MOLE
+                            ? player.position().closerThan(Vec3.atCenterOf(at.get()), HEARD)
+                            : isBy(note, at.get(), LAMP_SEEN))) {
+                heading = Math.atan2(
+                        at.get().getZ() + 0.5 - player.getZ(), at.get().getX() + 0.5 - player.getX());
+            }
+        }
+    }
+
     /** A step along the ground, up or down with it; off a wall, a well or the edge of the walk they turn. */
     private void walk() {
+        if (walks % 40 == 0) {
+            turnToALamp();
+        }
         double x = player.getX() + WALKS * Math.cos(heading);
         double z = player.getZ() + WALKS * Math.sin(heading);
         boolean inside = Math.abs(x - column.getX()) <= WALK_REACH && Math.abs(z - column.getZ()) <= WALK_REACH;
@@ -176,8 +206,8 @@ public final class NoteCrewBot {
         return player;
     }
 
-    /** The longest a look took, in milliseconds. */
-    public double slowestMillis() {
-        return slowest / 1e6;
+    /** What its looks cost, for the log. */
+    public String cost() {
+        return String.format("%s looks, %.2f ms on average, %.2f at most", looks, all / 1e6 / looks, slowest / 1e6);
     }
 }

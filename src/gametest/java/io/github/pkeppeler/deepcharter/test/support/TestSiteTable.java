@@ -55,6 +55,12 @@ final class TestSiteTable {
             row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 59_888, 60_127);
             row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 61_888, 62_127);
         }
+        for (int layer = 2; layer <= LAST; layer++) {
+            // The halls, in a row, and the one clearing that is looked for near the ninth.
+            row("PlacedNotesTest", layer, 119_968, 120_047, 320, 9, 59_968, 60_047);
+            claim("PlacedNotesTest", layer, 122_752, 123_103, 59_840, 60_191);
+            row("PlacedNotesTest", layer, 123_488, 123_567, 320, 3, 59_968, 60_047);
+        }
         exempt("HaulerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
         claim("HushTest", 3, 17008, 17055, 17008, 18079);
