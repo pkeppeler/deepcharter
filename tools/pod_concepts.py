@@ -2177,7 +2177,8 @@ def crawler_tub(m):
     half, front, middle, back = CRAWLER_CAB
     wide, gallery, _ = CRAWLER_GALLERY
     floor, sill = CAB_FLOOR + CRAWLER_LIFT, CRAWLER_SILL
-    bevelled_box(body, -half, 9, front, half, floor + 3, back, 3, core_top=floor)
+    # Two pixels wider than the cab, or its cut edges would stand in the riders.
+    bevelled_box(body, -half - 2, 9, front, half + 2, floor + 3, back, 3, core_top=floor)
     body.box(-half, floor, front + 3, half, sill, front + 5, "paint")
     body.box(-half, sill - 1, front, half, sill, front + 3, "paint")
     for x0, x1 in ((-half, -half + 1), (half - 1, half)):
