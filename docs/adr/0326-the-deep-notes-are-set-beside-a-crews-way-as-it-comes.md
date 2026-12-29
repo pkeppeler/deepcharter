@@ -1,0 +1,40 @@
+---
+status: accepted
+---
+
+# The deep Notes are set beside a crew's way as it comes, and Hal's Mole is made of blocks
+
+Issue [#2760](https://github.com/pkeppeler/deepcharter/issues/2760). Builds on [ADR 0020](0020-notes-are-found-by-the-charter-and-read-by-the-player.md) and [ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md).
+
+## Context
+
+The script gives layers 3 to 5 seven Notes with a zone each and no exact spot: N12, N13, N17 to N21. Worlds exist whose layers 3 to 5 are generated, and a worldgen change would reach only what is left of them. A hall is some hundred blocks across and dark, and a crew that bores straight down is through a zone in a minute or two.
+
+## Decision
+
+- **The server sets each Note once for a charter, as its crew comes** (`handbook/placed/NotePlacer`). A crew on its way down gets it by the first floor of the hall under it, one that goes sideways gets it some 28 blocks ahead: 5 to 13 blocks from that way and in view of it. One that explores the hall above gets nothing yet, since it may go down anywhere.
+- **Beside each stands a miner's lamp that still burns**, under water too. It breaks, so it never stops a pod, and it gives nothing.
+- **Only on the world's own ground, that nobody has explored and nobody can see.** Nothing but rock, crystal and growth within 5 blocks, so never by a pad, an outpost, a shrine, a lair's floor or anything a player set; no lava or stream beside it; a hall's height over it. Those in play are asked block by block, those offline by their files, by the cube. The best scanner shows all the ground round its pod, so for such a crew nothing is new: after 40 looks in vain, ground that nobody has *been* near will do. Never less than that: where all of a zone is walked, no Note comes, and nothing in the game says that one is missing.
+- **A crewmate's map that cannot be read** stops the placing for that charter in this session.
+- **A Note that nobody met is set again** when the crew is over 96 blocks away and in the zone, at most three times. The old one goes with its lamp, once its ground is loaded and nobody is within 96 blocks. One that somebody of any charter has been by stays for good.
+- **The hymn sheet lies by the convoy**, beside the first pod behind the Hauler whose ground nobody knows. A road that was generated before the convoy has no pods, and there it lies as the others do.
+- **Roz's page in the Singing Halls is never in a clearing or in a chunk beside one.** The Great Listener's lair ([#929](https://github.com/pkeppeler/deepcharter/issues/929)) can only be in one, so it does not matter which comes first. Her page in the Basin keeps 88 blocks from the Lymphium, which the Undertow is woken at.
+- **MOLE-0117 is blocks, as Convoy Nine's drowned pods are,** made from the Mole's own model, dark, its cab empty. Its log is in it: using any side opens and files N18. It stays: nobody can tow, restore, scrap, sell or break it. `Serials` never issues its number. It is set by the same rule, over at least 6 rows of whole rock and over no cell that anybody has been in, down to the layer's floor, with a way round it on every side. It never moves.
+- **It has no light, so it is heard:** the pod's signal crackle, faint, as somebody whose charter has not filed N18 comes within 24 blocks, and not again for 5 minutes. No text goes with it.
+- **One for each charter,** unless one lies within 192 blocks already, which then serves both. T27 plays as a crew enters Black Water, and the script says that his Mole lies nearby.
+
+One look every 5 ticks tries one place for one Note, reads at most 48 columns, and only chunks that are loaded. `PlacedNotesData` keeps where each lies; a record that cannot be read sets nothing.
+
+## Considered options
+
+- **Worldgen.** It owes a cost pair and never reaches ground that exists.
+- **A place from the world's seed.** The same for everybody, and in a hall this size nobody would come by it.
+- **MOLE-0117 as a pod.** About 45 places ask whether a pod is a wreck: the locator, the wreck markers, the objective line, lost pods, the hangar, limpets, the play log. Each would need an exception, and so would every later one. A pod can also fall, drift, cross a floor or be lost in a crash.
+- **One MOLE-0117 in the world.** Truer, but T27 would lie to the second crew, and nothing would lead it there. The Hauler lies there again for each crew too ([ADR 0279](0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
+- **A rescue of every Note by the comms log or a count.** It would promise one that a walked-out world cannot have.
+
+## Consequences
+
+- Two charters each have their own sheets, and each can read the other's.
+- A crew that digs the floor away under the Mole leaves it hanging, as the drowned pods.
+- A crew that never goes to the convoy does not meet the hymn sheet.

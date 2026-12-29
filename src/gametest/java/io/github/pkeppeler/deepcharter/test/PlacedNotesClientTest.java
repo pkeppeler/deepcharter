@@ -1,0 +1,74 @@
+package io.github.pkeppeler.deepcharter.test;
+
+import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+
+import io.github.pkeppeler.deepcharter.client.handbook.ClientNotes;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
+import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.PlacedNoteScene;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Client GameTest for the placed Notes (#2760) in a real world, by the server's own tick: a player who comes down on
+ * the Garden and on Black Water has the memo and MOLE-0117 set there, and a click on the Mole opens its log.
+ */
+public class PlacedNotesClientTest implements FabricClientGameTest {
+    private static final int X = 420;
+    private static final int Z = -380;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        ClientTestLog.start(this);
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            PlacedNoteScene.prepare(singleplayer);
+            BlockPos memo = PlacedNoteScene.comeDown(context, singleplayer, PlacedNote.MEMO, X, Z);
+            boolean there = singleplayer
+                    .getServer()
+                    .computeOnServer(server -> TestLayers.level(server, PlacedNote.MEMO.layer())
+                            .getBlockState(memo)
+                            .is(HandbookRegistry.NOTE));
+            require(there, "the memo lies at " + memo);
+            BlockPos mole = PlacedNoteScene.comeDown(context, singleplayer, PlacedNote.MOLE, X, Z);
+            singleplayer.getServer().runOnServer(server -> {
+                Vec3 feet = PlacedNoteScene.standBy(
+                        TestLayers.level(server, PlacedNote.MOLE.layer()),
+                        Vec3.atLowerCornerWithOffset(mole, 1, 3.1, 1),
+                        0.6,
+                        1.8,
+                        1.62,
+                        2.5,
+                        4);
+                // arrived-ok: across the hall the player is in, whose chunks they hold
+                server.getPlayerList().getPlayers().getFirst().teleportTo(feet.x, feet.y, feet.z);
+            });
+            ClientWait.until(
+                    context,
+                    "MOLE-0117 before the player",
+                    client -> ClientSession.player(client)
+                                    .level()
+                                    .getBlockState(mole)
+                                    .is(LayerBlocks.MOLE_0117)
+                            && ClientSession.player(client).position().closerThan(Vec3.atCenterOf(mole), 6));
+            context.getInput().lookAt(mole.offset(0, 2, 0));
+            context.waitTicks(3); // tick-wait: the crosshair picks the block
+            context.getInput().pressKey(options -> options.keyUse);
+            ClientWait.screen(context, HandbookScreen.class);
+            ClientWait.until(
+                    context,
+                    "Hal's log filed",
+                    client -> ClientNotes.entries().stream()
+                            .anyMatch(note -> note.id().equals(Notes.id(PlacedNote.MOLE.number()))));
+            context.setScreen(() -> null);
+        }
+    }
+}

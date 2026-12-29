@@ -3641,9 +3641,35 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 
 **Crate caves.** Each zone tries for crate caves, with more places the more of it is water, since a cave needs solid rock round it, so each zone holds about as many as layers 2 and 3 do (21, 21, 17 and 23 deep crates in 36 chunks, `OrePlacementTest`). A crate cave is carved only in solid rock, and water is not, so every one is a dry, sealed room in the drowned rock until a bore opens it. Its crates roll `deep_layer_4.json`: layer 3's table with a survey slip in 50% and a tier 3 unit in 12%, since the unit ladders stop at tier 3.
 
-**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and two creatures: the [limpets](#limpets-and-the-operators-arm-921-a), which key on the `deepcharter:drowned_deep` biome tag that holds the four zones, and [the Undertow](#the-undertow-922-a) in the Basin. Convoy Nine came with the Hauler ([#2550](#the-hauler-and-convoy-nine-2550-a)); Hal's Mole is a later issue.
+**Not yet.** No finds (each layer brings its own kind, and layer 4's has no issue yet) and two creatures: the [limpets](#limpets-and-the-operators-arm-921-a), which key on the `deepcharter:drowned_deep` biome tag that holds the four zones, and [the Undertow](#the-undertow-922-a) in the Basin. Convoy Nine came with the Hauler ([#2550](#the-hauler-and-convoy-nine-2550-a)), Hal's Mole with [its log](#the-notes-of-the-deep-and-hals-mole-2760-a).
 
 **Tuning knobs.** The layer 4 subtree of `campaign.json` (each zone's thresholds and rows) and the `drowned_*` noises; `fill_<zone>.json`; `line_drowned_deep.json`; each zone biome's fog, water fog and water tint; `RockTint`'s layer 4 colours and contacts; `RatingTuning`'s layer 4 row.
+
+## The Notes of the deep and Hal's Mole (#2760, A)
+
+**Problem.** The story below layer 2 had three of its ten Notes in the game. The rest have a zone each and no place, in halls a crew falls through in a minute, and worlds exist whose halls are generated. What the lore's reader needs most, Hal's log, lies in a wreck that was not built.
+
+**How a crew finds one.** The server sets a Note beside the way the crew is going, on ground nobody knows, with a miner's lamp still burning beside it ([ADR 0326](../adr/0326-the-deep-notes-are-set-beside-a-crews-way-as-it-comes.md)). The lamp is what they see. It says the same thing in every zone, so after the second one a crew goes to a lamp.
+
+| Note | Zone | Beside |
+|---|---|---|
+| N12, Personnel memo | the Garden | a lamp |
+| N13, Roz's page | the Spore Fields | a lamp |
+| N17, the hymn sheet | the Drowned Road, in the water | the first pod behind the Hauler, in its lamps |
+| N18, Hal's Mole log | Black Water | in MOLE-0117 |
+| N19, Roz's page | the Basin, in the water | a lamp |
+| N20, Roz's page | the Singing Halls | a lamp |
+| N21, Template printout | the Switchboard | a lamp |
+
+**MOLE-0117.** A Mole on the floor of the hall, worn by still water, every lamp out, nobody in it. It has no light, so its radio crackles once, faint, as a crew comes within 24 blocks. Using it opens the log. It is a grave: nothing takes or breaks it, and no gauge, marker or line speaks of it.
+
+**How many a crew meets** (measured by `PlacedNotesCrewTest`, `DEEPCHARTER_NOTE_CREWS=5`, the sample world, places 2,000 blocks apart; met is within 16 blocks and in view; the hymn sheet is out of the count, as no crew there comes by the convoy):
+
+@@TABLE@@
+
+**Knobs.** `PlacedNotesTuning`; the note of each zone and how far off it is made out, in `PlacedNote`.
+
+**Open questions.** Should a pencil path lead from Okoro's log to the Mole, for a crew that went by it?
 
 ## The Lattice (#2563, A)
 
@@ -4332,7 +4358,7 @@ By the time a second crew comes the shrine is what the first made of it. The str
 
 **Convoy Nine.** One line in each world, on the Drowned Road (`ConvoyNine`): the head 96 to 192 blocks from the world's origin and eleven drowned pods behind it, 7 to 18 blocks apart, traced along the noise that shapes the road, so the line bends as the road does. Two hundred seeds each give a whole line (`ConvoyNineTest`). The pods are blocks (`DrownedPodBlock`): a Prospector with no drill, for the Hauler bored for all of them, its lamps lit under the water and two of its crew at rest behind the glass. Nothing breaks one, by hand, drill or charge, and none gives anything. A click says that it is sealed from the inside.
 
-**The head.** A clearing of still water eight blocks across with the Hauler in it, Captain Okoro's log (N16) before its nose. The hymn sheet (N17) is not placed: the handbook is at its word limit, and the hymn itself is heard there. The Hauler's lamps light the water there, and that light stays when it is gone. Its cab is empty, and nothing says why. There is always one for a charter that has had none, and a find that is towed off and left holds the next one up for 20 minutes, or, left within 128 blocks of the head, until somebody moves it ([ADR 0279](../adr/0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
+**The head.** A clearing of still water eight blocks across with the Hauler in it, Captain Okoro's log (N16) before its nose. The hymn sheet (N17) lies in the water beside the first pod behind it ([the Notes of the deep](#the-notes-of-the-deep-and-hals-mole-2760-a)). The Hauler's lamps light the water there, and that light stays when it is gone. Its cab is empty, and nothing says why. There is always one for a charter that has had none, and a find that is towed off and left holds the next one up for 20 minutes, or, left within 128 blocks of the head, until somebody moves it ([ADR 0279](../adr/0279-the-head-of-convoy-nine-and-the-lymphium-node-never-run-out.md)).
 
 **How a crew finds it.**
 
@@ -4482,7 +4508,7 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 **Decisions (A).**
 - The arm takes the limpet that has been on longest and needs no aim. From the chase view a limpet is behind the pod's own hull as often as not, so an aim would ask for a camera and not a decision. The operator's choice is the seat, the moment and the order against a shot.
 - The panel is the arm's while there is something on the hull, even with a charge in hand. The use button still fires it.
-- They come to drilling alone. Convoy Nine and Hal's Mole are not built yet: whoever builds them keeps limpets from appearing there, in `Limpets.rocks`, as nothing hunts near them.
+- They come to drilling alone. None comes to a drill by Hal's Mole (`NotePlacer.isByMole`), as nothing hunts near it. Convoy Nine has no such rule yet.
 - A limpet does not raise the Sleeper's alarm. Nothing kills one, and the alarm is for killing.
 
 **Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.

@@ -50,6 +50,7 @@ Every saved record and attachment. A new one belongs in this table.
 | `PadData`, `FindSetData`, `WorkOrderData`, `RecordsData` | by choice, outside the model |
 | `SharedWaypoints` | a crew shares its own, once it has any |
 | `TowCables` | notes a tow by itself |
+| `PlacedNotesData` | a Note is set as the crew comes by |
 | `NotesData`, `PencilPathsData`, `KnownRecipesData`, `PersonalHandbookData` | found by looking |
 | the explored maps ([ADR 0219](0219-explored-ground-is-kept-by-block-on-the-server-in-a-file-for-each-player.md)) | what a player has seen, and nobody has seen the shafts: the full view is dark below the town until they drive down |
 | `ListenerLandings` | nobody has come down into the Lattice |

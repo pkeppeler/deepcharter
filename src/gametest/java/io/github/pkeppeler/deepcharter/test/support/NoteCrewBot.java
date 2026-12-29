@@ -55,6 +55,7 @@ public final class NoteCrewBot {
     private final Map<PlacedNote, BlockPos> lay = new EnumMap<>(PlacedNote.class);
     private final Set<PlacedNote> walked = EnumSet.noneOf(PlacedNote.class);
     private long slowest;
+    private int slowestLook;
     private long all;
     private int looks;
     private int open;
@@ -80,7 +81,10 @@ public final class NoteCrewBot {
             long from = System.nanoTime();
             placer.look(List.of(player));
             long took = System.nanoTime() - from;
-            slowest = Math.max(slowest, took);
+            if (took > slowest) {
+                slowest = took;
+                slowestLook = looks;
+            }
             all += took;
             looks++;
         }
@@ -208,6 +212,8 @@ public final class NoteCrewBot {
 
     /** What its looks cost, for the log. */
     public String cost() {
-        return String.format("%s looks, %.2f ms on average, %.2f at most", looks, all / 1e6 / looks, slowest / 1e6);
+        return String.format(
+                "%s looks, %.2f ms on average, %.2f at most, at look %s",
+                looks, all / 1e6 / looks, slowest / 1e6, slowestLook);
     }
 }

@@ -28,7 +28,7 @@ class ConvoyModelsTest(unittest.TestCase):
 
     def test_a_box_past_a_block_models_reach_is_refused(self):
         with self.assertRaises(SystemExit):
-            convoy_models.element(pc.Cube((0, 0, 0), (40, 1, 1), "paint"), (0, 0, 0), 512)
+            convoy_models.element(pc.Cube((0, 0, 0), (40, 1, 1), "paint"), (0, 0, 0), 512, False)
 
 
 if __name__ == "__main__":
