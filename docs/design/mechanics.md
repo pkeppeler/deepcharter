@@ -3778,9 +3778,11 @@ Ahead and below, the drill cuts it as rock. A bare hand takes 2.3 s a block, wit
 
 | Staged, a Hauler with drill 5 that never lets go (`ScabsTest`) | Measured |
 |---|---|
-| the pair shows | after 15 s |
-| the first row is shut | after 28 s |
-| the fifth | after 44 s |
+| the pair shows | after 18 s |
+| the first row is shut | after 33 s |
+| the fifth | after 49 s |
+
+The rock is hot after 7 s there, but a pair comes only for a row it can close, so not while the pod is still by the mouth, and it looks once in 5 s.
 
 **What a crew is told.** When a pair comes out the crew hears it scrape up the rock, at the pod, since it may be 90 blocks off, and reads "Scabs climb to shut your bore. Rest the drill 5 s to stop them." It comes once more after 5 s if the drill still runs. When they turn back, a line says so. While crust shuts the bore the gauges say how far up it is, how many rows and how many of them are hot; in a tunnel whether it is ahead, behind, left or right, and there only while the way up is shut too. The pilot also reads how far the push is, or what stops it (no fuel, too much ore), and for their first three lids what to press. The other seats have no gauges, so they and who is on foot in the bore get one line on the action bar when it shuts. An empty tank and a load too heavy to climb with stay above it on a full plate. The first lid is explained once in chat in two lines, what to do now and what keeps them out next time, to every crew under it and to who is on foot in the bore within 16 blocks, and opens a page of the handbook. A row of hot crust that takes hull says how much, what is left and how long rows stay hot; one that coolant took says what it cost and what is left.
 

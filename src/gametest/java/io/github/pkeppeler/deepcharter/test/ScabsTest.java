@@ -216,10 +216,11 @@ public class ScabsTest {
                                 .soundsHeard()
                                 .contains(DeepSound.CREATURE_SCAB_STIR.event().location()),
                         "the crew did not hear them come");
-                // A drill stops for a moment between two rows, so the heat takes a little longer than its ticks.
+                // A drill stops for a moment between two rows, so the heat takes a little longer than its ticks, and
+                // they look again every so often until the pod is far enough under the mouth.
                 expect(
                         helper,
-                        ticks >= DRAW.warmTicks() && ticks < 2 * DRAW.warmTicks(),
+                        ticks >= DRAW.warmTicks() && ticks < 2 * (DRAW.warmTicks() + DRAW.checkTicks()),
                         "they came after %s ticks",
                         ticks);
             }
