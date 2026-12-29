@@ -54,8 +54,8 @@ final class QuestMap {
      */
     record Model(HandbookPage.Chapter main, boolean bars) {}
 
-    /** Where everything of a {@link Model} sits, in map pixels. */
-    record Layout(int columns, int boxWidth, List<Rect> main, List<Rect> bars, int height) {
+    /** Where everything of a {@link Model} sits, in map pixels: the stamp by its centre, if there are bars for it. */
+    record Layout(int columns, int boxWidth, List<Rect> main, List<Rect> bars, int stampX, int stampY, int height) {
         /** The index of the main step under map point ({@code x}, {@code y}), or -1. */
         int stepAt(double x, double y) {
             for (int i = 0; i < main.size(); i++) {
@@ -104,7 +104,8 @@ final class QuestMap {
 
     /**
      * Lays {@code model} out in a map {@code mapWidth} wide: the steps in rows of as many as show every label whole,
-     * open or done, and the redaction bars with their stamp. Nothing is scaled. When rows that short make the map
+     * open or done, and the redaction bars with their stamp, in the room beside the last row or, when it is full, below
+     * it. Nothing is scaled. When rows that short make the map
      * taller than {@code availableHeight}, they take the most that fit across and a long label is cut.
      */
     static Layout layout(Font font, int mapWidth, int availableHeight, Model model) {
@@ -124,17 +125,29 @@ final class QuestMap {
         QuestMapTuning q = QuestMapTuning.current();
         int boxWidth = (mapWidth - q.stepGap() * (columns - 1)) / columns;
         List<Rect> main = grid(model.main().chapter().directives().size(), columns, boxWidth);
-        int height = main.getLast().bottom();
-        List<Rect> bars = new ArrayList<>();
-        if (model.bars()) {
-            int barsY = height + q.aheadGap();
-            int[] percents = {q.redactionBarPercent1(), q.redactionBarPercent2(), q.redactionBarPercent3()};
-            for (int i = 0; i < Math.min(columns, percents.length); i++) {
-                bars.add(new Rect(i * (boxWidth + q.stepGap()), barsY, boxWidth * percents[i] / 100, font.lineHeight));
-            }
-            height = Math.max(barsY + font.lineHeight, barsY + font.lineHeight / 2 + q.stampYOffset() + q.stampReach());
+        Rect last = main.getLast();
+        if (!model.bars()) {
+            return new Layout(columns, boxWidth, main, List.of(), 0, 0, last.bottom());
         }
-        return new Layout(columns, boxWidth, main, List.copyOf(bars), height);
+        int taken = main.size() % columns;
+        int left = taken * (boxWidth + q.stepGap());
+        int barsY = taken > 0 ? last.centerY() - font.lineHeight / 2 : last.bottom() + q.aheadGap();
+        int[] percents = {q.redactionBarPercent1(), q.redactionBarPercent2(), q.redactionBarPercent3()};
+        List<Rect> bars = new ArrayList<>();
+        for (int i = 0; i < Math.min(columns - taken, percents.length); i++) {
+            bars.add(new Rect(
+                    left + i * (boxWidth + q.stepGap()), barsY, boxWidth * percents[i] / 100, font.lineHeight));
+        }
+        int stampX = taken > 0 ? (left + mapWidth) / 2 : boxWidth * q.stampXPercent() / 100;
+        int stampY = bars.getFirst().centerY() + (taken > 0 ? 0 : q.stampYOffset());
+        return new Layout(
+                columns,
+                boxWidth,
+                main,
+                List.copyOf(bars),
+                stampX,
+                stampY,
+                Math.max(last.bottom(), stampY + q.stampReach()));
     }
 
     /** How many steps at most a map {@code mapWidth} wide puts in a row: fewer than the tuned most on a narrow sheet. */
@@ -229,14 +242,18 @@ final class QuestMap {
             graphics.fill(a.right(), a.centerY(), b.x(), a.centerY() + 1, t.redactionColor());
         }
         Rect last = layout.main().getLast();
-        int dropX = last.x() + layout.boxWidth() * q.dropLinkPercent() / 100;
-        graphics.fill(dropX, last.bottom(), dropX + 1, bars.getFirst().y(), t.redactionColor());
+        if (bars.getFirst().x() >= last.right()) {
+            graphics.fill(last.right(), last.centerY(), bars.getFirst().x(), last.centerY() + 1, t.redactionColor());
+        } else {
+            int dropX = last.x() + layout.boxWidth() * q.dropLinkPercent() / 100;
+            graphics.fill(dropX, last.bottom(), dropX + 1, bars.getFirst().y(), t.redactionColor());
+        }
         PaperDraw.stamp(
                 graphics,
                 font,
                 classified,
-                bars.getFirst().x() + layout.boxWidth() * q.stampXPercent() / 100,
-                bars.getFirst().centerY() + q.stampYOffset(),
+                layout.stampX(),
+                layout.stampY(),
                 q.classifiedStampDegrees(),
                 t.stampColor());
     }

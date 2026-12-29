@@ -226,27 +226,25 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The text lines of one sheet of a text page: what the text column draws after the label and the title. */
+    /** The text lines of one sheet of a chapter: what the text column draws after the label and the title. */
     private static List<String> bodyOf(HandbookPage.Chapter text, Stop stop, Size size) {
-        String label = Component.translatable("deepcharter.handbook.chapter.label", text.number())
-                .getString();
-        List<Drawn> column =
-                stop.drawn().stream().filter(drawn -> !isCounter(drawn)).toList();
-        require(
-                !column.isEmpty() && column.getFirst().text().equals(label),
-                size.name() + ": sheet " + (stop.sheet() + 1) + " of chapter " + text.number()
-                        + "'s text starts with its label '" + label + "'");
-        int left = column.getFirst().box().x();
-        List<String> lines = column.stream()
-                .filter(drawn -> drawn.box().x() == left)
+        String heading = squeezed(Component.translatable("deepcharter.handbook.chapter.label", text.number())
+                        .getString()
+                + text.chapter().title().getString());
+        int left = stop.drawn().getFirst().box().x();
+        List<String> lines = stop.drawn().stream()
+                .filter(drawn -> !isCounter(drawn) && drawn.box().x() == left)
                 .map(Drawn::text)
                 .toList();
-        String title = normal(text.chapter().title().getString());
-        int start = 1;
-        StringBuilder heading = new StringBuilder();
-        while (start < lines.size() && !normal(heading.toString()).equals(title)) {
-            heading.append(' ').append(lines.get(start++));
+        int start = 0;
+        StringBuilder read = new StringBuilder();
+        while (start < lines.size() && read.length() < heading.length()) {
+            read.append(squeezed(lines.get(start++)));
         }
+        require(
+                read.toString().equals(heading),
+                size.name() + ": sheet " + (stop.sheet() + 1) + " of chapter " + text.number()
+                        + " starts with its label and title: " + lines);
         return lines.subList(start, lines.size());
     }
 
@@ -518,6 +516,11 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
         }
         throw new AssertionError("the screen draws no page counter: "
                 + drawn.stream().map(Drawn::text).toList());
+    }
+
+    /** {@code text} without its spaces: where a line breaks, one is not drawn. */
+    private static String squeezed(String text) {
+        return text.replaceAll("\\s+", "");
     }
 
     private static String normal(String text) {

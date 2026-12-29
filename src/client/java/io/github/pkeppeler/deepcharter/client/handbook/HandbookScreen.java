@@ -143,7 +143,7 @@ public final class HandbookScreen extends Screen {
     private int previousSheet;
     /**
      * A page that runs on, as this window lays it out: the heading every sheet repeats, and its sheets. A chapter's
-     * first sheet has its {@code steps} in place of that heading; its {@code closing} note stands behind the last text.
+     * first sheet has its {@code steps} in place of that heading, and its last the {@code closing} note.
      */
     private record Laid(
             List<SheetFlow.Line> heading,
@@ -153,8 +153,11 @@ public final class HandbookScreen extends Screen {
         private static final Laid NONE = new Laid(List.of(), List.of(), null, null);
     }
 
-    /** A chapter's own margin note: its lines on sheet {@code sheet}, the first at {@code y}. */
-    private record Closing(List<FormattedCharSequence> lines, int sheet, int y) {}
+    /**
+     * A chapter's own note: its lines on the last sheet, the first at {@code y}, in the margin, or
+     * under the texts, where they end at {@code right}.
+     */
+    private record Closing(List<FormattedCharSequence> lines, int y, int right, boolean inMargin) {}
 
     /**
      * Each page as {@link #layOutSheets} last laid it out, by page index: what is drawn, turned and marked read. No
@@ -1038,7 +1041,10 @@ public final class HandbookScreen extends Screen {
         margin(graphics, "deepcharter.handbook.letter.margin");
     }
 
-    /** The page each row of the contents opens: the chapters', then the controls and Appendix A once they are bound. */
+    /**
+     * The page each row of the contents opens: the chapters', then the controls and Appendix A once they are bound,
+     * then, while one sheet has room for them too, the issue slip and the letter, which Next passes by from the cover.
+     */
     private List<Integer> contentsPages(HandbookPage.Contents contents) {
         List<Integer> opens = new ArrayList<>();
         for (int number = 1; number <= contents.chapters(); number++) {
@@ -1049,6 +1055,14 @@ public final class HandbookScreen extends Screen {
                     || pages.get(index) instanceof HandbookPage.Contract) {
                 opens.add(index);
             }
+        }
+        List<Integer> front = IntStream.range(0, pages.size())
+                .filter(index -> pages.get(index) instanceof HandbookPage.Slip
+                        || pages.get(index) instanceof HandbookPage.Letter)
+                .boxed()
+                .toList();
+        if (opens.size() + front.size() <= contentsPerSheet()) {
+            opens.addAll(front);
         }
         return opens;
     }
@@ -1116,12 +1130,7 @@ public final class HandbookScreen extends Screen {
                 String line = chapter != null
                         ? contentsRow(chapter.number(), chapter.chapter().title(), status)
                                 .line()
-                        : cut(
-                                (pages.get(box.page()) instanceof HandbookPage.Controls
-                                                ? tr("controls.label")
-                                                : tr("contents.appendix"))
-                                        .getString(),
-                                mapWidth() - stampWidth(status));
+                        : cut(contentsLabel(pages.get(box.page())).getString(), mapWidth() - stampWidth(status));
                 graphics.text(
                         font,
                         PaperDraw.ink(Component.literal(line), tuning().inkColor()),
@@ -1140,6 +1149,16 @@ public final class HandbookScreen extends Screen {
                         false);
             }
         }
+    }
+
+    /** What the contents call a page that is no chapter. */
+    private Component contentsLabel(HandbookPage page) {
+        return switch (page) {
+            case HandbookPage.Controls controls -> tr("controls.label");
+            case HandbookPage.Slip slip -> tr("slip.heading");
+            case HandbookPage.Letter letter -> tr("letter.heading");
+            default -> tr("contents.appendix");
+        };
     }
 
     /**
@@ -1386,7 +1405,7 @@ public final class HandbookScreen extends Screen {
 
     /** {@code parts} cut into the sheets this window holds under {@code heading}. */
     private Laid laid(List<SheetFlow.Line> heading, List<RunOn.Part> parts) {
-        return new Laid(heading, RunOn.sheets(parts, area(bodyTop(heading), bodyTop(heading))), null, null);
+        return new Laid(heading, RunOn.sheets(parts, area(bodyTop(heading), bodyTop(heading)), -1), null, null);
     }
 
     /** Where the parts of a page go: from {@code firstTop} on its first sheet, from {@code top} on the others. */
@@ -1406,8 +1425,27 @@ public final class HandbookScreen extends Screen {
         List<SheetFlow.Line> heading =
                 heading(tr("chapter.label", chapter.number()), chapter.chapter().title(), textWidth);
         Steps steps = layOutSteps(chapter);
-        List<RunOn.Sheet> sheets = RunOn.sheets(parts, area(steps.bottom(), bodyTop(heading)));
-        return new Laid(heading, sheets, steps, closing(chapter, steps.bottom(), sheets));
+        int top = bodyTop(heading);
+        RunOn.Area area = area(steps.bottom(), top);
+        List<RunOn.Sheet> sheets = RunOn.sheets(parts, area, -1);
+        String note = marginKey(chapter.id());
+        if (chapter.visibility() != HandbookVisibility.FULL
+                || !Language.getInstance().has(note)) {
+            return new Laid(heading, sheets, steps, null);
+        }
+        Closing closing = closing(note, sheets.getLast(), sheets.size() == 1 ? steps.bottom() : top);
+        if (closing == null && parts.size() > 1) {
+            // The last text turns the sheet with the note, so that nobody turns to a sheet with the note alone. An only
+            // text stays: the steps would stand alone.
+            sheets = RunOn.sheets(parts, area, parts.size() - 1);
+            closing = closing(note, sheets.getLast(), top);
+        }
+        if (closing == null) {
+            sheets = Stream.concat(sheets.stream(), Stream.of(new RunOn.Sheet(List.of(), List.of(), List.of())))
+                    .toList();
+            closing = closing(note, sheets.getLast(), top);
+        }
+        return new Laid(heading, sheets, steps, closing);
     }
 
     /** A sheet of a page that runs on: its heading, the lines that fall on it, and the margin notes beside them. */
@@ -1427,11 +1465,25 @@ public final class HandbookScreen extends Screen {
                         note.y(),
                         note.y() + note.lines().size() * (font.lineHeight + 1)));
         Closing closing = laid.closing();
-        if (closing != null && closing.sheet() == onSheet) {
-            int right = textLeft + mapWidth() - QuestMapTuning.current().noteInset();
+        if (closing == null || onSheet < laid.sheets().size() - 1) {
+            return;
+        }
+        if (closing.inMargin()) {
+            drawMargin(
+                    graphics,
+                    closing.lines(),
+                    closing.y(),
+                    closing.y() + closing.lines().size() * (font.lineHeight + 1));
+        } else {
             int y = closing.y();
             for (FormattedCharSequence line : closing.lines()) {
-                graphics.text(font, line, right - font.width(line), y, Colors.opaque(tuning().marginInkColor()), false);
+                graphics.text(
+                        font,
+                        line,
+                        closing.right() - font.width(line),
+                        y,
+                        Colors.opaque(tuning().marginInkColor()),
+                        false);
                 y += font.lineHeight + 1;
             }
         }
@@ -1600,27 +1652,35 @@ public final class HandbookScreen extends Screen {
                 runs.get(firstPageOf(chapter)).steps(), "a chapter's steps are laid out in init(), which has not run");
     }
 
-    /** Where chapter {@code chapter}'s own margin note goes, behind the last of its {@code sheets}. */
-    private @Nullable Closing closing(HandbookPage.Chapter chapter, int stepsBottom, List<RunOn.Sheet> sheets) {
-        if (chapter.visibility() != HandbookVisibility.FULL
-                || !Language.getInstance().has(marginKey(chapter.id()))) {
-            return null;
-        }
-        Component note = Component.translatable(marginKey(chapter.id()));
-        List<FormattedCharSequence> lines = font.split(
-                PaperDraw.ink(note, tuning().marginInkColor()),
-                QuestMapTuning.current().noteWidth());
-        RunOn.Sheet last = sheets.getLast();
-        int y = last.lines().isEmpty()
-                ? stepsBottom
+    /**
+     * Where a chapter's own note, at {@code key}, goes on its {@code last} sheet, whose texts start at {@code top}: behind
+     * the last text and the margin notes, or, where the sheet is too full, behind the last text beside them, or under
+     * them in the margin. Null when neither has room for it.
+     */
+    private @Nullable Closing closing(String key, RunOn.Sheet last, int top) {
+        int pitch = font.lineHeight + 1;
+        int notesEnd = last.notes().stream()
+                .mapToInt(note -> note.y() + note.lines().size() * pitch + tuning().paragraphGap())
+                .max()
+                .orElse(top);
+        int textEnd = last.lines().isEmpty()
+                ? top
                 : last.lines().getLast().y() + last.lines().getLast().line().pitch();
-        for (RunOn.PlacedNote beside : last.notes()) {
-            y = Math.max(y, beside.y() + beside.lines().size() * (font.lineHeight + 1) + tuning().paragraphGap());
+        QuestMapTuning q = QuestMapTuning.current();
+        Component note = PaperDraw.ink(Component.translatable(key), tuning().marginInkColor());
+        List<FormattedCharSequence> under = font.split(note, q.noteWidth());
+        int y = Math.max(textEnd, notesEnd);
+        if (y + under.size() * pitch <= bottom()) {
+            return new Closing(under, y, textLeft + mapWidth() - q.noteInset(), false);
         }
-        int over = y + lines.size() * (font.lineHeight + 1) - 1 - bottom();
-        org.slf4j.LoggerFactory.getLogger("CLOSING")
-                .info("ch {} width {} h {} sheets {} over {}", chapter.number(), width, height, sheets.size(), over);
-        return new Closing(lines, sheets.size() - 1, y);
+        List<FormattedCharSequence> column = font.split(note, Math.min(q.noteWidth(), textWidth));
+        if (textEnd + column.size() * pitch <= bottom()) {
+            return new Closing(column, textEnd, textLeft + textWidth, false);
+        }
+        List<FormattedCharSequence> beside = marginWidth <= 0 ? List.of() : marginLines(key);
+        return !beside.isEmpty() && notesEnd + beside.size() * pitch <= marginBottom()
+                ? new Closing(beside, notesEnd, 0, true)
+                : null;
     }
 
     /** The map's mouse-facing geometry: the view the flowchart is clipped to, and the corner it grows from. */

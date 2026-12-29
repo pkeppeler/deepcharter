@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +43,8 @@ public final class HandbookStepsChecks {
     public static void all(Minecraft client) {
         for (int width : WIDTHS) {
             aChapterOpensOnItsStepsWithItsTextUnderThem(client, width);
-            everyStepIsWhole(client, width);
+            everyStepIsWholeAndATickMovesNone(client, width);
+            aTextIsUnderTheStepsAtEveryStage(client, width);
             noTextBoundLaterMovesTheSteps(client, width);
             noCardCoversTheStepsOrTheText(client, width);
             noStampTouchesTheLabelTheTitleOrTheCard(client, width);
@@ -83,10 +85,11 @@ public final class HandbookStepsChecks {
     }
 
     /** Every label on the sheet in full, none cut with dots, in a book with nothing done and in one with all done. */
-    private static void everyStepIsWhole(Minecraft client, int width) {
+    private static void everyStepIsWholeAndATickMovesNone(Minecraft client, int width) {
         Map<Identifier, HandbookChapter> chapters = ShippedHandbook.chapters(client);
         for (int number = 1; number <= CHAPTERS; number++) {
             Set<Identifier> before = stepsBefore(chapters, number);
+            Set<List<Box>> places = new HashSet<>();
             for (Set<Identifier> done : List.of(before, ShippedHandbook.everything(client))) {
                 List<HandbookPage> pages = HandbookPages.of(chapters, done);
                 HandbookScreen screen = screen(pages, width, new HandbookMemory());
@@ -99,8 +102,56 @@ public final class HandbookStepsChecks {
                             .getString();
                     require(sheet.contains(squeezed(label)), at(width, number) + " shows '" + label + "': " + sheet);
                 }
+                places.add(corners(DrawnText.of(screen)));
+            }
+            require(places.size() == 1, at(width, number) + ": its steps move as they are done: " + places);
+        }
+    }
+
+    /**
+     * As a crew goes through the steps in order, with what it can meet met last or first: whatever has a text in the
+     * book has its first under the steps, and the chapter's own note is on a sheet with a text or the steps.
+     */
+    private static void aTextIsUnderTheStepsAtEveryStage(Minecraft client, int width) {
+        Map<Identifier, HandbookChapter> chapters = ShippedHandbook.chapters(client);
+        List<Identifier> steps = chapters.values().stream()
+                .flatMap(chapter -> chapter.directives().stream().map(HandbookChapter.Entry::id))
+                .toList();
+        List<Identifier> met = chapters.values().stream()
+                .flatMap(chapter -> chapter.pages().stream())
+                .filter(event -> !steps.contains(event))
+                .distinct()
+                .toList();
+        Set<String> missing = new LinkedHashSet<>();
+        for (boolean metFirst : new boolean[] {true, false}) {
+            Set<Identifier> done = new HashSet<>();
+            List<Identifier> order = Stream.concat((metFirst ? met : steps).stream(), (metFirst ? steps : met).stream())
+                    .toList();
+            for (Identifier event : order) {
+                done.add(event);
+                List<HandbookPage> pages = HandbookPages.of(chapters, done);
+                HandbookScreen screen = screen(pages, width, new HandbookMemory());
+                for (HandbookPage page : pages) {
+                    if (page instanceof HandbookPage.Chapter chapter
+                            && !chapter.parts().isEmpty()) {
+                        HandbookSheets.open(screen, pages.indexOf(page));
+                        String first = squeezed(HandbookScreen.chapterText(
+                                        chapter.id(), chapter.parts().getFirst())
+                                .getString());
+                        if (!squeezed(HandbookSheets.text(screen)).contains(first)) {
+                            missing.add(at(width, chapter.number()) + " (" + chapter.visibility() + ") has text "
+                                    + chapter.parts().getFirst() + " on a later sheet");
+                        }
+                        while (HandbookSheets.next(screen) && screen.page() == pages.indexOf(page)) {
+                            if (DrawnText.of(screen).stream().noneMatch(line -> isOfAText(chapter, line))) {
+                                missing.add(at(width, chapter.number()) + " has a sheet of its note alone");
+                            }
+                        }
+                    }
+                }
             }
         }
+        require(missing.isEmpty(), "chapters that open with no text, or end with none: " + missing);
     }
 
     /** With no text bound, with each one alone and with all, the steps stand where they stood. */
@@ -114,7 +165,7 @@ public final class HandbookStepsChecks {
                 HandbookPage.Chapter page = new HandbookPage.Chapter(
                         number, full.id(), full.chapter(), HandbookVisibility.FULL, full.completed(), parts);
                 HandbookScreen screen = screen(List.of(page), width, new HandbookMemory());
-                places.add(steps(DrawnText.of(screen)).stream().map(Drawn::box).toList());
+                places.add(corners(DrawnText.of(screen)));
             }
             require(places.size() == 1, at(width, number) + ": its steps move with its texts: " + places);
         }
@@ -204,6 +255,9 @@ public final class HandbookStepsChecks {
             require(
                     !before.contains(note) && sheet.contains(note),
                     at(width, number) + " ends with its note: " + sheet);
+            require(
+                    drawn.stream().anyMatch(line -> isOfAText(chapter, line)),
+                    at(width, number) + "'s note is not alone on its sheet: " + sheet);
             List<Drawn> lines = drawn.stream()
                     .filter(line -> line.text().length() > 3 && note.contains(squeezed(line.text())))
                     .toList();
@@ -400,6 +454,21 @@ public final class HandbookStepsChecks {
         for (HandbookChapter.Entry step : chapter.chapter().directives()) {
             require(!sheet.contains(squeezed(step.text().getString())), at(width, 3) + " names no step: " + sheet);
         }
+    }
+
+    private static boolean isOfAText(HandbookPage.Chapter chapter, Drawn line) {
+        return line.text().length() > 10
+                && chapter.parts().stream()
+                        .anyMatch(part -> HandbookScreen.chapterText(chapter.id(), part)
+                                .getString()
+                                .contains(line.text()));
+    }
+
+    /** Where each step's text starts. */
+    private static List<Box> corners(List<Drawn> drawn) {
+        return steps(drawn).stream()
+                .map(step -> new Box(step.box().x(), step.box().y(), 0, 0))
+                .toList();
     }
 
     /** The first line of each step's box: only they start with a check box. */

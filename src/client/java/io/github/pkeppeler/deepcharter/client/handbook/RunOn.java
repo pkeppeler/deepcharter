@@ -45,9 +45,9 @@ final class RunOn {
 
     /**
      * The sheets {@code parts} take: at least one, empty if there are no parts. The first is also left empty when what
-     * stands above its {@code firstTop} leaves no room.
+     * stands above its {@code firstTop} leaves no room. Part {@code turnAt} starts a sheet; -1 for none.
      */
-    static List<Sheet> sheets(List<Part> parts, Area area) {
+    static List<Sheet> sheets(List<Part> parts, Area area, int turnAt) {
         List<Sheet> sheets = new ArrayList<>(List.of(empty()));
         int y = area.firstTop();
         int noteTop = area.firstTop();
@@ -62,7 +62,10 @@ final class RunOn {
                 boolean noteLeaves = index == 0 && noteHeight > 0 && noteY + noteHeight > area.noteBottom();
                 boolean canTurn =
                         !sheets.getLast().lines().isEmpty() || (sheets.size() == 1 && area.firstTop() > area.top());
-                if (canTurn && (at + reach(part.lines(), index, area) > area.bottom() || noteLeaves)) {
+                if (canTurn
+                        && (at + reach(part.lines(), index, area) > area.bottom()
+                                || noteLeaves
+                                || (index == 0 && number == turnAt))) {
                     List<SheetFlow.Line> continued = index == 0 ? List.of() : part.continued();
                     sheets.add(new Sheet(continued, new ArrayList<>(), new ArrayList<>()));
                     at = area.top() + SheetFlow.height(continued);

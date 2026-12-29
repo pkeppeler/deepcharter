@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -47,12 +48,12 @@ public final class HandbookRunOnChecks {
     private static final int NARROW = 320;
     private static final int LEFT_MOUSE = 1;
     /**
-     * A GUI width and the most sheets the book may take there, 240 high. When the parts first ran on (#2767) it took 33
-     * and 24 at 427, 35 and 26 at 320. The room above that is for texts to come, not for setting them looser.
+     * A GUI width and the most sheets the book may take there, 240 high. Since a chapter's texts stand under its steps (#2788)
+     * it takes 29 and 21 at 427, 33 and 24 at 320. The room above that is for texts to come, not for setting them looser.
      */
     private record Limit(int width, int everything, int afterTheOpening) {}
 
-    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 34, 26), new Limit(NARROW, 36, 27));
+    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 30, 23), new Limit(NARROW, 34, 25));
 
     private static final int SAFETY = 5;
 
@@ -152,10 +153,9 @@ public final class HandbookRunOnChecks {
                     .filter(line -> line.box().x() == left && line.color() != marginInk)
                     .skip(headingLines(text, drawn, left))
                     .toList();
-            // The chapter's own note, behind its last text, is HandbookStepsChecks's.
-            Deque<Drawn> margin = new ArrayDeque<>(drawn.stream()
-                    .filter(line -> line.color() == marginInk && !closing.contains(squeezed(line.text())))
-                    .toList());
+            Deque<Drawn> margin = new ArrayDeque<>(
+                    drawn.stream().filter(line -> line.color() == marginInk).toList());
+            dropClosing(margin, closing);
             int noteEnd = 0;
             for (int index = 0; index < body.size(); index++) {
                 if (restOfPart.isEmpty()) {
@@ -188,6 +188,16 @@ public final class HandbookRunOnChecks {
             HandbookSheets.next(screen);
         } while (screen.page() == page);
         require(texts.isEmpty() && restOfPart.isEmpty(), at + ": every part is drawn");
+    }
+
+    /** Takes the chapter's own note, drawn last, off the end of {@code margin}: it is HandbookStepsChecks's. */
+    private static void dropClosing(Deque<Drawn> margin, String closing) {
+        String all = margin.stream().map(line -> squeezed(line.text())).collect(Collectors.joining());
+        if (all.endsWith(closing)) {
+            for (int left = closing.length(); left > 0; ) {
+                left -= squeezed(margin.removeLast().text()).length();
+            }
+        }
     }
 
     /** The y of the last line that the part starting at {@code first} has on this sheet. */

@@ -27,7 +27,7 @@ public sealed interface HandbookPage {
     /** The Founder's letter. */
     record Letter() implements HandbookPage {}
 
-    /** The table of contents: a row each for chapters 1 to {@code chapters}, the controls and Appendix A. */
+    /** The table of contents: a row each for chapters 1 to {@code chapters}, then for the other pages. */
     record Contents(int chapters) implements HandbookPage {}
 
     /** The controls, behind the chapters: the topics bound so far run on over its sheets ({@link RunOn}). */
