@@ -76,6 +76,7 @@ public final class HandbookRunOnChecks {
         aNewPartWithoutARowIsMarkedWhereItStands(client);
         aSheetReadsOnlyThePartsThatEndOnIt(client);
         aPartOverTwoSheetsIsReadOnTheSecond(client);
+        aSheetAResizeBroughtUpIsReadOnGoingBackToTheHandbook(client);
         theBookOpensAgainAtThePartItWasLeftAt(client);
     }
 
@@ -408,6 +409,20 @@ public final class HandbookRunOnChecks {
             require(HandbookSheets.next(screen), "setup: the clauses end on a later sheet");
         }
         require(viewed.contains(clauses), "the sheet with their last line reads them");
+    }
+
+    /** A resize on the Notes tab may bring up a sheet nobody has seen: it is read once the handbook is shown again. */
+    private static void aSheetAResizeBroughtUpIsReadOnGoingBackToTheHandbook(Minecraft client) {
+        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
+        List<Identifier> viewed = new ArrayList<>();
+        HandbookScreen screen = screen(pages, WIDE, SHORT, id -> false, viewed::add, new HandbookMemory());
+        HandbookSheets.open(screen, chapter(pages, SAFETY));
+        screen.showNotes();
+        List<Identifier> before = List.copyOf(viewed);
+        screen.init(WIDE, HEIGHT);
+        require(viewed.equals(before), "nothing of the handbook is read from the Notes tab: " + viewed);
+        screen.showHandbook();
+        require(viewed.size() > before.size(), "the taller sheet's parts are read, marked " + viewed);
     }
 
     /**

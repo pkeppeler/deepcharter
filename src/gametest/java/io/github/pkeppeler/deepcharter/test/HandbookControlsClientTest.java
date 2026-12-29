@@ -299,9 +299,11 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
         String all = controlsText(pages);
         int from = all.indexOf(title);
         require(from >= 0, "the book draws the " + sheet + " sheet, titled '" + title + "'");
+        // Another topic's title: this one's stands again over its own continuation.
         int to = Stream.of(ControlSheet.values())
-                .map(topic ->
-                        all.indexOf(Component.translatable(topic.titleKey()).getString(), from + title.length()))
+                .map(topic -> Component.translatable(topic.titleKey()).getString())
+                .filter(other -> !other.equals(title))
+                .map(other -> all.indexOf(other, from + title.length()))
                 .filter(index -> index > 0)
                 .min(Integer::compare)
                 .orElse(all.length());

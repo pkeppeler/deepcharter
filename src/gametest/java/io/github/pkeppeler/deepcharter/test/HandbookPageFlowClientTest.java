@@ -11,11 +11,14 @@ import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookParts;
 import io.github.pkeppeler.deepcharter.handbook.Revisions;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
+import io.github.pkeppeler.deepcharter.test.support.ClientPacks;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
 import io.github.pkeppeler.deepcharter.test.support.HandbookRunOnChecks;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.test.support.TestPacks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -101,7 +104,56 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                 ClientHandbook.setRevision(synced);
             });
             context.runOnClient(HandbookRunOnChecks::all);
+            aThemeSwappedUnderAnOpenBookLaysItOutAgain(context);
         }
+    }
+
+    /**
+     * F3+T restyles an open book, and the game initialises it again: its sheets are laid out anew, what then ends on
+     * the sheet in view is read, and Next answers to the sheets there are now.
+     */
+    private static void aThemeSwappedUnderAnOpenBookLaysItOutAgain(ClientGameTestContext context) {
+        HandbookPage.ChapterText text =
+                context.computeOnClient(client -> ShippedHandbook.everyChapterFull(client).stream()
+                        .filter(HandbookPage.ChapterText.class::isInstance)
+                        .map(HandbookPage.ChapterText.class::cast)
+                        .findFirst()
+                        .orElseThrow());
+        List<Identifier> viewed = new ArrayList<>();
+        ClientPacks.enable(context, TestPacks.AIRY_HANDBOOK);
+        try {
+            context.setScreen(
+                    () -> new HandbookScreen(List.of(text), id -> false, viewed::add, List.of(), new HandbookMemory()));
+            ClientWait.screen(context, HandbookScreen.class);
+            context.runOnClient(client -> require(
+                    nextButton(ClientSession.screen(client, HandbookScreen.class)).active
+                            && partsOf(viewed) < text.parts().size(),
+                    "setup: with the wide gaps the text runs over sheets, the first of which ends before it does: "
+                            + viewed));
+        } finally {
+            ClientPacks.disable(context, TestPacks.AIRY_HANDBOOK);
+        }
+        context.waitTicks(2);
+        context.runOnClient(client -> {
+            require(
+                    !nextButton(ClientSession.screen(client, HandbookScreen.class)).active,
+                    "with the mod's gaps the text is one sheet, and Next turns nothing");
+            require(partsOf(viewed) == text.parts().size(), "every part on that sheet is read: " + viewed);
+        });
+        ClientPacks.enable(context, TestPacks.AIRY_HANDBOOK);
+        try {
+            context.waitTicks(2);
+            context.runOnClient(client -> require(
+                    nextButton(ClientSession.screen(client, HandbookScreen.class)).active,
+                    "with the wide gaps again there is a next sheet, and Next turns to it"));
+        } finally {
+            ClientPacks.disable(context, TestPacks.AIRY_HANDBOOK);
+            context.setScreen(() -> null);
+        }
+    }
+
+    private static long partsOf(List<Identifier> viewed) {
+        return viewed.stream().filter(id -> id.getPath().startsWith("passage/")).count();
     }
 
     private static void theBookFlows(List<HandbookPage> pages) {

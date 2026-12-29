@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueLayout.Rect;
 import io.github.pkeppeler.deepcharter.client.handbook.catalogue.CatalogueScreens;
 import io.github.pkeppeler.deepcharter.client.theme.Colors;
-import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.ui.TextFit;
 import io.github.pkeppeler.deepcharter.fuel.ClimbHomeHint;
@@ -151,9 +150,6 @@ public final class HandbookScreen extends Screen {
      * sheets for a page that does not run on, and before {@link #init}.
      */
     private List<Laid> runs;
-
-    /** The look the pages were laid out in: a resource reload swaps it, and they are laid out again. */
-    private @Nullable UiTheme laidIn;
 
     /** The revision the book opened at, which it keeps: one that changed under it would move its sheets. */
     private final int revision = ClientHandbook.revision();
@@ -1373,12 +1369,8 @@ public final class HandbookScreen extends Screen {
 
     /** A sheet of a page that runs on: its heading, the lines that fall on it, and the margin notes beside them. */
     private void drawRun(GuiGraphicsExtractor graphics, int index, int onSheet) {
-        if (laidIn != UiTheme.current()) {
-            layOutSheets();
-        }
         List<SheetFlow.Line> heading = runs.get(index).heading();
-        List<RunOn.Sheet> sheets = sheets(index);
-        RunOn.Sheet shown = sheets.get(Math.min(onSheet, sheets.size() - 1));
+        RunOn.Sheet shown = sheets(index).get(onSheet);
         SheetFlow.draw(graphics, heading, paperTop + tuning().topMargin());
         SheetFlow.draw(graphics, shown.continued(), bodyTop(heading));
         shown.lines().forEach(line -> line.line().draw().at(graphics, line.y()));
@@ -1792,7 +1784,8 @@ public final class HandbookScreen extends Screen {
 
     /**
      * Splits each page that runs on into the sheets this window holds, and opens the sheet with the line the book was
-     * left at: a resize, or a part bound since, does not move the reader.
+     * left at: a resize, or a part bound since, does not move the reader. A resource reload comes here too, since the
+     * game initialises the open screen again after one.
      */
     private void layOutSheets() {
         List<Laid> laid = new ArrayList<>();
@@ -1801,7 +1794,6 @@ public final class HandbookScreen extends Screen {
             laid.add(run == null ? Laid.NONE : new Laid(run.heading(), cut(run)));
         }
         runs = List.copyOf(laid);
-        laidIn = UiTheme.current();
         int part = PartMarks.keys(pages.get(page)).indexOf(memory.part());
         sheet = part >= 0 ? RunOn.sheetOf(sheets(page), part, memory.line()) : Mth.clamp(sheet, 0, sheetsOf(page) - 1);
         previousSheet = Mth.clamp(previousSheet, 0, sheetsOf(previousPage) - 1);
