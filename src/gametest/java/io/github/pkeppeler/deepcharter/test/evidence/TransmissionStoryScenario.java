@@ -83,8 +83,7 @@ public class TransmissionStoryScenario extends EvidenceScenario {
                     context,
                     "the player in the pod",
                     client -> client.player != null && client.player.getVehicle() != null);
-            context.getInput().resizeWindow(NARROW_WIDTH, NARROW_HEIGHT);
-            context.runOnClient(client -> client.getWindow().setGuiScale(NARROW_SCALE));
+            narrow(context);
             show(context, singleplayer, LAST, false);
             narrowStill(context, LAST);
             // The others again, as from the comms log, in the pod on the smallest GUI.
@@ -99,11 +98,8 @@ public class TransmissionStoryScenario extends EvidenceScenario {
                 ClientWait.until(context, name + " typed", client -> TransmissionOverlay.typed());
                 narrowStill(context, name);
             }
-            context.runOnClient(client -> {
-                TransmissionOverlay.reset();
-                client.getWindow().setGuiScale(DEFAULT_SCALE);
-            });
-            context.getInput().resizeWindow(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+            context.runOnClient(client -> TransmissionOverlay.reset());
+            wide(context);
             aCatchUpItsLogAndAWait(context, singleplayer);
         }
     }

@@ -697,7 +697,7 @@ public final class PodStatusHud {
      * load, soot, a tank or a rack running low, a brace that waits. A transmission does not wait for these (#2752); it
      * waits for every other warning, a new one included.
      */
-    public static final Set<String> PATIENT = Set.of(
+    private static final Set<String> PATIENT = Set.of(
             "hud.deepcharter.pod.no_fuel_carried",
             "hud.deepcharter.pod.no_fuel_can",
             "hud.deepcharter.pod.no_fuel_bring",

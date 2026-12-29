@@ -299,10 +299,9 @@ public final class Transmissions {
 
     /**
      * Sends {@code player} each transmission after their place, in order, but for those filed (#2752), which only move
-     * their place. The next one sent after filed ones carries how many, and the last one sent also carries
-     * {@code filed}, how many {@link #fileThenSend} filed before it. The place moves past a transmission only once it
-     * is sent, so a failure sends it again later and loses nothing; a listener that throws is logged and does not
-     * stop the rest.
+     * their place. The next one sent after filed ones carries how many, counting also the {@code filed} that
+     * {@link #fileThenSend} moved their place past. The place moves past a transmission only once it is sent, so a
+     * failure sends it again later and loses nothing; a listener that throws is logged and does not stop the rest.
      */
     private static void sendUnsent(
             MinecraftServer server, TransmissionData data, Charter charter, ServerPlayer player, int filed) {
@@ -314,8 +313,7 @@ public final class Transmissions {
         int sent = progress.fired().size() - unsent.size();
         String director = directorName(server, charter, player);
         List<String> crew = crewNames(server, charter, player);
-        int latest = latestListed(unsent);
-        int quiet = 0;
+        int quiet = filed;
         long quietBonus = 0;
         for (int i = 0; i < unsent.size(); i++) {
             Identifier id = unsent.get(i);
@@ -330,11 +328,7 @@ public final class Transmissions {
                 }
             } else if (progress.filed().contains(id)) {
                 quiet++;
-                quietBonus += transmission
-                        .get()
-                        .bonus()
-                        .map(Transmission.Bonus::dollars)
-                        .orElse(0L);
+                quietBonus += transmission.get().bonusDollars();
                 sent++;
                 data.markSent(charter.id(), player.getUUID(), sent);
                 continue;
@@ -347,8 +341,7 @@ public final class Transmissions {
                                         id,
                                         charter.name(),
                                         director,
-                                        // fileThenSend's count already holds those filed just before the latest.
-                                        i == latest && filed > 0 ? filed : quiet,
+                                        quiet,
                                         progress.continuityEvents(),
                                         crew,
                                         quietBonus));

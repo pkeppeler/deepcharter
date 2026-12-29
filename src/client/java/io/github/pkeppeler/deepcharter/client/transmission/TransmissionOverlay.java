@@ -71,12 +71,18 @@ public final class TransmissionOverlay {
             Transmission.Framing framing,
             Typewriter header,
             Typewriter body,
-            int filed,
-            long filedBonus,
             @Nullable Queued queued) {
         /** The same, as far typed, now one the player asked for. */
         Current asked(Queued now) {
-            return new Current(transmission, radio, framing, header, body, filed, filedBonus, now);
+            return new Current(transmission, radio, framing, header, body, now);
+        }
+
+        int filed() {
+            return queued == null ? 0 : queued.payload().filed();
+        }
+
+        long filedBonus() {
+            return queued == null ? 0 : queued.payload().filedBonus();
         }
     }
 
@@ -126,9 +132,8 @@ public final class TransmissionOverlay {
         TransmissionLook look = TransmissionLook.current();
         return switch (framing) {
             case LIVE -> look.liveColor();
-            case RELAY -> look.relayColor();
+            case RELAY, CONVOY -> look.relayColor();
             case UNKNOWN -> look.unknownColor();
-            case CONVOY -> look.relayColor();
         };
     }
 
@@ -365,10 +370,9 @@ public final class TransmissionOverlay {
 
     private static DeepSound sound(Current next) {
         Transmission transmission = next.transmission();
-        if (transmission == null || transmission.sender().equals(HAL)) {
-            return DeepSound.RADIO_HAL;
-        }
-        if (transmission.sender().equals(MANY_SOURCES_HAL)) {
+        if (transmission == null
+                || transmission.sender().equals(HAL)
+                || transmission.sender().equals(MANY_SOURCES_HAL)) {
             return DeepSound.RADIO_HAL;
         }
         return next.framing() == Transmission.Framing.UNKNOWN
@@ -441,7 +445,7 @@ public final class TransmissionOverlay {
      * keep the pay for later.
      */
     static Optional<String> bonusLine(Transmission transmission, long filedBonus) {
-        long own = transmission.bonus().map(Transmission.Bonus::dollars).orElse(0L);
+        long own = transmission.bonusDollars();
         if (own + filedBonus == 0) {
             return Optional.empty();
         }
@@ -524,8 +528,6 @@ public final class TransmissionOverlay {
                 framing,
                 new Typewriter(header, silent),
                 new Typewriter(translate(line.bodyKey()), silent),
-                0,
-                0,
                 null);
     }
 
@@ -541,8 +543,6 @@ public final class TransmissionOverlay {
                 transmission.framing(),
                 new Typewriter(header, hook),
                 new Typewriter(body, hook),
-                payload.filed(),
-                payload.filedBonus(),
                 queued);
     }
 

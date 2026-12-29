@@ -78,6 +78,11 @@ public record Transmission(
         return loop.orElseThrow(() -> new IllegalStateException(id + " is not a relay")) + day;
     }
 
+    /** The dollars of {@link #bonus}, 0 with none. */
+    public long bonusDollars() {
+        return bonus.map(Bonus::dollars).orElse(0L);
+    }
+
     /** Whether the header has an echo line under it. */
     public boolean echoes() {
         return COMPANY_SENDERS.contains(sender) && whenLayer() == ECHO_LAYER;

@@ -194,7 +194,7 @@ public class TransmissionsTest {
     }
 
     private static Canon live(String sender, Transmission.Trigger trigger) {
-        return new Canon(sender, Transmission.Framing.LIVE, trigger, Optional.empty(), Optional.empty(), false);
+        return framed(Transmission.Framing.LIVE, sender, trigger);
     }
 
     private static Canon framed(Transmission.Framing framing, String sender, Transmission.Trigger trigger) {
@@ -416,6 +416,8 @@ public class TransmissionsTest {
         List<Identifier> story = ids(
                 "t07", "t08", "t09", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t18", "t19", "t20", "t21", "t22",
                 "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33");
+        // T07 $100; T09, T11, T14 $250 each; T18, T19, T23 $500 each; T29, T30 $10,000 each.
+        long paid = 100 + 3 * 250 + 3 * 500 + 2 * 10_000;
         helper.startSequence()
                 .thenExecute(() -> withFreshWorldData(helper, data -> {
                     UUID director = crew.player().getUUID();
@@ -424,17 +426,15 @@ public class TransmissionsTest {
                     Transmissions.fire(server, charter, id("t02"));
                     data.markSent(charter, awayId, 1);
                     Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(5, 2));
-                    TransmissionTriggers.catchUp(server, data, charter);
-                    TransmissionTriggers.catchUp(server, data, charter);
+                    TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
+                    TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
 
                     List<Identifier> log =
                             Stream.concat(Stream.of(id("t02")), story.stream()).toList();
                     expectLog(helper, server, crew, log, "everything passed is in the log");
-                    // T07 $100; T09, T11, T14 $250 each; T18, T19, T23 $500 each; T29, T30 $10,000 each.
-                    long expected = 100 + 3 * 250 + 3 * 500 + 2 * 10_000;
-                    if (account(helper, charter) != expected) {
+                    if (account(helper, charter) != paid) {
                         throw helper.assertionException(
-                                "each bonus is paid once: %s, not %s", account(helper, charter), expected);
+                                "each bonus is paid once: %s, not %s", account(helper, charter), paid);
                     }
                     MockPlayer back = MockPlayers.join(helper, "tx-catch-away", awayId);
                     expectDelivered(helper, back, ids("t33"), "a member who was away hears only the deepest");
@@ -454,7 +454,7 @@ public class TransmissionsTest {
                     long told =
                             crew.payloadsOf(TransmissionPayload.class).getLast().filedBonus();
                     // T33 pays nothing itself, so the sum of those filed is all the catch-up paid.
-                    if (told != 100 + 3 * 250 + 3 * 500 + 2 * 10_000) {
+                    if (told != paid) {
                         throw helper.assertionException("the sum of what was filed is sent with it: %s", told);
                     }
                 })
@@ -470,7 +470,7 @@ public class TransmissionsTest {
         List<Identifier> before = ids("t07", "t08", "t09", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t18");
         before.forEach(passed -> data.fire(charter, TransmissionCatalog.require(passed)));
         Charters.recordDeepestPoint(server, charter, depthOfZoneFloor(3, 0));
-        TransmissionTriggers.catchUp(server, data, charter);
+        TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
         if (!data.progress(charter).fired().equals(before)) {
             throw helper.assertionException(
                     "T19 and T20 share the place the crew is at, and are not filed: %s",
@@ -493,7 +493,7 @@ public class TransmissionsTest {
                 Charters.recordDeepestPoint(
                         server, charter, Depth.of(server.overworld(), TestLaterStart.foot(server.overworld(), stage)));
                 List<Identifier> passed = data.progress(charter).fired();
-                TransmissionTriggers.catchUp(server, data, charter);
+                TransmissionTriggers.catchUp(server, data, charter, Integer.MAX_VALUE);
                 if (!data.progress(charter).fired().equals(passed) || account(helper, charter) != 0) {
                     throw helper.assertionException(
                             "%s: the catch-up added to %s, giving %s, and paid %s",

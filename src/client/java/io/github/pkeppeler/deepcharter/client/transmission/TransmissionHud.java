@@ -455,20 +455,16 @@ public final class TransmissionHud {
         Font font = client.font;
         Lines lines = lines(font, placed(client, guiWidth, guiHeight));
         List<HudKeepClear.Rect> boxes = new ArrayList<>();
-        Map<String, List<Line>> drawn = new LinkedHashMap<>();
-        drawn.put("header", lines.header());
-        drawn.put("body", lines.body());
-        for (FooterText text : lines.footer()) {
-            drawn.computeIfAbsent(text.bright() ? "footer bright" : "footer dim", key -> new ArrayList<>())
-                    .add(text.line());
-        }
-        drawn.forEach((what, of) -> of.forEach(line -> boxes.add(new HudKeepClear.Rect(
-                what + " line \"" + line.text() + "\"",
-                line.x(),
-                line.y(),
-                font.width(line.text()),
-                font.lineHeight))));
+        lines.header().forEach(line -> boxes.add(box(font, "header", line)));
+        lines.body().forEach(line -> boxes.add(box(font, "body", line)));
+        lines.footer()
+                .forEach(text -> boxes.add(box(font, text.bright() ? "footer bright" : "footer dim", text.line())));
         return boxes;
+    }
+
+    private static HudKeepClear.Rect box(Font font, String what, Line line) {
+        return new HudKeepClear.Rect(
+                what + " line \"" + line.text() + "\"", line.x(), line.y(), font.width(line.text()), font.lineHeight);
     }
 
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {

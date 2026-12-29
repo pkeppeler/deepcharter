@@ -36,6 +36,8 @@ import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -114,8 +116,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
 
     private static void show(String name, List<String> crew, int deaths) {
         TransmissionOverlay.reset();
-        TransmissionOverlay.enqueue(new TransmissionPayload(
-                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name), "Story Crew", "Ann", 0, deaths, crew, 0));
+        TransmissionOverlay.enqueue(new TransmissionPayload(id(name), "Story Crew", "Ann", 0, deaths, crew, 0));
         TransmissionOverlay.tick();
     }
 
@@ -198,8 +199,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         // One that arrives while the warning is up does not start.
         setHull(singleplayer, pod, 0.05f);
         context.waitTicks(WATCHED_TICKS);
-        context.runOnClient(client -> TransmissionOverlay.enqueue(Payloads.transmission(
-                Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t24"), "Story Crew", "Ann")));
+        context.runOnClient(client -> TransmissionOverlay.enqueue(t24()));
         context.waitTicks(WATCHED_TICKS);
         require(!context.computeOnClient(client -> TransmissionOverlay.active()), "it waits in the queue");
         setHull(singleplayer, pod, 1f);
@@ -238,8 +238,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                 } else {
                     context.waitTicks(WATCHED_TICKS);
                 }
-                context.runOnClient(
-                        client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+                context.runOnClient(client -> TransmissionOverlay.replay(t24()));
                 ClientWait.until(context, "the replay of what waits", client -> onScreen("t24"));
                 require(
                         context.computeOnClient(client -> TransmissionOverlay.filed() == 3),
@@ -261,8 +260,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         int pod = riddenPod(context);
         context.runOnClient(client -> show("t33", CREW, 0));
         ClientWait.until(context, "t33 on screen", client -> onScreen("t33"));
-        context.runOnClient(
-                client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        context.runOnClient(client -> TransmissionOverlay.replay(t24()));
         setHull(singleplayer, pod, 0.05f);
         ClientWait.until(context, "the replay over the warning", client -> onScreen("t24"));
         context.runOnClient(client -> TransmissionOverlay.dismiss());
@@ -289,8 +287,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         context.runOnClient(client -> show("t24", CREW, 0));
         ClientWait.until(context, "t24 typed again", client -> TransmissionOverlay.typed());
         context.waitTicks(most - 20);
-        context.runOnClient(
-                client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        context.runOnClient(client -> TransmissionOverlay.replay(t24()));
         context.waitTicks(most - 20);
         require(context.computeOnClient(client -> onScreen("t24")), "replaying it gives it its whole time again");
         context.runOnClient(client -> TransmissionOverlay.reset());
@@ -361,7 +358,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     /** Queues a message and ticks once: whether it stays off the screen. */
     private static boolean waits() {
         TransmissionOverlay.reset();
-        TransmissionOverlay.enqueue(Payloads.transmission(id("t24"), "Story Crew", "Ann"));
+        TransmissionOverlay.enqueue(t24());
         TransmissionOverlay.tick();
         boolean held = !TransmissionOverlay.active();
         TransmissionOverlay.reset();
@@ -391,8 +388,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         context.runOnClient(client -> TransmissionOverlay.reset());
         setLimpet(singleplayer, true);
         ClientWait.until(context, "the hold told", client -> client.player != null && HeldFlag.on(client.player));
-        context.runOnClient(
-                client -> TransmissionOverlay.enqueue(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        context.runOnClient(client -> TransmissionOverlay.enqueue(t24()));
         context.waitTicks(WATCHED_TICKS);
         require(context.computeOnClient(client -> !TransmissionOverlay.active()), "a message waits while held");
         setLimpet(singleplayer, false);
@@ -416,41 +412,22 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     private static void aWreckHoldsAndAnEmptyTankDoesNot(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         int pod = riddenPod(context);
-        singleplayer
-                .getServer()
-                .runOnServer(server -> TestEntities.require(server.overworld(), pod, PodEntity.class)
-                        .setFuel(0f));
-        ClientWait.until(
+        onPod(singleplayer, pod, found -> found.setFuel(0f));
+        awaitRidden(
                 context,
                 "the stranded warning",
-                client -> client.player != null
-                        && client.player.getVehicle() instanceof PodEntity ridden
-                        && PodStatusHud.readout(client.player, ridden).stream()
-                                .anyMatch(line -> line.kind() == PodStatusHud.Kind.ALERT));
+                (player, ridden) -> PodStatusHud.readout(player, ridden).stream()
+                        .anyMatch(line -> line.kind() == PodStatusHud.Kind.ALERT));
         require(!context.computeOnClient(client -> waits()), "a dry tank may stand for long: it holds nothing back");
         setLava(singleplayer, pod, true);
-        ClientWait.until(
-                context,
-                "lava on the hull",
-                client -> client.player != null
-                        && client.player.getVehicle() instanceof PodEntity ridden
-                        && ridden.hullBurning());
+        awaitRidden(context, "lava on the hull", (player, ridden) -> ridden.hullBurning());
         require(context.computeOnClient(client -> waits()), "a warning that costs hull holds a message");
         setLava(singleplayer, pod, false);
         ClientWait.until(context, "the lava gone", client -> !waits());
-        singleplayer
-                .getServer()
-                .runOnServer(server -> TestEntities.require(server.overworld(), pod, PodEntity.class)
-                        .setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED)));
-        ClientWait.until(
-                context,
-                "the wreck",
-                client -> client.player != null
-                        && client.player.getVehicle() instanceof PodEntity ridden
-                        && Wrecks.isWreck(ridden));
+        onPod(singleplayer, pod, found -> found.setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED)));
+        awaitRidden(context, "the wreck", (player, ridden) -> Wrecks.isWreck(ridden));
         require(context.computeOnClient(client -> waits()), "a wreck holds a message");
-        singleplayer.getServer().runOnServer(server -> {
-            PodEntity found = TestEntities.require(server.overworld(), pod, PodEntity.class);
+        onPod(singleplayer, pod, found -> {
             found.removeAttached(WreckRegistry.STATE);
             found.setFuel(100f);
         });
@@ -491,28 +468,15 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                 () -> "visibility " + context.computeOnClient(client -> popup.getWantedVisibility()));
         require(context.computeOnClient(client -> TransmissionOverlay.active()), "and leaves the waiting message");
 
-        context.runOnClient(
-                client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
-        ClientWait.until(
-                context,
-                "the replay, over the warning",
-                client -> TransmissionOverlay.drawn()
-                        && TransmissionOverlay.transmission()
-                                .filter(shown -> shown.id().equals(id("t24")))
-                                .isPresent());
+        context.runOnClient(client -> TransmissionOverlay.replay(t24()));
+        ClientWait.until(context, "the replay, over the warning", client -> onScreen("t24"));
         context.runOnClient(client -> TransmissionOverlay.dismiss());
         context.waitTicks(WATCHED_TICKS);
         require(
                 context.computeOnClient(client -> !TransmissionOverlay.active()),
                 "the one that waited is back in the queue, and still waits");
         setHull(singleplayer, pod, 1f);
-        ClientWait.until(
-                context,
-                "it back",
-                client -> TransmissionOverlay.drawn()
-                        && TransmissionOverlay.transmission()
-                                .filter(shown -> shown.id().equals(id("t33")))
-                                .isPresent());
+        ClientWait.until(context, "it back", client -> onScreen("t33"));
         context.runOnClient(client -> TransmissionOverlay.reset());
     }
 
@@ -520,6 +484,10 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         return context.computeOnClient(
                 client -> Objects.requireNonNull(ClientSession.player(client).getVehicle(), "the player is in the pod")
                         .getId());
+    }
+
+    private static TransmissionPayload t24() {
+        return Payloads.transmission(id("t24"), "Story Crew", "Ann");
     }
 
     private static Identifier id(String name) {
@@ -542,9 +510,23 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     }
 
     private static void setHull(TestSingleplayerContext singleplayer, int pod, float share) {
-        singleplayer.getServer().runOnServer(server -> {
-            PodEntity found = TestEntities.require(server.overworld(), pod, PodEntity.class);
-            found.setHull(found.maxHull() * share);
-        });
+        onPod(singleplayer, pod, found -> found.setHull(found.maxHull() * share));
+    }
+
+    private static void onPod(TestSingleplayerContext singleplayer, int pod, Consumer<PodEntity> change) {
+        singleplayer
+                .getServer()
+                .runOnServer(server -> change.accept(TestEntities.require(server.overworld(), pod, PodEntity.class)));
+    }
+
+    /** Waits until the client's copy of the pod the player is in reads as {@code until} says. */
+    private static void awaitRidden(
+            ClientGameTestContext context, String what, BiPredicate<LocalPlayer, PodEntity> until) {
+        ClientWait.until(
+                context,
+                what,
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity ridden
+                        && until.test(client.player, ridden));
     }
 }

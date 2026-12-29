@@ -172,15 +172,9 @@ public final class TransmissionTriggers {
     /**
      * One rule for a crew past messages that never fired (#2752), whether its world is older than they are or it flew
      * past their zones: where they are of more than one place, all are fired at once, and only the deepest plays. Those
-     * of a single place are left to fire as a member stands in it.
+     * of a single place are left to fire as a member stands in it. Every place from the depth {@code held} down waits.
      */
-    // test-seam: TransmissionsTest catches a charter up on data of its own, without the poll of every player online
-    public static void catchUp(MinecraftServer server, TransmissionData data, CharterId charter) {
-        catchUp(server, data, charter, Integer.MAX_VALUE);
-    }
-
-    /** {@link #catchUp}, leaving every place from the depth {@code held} down to wait. */
-    private static void catchUp(MinecraftServer server, TransmissionData data, CharterId charter, int held) {
+    public static void catchUp(MinecraftServer server, TransmissionData data, CharterId charter, int held) {
         if (!data.isReadable()) {
             return;
         }

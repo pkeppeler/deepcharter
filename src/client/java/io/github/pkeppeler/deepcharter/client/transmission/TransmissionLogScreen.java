@@ -98,9 +98,9 @@ public final class TransmissionLogScreen extends CrtScreen {
         return CrtText.wrap(font, text, contentWidth(MARGIN));
     }
 
-    /** What the row of {@code transmission} says after its number: when it came, and from whom. */
-    private static String rowText(Transmission transmission) {
-        return when(transmission) + " · "
+    /** What the row of {@code transmission} says: its number, when it came, and from whom. */
+    private static String rowLabel(int number, Transmission transmission) {
+        return String.format(Locale.ROOT, "%02d  %s · ", number, when(transmission))
                 + Component.translatable(transmission.shortSenderKey()).getString();
     }
 
@@ -109,7 +109,7 @@ public final class TransmissionLogScreen extends CrtScreen {
     // lang-fit: log_row
     public TextFit rowFit(Transmission transmission) {
         int width = contentWidth(MARGIN) - CrtTuning.current().scrollBarWidth() - ROW_GAP;
-        String label = String.format(Locale.ROOT, "%02d  %s", 0, rowText(transmission));
+        String label = rowLabel(0, transmission);
         return new TextFit(CrtText.width(font, label) - (width - 2 * ROW_GAP), "a row " + width + " px wide");
     }
 
@@ -189,7 +189,7 @@ public final class TransmissionLogScreen extends CrtScreen {
         for (int i = first; i < first + shownRows; i++) {
             int index = i;
             Transmission transmission = entries.get(i);
-            String label = String.format(Locale.ROOT, "%02d  %s", i + 1, rowText(transmission));
+            String label = rowLabel(i + 1, transmission);
             CrtButton row = new CrtButton(
                             contentLeft(MARGIN),
                             listTop() + (i - first) * (ROW_HEIGHT + ROW_GAP),
