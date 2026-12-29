@@ -87,12 +87,7 @@ public final class HeatBelow {
         int asked = heat();
         return held >= asked
                 ? line("suit_fitted", asked)
-                : line(
-                        "suit",
-                        asked,
-                        held,
-                        Component.translatable("hud.deepcharter.suit.track.heat"),
-                        SuitTrack.HEAT.maxTier());
+                : line("suit", asked, held, Component.translatable("hud.deepcharter.suit.track.heat"));
     }
 
     private static Component line(String name, Object... with) {

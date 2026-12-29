@@ -355,9 +355,7 @@ public class DeepLavaTest {
                             expect(
                                     helper,
                                     suit.getArgs()[0].equals(3)
-                                            && (each.suit() == 3
-                                                    || (suit.getArgs()[1].equals(each.suit())
-                                                            && suit.getArgs()[3].equals(SuitTrack.HEAT.maxTier()))),
+                                            && (each.suit() == 3 || suit.getArgs()[1].equals(each.suit())),
                                     "a suit with heat %s reads %s",
                                     each.suit(),
                                     List.of(suit.getArgs()));

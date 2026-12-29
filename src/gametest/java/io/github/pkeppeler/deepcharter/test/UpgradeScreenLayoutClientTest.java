@@ -219,7 +219,8 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                             // A Badger takes no better radiator than it has, so nothing is said of the next.
                             && context.computeOnClient(client -> says(client, "T5: " + slab(hull, 5) + "."))
                                     == (cap == 5)
-                            && context.computeOnClient(client -> says(client, "14X AS FAST")),
+                            && context.computeOnClient(
+                                    client -> says(client, cap == 5 ? "14X FASTER" : "14X AS FAST AS ABOVE")),
                     "the radiator page of a pod with cap " + cap + " does not say what hot rock costs it, " + width
                             + " wide: " + context.computeOnClient(client -> drawn(client)));
         }
