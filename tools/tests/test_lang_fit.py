@@ -34,6 +34,7 @@ HANDBOOK_SCREEN = Path("src/client/java/io/github/pkeppeler/deepcharter/client/h
 CLIENT = Path("src/client/java")
 # The file each panel is drawn in: its `// lang-fit:` marker sits there, at the draw site.
 DRAW_SITES = {
+    "log_row": "TransmissionLogScreen.java",
     "contents_row": "HandbookScreen.java",
     "note_row": "HandbookScreen.java",
     "margin_note": "HandbookScreen.java",
@@ -112,6 +113,9 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
             item = f"item.deepcharter.{path.stem}"
             names.add(item if item in keys else f"block.deepcharter.{path.stem}")
         return names
+    if panel == "log_row":
+        catalog = json.loads((root / "src/main/resources/data/deepcharter/transmissions.json").read_text(encoding="utf-8"))
+        return {f"deepcharter.transmission.sender_short.{entry['sender']}" for entry in catalog["transmissions"]}
     if panel == "upgrade_track":
         return {f"deepcharter.upgrade.track.{track}" for track in ENUM_ID.findall((root / TRACKS).read_text(encoding="utf-8"))}
     return None

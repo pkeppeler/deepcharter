@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.layer.Altimeter;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -40,6 +41,7 @@ public final class ContinuityEvents {
             ServerPlayNetworking.send(player, new ContinuityEventPayload(number, employeeNumber(player.getUUID())));
         }
         ServerLevel level = player.level();
+        Transmissions.countContinuityEvent(level.getServer(), player.getUUID());
         // The person themselves hears nothing of this: their screen has gone black and silent.
         level.playSound(
                 player,

@@ -175,6 +175,163 @@
 			"bonus": "b3"
 		},
 		{
+			"id": "deepcharter:t19",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 3,
+				"zone": 0
+			},
+			"bonus": "b3"
+		},
+		{
+			"id": "deepcharter:t20",
+			"sender": "hal",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 3,
+				"zone": 0
+			}
+		},
+		{
+			"id": "deepcharter:t21",
+			"sender": "badger_0031",
+			"framing": "relay",
+			"trigger": {
+				"type": "zone",
+				"layer": 3,
+				"zone": 1
+			},
+			"loop": 15157
+		},
+		{
+			"id": "deepcharter:t22",
+			"sender": "none",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 3,
+				"zone": 2
+			}
+		},
+		{
+			"id": "deepcharter:t23",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "breach",
+				"to_layer": 4
+			},
+			"bonus": "b3"
+		},
+		{
+			"id": "deepcharter:t24",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 4,
+				"zone": 0
+			}
+		},
+		{
+			"id": "deepcharter:t25",
+			"sender": "convoy_nine",
+			"framing": "convoy",
+			"trigger": {
+				"type": "zone",
+				"layer": 4,
+				"zone": 1
+			},
+			"italic": true
+		},
+		{
+			"id": "deepcharter:t26",
+			"sender": "hauler_0009",
+			"framing": "relay",
+			"trigger": {
+				"type": "zone",
+				"layer": 4,
+				"zone": 1
+			},
+			"loop": 14002
+		},
+		{
+			"id": "deepcharter:t27",
+			"sender": "hal",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 4,
+				"zone": 2
+			}
+		},
+		{
+			"id": "deepcharter:t28",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 4,
+				"zone": 3
+			}
+		},
+		{
+			"id": "deepcharter:t29",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "breach",
+				"to_layer": 5
+			},
+			"bonus": "b4",
+			"end": "template_ends"
+		},
+		{
+			"id": "deepcharter:t30",
+			"sender": "personnel",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 5,
+				"zone": 0
+			},
+			"bonus": "b4"
+		},
+		{
+			"id": "deepcharter:t31",
+			"sender": "many_sources",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 5,
+				"zone": 1
+			}
+		},
+		{
+			"id": "deepcharter:t32",
+			"sender": "many_sources_hal",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 5,
+				"zone": 2
+			}
+		},
+		{
+			"id": "deepcharter:t33",
+			"sender": "template_0",
+			"framing": "live",
+			"trigger": {
+				"type": "zone",
+				"layer": 5,
+				"zone": 2
+			},
+			"end": "end_of_template"
+		},
+		{
 			"id": "deepcharter:surface_arrival",
 			"sender": "company",
 			"framing": "live",

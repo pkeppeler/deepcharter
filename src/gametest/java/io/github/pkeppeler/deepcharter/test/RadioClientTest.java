@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.transmission.Radio;
 import io.github.pkeppeler.deepcharter.transmission.RadioLine;
@@ -184,7 +185,7 @@ public class RadioClientTest implements FabricClientGameTest {
     }
 
     private static TransmissionPayload transmission(String name) {
-        return new TransmissionPayload(
+        return Payloads.transmission(
                 Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name), "Radio Crew", "Radio Director");
     }
 
