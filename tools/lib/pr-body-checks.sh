@@ -238,6 +238,7 @@ judge_unswept() {
   merged=$(git merge-tree --write-tree origin/main "$sha" 2>&1) \
     || refuse "has a 'nothing swept' line that cannot be checked: git could not merge $sha with origin/main (${merged//$'\n'/ }): merge main into the branch, push, and run tools/gate-sweep.sh $pr again"
   merged=${merged%%$'\n'*}
+  # shellcheck disable=SC2015 # either command failing is the refusal
   files=$(git -c core.quotePath=false ls-tree -r --name-only "$merged" -- gradle "$@") && dir=$(mktemp -d) \
     || refuse "has a 'nothing swept' line that cannot be checked: could not list the merged tree into a temporary directory; retry"
   while IFS= read -r path; do
@@ -316,7 +317,7 @@ cost_pr_untouched() {
 # $body.
 COST_PAIR_FIRST_PR=1738
 check_cost_pair() {
-  local path previous line measured verdict answer status cost_doubt= cost_note=
+  local path previous line measured verdict answer status cost_doubt="" cost_note=""
   local -a cost_files=() later=()
   [[ $pr -ge $COST_PAIR_FIRST_PR ]] || return 0
   while IFS=$'\t' read -r _ path previous; do

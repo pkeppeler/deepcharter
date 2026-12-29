@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
 import io.github.pkeppeler.deepcharter.client.theme.UiTheme;
 import io.github.pkeppeler.deepcharter.client.ui.CrtDraw;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
@@ -22,6 +23,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -72,7 +74,7 @@ public final class TransmissionHud {
      * what a part that steps aside for it ({@link HudKeepClear#yields}) asks.
      */
     public static Optional<HudKeepClear.Rect> panel(Minecraft client, int guiWidth, int guiHeight) {
-        if (!TransmissionOverlay.active()) {
+        if (!TransmissionOverlay.drawn()) {
             return Optional.empty();
         }
         return Optional.of(placed(client, guiWidth, guiHeight).box());
@@ -95,22 +97,28 @@ public final class TransmissionHud {
 
     /**
      * The text of a panel {@code width} wide, wrapped, and the height that holds it: the header, the lines of the whole
-     * body, for which the panel is sized so the letters appear in one that does not grow, and the dim lines under it
-     * (the joiner's note and the key hint).
+     * body, for which the panel is sized so the letters appear in one that does not grow, and the rows under it (the
+     * catch-up note, the pay and the key hint).
      */
-    private record Wrapped(int width, List<String> header, List<String> lines, List<String> footer, int height) {}
+    private record Wrapped(int width, List<String> header, List<String> lines, List<List<Run>> footer, int height) {}
+
+    /** A part of a footer row in one colour: the text's where {@code bright}, else dim. */
+    private record Run(String text, boolean bright) {}
 
     /** A line of the panel and where its left and top are drawn. */
     private record Line(String text, int x, int y) {}
 
     /** Every line the panel draws, where {@link #extract} draws it. */
-    private record Lines(List<Line> header, List<Line> body, List<Line> footer) {}
+    private record Lines(List<Line> header, List<Line> body, List<FooterText> footer) {}
+
+    private record FooterText(Line line, boolean bright) {}
 
     /**
      * What a placement on one GUI was worked out from but the rest of the HUD: the text, the key names, and the theme,
      * which a resource reload replaces whole (fonts included), so it is held by identity.
      */
-    private record Asked(boolean radio, String header, String body, int filed, String keys, UiTheme theme) {
+    private record Asked(
+            boolean radio, String header, String body, int filed, String bonus, String keys, UiTheme theme) {
         @Override
         public boolean equals(@Nullable Object other) {
             return other instanceof Asked asked
@@ -118,13 +126,14 @@ public final class TransmissionHud {
                     && header.equals(asked.header)
                     && body.equals(asked.body)
                     && filed == asked.filed
+                    && bonus.equals(asked.bonus)
                     && keys.equals(asked.keys)
                     && theme == asked.theme;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(radio, header, body, filed, keys, System.identityHashCode(theme));
+            return Objects.hash(radio, header, body, filed, bonus, keys, System.identityHashCode(theme));
         }
     }
 
@@ -156,6 +165,7 @@ public final class TransmissionHud {
                 TransmissionOverlay.headerFull(),
                 TransmissionOverlay.bodyFull(),
                 TransmissionOverlay.filed(),
+                TransmissionOverlay.bonusLine().orElse(""),
                 TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage().getString() + "\n"
                         + TransmissionLogKeys.OPEN.getTranslatedKeyMessage().getString(),
                 UiTheme.current());
@@ -334,35 +344,43 @@ public final class TransmissionHud {
         // The header may run into the right padding: it wraps only where it would reach the border.
         List<String> header = wrap(font, TransmissionOverlay.headerFull(), width - padding - 3);
         List<String> lines = wrap(font, TransmissionOverlay.bodyFull(), textWidth);
-        List<String> footer = new ArrayList<>();
-        int filed = TransmissionOverlay.filed();
-        if (filed > 0) {
-            // A member who joined later hears only the latest: say how many came before it and where they are (#1954).
-            footer.addAll(wrap(
-                    font,
-                    Component.translatable(
-                                    "deepcharter.transmission.filed_hint",
-                                    filed + 1,
-                                    TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
-                            .getString(),
-                    textWidth));
-        }
         if (TransmissionOverlay.radioShown().isPresent()) {
             // No key hint and no log: it is gone in a moment.
             int height = 2 * padding + look.headerGap() + (header.size() + lines.size()) * step;
             return new Wrapped(width, header, lines, List.of(), height);
         }
-        // With the player's own bindings: how to dismiss it (#1949) and how to read it again (#1615).
-        footer.addAll(wrap(
-                font,
-                Component.translatable(
-                                "deepcharter.transmission.log_hint",
-                                TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage(),
-                                TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
-                        .getString(),
-                textWidth));
+        List<List<Run>> footer = footer(font, textWidth);
         int height = 2 * padding + look.headerGap() + (header.size() + lines.size() + footer.size()) * step;
-        return new Wrapped(width, header, lines, List.copyOf(footer), height);
+        return new Wrapped(width, header, lines, footer, height);
+    }
+
+    /** The rows under the text: what is read (the catch-up, the pay) in its colour, the keys dim. */
+    private static List<List<Run>> footer(Font font, int width) {
+        List<List<Run>> footer = new ArrayList<>();
+        int filed = TransmissionOverlay.filed();
+        Component dismiss = TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage();
+        Component log = TransmissionLogKeys.OPEN.getTranslatedKeyMessage();
+        if (filed > 0) {
+            // A member who joined later hears only the latest: say how many came before it and where they are (#1954).
+            String note = Component.translatable("deepcharter.transmission.filed_hint", filed + 1, log)
+                    .getString();
+            wrap(font, note, width).forEach(line -> footer.add(List.of(new Run(line, true))));
+        }
+        // With the player's own bindings: how to dismiss it (#1949) and, unless the note above said so, how to read
+        // it again (#1615).
+        String hint = (filed > 0
+                        ? Component.translatable("deepcharter.transmission.dismiss_hint", dismiss)
+                        : Component.translatable("deepcharter.transmission.log_hint", dismiss, log))
+                .getString();
+        Optional<String> bonus = TransmissionOverlay.bonusLine();
+        // One row for both where it fits: a row more and the panel reaches the HUD on a narrow GUI.
+        if (bonus.isPresent() && font.width(bonus.get() + " · " + hint) <= width) {
+            footer.add(List.of(new Run(bonus.get(), true), new Run(" · " + hint, false)));
+        } else {
+            bonus.ifPresent(line -> wrap(font, line, width).forEach(part -> footer.add(List.of(new Run(part, true)))));
+            wrap(font, hint, width).forEach(line -> footer.add(List.of(new Run(line, false))));
+        }
+        return List.copyOf(footer);
     }
 
     /**
@@ -411,14 +429,18 @@ public final class TransmissionHud {
             body.add(new Line(line, x, y));
             y += step;
         }
-        List<Line> footer = new ArrayList<>();
+        List<FooterText> footer = new ArrayList<>();
         int footerY = panel.top()
                 + panel.height()
                 - padding
                 - font.lineHeight
                 - (panel.text().footer().size() - 1) * step;
-        for (String line : panel.text().footer()) {
-            footer.add(new Line(line, x, footerY));
+        for (List<Run> row : panel.text().footer()) {
+            int runX = x;
+            for (Run run : row) {
+                footer.add(new FooterText(new Line(run.text(), runX, footerY), run.bright()));
+                runX += font.width(run.text());
+            }
             footerY += step;
         }
         return new Lines(header, body, footer);
@@ -427,24 +449,26 @@ public final class TransmissionHud {
     /** The box of every line the panel draws on a GUI {@code guiWidth} x {@code guiHeight}, fully typed. */
     // test-seam: the client test checks each line lies inside the panel, on GUI sizes the window does not have
     public static List<HudKeepClear.Rect> lineBoxes(Minecraft client, int guiWidth, int guiHeight) {
-        if (!TransmissionOverlay.active()) {
+        if (!TransmissionOverlay.drawn()) {
             return List.of();
         }
         Font font = client.font;
         Lines lines = lines(font, placed(client, guiWidth, guiHeight));
         List<HudKeepClear.Rect> boxes = new ArrayList<>();
-        Map.of("header", lines.header(), "body", lines.body(), "footer", lines.footer())
-                .forEach((what, of) -> of.forEach(line -> boxes.add(new HudKeepClear.Rect(
-                        what + " line \"" + line.text() + "\"",
-                        line.x(),
-                        line.y(),
-                        font.width(line.text()),
-                        font.lineHeight))));
+        lines.header().forEach(line -> boxes.add(box(font, "header", line)));
+        lines.body().forEach(line -> boxes.add(box(font, "body", line)));
+        lines.footer()
+                .forEach(text -> boxes.add(box(font, text.bright() ? "footer bright" : "footer dim", text.line())));
         return boxes;
     }
 
+    private static HudKeepClear.Rect box(Font font, String what, Line line) {
+        return new HudKeepClear.Rect(
+                what + " line \"" + line.text() + "\"", line.x(), line.y(), font.width(line.text()), font.lineHeight);
+    }
+
     public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-        if (!TransmissionOverlay.active()) {
+        if (!TransmissionOverlay.drawn()) {
             return;
         }
         CrtTuning tuning = CrtTuning.current();
@@ -468,6 +492,7 @@ public final class TransmissionHud {
                 lines.header(),
                 TransmissionOverlay.headerFull(),
                 TransmissionOverlay.headerShown().length(),
+                0,
                 headerColor);
         // The panel is sized for the whole text, and the letters appear in it, so the lines never re-wrap as they type.
         Line last = typedLines(
@@ -476,13 +501,16 @@ public final class TransmissionHud {
                 lines.body(),
                 TransmissionOverlay.bodyFull(),
                 TransmissionOverlay.bodyShown().length(),
+                TransmissionOverlay.italicLength(),
                 look.textColor());
         if (!TransmissionOverlay.typed()) {
             int x = last.x() + font.width(last.text());
             graphics.fill(x + 1, last.y(), x + font.width("W"), last.y() + font.lineHeight - 1, look.textColor());
         }
-        for (Line line : lines.footer()) {
-            CrtDraw.glowText(graphics, font, line.text(), line.x(), line.y(), tuning.dimColor());
+        for (FooterText text : lines.footer()) {
+            Line line = text.line();
+            int colour = text.bright() ? look.textColor() : tuning.dimColor();
+            CrtDraw.glowText(graphics, font, line.text(), line.x(), line.y(), colour);
         }
 
         graphics.enableScissor(left, top, right, bottom);
@@ -492,12 +520,19 @@ public final class TransmissionHud {
 
     /**
      * Draws the first {@code typed} letters of {@code full} on its wrapped {@code lines}. Each line is found in the
-     * whole text to know how much of it is typed: the wrap drops the line breaks and the spaces it breaks at.
+     * whole text to know how much of it is typed: the wrap drops the line breaks and the spaces it breaks at. A line
+     * that starts in the first {@code italic} letters is slanted, which takes no more room.
      *
      * @return the last line as far as it is drawn, or the first line empty while none is
      */
     private static Line typedLines(
-            GuiGraphicsExtractor graphics, Font font, List<Line> lines, String full, int typed, int colour) {
+            GuiGraphicsExtractor graphics,
+            Font font,
+            List<Line> lines,
+            String full,
+            int typed,
+            int italic,
+            int colour) {
         Line last = new Line("", lines.getFirst().x(), lines.getFirst().y());
         int from = 0;
         for (Line line : lines) {
@@ -507,7 +542,11 @@ public final class TransmissionHud {
             }
             from = start + line.text().length();
             String shown = line.text().substring(0, Math.min(line.text().length(), typed - start));
-            CrtDraw.glowText(graphics, font, shown, line.x(), line.y(), colour);
+            Component styled = CrtText.of(shown);
+            if (start < italic) {
+                styled = styled.copy().withStyle(ChatFormatting.ITALIC);
+            }
+            CrtDraw.glowText(graphics, font, styled, line.x(), line.y(), colour);
             last = new Line(shown, line.x(), line.y());
         }
         return last;

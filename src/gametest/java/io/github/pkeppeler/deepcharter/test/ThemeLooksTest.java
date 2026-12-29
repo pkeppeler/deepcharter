@@ -144,6 +144,8 @@ public class ThemeLooksTest {
                         0x80,
                         14,
                         14,
+                        8,
+                        4,
                         5,
                         4,
                         0x66000000,
@@ -317,7 +319,8 @@ public class ThemeLooksTest {
                         260,
                         0.14,
                         70,
-                        240),
+                        240,
+                        60),
                 TransmissionLook.of(area("transmission", null)));
         expect(helper, "breach", new BreachLook(20, 8, 4, 10, 3, 0xFF000000), BreachLook.of(area("breach", null)));
         expect(

@@ -28,11 +28,13 @@ import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.ClientRecipeBook;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -123,6 +125,7 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             theLongestLinesKeepTheirCell(context);
             theLongestSourceLinesFit(context);
             aRecipeOnlyItsResultTeachesSaysToCarryOne(context);
+            anUnlockerWithoutAPlaceIsStillNamed(context);
             singleplayer.getServer().runCommand("give @p deepcharter:fungal_stalk 1");
             ClientWait.until(
                     context,
@@ -332,6 +335,35 @@ public class CatalogueUnlockClientTest implements FabricClientGameTest {
             context.runOnClient(client -> RecipeUnlocks.set(shipped));
             context.setScreen(() -> null);
         }
+    }
+
+    /**
+     * #2770: a block that only drops itself has no place the server names, and is still carried: the server names only
+     * unlockers a player can get. So a crew that knows no recipe reads no dead end for anything with an unlocker, and
+     * the furnace names a rock.
+     */
+    private static void anUnlockerWithoutAPlaceIsStillNamed(ClientGameTestContext context) {
+        List<Item> deadEnds = context.computeOnClient(client -> {
+            PartsCatalogue nothing = emptyCatalogue(client);
+            return RecipeUnlocks.sent().unlockers().entrySet().stream()
+                    .filter(each -> !each.getValue().isEmpty())
+                    .map(Map.Entry::getKey)
+                    .filter(item -> !RecipeUnlocks.sent().sources().containsKey(item))
+                    .filter(item -> RecipeUnlocks.of(item, nothing) instanceof RecipeUnlocks.Unlock.Found)
+                    .toList();
+        });
+        require(deadEnds.isEmpty(), deadEnds.size() + " items with an unlocker read NO KNOWN RECIPE: " + deadEnds);
+        RecipeUnlocks.Unlock furnace =
+                context.computeOnClient(client -> RecipeUnlocks.of(Items.FURNACE, emptyCatalogue(client)));
+        require(
+                furnace instanceof RecipeUnlocks.Unlock.Carry(Item rock)
+                        && new ItemStack(rock).is(ItemTags.STONE_CRAFTING_MATERIALS),
+                "the furnace names a rock to carry, not " + furnace);
+    }
+
+    private static PartsCatalogue emptyCatalogue(Minecraft client) {
+        return PartsCatalogue.of(
+                new ClientRecipeBook(), SlotDisplayContext.fromLevel(Objects.requireNonNull(client.level)));
     }
 
     /** Finds where the console draws {@code item} and clicks it with the real left button. */

@@ -23,3 +23,13 @@ CI runs the `merge-main` action and `tools/ci-merge-main.sh` from outside the PR
 
 - Renovate bumping the digest: it moves on every main commit, whether the action changed or not, so Renovate leaves this pin alone.
 - Comparing the pin with the tree under test: a PR that changes the action would have to pin its own commit, and so run its own script.
+
+## Amendment (2026-12-28, #2755, #2750): the script comes out of the checkout, not out of an action download
+
+The runner downloaded the whole repository (18 MB) for every job that merges main, to run one script, and waited 100 s on a transfer that stood still, which no setting of ours reaches. In the 92 shard logs of run 52399760192, two of those downloads took over 60 s.
+
+- **No action.** `.github/actions/merge-main` is gone. A step in `ci.yml` and `client-tests.yml`, written once in each and aliased, reads `tools/ci-merge-main.sh` with `git show "$MERGE_MAIN_PIN:..."` from the checkout's full history and runs it. `MERGE_MAIN_PIN` is the pin, with the same `# main@<date>` comment.
+- **A head still cannot swap the script.** It comes from the pinned commit, not from the tree. A head that edits the step or the pin edits a workflow, as it could edit the `uses:` line before.
+- **The test** compares the script alone, and fails any `uses:` that names this repository.
+- **Every transfer has git's speed limit, a time limit and tries of its own** (for `merge-main`'s script, once the pin names a copy that sets them): the lazy fetch of the script's blob in the step, and in the script its fetch and the merge's lazy fetch. Under 200,000 bytes a second for 15 s is given up, and so is a try that takes 30 s. Only unmerged files are called a merge conflict; a fetch that failed in the merge is retried and then called a network failure.
+- **The script also fetches the merge base's copy of each changed file**, which `ci_affected.py` and `comment_length_gate.py` read later. A PR stacked on another branch can still lack one there; that read fetches it itself, as before.

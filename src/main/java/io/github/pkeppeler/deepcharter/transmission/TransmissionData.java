@@ -28,6 +28,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  *   <li>Per charter: the transmissions it has fired, in order, and for each member how many of them that member has been sent (a
  *       cursor into the fired list). A member with no cursor has been sent none: a member who joins later has the story
  *       so far filed and hears only its latest ({@link Transmissions#onJoined}, #1954).
+ *   <li>Per charter: which fired transmissions were filed rather than played (#2752), and how many Continuity Events
+ *       its members have had since it was counted.
  *   <li>Per charter: the bonuses that could not be credited yet because the account was full, to try again.
  *   <li>For the world: the repair transmissions fired live by any charter, in the order they first fired, for charters founded later.
  * </ul>
@@ -39,7 +41,10 @@ import net.minecraft.world.level.saveddata.SavedDataType;
  * tick or login fails. Every method here throws on unreadable data ({@code docs/adr/0007}).
  */
 public final class TransmissionData extends SavedData {
-    public static final int VERSION = 1;
+    /** 2 adds what was filed and the count of Continuity Events; a version 1 charter has none of either. */
+    public static final int VERSION = 2;
+
+    private static final int FIRST_VERSION = 1;
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "transmissions");
 
     /**
@@ -48,11 +53,23 @@ public final class TransmissionData extends SavedData {
      * @param fired   every transmission the charter has fired, in order, each once
      * @param cursors per member, how many of {@code fired} the member has been sent, from 0 to the size of {@code fired}
      * @param pending bonuses fired but not yet credited, in order
+     * @param filed   those of {@code fired} that go into a member's comms log without playing on screen
+     * @param continuityEvents the deaths of members while on the charter, since they were first counted
      */
-    public record Progress(List<Identifier> fired, Map<UUID, Integer> cursors, List<Transmission.Bonus> pending) {
-        public static final Progress EMPTY = new Progress(List.of(), Map.of(), List.of());
+    public record Progress(
+            List<Identifier> fired,
+            Map<UUID, Integer> cursors,
+            List<Transmission.Bonus> pending,
+            List<Identifier> filed,
+            int continuityEvents) {
+        public static final Progress EMPTY = new Progress(List.of(), Map.of(), List.of(), List.of(), 0);
 
         public Progress {
+            filed = List.copyOf(filed);
+            if (continuityEvents < 0) {
+                throw new IllegalArgumentException(
+                        "a count of Continuity Events is never negative: " + continuityEvents);
+            }
             fired = List.copyOf(fired);
             cursors = Map.copyOf(cursors);
             pending = List.copyOf(pending);
@@ -81,23 +98,35 @@ public final class TransmissionData extends SavedData {
         private Progress withFired(Identifier id) {
             List<Identifier> newFired = new ArrayList<>(fired);
             newFired.add(id);
-            return new Progress(newFired, cursors, pending);
+            return new Progress(newFired, cursors, pending, filed, continuityEvents);
         }
 
         private Progress withSent(UUID member, int sent) {
             Map<UUID, Integer> newCursors = new LinkedHashMap<>(cursors);
             newCursors.put(member, sent);
-            return new Progress(fired, newCursors, pending);
+            return new Progress(fired, newCursors, pending, filed, continuityEvents);
         }
 
         private Progress without(UUID member) {
             Map<UUID, Integer> newCursors = new LinkedHashMap<>(cursors);
             newCursors.remove(member);
-            return new Progress(fired, newCursors, pending);
+            return new Progress(fired, newCursors, pending, filed, continuityEvents);
         }
 
         private Progress withPending(List<Transmission.Bonus> newPending) {
-            return new Progress(fired, cursors, newPending);
+            return new Progress(fired, cursors, newPending, filed, continuityEvents);
+        }
+
+        private Progress withFiled(Identifier id) {
+            List<Identifier> newFiled = new ArrayList<>(filed);
+            newFiled.add(id);
+            return new Progress(fired, cursors, pending, newFiled, continuityEvents);
+        }
+
+        private Progress withContinuityEvent() {
+            // Stops at the top rather than wrapping: it is counted inside a death, which must never throw.
+            int next = continuityEvents == Integer.MAX_VALUE ? continuityEvents : continuityEvents + 1;
+            return new Progress(fired, cursors, pending, filed, next);
         }
     }
 
@@ -116,13 +145,26 @@ public final class TransmissionData extends SavedData {
                                 Transmission.Bonus.CODEC
                                         .listOf()
                                         .fieldOf("pending_bonuses")
-                                        .forGetter(Fields::pending))
+                                        .forGetter(Fields::pending),
+                                // Absent in version 1.
+                                Identifier.CODEC
+                                        .listOf()
+                                        .optionalFieldOf("filed", List.of())
+                                        .forGetter(Fields::filed),
+                                Codec.INT
+                                        .optionalFieldOf("continuity_events", 0)
+                                        .forGetter(Fields::continuityEvents))
                         .apply(instance, Fields::new))
                 .flatXmap(Fields::toEntry, entry -> DataResult.success(Fields.of(entry)));
     }
 
     private record Fields(
-            CharterId charter, List<Identifier> fired, List<Cursor> cursors, List<Transmission.Bonus> pending) {
+            CharterId charter,
+            List<Identifier> fired,
+            List<Cursor> cursors,
+            List<Transmission.Bonus> pending,
+            List<Identifier> filed,
+            int continuityEvents) {
         static Fields of(Entry entry) {
             Progress progress = entry.progress();
             return new Fields(
@@ -131,7 +173,9 @@ public final class TransmissionData extends SavedData {
                     progress.cursors().entrySet().stream()
                             .map(cursor -> new Cursor(cursor.getKey(), cursor.getValue()))
                             .toList(),
-                    progress.pending());
+                    progress.pending(),
+                    progress.filed(),
+                    progress.continuityEvents());
         }
 
         DataResult<Entry> toEntry() {
@@ -143,7 +187,8 @@ public final class TransmissionData extends SavedData {
                                 + cursor.member() + " has two cursors");
                     }
                 }
-                return DataResult.success(new Entry(charter, new Progress(fired, byMember, pending)));
+                return DataResult.success(
+                        new Entry(charter, new Progress(fired, byMember, pending, filed, continuityEvents)));
             } catch (IllegalArgumentException e) {
                 return DataResult.error(() -> "transmissions of charter " + charter.value() + ": " + e.getMessage());
             }
@@ -156,7 +201,9 @@ public final class TransmissionData extends SavedData {
                     Entry.CODEC.listOf().fieldOf("charters").forGetter(Body::charters),
                     Identifier.CODEC.listOf().fieldOf("replays").forGetter(Body::replays))
             .apply(instance, Body::new));
-    private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, BODY_CODEC);
+    // Version 1 has the same body but for the two fields added since, which read as none.
+    private static final Codec<Versioned<Body>> VERSIONED_CODEC =
+            Versioned.codec(VERSION, BODY_CODEC, Map.of(FIRST_VERSION, BODY_CODEC));
 
     /** The codec of the saved data, which never fails to decode. */
     public static final Codec<TransmissionData> CODEC =
@@ -250,6 +297,21 @@ public final class TransmissionData extends SavedData {
             live().charters().put(charter, progress.withSent(member, sent));
             setDirty();
         }
+    }
+
+    /** Marks a transmission {@code charter} has fired as one that is filed, not played. */
+    public void file(CharterId charter, Identifier id) {
+        Progress progress = progress(charter);
+        if (progress.fired().contains(id) && !progress.filed().contains(id)) {
+            live().charters().put(charter, progress.withFiled(id));
+            setDirty();
+        }
+    }
+
+    /** Counts one more Continuity Event of {@code charter}. */
+    public void countContinuityEvent(CharterId charter) {
+        live().charters().put(charter, progress(charter).withContinuityEvent());
+        setDirty();
     }
 
     /** Forgets how much {@code member} has been sent: a member who leaves and returns is sent the story from the start. */

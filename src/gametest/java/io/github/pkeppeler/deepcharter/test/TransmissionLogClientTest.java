@@ -86,7 +86,7 @@ public class TransmissionLogClientTest implements FabricClientGameTest {
 
             // The founding's own transmissions may come first, so the row is found by its place in the list.
             int row = listed.indexOf(id("t07")) + 1;
-            context.clickScreenButton(String.format(Locale.ROOT, "%02d  %s", row, "Layer 1, upper third"));
+            context.clickScreenButton(String.format(Locale.ROOT, "%02d  %s", row, "Layer 1, upper third · Personnel"));
             ClientWait.until(
                     context,
                     "t07 chosen",
