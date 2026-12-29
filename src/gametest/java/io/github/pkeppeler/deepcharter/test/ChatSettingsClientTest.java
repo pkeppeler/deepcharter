@@ -24,9 +24,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Chat beside the sonar scope (#2731) under what {@link ChatClearsHudFirstPersonClientTest} leaves at its default: the player's
- * own narrow, wide and half size chat, where the Listeners' hint still fits the closed page, and a pod that runs out of
- * power, where chat stays where it was.
+ * Chat beside the sonar scope (#2731) under what {@link ChatClearsHudFirstPersonClientTest} leaves at its default:
+ * the player's own narrow, wide and half size chat, where the Listeners' hint still fits the closed page, and a pod
+ * that runs out of power, where chat stays where it was.
  */
 public class ChatSettingsClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ChatSettingsClientTest.class);

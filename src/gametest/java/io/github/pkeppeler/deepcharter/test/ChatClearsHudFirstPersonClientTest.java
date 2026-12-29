@@ -43,13 +43,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Chat shares no pixel with any HUD part that registers with {@link HudKeepClear} on its side of the screen (#2731), in
- * the navigator's seat with the widest sonar scope, in first person: the default window and a 320 x 240 GUI,
- * the Listeners' once-told text alone and as many rows as the game shows by itself, closed and opened with T. The
- * chat is read from what vanilla's own {@code ChatComponent} fills, so a part new to that side of the screen fails
- * here by name until chat is kept clear of it. {@link ChatClearsHudThirdPersonClientTest} has third person, {@link ChatSettingsClientTest} holds it under the player's own chat
- * settings and as the power goes. {@link OperatorSeatClientTest} runs the same cases from the operator's
- * seat.
+ * Chat shares no pixel with any HUD part that registers with {@link HudKeepClear} on its side of the screen (#2731),
+ * in the navigator's seat with the widest sonar scope, in first person: the default window and a 320 x 240 GUI, the
+ * Listeners' once-told text alone and as many rows as the game shows by itself, closed and opened with T. The chat is
+ * read from what vanilla's own {@code ChatComponent} fills, so a part new to that side of the screen fails here by
+ * name until chat is kept clear of it. {@link ChatClearsHudThirdPersonClientTest} has third person, {@link
+ * ChatSettingsClientTest} holds it under the player's own chat settings and as the power goes. {@link
+ * OperatorSeatClientTest} runs the same cases from the operator's seat.
  */
 public class ChatClearsHudFirstPersonClientTest implements FabricClientGameTest {
     /** The default window, and the one that gives a 320 x 240 GUI. */
@@ -78,6 +78,7 @@ public class ChatClearsHudFirstPersonClientTest implements FabricClientGameTest 
     }
 
     /** Every window and page of chat in the view of {@code camera}, then {@code last} on the same server. */
+    // seats-pod: board() carves the scene and waits for its light before the pod is there
     static void checkView(ClientGameTestContext context, CameraType camera, Consumer<TwoPlayerServer> last) {
         List<String> problems = new ArrayList<>();
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
