@@ -326,6 +326,7 @@ public class MockPlayersTest {
     private static WeakReference<Packet<?>> sendChunk(MockPlayer mock, ServerLevel level, ChunkPos chunk) {
         LevelChunk loaded = Objects.requireNonNull(
                 level.getChunkSource().getChunkNow(chunk.x(), chunk.z()), "the test's own chunk is loaded");
+        // light-wait-ok: the packet carries whatever light there is, and no check looks at it
         Packet<?> packet = new ClientboundLevelChunkWithLightPacket(loaded, level.getLightEngine(), null, null);
         mock.player().connection.send(packet);
         return new WeakReference<>(packet);

@@ -88,6 +88,7 @@ public final class MockPlayer {
     private final List<CustomPacketPayload> payloads = new ArrayList<>();
     /** What {@link #sequence} answers, never a chunk packet itself: see {@link ChunkSent}. */
     private final List<Object> sequence = new ArrayList<>();
+
     private final Map<ChunkPos, Integer> chunksSent = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<ChunkPos, Integer>> chunksSentByLevel = new HashMap<>();
     private final List<ChunkPos> forgetsAfterRespawn = new ArrayList<>();
