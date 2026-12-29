@@ -3,6 +3,9 @@
 # Each failed check calls refuse, which prints one "REFUSED:" line naming the fix and exits 1.
 # Compatible with bash 3.2.
 
+# A local `git replace` would answer for a commit with another, so the gate's git calls follow none (#2805).
+export GIT_NO_REPLACE_OBJECTS=1
+
 refuse() {
   echo "REFUSED: PR #$pr $1" >&2
   exit 1
@@ -192,11 +195,24 @@ check_gate_sweep() {
   fi
 }
 
+# full_sha <short sha>: sets $full to the commit git here reads it as. A tag or branch named like a short sha wins over it,
+# in git and at GitHub, so a body line's sha is resolved once and only the full sha is used from then on. Fails when the
+# name is not read as a commit that starts with it.
+full_sha() {
+  full=$(git rev-parse --verify -q "$1^{commit}" 2>/dev/null) || full=
+  [[ $full == "$1"* ]]
+}
+
 # check_sweep_sha <sha>: the sha of a Gate sweep line is the head $sha or an ancestor of it. Fails closed: a compare that
-# cannot be read leaves the sha unverified, and an unverified sha is not let through.
+# cannot be read leaves the sha unverified, and an unverified sha is not let through. Needs $pr and $sha.
 check_sweep_sha() {
-  local status
-  status=$(gh api "repos/$repo/compare/$1...$sha" --jq .status 2>/dev/null) || status=
+  local status full fetch_doubt=
+  if ! full_sha "$1"; then
+    fetch_main_and_head || refuse "has a 'Gate sweep ($1)' line that cannot be checked: $fetch_doubt; fix that and retry"
+    full_sha "$1" \
+      || refuse "has a 'Gate sweep ($1)' line, but git here does not read that sha as one commit (it is not a commit of this PR, or a tag or branch has its name): retry, and if it persists write the full sha in the line, or run tools/gate-sweep.sh $pr again and update the line"
+  fi
+  status=$(gh api "repos/$repo/compare/$full...$sha" --jq .status 2>/dev/null) || status=
   [[ -n $status ]] \
     || refuse "has a 'Gate sweep ($1)' line, but the sweep sha could not be verified against the head $sha (GitHub did not answer the compare, or the sha is not a commit of this PR): retry, and if it persists run tools/gate-sweep.sh $pr again and update the line"
   [[ $status == identical || $status == ahead ]] \
@@ -339,9 +355,7 @@ check_cost_pair() {
   fi
   [[ -n $measured ]] \
     || refuse "changes worldgen (${cost_files[0]}) but its body has no 'Cost pair (<sha>): every band within, N pairs against <sha>, judged <band> ...' or 'Cost pair (<sha>): over, judged <band> ..., accepted: <why, three words or more>' line: run tools/cost-pair.sh at the head on a quiet machine and paste the body line it prints (a change that no generating chunk reads needs none, but this one is not proved so: $cost_doubt)"
-  # A tag or branch named like a short sha wins over it, in git and at GitHub, so only the full sha is used from here on.
-  full=$(git rev-parse --verify -q "$measured^{commit}" 2>/dev/null) || full=
-  [[ $full == "$measured"* ]] \
+  full_sha "$measured" \
     || refuse "has a 'Cost pair ($measured)' line, but git here does not read that sha as one commit (it is not a commit of this PR, it could not be fetched, or a tag or branch has its name): retry, and if it persists write the full sha in the line, or run tools/cost-pair.sh again at the head and update the line"
   # Fail closed, as the gate sweep's check does: an unreadable compare leaves the sha unverified.
   answer=$(gh api "repos/$repo/compare/$full...$sha" --jq '.status, (.files // [] | length), (.files[]? | .filename, .previous_filename // empty)' 2>/dev/null) || answer=
@@ -356,7 +370,7 @@ check_cost_pair() {
   # GitHub's compare lists at most 300 files, so a full list may hide a worldgen change: git has them all (#2797). The two
   # commits are here, fetched by cost_pr_untouched. GitHub's names are judged too, in case git lists too little.
   if [[ $(sed -n 2p <<<"$answer") -ge 300 ]]; then
-    names=$(git --no-replace-objects -c core.quotePath=false diff --name-only --no-renames --no-relative "$full" "$sha" -- 2>/dev/null) || names=
+    names=$(git -c core.quotePath=false diff --name-only --no-renames --no-relative "$full" "$sha" -- 2>/dev/null) || names=
     [[ -n $names ]] \
       || refuse "has a 'Cost pair ($measured)' line, but there are too many files since it for GitHub's compare, and git could not list them whole: retry, and if it persists run tools/cost-pair.sh again at the head and update the line"
     [[ $'\n'$names != *$'\n"'* ]] \

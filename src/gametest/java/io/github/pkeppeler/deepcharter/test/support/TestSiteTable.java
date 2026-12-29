@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.TestSites.LAST;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.UNBUILT;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.claim;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.exempt;
+import static io.github.pkeppeler.deepcharter.test.support.TestSites.partOf;
 import static io.github.pkeppeler.deepcharter.test.support.TestSites.row;
 
 import io.github.pkeppeler.deepcharter.test.support.balance.CaveSurvey;
@@ -227,6 +228,7 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
+        partOf("UndertowHuntTest", "UndertowTest");
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
@@ -254,6 +256,7 @@ final class TestSiteTable {
         // The gallery that is as long as a ring under the alarm is heard, and the pocket over the last room.
         claim("ListenerTest", 5, 26416, 26511, 30704, 30751);
         claim("ListenerTest", 4, 28592, 28639, 30416, 30463);
+        partOf("ListenerMovesTest", "ListenerTest");
         // Grounds of ten chunks a side, as they generate, and the rows of layer 4 over the first.
         row("ListenerStandsTest", 5, 40960, 41119, 256, 4, 33280, 33439);
         claim("ListenerStandsTest", 4, 40960, 41119, 33280, 33439);
@@ -262,6 +265,7 @@ final class TestSiteTable {
         row("LimpetTest", 4, 26416, 26463, 64, 28, 30416, 30463);
         // Over room 20, a flooded one in layer 3.
         claim("LimpetTest", 3, 27706, 27718, 30426, 30438);
+        partOf("LimpetSuitTest", "LimpetTest");
 
         row("ChargeLauncherTest", 1, 41015, 41065, 64, 21, 5375, 5425);
         row("LauncherRoundsTest", 1, 42975, 43025, 64, 13, 5375, 5425);

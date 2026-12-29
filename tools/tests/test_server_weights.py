@@ -284,6 +284,27 @@ class ServerWeightsTest(unittest.TestCase):
         runs = [{"a.XTest": 10, "a.YTest": 0.1}, {"a.XTest": 13}]
         self.assertEqual(server_weights.weights(runs), {"XTest": 12, "YTest": 1})
 
+    def test_a_changed_class_counts_only_from_the_runs_named_for_it(self):
+        runs = [{"x.Alpha": 90.0, "x.Beta": 4.0}, {"x.Alpha": 20.0, "x.Beta": 6.0}]
+        server_weights.changed(["Alpha", "2"], ["1", "2"], runs)
+        self.assertEqual({"Alpha": 20, "Beta": 5}, server_weights.weights(runs))
+
+    def test_a_changed_class_with_no_run_named_gets_no_line(self):
+        # No run has timed the new body: tools/landing_weights.py guesses it, and a landing measures it.
+        runs = [{"x.Alpha": 90.0, "x.Beta": 4.0}, {"x.Alpha": 20.0, "x.Beta": 6.0}]
+        server_weights.changed(["Alpha"], ["1", "2"], runs)
+        self.assertEqual({"Beta": 5}, server_weights.weights(runs))
+
+    def test_a_changed_class_that_no_named_run_timed_is_refused(self):
+        # It would be written with no line at all, and count as the default.
+        for args, message in (
+            (["Gamma", "1"], "no run timed"),
+            (["Alpha", "3"], "not given with --run"),
+            (["Alpha", "2"], "no run timed"),
+        ):
+            with self.subTest(args), self.assertRaisesRegex(ValueError, message):
+                server_weights.changed(args, ["1", "2"], [{"x.Alpha": 9.0}, {"x.Beta": 6.0}])
+
     def test_classes_that_share_a_simple_name_are_named_in_full(self):
         self.assertEqual(server_weights.weights([{"a.XTest": 2, "b.XTest": 3}]), {"a.XTest": 2, "b.XTest": 3})
 

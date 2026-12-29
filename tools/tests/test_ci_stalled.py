@@ -164,7 +164,7 @@ HELD_UP = {
 2026-12-28T01:22:38.3048281Z > Task :spotlessCheck
 2026-12-28T01:22:47.2047272Z > Task :checkstyleGametest
 """,
-    "tool-tests-gates 17": """2026-12-28T01:18:30.7049278Z ##[group]Run sleep 200
+    "tool-tests-gates 20": """2026-12-28T01:18:30.7049278Z ##[group]Run sleep 200
 2026-12-28T01:22:00.1445460Z ##[group]Run gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
 2026-12-28T01:22:05.8744795Z ##[group]Run case $PART in
 2026-12-28T01:22:21.5437167Z > Task :help
@@ -273,7 +273,7 @@ class JudgeCiJobTest(unittest.TestCase):
         for name, lines in HELD_UP.items():
             kind = kinds[ci_stalled.split(name)[0]]
             failed = {"build-style": "2026-12-28T01:23:30.0Z > Task :checkstyleGametest FAILED\n",
-                      "tool-tests-gates 17": "2026-12-28T01:23:30.0Z FAIL: test_cases (client_filter_gate_check.ClientFilterTest.test_cases)\n"}[name]
+                      "tool-tests-gates 20": "2026-12-28T01:23:30.0Z FAIL: test_cases (client_filter_gate_check.ClientFilterTest.test_cases)\n"}[name]
             for text, started, want, why in (
                     (lines + CANCELLED, "01:18:18", True, "ran out of time with no test failed"),
                     (lines + failed + CANCELLED, "01:18:18", False, "a test failed"),
@@ -371,10 +371,10 @@ class SecondTryTest(unittest.TestCase):
         return self.run_tool([*jobs, other], {names.index(name): text for name, text in logs.items()}, count=2, suite="ci")
 
     def test_each_kind_of_job_of_ci_gets_its_own_second_try(self):
-        stalled = ("build-shard 2", "build-style", "tool-tests-gates 17")
+        stalled = ("build-shard 2", "build-style", "tool-tests-gates 20")
         status, printed, outputs = self.run_ci(stalled, dict.fromkeys(stalled, SERVER_LOG))
-        self.assertEqual((0, {**NOTHING, "build-shard": "[2]", "build-style": "true", "tool-tests-gates": "[17]",
-                              "stalled": "build-shard 2, build-style, tool-tests-gates 17"}), (status, outputs), printed)
+        self.assertEqual((0, {**NOTHING, "build-shard": "[2]", "build-style": "true", "tool-tests-gates": "[20]",
+                              "stalled": "build-shard 2, build-style, tool-tests-gates 20"}), (status, outputs), printed)
 
     def test_a_skipped_compile_check_does_not_cost_a_stalled_shard_its_second_try(self):
         # A push with no game Java skips the compile job and, with it, compile-checks-gametest, which then has no log to read.

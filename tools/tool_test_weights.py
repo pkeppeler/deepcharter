@@ -34,8 +34,8 @@ HEADER = """\
 # Seconds each tool-test file takes on a CI runner, for tools/ci_tool_parts.py (`<file name> <seconds>`; a file not
 # listed counts DEFAULT_SECONDS there). The tool tests run as parallel parts so that none outruns its five minutes
 # (#1574; budget in gradle/ci-budget.txt, checked by test_tool_test_parts.py).
-# Written by tools/tool_test_weights.py: for each file the slowest of the runs below. Do not edit by hand, but for a file
-# a PR adds or makes slower.
+# Written by tools/tool_test_weights.py: for each file the slowest of the runs below. Do not edit by hand, but for a
+# file a PR adds or makes slower.
 {runs}
 """
 

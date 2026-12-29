@@ -37,7 +37,8 @@ long_head() {
   long_git add -A && long_git commit -qm later && long_git push -qf origin pr:refs/pull/7/head
   long_sha=$(long_git rev-parse HEAD)
 }
-# long_gate [VAR=value ...]: check_cost_pair in $long on the PR at $long_sha, measured at $long_measured; sets rc and out.
+# long_gate [VAR=value ...]: check_cost_pair in $long on the PR at $long_sha, measured at $long_measured, or with the body
+# $long_body and the worldgen file $long_file; sets rc and out.
 long_gate() {
   rc=0
   # shellcheck disable=SC2034 # the sourced lib reads them
@@ -47,8 +48,8 @@ long_gate() {
     repo=pkeppeler/deepcharter
     # shellcheck source=/dev/null
     source "$tools/lib/pr-body-checks.sh"
-    pr=7 COST_PAIR_FIRST_PR=1 sha=$long_sha pr_files="modified"$'\t'"$wg_dir/x.json"$'\t'
-    body="Cost pair (${long_measured:0:12}): every band within, 10 pairs against 3310c5fe73a3"
+    pr=7 COST_PAIR_FIRST_PR=1 sha=$long_sha pr_files="modified"$'\t'"${long_file-$wg_dir/x.json}"$'\t'
+    body=${long_body-"Cost pair (${long_measured:0:12}): every band within, 10 pairs against 3310c5fe73a3"}
     PATH="$work/gh-only:$PATH" check_cost_pair 2>&1
   ) || rc=$?
 }
@@ -132,6 +133,18 @@ reword() { sed -i.bak 's/the rows/how many rows/' "$wg_java" && rm "$wg_java.bak
 long_head reword
 long_gate
 allowed "a comment-only worldgen change keeps the measurement"
+# The older git calls of the check, which judge whether the PR owes a line at all, follow no replacement either (#2805): a head
+# that changes code, replaced here by one that only rewords a comment.
+recode() { sed -i.bak 's/rows = 1/rows = 2/' "$wg_java" && rm "$wg_java.bak"; }
+long_from=origin/main long_head reword
+reworded=$long_sha
+long_from=origin/main long_head recode
+long_body='' long_file=$wg_java long_gate
+refused "a worldgen code change with no line is refused" "its body has no 'Cost pair"
+long_git replace "$long_sha" "$reworded"
+long_body='' long_file=$wg_java long_gate
+long_git replace -d "$long_sha" >/dev/null
+refused "a local git replace does not free a worldgen PR of its line" "its body has no 'Cost pair"
 # The bands are still checked: a commit that has tools/cost_reach.py prints them.
 long_git checkout -q --detach "$long_measured"
 echo "# the tool" >"$long/tools/cost_reach.py"

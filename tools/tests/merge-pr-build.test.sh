@@ -62,11 +62,11 @@ refusal "build shards: shards passed but the aggregate failed" "build (newest no
 # again_runs <build state> <stalled job> <second try's state>: the runs of a head whose stalled job GitHub cancelled at its limit.
 again_runs() {
   # shellcheck disable=SC2016 # a literal template, not an expansion
-  runs "build-shard 1:11:success" "build-shard 2:12:success" "build-checks:13:success" "tool-tests-gates 17:14:success" "$2:20:cancelled" \
+  runs "build-shard 1:11:success" "build-shard 2:12:success" "build-checks:13:success" "tool-tests-gates 20:14:success" "$2:20:cancelled" \
     ci-stalls:21:success 'build-shard ${{ matrix.shard }}:22:skipped' build-checks:23:skipped 'tool-tests-gates ${{ matrix.part }}:24:skipped' \
     "$2:25:$3" "build:26:$1" tool-tests:27:success
 }
-for stalled in "build-shard 2" build-checks "tool-tests-gates 17"; do
+for stalled in "build-shard 2" build-checks "tool-tests-gates 20"; do
   run_script "STUB_RUNS=$(again_runs success "$stalled" success)"
   exited "second try: a stalled $stalled whose second try passed merges" 0
   refusal "second try: a stalled $stalled whose second try failed" "not passing: build" \
@@ -81,7 +81,7 @@ refusal "second try: it merged an older main" "$stale_hint" \
   "STUB_RUNS=$(again_runs success "build-shard 2" success)" "STUB_MERGED_MAIN_25=$OLD_MAIN" "STUB_DIFF=src/A.java"
 # A matrix job that never started, cancelled with its run, is no failed gate check.
 # shellcheck disable=SC2016 # a literal template, not an expansion
-run_script "STUB_RUNS=$(runs "${bs_specs[@]}" "tool-tests-gates 17:14:success" 'tool-tests-gates ${{ matrix.part }}:15:cancelled')"
+run_script "STUB_RUNS=$(runs "${bs_specs[@]}" "tool-tests-gates 20:14:success" 'tool-tests-gates ${{ matrix.part }}:15:cancelled')"
 exited "second try: passing gate checks beside a never-started template one merge" 0
 # A red ci-stalls job of the first attempt does not outlive a green re-run of the whole run, which skips it.
 run_script "STUB_RUNS=$(runs "build-shard 1:4:cancelled" ci-stalls:5:failure build:6:failure tool-tests:7:success "build-shard 1:11:success" \

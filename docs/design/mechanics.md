@@ -4528,7 +4528,7 @@ Everything of layer 4 is bought a minute later at most: after 359 minutes for on
 - **None near the dead (#2785).** No limpet is set out on rock, and none takes hold of a hull or a suit, within 36 blocks across of a wreck of Convoy Nine, at any height of the Drowned Road (`LimpetTuning.convoyBlocks`). 36 blocks is where the Road's water fog ends, so no limpet comes where one view holds it and a wreck's lamps. None is sent to a drill or a digger that near, so none is heard to stir that cannot arrive. One on its way shuts and sinks when its mark comes that near, and turns to no swimmer there. One already on a hull keeps its hold when the pod drives up. Hal's Mole (#2760) joins `Limpets.keptOff`.
 - A limpet does not raise the Sleeper's alarm. Nothing kills one, and the alarm is for killing.
 
-**Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
+**Knobs.** `LimpetTuning` (when they come), `PodLimpetTuning` (what they do to a hull, the hot hull, the arm), `SuitLimpetTuning`. **Tests:** `LimpetTest`, `LimpetSuitTest`, `LimpetClientTest`, `tools/tests/test_limpet.py`.
 
 **Open questions.** Whether a sprint should heat a hull at all with the stock radiator, slowly.
 
@@ -4683,7 +4683,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 
 **The look.** A cluster of Lattice crystal that lifts itself on four legs. `tools/listener.py` writes it. The user picked it on 2026-12-27 over a tuning fork and a geode on legs.
 
-**Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
+**Knobs.** `ListenerTuning` (what rings, what one does, where they stand), `DampedHead`, `SonarBurstTuning`, `Echoes`, and the outposts' rate in `SettlingTuning`. **Tests:** `ListenerTest`, `ListenerMovesTest`, `ListenerStandsTest`, `OutpostNoiseTest`, `SonarHudClientTest`, `tools/tests/test_listener.py`.
 
 ## Flare and decoy rounds (#2469, A)
 

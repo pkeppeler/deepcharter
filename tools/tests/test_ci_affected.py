@@ -1084,7 +1084,8 @@ class RealTreeTest(unittest.TestCase):
         old = {sounds: json.dumps(before), beep: beep_text.replace("ALARM_FUEL_CRITICAL", "FUEL_LOW")}
         return self.real([sounds, beep], old=old, read_weights=read_weights)
 
-    LOW_FUEL_ALARM_JOBS = 6
+    # 4 server shards and 3 client: since the measure of #2805 SoundWiringClientTest (99 s) fills a shard by itself.
+    LOW_FUEL_ALARM_JOBS = 7
 
     def test_a_known_pr_the_low_fuel_alarm_1699_selects_its_sound_tests(self):
         result = self.low_fuel_alarm(affected.shards.settled_weights)

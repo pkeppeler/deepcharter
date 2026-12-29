@@ -4,10 +4,12 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestSites;
 import io.github.pkeppeler.deepcharter.test.support.TestSites.Site;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -118,6 +120,31 @@ public class TestSitesTest {
                 helper,
                 TestSites.ownerOf(List.of(TestSites.class, Thread.class)).isEmpty(),
                 "a stack with no test frame has an owner");
+        helper.succeed();
+    }
+
+    /** {@code LimpetSuitTest} was split off {@code LimpetTest} and stages in its rooms. */
+    @GameTest
+    public void aClassSplitOffAnotherStagesInItsClaims(GameTestHelper helper) {
+        var level = helper.getLevel();
+        List<Class<?>> part = List.of(TestSites.class, LimpetSuitTest.class, Thread.class);
+        int y = TestLayers.worldY(4, 150);
+        TestSites.guardCarve(level, new BlockPos(26420, y, 30420), new BlockPos(26444, y + 4, 30444), part);
+        int far = 900_000;
+        try {
+            TestSites.guardCarve(level, new BlockPos(far, y, far), new BlockPos(far + 2, y + 2, far + 2), part);
+            throw failure(helper, "a part carved outside the claims of its whole");
+        } catch (IllegalStateException refused) {
+            expect(
+                    helper,
+                    String.valueOf(refused.getMessage()).contains("LimpetTest carves"),
+                    "the refusal does not name the whole: %s",
+                    refused.getMessage());
+        }
+        expect(
+                helper,
+                TestSites.claimsOf(Set.of("LimpetSuitTest")).contain(new BlockPos(26430, y, 30430)),
+                "a part's writes are not judged by the claims of its whole");
         helper.succeed();
     }
 

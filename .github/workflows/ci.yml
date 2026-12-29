@@ -30,7 +30,7 @@ permissions:
 
 env:
   # The shards of a full run; a PR-tier run takes as many as its classes need (the plan job).
-  BUILD_SHARDS: 40
+  BUILD_SHARDS: 45
 
 jobs:
   # Picks the main this run tests once; every job that merges main merges exactly that commit (#1571).
@@ -564,7 +564,7 @@ jobs:
           echo "::notice title=ci-tier::$([ "$FULL" = true ] && echo full || echo pr)"
           [ "$NEEDED" = true ] || echo "::notice title=ci-gradle::skipped"
 
-  # The tool tests run as parallel jobs: the Python unit tests in eight parts, the shell tests in seven, and the gate
+  # The tool tests run as parallel jobs: the Python unit tests in ten parts, the shell tests in eight, and the gate
   # checks on fixtures (Gradle, tool-gates below) in three. tools/ci_tool_parts.py picks each part's files by weight
   # (tools/tests/ci-tool-test-weights.txt). The matrix and the aggregate's part count must agree:
   # tools/tests/test_tool_test_parts.py checks it. `tool-tests` below is their aggregate.
@@ -578,21 +578,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: 1, kind: python, slice: 1/8 }
-          - { part: 2, kind: python, slice: 2/8 }
-          - { part: 3, kind: python, slice: 3/8 }
-          - { part: 4, kind: python, slice: 4/8 }
-          - { part: 5, kind: python, slice: 5/8 }
-          - { part: 6, kind: python, slice: 6/8 }
-          - { part: 7, kind: python, slice: 7/8 }
-          - { part: 8, kind: python, slice: 8/8 }
-          - { part: 9, kind: shell, slice: 1/7 }
-          - { part: 10, kind: shell, slice: 2/7 }
-          - { part: 11, kind: shell, slice: 3/7 }
-          - { part: 12, kind: shell, slice: 4/7 }
-          - { part: 13, kind: shell, slice: 5/7 }
-          - { part: 14, kind: shell, slice: 6/7 }
-          - { part: 15, kind: shell, slice: 7/7 }
+          - { part: 1, kind: python, slice: 1/10 }
+          - { part: 2, kind: python, slice: 2/10 }
+          - { part: 3, kind: python, slice: 3/10 }
+          - { part: 4, kind: python, slice: 4/10 }
+          - { part: 5, kind: python, slice: 5/10 }
+          - { part: 6, kind: python, slice: 6/10 }
+          - { part: 7, kind: python, slice: 7/10 }
+          - { part: 8, kind: python, slice: 8/10 }
+          - { part: 9, kind: python, slice: 9/10 }
+          - { part: 10, kind: python, slice: 10/10 }
+          - { part: 11, kind: shell, slice: 1/8 }
+          - { part: 12, kind: shell, slice: 2/8 }
+          - { part: 13, kind: shell, slice: 3/8 }
+          - { part: 14, kind: shell, slice: 4/8 }
+          - { part: 15, kind: shell, slice: 5/8 }
+          - { part: 16, kind: shell, slice: 6/8 }
+          - { part: 17, kind: shell, slice: 7/8 }
+          - { part: 18, kind: shell, slice: 8/8 }
     steps:
       - *checkout
       - *checkout-kill
@@ -643,7 +646,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [16, 17, 18]
+        part: [19, 20, 21]
     # Its second try after a stall (ci-stalls) runs these same steps.
     steps: &gates-steps
       - *checkout
@@ -676,9 +679,9 @@ jobs:
         # Here and not in the matrix: a second try's matrix is only the stalled numbers.
         run: |
           case $PART in
-            16) checks=(server_shard) ;;
-            17) checks=(client_filter) ;;
-            18) checks=(--except server_shard client_filter) ;;
+            19) checks=(server_shard) ;;
+            20) checks=(client_filter) ;;
+            21) checks=(--except server_shard client_filter) ;;
             *) echo "::error::no gate checks are listed for part $PART"; exit 1 ;;
           esac
           tools/ci-gradle-resolve.sh help && tools/py tools/tests/gate_checks.py "${checks[@]}"
@@ -892,6 +895,6 @@ jobs:
           path: ${{ runner.temp }}/shard-main
       - run: .ci-main/tools/ci-shard-main.sh "$RUNNER_TEMP/shard-main" "$PARTS"
         env:
-          # The 15 parts, and the three gate-check jobs when the plan ran them.
-          PARTS: ${{ needs.plan.outputs.build-needed == 'true' && '18' || '15' }}
+          # The 18 parts, and the three gate-check jobs when the plan ran them.
+          PARTS: ${{ needs.plan.outputs.build-needed == 'true' && '21' || '18' }}
           SHARD_KIND: tool
