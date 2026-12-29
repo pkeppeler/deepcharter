@@ -18,7 +18,7 @@ public final class GreatListenerRing {
     /** Pieces that a ring is laid in, each flat on the ground under it. */
     private static final int PIECES = 96;
     /** Blocks above and below the place within which the ring follows the ground: farther up or down nobody is hit. */
-    private static final int FOLLOWS = 3;
+    private static final double FOLLOWS = 3;
     /** Blocks between a place and the ground under it past which what rang flies, and is struck in the air. */
     private static final double FLIES = 1;
     /** Blocks over the ground at which it is laid, so that it does not flicker into it. */
@@ -46,16 +46,16 @@ public final class GreatListenerRing {
      * its steps, or flat in the air where what rang flies.
      */
     public static List<Piece> laid(BlockGetter level, Vec3 at, double inner, double outer) {
-        boolean flies = Math.abs(ground(level, at, at.x, at.z) - at.y) > FLIES;
+        boolean flies = Double.isNaN(ground(level, at, at.x, at.z, FLIES));
         List<Piece> pieces = new ArrayList<>();
         double middle = (inner + outer) / 2;
         double[] high = new double[PIECES];
         for (int i = 0; i < PIECES; i++) {
             double turn = Mth.TWO_PI * (i + 0.5) / PIECES;
-            high[i] = OVER
-                    + (flies
-                            ? at.y
-                            : ground(level, at, at.x + middle * Math.sin(turn), at.z + middle * Math.cos(turn)));
+            double ground = flies
+                    ? Double.NaN
+                    : ground(level, at, at.x + middle * Math.sin(turn), at.z + middle * Math.cos(turn), FOLLOWS);
+            high[i] = OVER + (Double.isNaN(ground) ? at.y : ground);
         }
         for (int i = 0; i < PIECES; i++) {
             double from = Mth.TWO_PI * i / PIECES;
@@ -82,15 +82,14 @@ public final class GreatListenerRing {
         return new Vec3(at.x + off * Math.sin(turn), y, at.z + off * Math.cos(turn));
     }
 
-    /** The height of the ground at ({@code x}, {@code z}) that is nearest to that of {@code at}, or that of {@code at}. */
-    private static double ground(BlockGetter level, Vec3 at, double x, double z) {
+    /** The height of the ground at ({@code x}, {@code z}) nearest to that of {@code at}, NaN with none {@code within}. */
+    private static double ground(BlockGetter level, Vec3 at, double x, double z, double within) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int row = Mth.floor(at.y + 0.01);
-        double found = at.y;
-        double off = Double.MAX_VALUE;
-        for (int y = row - FOLLOWS - 1; y <= row + FOLLOWS; y++) {
+        double found = Double.NaN;
+        double off = within + 0.01;
+        for (int y = Mth.floor(at.y - within) - 1; y <= Mth.floor(at.y + within); y++) {
             double top = top(level, pos.set(Mth.floor(x), y, Mth.floor(z)));
-            if (top > 0 && top(level, pos.move(Direction.UP)) == 0 && Math.abs(y + top - at.y) < off) {
+            if (top > 0 && top(level, pos.move(Direction.UP)) == 0 && Math.abs(y + top - at.y) <= off) {
                 found = y + top;
                 off = Math.abs(found - at.y);
             }

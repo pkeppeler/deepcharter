@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import com.google.common.collect.Streams;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.creature.GreatListenerRings;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
 import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
@@ -11,6 +12,7 @@ import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerBody;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerPose;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerRing;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerSigns;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -33,6 +35,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -44,6 +47,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -54,6 +58,7 @@ import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -99,6 +104,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             itHangsInTheRoof(context, server, lair, true);
             aHandOnTheNerviumWakesIt(context, server, lair);
             theLairIsOnTheMap(context, lair);
+            aRingIsDrawnWhereItStrikes(context);
             aClickSetsACharge(context, server, lair);
             server.runOnServer(running -> {
                 // As one who left in a pod on low ground, before the floor was laid through where it stands.
@@ -157,6 +163,40 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 "its nodes are lit",
                 () -> server.computeOnServer(running -> nodes(running, lair).size() >= 2),
                 () -> server.computeOnServer(running -> "open: " + nodes(running, lair)));
+    }
+
+    /** What is drawn on the ground before a strike: a ring as wide as it hits, and one in it, with no particles at all. */
+    private static void aRingIsDrawnWhereItStrikes(ClientGameTestContext context) {
+        ParticleStatus was = context.computeOnClient(client -> {
+            ParticleStatus set = client.options.particles().get();
+            client.options.particles().set(ParticleStatus.MINIMAL);
+            return set;
+        });
+        ClientWait.until(
+                context, "two rings on the ground", client -> rings(client).size() == 2);
+        context.runOnClient(client -> {
+            Vec3 at = body(client).motion().pose().legs().stream()
+                    .flatMap(leg -> leg.strike().stream())
+                    .max(Comparator.comparingLong(GreatListenerPose.Strike::falls))
+                    .orElseThrow()
+                    .at();
+            double[] wide = rings(client).stream()
+                    .mapToDouble(ring -> ring.pieces().stream()
+                            .mapToDouble(piece -> piece.b().subtract(at).horizontalDistance())
+                            .max()
+                            .orElseThrow())
+                    .toArray();
+            double radius = GreatListenerRing.radius();
+            ClientChecks.require(
+                    Math.abs(wide[0] - radius) < 0.001 && wide[1] < radius,
+                    "a ring of " + radius + " and one in it, not " + Arrays.toString(wide));
+            client.options.particles().set(was);
+        });
+    }
+
+    private static List<GreatListenerRings.Laid> rings(Minecraft client) {
+        ClientLevel level = Objects.requireNonNull(client.level, "in a world");
+        return GreatListenerRings.rings(level, body(client), (double) level.getGameTime());
     }
 
     /** With the mouse, as a player does it: the charge goes on the node, and leaves the hand. */

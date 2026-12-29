@@ -246,7 +246,7 @@ public class GreatListenerBodyTest {
                 },
                 hall -> {
                     double radius = GreatListenerRing.radius();
-                    for (double up : new double[] {0, 6}) {
+                    for (double up : new double[] {0, 4, 6}) {
                         Vec3 at = hall.at(0, 10).add(0, up, 0);
                         List<GreatListenerRing.Piece> ring =
                                 GreatListenerRing.laid(hall.level, at, radius - 0.3, radius);
