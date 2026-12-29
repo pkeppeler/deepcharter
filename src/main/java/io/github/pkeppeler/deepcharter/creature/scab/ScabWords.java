@@ -113,7 +113,9 @@ public final class ScabWords {
             ScabTuning.Crust crust = ScabTuning.DEFAULT.crust();
             player.sendSystemMessage(Component.translatable(
                     "creature.deepcharter.scabs_first",
-                    Math.ceilDiv(crust.coolTicks() + crust.crumbleTicks(), MINUTE_TICKS),
+                    Math.ceilDiv(crust.coolTicks() + crust.crumbleTicks(), MINUTE_TICKS)));
+            player.sendSystemMessage(Component.translatable(
+                    "creature.deepcharter.scabs_next",
                     Component.keybind("key.deepcharter.line_slab"),
                     Direction.Plane.HORIZONTAL.stream().count()));
         }

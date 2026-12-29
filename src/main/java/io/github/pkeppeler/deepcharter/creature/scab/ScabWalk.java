@@ -241,9 +241,10 @@ final class ScabWalk {
         while (!next.isEmpty() && from.size() < tuning.mostCells()) {
             long at = next.dequeueLong();
             BlockPos cell = BlockPos.of(at);
-            // Breadth first: the way back is as long as this cell is far.
+            // Breadth first: the way back is as long as this cell is far. Each of a group stops a cell short of the one
+            // before it, so it is longer than the largest group.
             List<BlockPos> way = ground.beside(cell) && out.test(cell) ? back(from, at) : List.of();
-            if (way.size() > tuning.pair() && way.size() <= tuning.maxSteps()) {
+            if (way.size() > tuning.alarmPair() && way.size() <= tuning.maxSteps()) {
                 return Optional.of(way);
             }
             for (Direction side : Direction.values()) {

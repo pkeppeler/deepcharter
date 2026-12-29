@@ -57,6 +57,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -748,11 +749,11 @@ public final class PodLining {
     /**
      * The bricks still due round the mouth of the bore that {@code pod} would drill where it rests (#931): one on the
      * floor at each side of it that is open, in the Magma Belt, where the Scabs climb into a bore and no nearer than
-     * two blocks to slag brick. A side with a brick has had its own.
+     * two blocks to slag brick. A side with a brick has had its own. Either side.
      */
     public static List<Cell> mouth(PodEntity pod) {
+        Level level = pod.level();
         if (!pod.onGround()
-                || !(pod.level() instanceof ServerLevel level)
                 || !level.getNoiseBiome(pod.getBlockX() >> 2, pod.getBlockY() >> 2, pod.getBlockZ() >> 2)
                         .is(FreshBores.MAGMA_BELT)) {
             return List.of();

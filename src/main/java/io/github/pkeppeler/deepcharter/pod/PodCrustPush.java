@@ -159,7 +159,8 @@ public final class PodCrustPush {
                 BlockPos.containing(next.minX, next.minY, next.minZ),
                 BlockPos.containing(next.maxX, next.maxY, next.maxZ))) {
             BlockState state = blocks.getBlockState(cell);
-            if (state.is(ScabCrust.BLOCK) && blocks.canChange(cell)) {
+            // A plug is in the wall and holds lava back: never in the way, and a tow's width reaches that far.
+            if (state.is(ScabCrust.BLOCK) && !state.getValue(ScabCrustBlock.PLUG) && blocks.canChange(cell)) {
                 crust.add(cell.immutable());
             }
         }

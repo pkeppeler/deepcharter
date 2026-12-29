@@ -428,19 +428,24 @@ public class PodCrustPushTest {
         });
     }
 
-    /** Wherever in the shaft the tug is, the whole of a row goes at once. */
+    /** Wherever in the shaft the tug is, the whole of a row goes at once, and a plug in the wall beside it stays. */
     @GameTest(structure = BORE, maxTicks = 300)
     public void aTugByTheWallOpensTheWholeRow(GameTestHelper helper) {
         Rig rig = Rig.build(helper, PodRegistry.TUG, Direction.UP, 4);
         PodEntity wreck = wreckOf(helper, new Vec3(3, LOW, 3));
         rig.pod.setPos(helper.absoluteVec(new Vec3(1.6, LOW + 4, 1.6)));
         rig.crust(LOW + 9, true);
+        // The Scabs stopped a leak in the wall beside that row.
+        BlockPos plug = new BlockPos(0, LOW + 9, 2);
+        helper.setBlock(plug, ScabCrust.BLOCK.defaultBlockState().setValue(ScabCrustBlock.PLUG, true));
         PodTowing.attach(rig.pod, wreck);
         rig.pilot.setInput(Inputs.JUMP);
         TestTicks.each(helper, () -> {
-            int left = rig.crustLeft();
+            int left = rig.crustLeft() - 1;
             if (left < 16) {
+                expect(helper, helper.getBlockState(plug).is(ScabCrust.BLOCK), "the plug in the wall is broken");
                 expect(helper, left == 0, "%s cells of the row are left", left);
+                helper.setBlock(plug, Blocks.STONE);
                 wreck.discard();
                 rig.finish();
                 helper.succeed();

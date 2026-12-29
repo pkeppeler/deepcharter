@@ -586,6 +586,12 @@ public final class PodStatusHud {
         if (!lining.working()) {
             return Optional.empty();
         }
+        if (lining.part() == PodLining.Part.MOUTH) {
+            return Optional.of(Component.translatable(
+                    "hud.deepcharter.pod.lining_mouth",
+                    lining.used(),
+                    lining.used() + PodLining.mouth(pod).size()));
+        }
         String key = switch (lining.part()) {
             case CRACK -> "hud.deepcharter.pod.lining_crack";
             case LID -> "hud.deepcharter.pod.lining_lid";

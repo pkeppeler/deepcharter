@@ -25,9 +25,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A Scab (#931, CREATURES.md section 5): a slow thing of the Sleeper's that comes out of the lava of layer 6 and closes
- * the hole a hot drill has made. {@link Scabs} sends them two by two and lays the crust; this is the body that walks
- * there and back. It attacks nobody, and burns who touches it. Killing it rings the zone's alarm. It is not saved.
+ * A Scab (#931, CREATURES.md section 5): a slow thing of the Sleeper's that comes out of the lava of layer 6 and
+ * closes the hole a hot drill has made. {@link Scabs} sends them in twos, or threes under the alarm, and lays the
+ * crust; this is the body that walks there and back. It attacks nobody, and burns who touches it. Killing it rings the
+ * zone's alarm. It is not saved.
  */
 public final class Scab extends PathfinderMob {
     private static final ResourceKey<EntityType<?>> KEY =
