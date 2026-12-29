@@ -280,15 +280,16 @@ public final class MockPlayer {
     }
 
     /**
-     * Stands for a chunk packet in {@link #sequence}. The packet itself carries the chunk's blocks and light, some 300 KB in
-     * the tall campaign world: kept for every chunk, they came to 95 MB a mock and ran the whole suite out of its heap
-     * (#2808). The light is in {@link #clientLight}, the latest of each chunk only.
+     * Stands for a chunk packet in {@link #sequence}. The packet itself carries the chunk's blocks and light, some 300
+     * KB in the tall campaign world: kept for every chunk, they came to 95 MB a mock and ran the whole suite out of
+     * its heap (#2808). The light is in {@link #clientLight}, the latest of each chunk only.
      */
     public record ChunkSent(int x, int z) {}
 
     /**
-     * Every packet the server has sent this player so far, oldest first, a custom payload as its payload, a chunk packet
-     * as a {@link ChunkSent}, a bundle taken apart: for a test of the order packets came in. Read on the mock's tick, so it lags by one.
+     * Every packet the server has sent this player so far, oldest first, a custom payload as its payload, a chunk
+     * packet as a {@link ChunkSent}, a bundle taken apart: for a test of the order packets came in. Read on the mock's
+     * tick, so it lags by one.
      */
     public List<Object> sequence() {
         return new ArrayList<>(sequence);

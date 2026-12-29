@@ -299,8 +299,8 @@ public class MockPlayersTest {
     }
 
     /**
-     * A mock lets go of a chunk packet once it has read it (#2808): kept, those of a mock that is sent a few hundred chunks
-     * of the tall campaign world hold some 95 MB.
+     * A mock lets go of a chunk packet once it has read it (#2808): kept, those of a mock that is sent a few hundred
+     * chunks of the tall campaign world hold some 95 MB.
      */
     @GameTest(maxTicks = 200)
     public void aMockKeepsNoChunkPacket(GameTestHelper helper) {
