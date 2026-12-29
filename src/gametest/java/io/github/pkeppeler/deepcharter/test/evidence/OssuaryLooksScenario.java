@@ -168,6 +168,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
      * The two great places by the pod's own lamp, from outside and from the cab, and the great figure from the cab as a
      * pod comes into its hall ({@link OssuaryPlacesScenario}).
      */
+    // seats-pod: no rock is carved for these shots, and each waits for the world drawn again after boarding
     static void places(EvidenceScenario by, ClientGameTestContext context, TestSingleplayerContext world) {
         CharterId charter = ready(context, world);
         long seed =
