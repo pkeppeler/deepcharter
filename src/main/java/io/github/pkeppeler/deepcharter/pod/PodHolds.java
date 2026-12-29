@@ -34,11 +34,6 @@ public final class PodHolds {
         return hold;
     }
 
-    /** Whether anything holds {@code pod}. */
-    public static boolean any(PodEntity pod) {
-        return HOLDS.stream().anyMatch(hold -> hold.has.test(pod));
-    }
-
     /** The name of what holds {@code pod}, {@code own} apart; the first that registered of several. */
     public static Optional<String> holderBut(Hold own, PodEntity pod) {
         return HOLDS.stream()

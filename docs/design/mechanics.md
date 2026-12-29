@@ -4702,7 +4702,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 | 10 s later | The first ore is in its hose | a click, and the count on the readout |
 | each 4 s after | One more, the cheapest first, six at most | the same |
 | 30 s after the clamp at the latest | It lets go, and only now does the ore leave the hold | what it has, and how long it can still be broken |
-| 10 s after that | It has got away. Only now does the pod's charter pay the recovery fee: $1,000, or what the account has if that is less, and never into debt. A visit that got away with nothing is free | the receipt in the chat, with the fee that was really taken, and in words when that was all the account held or nothing: for everybody it robbed, wherever they are by then, and whoever stands near |
+| 10 s after that | It has got away. Only now does the pod's charter pay the recovery fee: $1,000, or what the account has if that is less, and never into debt. A visit that got away with nothing is free | the receipt in the chat, with the fee that was really taken, and in words when that was all the account held or nothing. Once it has got away, everybody it robbed reads it, wherever they are by then, and so does whoever stands near |
 
 **What it leaves alone.** The hull, the tank and the pod's place: a held pod burns nothing, bores nothing and cannot fall. No ore is ever between the hold and the unit, so a crash, a logout or an unloaded chunk costs nothing.
 
@@ -4750,7 +4750,7 @@ The first column is what is set. The other two are worked out from it, for a pil
 
 Lava at the pod took 5 to 6% of the looks, with a bot that never sees it coming, so one trouble at a time spares nobody for long. A model dive is shorter than the pause after a visit, so it has one at most.
 
-**More often the further below, by the dive.** A pilot who gets further meets more of them: 19, 45 and 53 of 100 dives. The time between visits is set the same in the Crust and the Arteries, on purpose. What makes them fewer in the Crust is its bores, which leave less open way for one to come by, 50 of 100 looks against 81. A slower rate there as well would count the same thing twice. The fee is a twelfth of what the poorest dive here brings. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None comes, for a pod or a person:
+**More often the further below, by the dive.** A pilot who gets further meets more of them: 19, 45 and 53 of 100 dives. The time between visits is set the same in the Crust and the Arteries, on purpose. What makes them fewer in the Crust is its bores, which leave less open way for one to come by, 50 of 100 looks against 81. A slower rate there as well would count the same thing twice. The fee is a twelfth of what the poorest dive here brings. A zone with no line in the table has none, so nothing comes in layers 1 to 5. None is sent, to a pod or a person, in the cases below. All but the last count only as one is sent: they do not call off a unit that is on its way or holds.
 
 - within 2 minutes of the end of a visit to their charter or to anybody aboard; 10 minutes on foot for a person who was visited on foot, which spares no pod they get into;
 - while three of them are in the level;

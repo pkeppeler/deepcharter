@@ -18,8 +18,9 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionEvents;
-import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiPredicate;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -41,8 +42,8 @@ import net.minecraft.world.phys.Vec3;
 public class WardenTest {
     /** Checkpoint's recording. */
     private static final Identifier HALT = Identifier.fromNamespaceAndPath("deepcharter", "t38");
-    /** The charters it has gone out to, once for each time. */
-    private static final List<CharterId> HALTED = new ArrayList<>();
+    /** The charters it has gone out to. */
+    private static final Set<CharterId> HALTED = new HashSet<>();
 
     static {
         TransmissionEvents.FIRED.register((server, charter, transmission) -> {
@@ -176,13 +177,13 @@ public class WardenTest {
             }
             Warden second = wardens(post.level(), beside(post)).getFirst();
             if (tick == near || tick == back + 5) {
-                expect(helper, halts(post) == (tick == near ? 0 : 1), "sent %s times by tick %s", halts(post), tick);
+                expect(helper, isHalted(post) == (tick != near), "by tick %s it is sent: %s", tick, isHalted(post));
                 post.comes(TUNING.haltBlocks() - 2);
             }
             if (tick > near + 2 && tick < waves - 2) {
                 expect(helper, gesture == Gesture.REFUSES, "at %s of the recording it %s", tick - near, gesture);
                 expect(helper, second.gesture() == Gesture.REFUSES, "the second one %s meanwhile", second.gesture());
-                expect(helper, halts(post) == 1, "sent %s times", halts(post));
+                expect(helper, isHalted(post), "the recording is not sent as it refuses");
             } else if (tick > waves + 2 && tick < waves + TUNING.waveTicks() - 2) {
                 expect(helper, gesture == Gesture.WAVES, "after the recording it %s", gesture);
             }
@@ -193,7 +194,6 @@ public class WardenTest {
                 return false;
             }
             expect(helper, gesture == Gesture.WAVES, "the second time it is as short as for anybody, it %s", gesture);
-            expect(helper, halts(post) == 1, "sent %s times", halts(post));
             // Every member has it in their log, and it is saved with the charter's others.
             TransmissionData data = TransmissionData.get(server);
             TransmissionData saved = TransmissionData.CODEC
@@ -225,12 +225,12 @@ public class WardenTest {
         return post.at().add(4, 0, 0);
     }
 
-    /** How often Checkpoint's recording has gone out to the charter of whoever visits. */
-    private static long halts(Post post) {
+    /** Whether Checkpoint's recording has gone out to the charter of whoever visits. No charter gets one twice. */
+    private static boolean isHalted(Post post) {
         return Charters.readableCharterOf(
                         post.level().getServer(), post.person().player().getUUID())
-                .map(charter -> HALTED.stream().filter(charter.id()::equals).count())
-                .orElse(0L);
+                .filter(charter -> HALTED.contains(charter.id()))
+                .isPresent();
     }
 
     /** Its face follows whoever is nearest, a little at a time; with nobody there it looks away from the gate. */

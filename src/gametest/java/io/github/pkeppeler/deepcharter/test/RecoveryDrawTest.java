@@ -37,6 +37,9 @@ import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dive;
+import io.github.pkeppeler.deepcharter.test.support.balance.Dives;
+import io.github.pkeppeler.deepcharter.test.support.balance.Hazards;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionCatalog;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
@@ -45,6 +48,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -443,6 +448,27 @@ public class RecoveryDrawTest {
                 int past = AuthorisedArea.metresPast(level, y);
                 expect(helper, past == 0, "%s past the line in %s", past, level.dimension());
             }
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The further below the line, the more visits a dive has: the minutes of a dive by the balance model, times the
+     * share of it in which one could come, over the mean minutes until one does.
+     */
+    @GameTest
+    public void aDiveHasMoreVisitsTheFurtherBelow(GameTestHelper helper) {
+        Map<String, Dive> dives = Dives.byZone();
+        double above = 0;
+        for (String zone : List.of("cinder_crust", "arteries", "checkpoint")) {
+            double minutes = Objects.requireNonNull(dives.get(zone), "a zone with no dive")
+                            .seconds()
+                    / 60;
+            double visits = minutes
+                    * Hazards.recoveryOpen(zone)
+                    / Objects.requireNonNull(DRAW.minutes().get(zone), "a zone with no rate");
+            expect(helper, visits > above, "a dive in %s has %s visits, one above it %s", zone, visits, above);
+            above = visits;
         }
         helper.succeed();
     }
