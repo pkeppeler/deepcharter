@@ -15,14 +15,19 @@ import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Clientbound: the directives the receiving player's charter has completed, as they are now (empty when they are on no charter).
- * The server sends the whole set whenever it changes and when the player joins, so the client never has to merge.
+ * The server sends the whole set and the revision whenever the set changes, when the player joins and on each
+ * transmission delivered to them, so the client never has to merge.
+ *
+ * @param revision the handbook's revision for the receiving player ({@link Revisions#of})
  */
-public record HandbookSyncPayload(List<Identifier> completed) implements CustomPacketPayload {
+public record HandbookSyncPayload(List<Identifier> completed, int revision) implements CustomPacketPayload {
     public static final Type<HandbookSyncPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook_sync"));
     public static final StreamCodec<RegistryFriendlyByteBuf, HandbookSyncPayload> CODEC = StreamCodec.composite(
             Identifier.STREAM_CODEC.apply(ByteBufCodecs.list()),
             HandbookSyncPayload::completed,
+            ByteBufCodecs.VAR_INT,
+            HandbookSyncPayload::revision,
             HandbookSyncPayload::new);
 
     public HandbookSyncPayload {
@@ -50,7 +55,7 @@ public record HandbookSyncPayload(List<Identifier> completed) implements CustomP
         List<Identifier> completed = HandbookProgress.completedFor(server, player.getUUID()).stream()
                 .sorted()
                 .toList();
-        ServerPlayNetworking.send(player, new HandbookSyncPayload(completed));
+        ServerPlayNetworking.send(player, new HandbookSyncPayload(completed, Revisions.of(server, player.getUUID())));
     }
 
     @Override

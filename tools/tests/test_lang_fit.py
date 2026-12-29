@@ -37,6 +37,7 @@ DRAW_SITES = {
     "contents_row": "HandbookScreen.java",
     "note_row": "HandbookScreen.java",
     "margin_note": "HandbookScreen.java",
+    "revision_notice": "HandbookScreen.java",
     "quest_step": "QuestMap.java",
     "index_card": "HandbookScreen.java",
     "step_popup": "StepToast.java",
@@ -103,6 +104,8 @@ def drawn(root: Path, panel: str, keys: set[str]) -> set[str] | None:
                 | {f"deepcharter.handbook.note.set_{kind}.title" for kind in kinds})
     if panel == "margin_note":
         return margin_pages(root, keys)
+    if panel == "revision_notice":
+        return {key for key in keys if re.fullmatch(r"deepcharter\.handbook\.revision\.\d+\.notice", key)}
     if panel == "catalogue_name":
         names = set()
         for path in sorted((root / ITEMS).glob("*.json")):

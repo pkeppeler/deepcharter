@@ -143,6 +143,8 @@ public class ThemeLooksTest {
                         0x80,
                         14,
                         14,
+                        8,
+                        4,
                         5,
                         4,
                         0x66000000,
