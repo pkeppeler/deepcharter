@@ -578,9 +578,9 @@ public class BalanceModelTest {
     }
 
     /**
-     * The beat (#2813, ADR 0339) asks for a breach brace: the layer's own pod with every other part it takes is not
-     * ready for layer 7 without one, and it is with the second and the third, for a pilot who misses the beats we
-     * assume ({@code BEATS_MISSED}).
+     * The beat (#2813, ADR 0339) asks for the second breach brace: the layer's own pod with every other part it
+     * takes is not ready for layer 7 without a brace or with the first, and it is with the second and the third, for a
+     * pilot who misses the beats we assume ({@code BEATS_MISSED}).
      */
     @GameTest
     public void boneAsksForABetterBrace(GameTestHelper helper) {
@@ -600,6 +600,7 @@ public class BalanceModelTest {
             }
         }
         expect(helper, !Dives.inBone(0, 1).ready(), "a pod with no brace is ready for layer 7");
+        expect(helper, !Dives.inBone(1, 1).ready(), "a pod with the first brace is ready for layer 7");
         expect(helper, Dives.inBone(2, 1).ready(), "a pod with the second brace is not ready for layer 7");
         expect(
                 helper,
