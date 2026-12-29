@@ -45,6 +45,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -54,6 +55,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
@@ -1053,9 +1055,11 @@ public final class PodTowing {
         Vec3 from = bend.orElse(eye);
         boolean carried = false;
         boolean follows = true;
-        if (!fits(towed, from, next, bend.isEmpty())) {
+        boolean swept = true;
+        // A place that the tower sees but that is more than a step away is one to be drawn to, if anything lets it.
+        if (!fits(towed, from, next, bend.isEmpty()) || next.distanceTo(held) > most) {
             Optional<Drape> draped = bend.isPresent() ? Optional.empty() : drape(towed, eye, middle, next, rope);
-            double pull = Math.min(STEP_REACH, flown + SLIDE_REACH);
+            double pull = Math.max(flown, Math.min(STEP_REACH, flown + SLIDE_REACH));
             Optional<Vec3> caught =
                     bend.isPresent() ? caughtOnLip(towed, bend.get(), pivot, left, held, next, pull) : Optional.empty();
             if (draped.isPresent()) {
@@ -1071,16 +1075,17 @@ public final class PodTowing {
                 Place place = placeFor(tower, towed, line, held, fallen, pull);
                 next = place.at();
                 follows = place.follows();
+                swept = !place.throughFormedStone();
                 carried = !next.equals(fallen);
                 line.resting &= !carried;
             }
         }
-        if (next.distanceTo(held) > most) {
+        if (swept && next.distanceTo(held) > most) {
             // The line ran out by more than a step: the pod is drawn there, and no rock is on the way.
             next = drawn(towed, held, next, most);
             carried = true;
         }
-        if (!laid.isEmpty() && !leavesOnItsSide(box, next.subtract(held), laid)) {
+        if (swept && !laid.isEmpty() && !leavesOnItsSide(box, next.subtract(held), laid)) {
             next = held;
             carried = true;
             follows = false;
@@ -1106,6 +1111,8 @@ public final class PodTowing {
     private static void arriveBeside(PodEntity tower, PodEntity towed) {
         Optional<Vec3> spot = trailSpot((ServerLevel) tower.level(), tower, towed);
         if (spot.isEmpty()) {
+            // Where it was: with no collision of its own while towed, it has just fallen into its floor.
+            towed.setPos(towed.xo, towed.yo, towed.zo);
             part(tower, towed);
             return;
         }
@@ -1161,7 +1168,11 @@ public final class PodTowing {
     }
 
     /** Where a pod goes that does not fit where it swings to, and whether that keeps it on its line. */
-    private record Place(Vec3 at, boolean follows) {
+    private record Place(Vec3 at, boolean follows, boolean throughFormedStone) {
+        Place(Vec3 at, boolean follows) {
+            this(at, follows, false);
+        }
+
         static Place following(Vec3 at) {
             return new Place(at, true);
         }
@@ -1231,6 +1242,11 @@ public final class PodTowing {
                 return new Place(at, at.distanceTo(held) >= Math.min(due, NEARER_LEAST) - EPSILON);
             }
         }
+        Optional<Vec3> beyond = beyondFormedStone(tower, towed, line, held, path);
+        if (beyond.isPresent()) {
+            line.round.clear();
+            return new Place(beyond.get(), true, true);
+        }
         if (line.edgeWait > 0) {
             line.edgeWait--;
         } else if (goal.isPresent()) {
@@ -1245,6 +1261,34 @@ public final class PodTowing {
         boolean follows = anchor.distanceTo(slid) <= line.length + SLIDE_SLACK
                 && fits(towed, tower.getBoundingBox().getCenter(), slid, true);
         return new Place(slid, follows);
+    }
+
+    /**
+     * Whether {@code block} is stone that lava and water make where they meet. In the campaign's bands such a block is
+     * never natural: the layers' rock is ours. One that a player placed counts too.
+     */
+    private static boolean isFormedStone(Block block) {
+        return block == Blocks.STONE || block == Blocks.COBBLESTONE || block == Blocks.OBSIDIAN;
+    }
+
+    /**
+     * The open point of the {@code path} that a pod held by nothing but {@link #isFormedStone} goes to at once, through
+     * that stone: the one exception to a tow that passes no block. In layer 4 lava and water close a fresh shaft behind
+     * every pod and keep closing it, so no crew could clear it. Goes with #2792, when a climbing pod pushes through.
+     */
+    private static Optional<Vec3> beyondFormedStone(
+            PodEntity tower, PodEntity towed, Line line, Vec3 held, List<Vec3> path) {
+        // One look for such stone at the hull first, for the way is dear to look over.
+        if (solid(towed, hullAt(towed, held).inflate(1)).values().stream().noneMatch(PodTowing::isFormedStone)) {
+            return Optional.empty();
+        }
+        Optional<Vec3> open = path.stream()
+                .filter(point -> openAt(towed.level(), towed, point))
+                .findFirst();
+        return open.filter(point -> {
+            Map<BlockPos, Block> met = inTheWay(tower, towed, line, point);
+            return !met.isEmpty() && met.values().stream().allMatch(PodTowing::isFormedStone);
+        });
     }
 
     /**
@@ -1287,6 +1331,7 @@ public final class PodTowing {
                     line.stuckLine = stuckLine(tower, towed, line);
                 }
                 // action-bar: message.deepcharter.towing.stuck message.deepcharter.towing.stuck_on
+                // action-bar: message.deepcharter.towing.stuck_on_lava message.deepcharter.towing.stuck_low
                 crew.sendOverlayMessage(line.stuckLine);
                 if (chime) {
                     SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
@@ -1299,11 +1344,16 @@ public final class PodTowing {
     }
 
     /**
-     * What to tell the crew of a stuck tow: the block that stands in its way and that clearing it is enough, or what
-     * way it needs where the tower's way itself is too narrow.
+     * What to tell the crew of a stuck tow: the block that stands in its way and that clearing it is enough, or, where
+     * the tower's way itself is too narrow, what way it needs, and that a row is all it takes where a row is.
      */
     private static Component stuckLine(PodEntity tower, PodEntity towed, Line line) {
-        Map<BlockPos, Block> inTheWay = inTheWay(tower, towed, line);
+        Map<BlockPos, Block> inTheWay =
+                inTheWay(tower, towed, line, Math.max(towed.getBbWidth(), towed.getBbHeight()) + CAUSE_STRETCH);
+        int top = Mth.floor(towed.getBoundingBox().maxY - EPSILON);
+        if (inTheWay.size() > CAUSE_BLOCKS && inTheWay.keySet().stream().allMatch(at -> at.getY() == top)) {
+            return Component.translatable("message.deepcharter.towing.stuck_low");
+        }
         if (inTheWay.isEmpty() || inTheWay.size() > CAUSE_BLOCKS) {
             return Component.translatable(
                     "message.deepcharter.towing.stuck",
@@ -1311,28 +1361,58 @@ public final class PodTowing {
                     towed.chassis().boreHeight());
         }
         Set<Block> kinds = new HashSet<>(inTheWay.values());
+        // Lava at one of them runs in as soon as it is broken, or makes it anew with water.
+        boolean lava = inTheWay.keySet().stream()
+                .flatMap(at -> Direction.stream().map(at::relative))
+                .anyMatch(at -> towed.level().getFluidState(at).is(FluidTags.LAVA));
         return Component.translatable(
-                "message.deepcharter.towing.stuck_on",
+                lava ? "message.deepcharter.towing.stuck_on_lava" : "message.deepcharter.towing.stuck_on",
                 kinds.size() == 1
                         ? kinds.iterator().next().getName()
                         : Component.translatable("message.deepcharter.towing.rubble"));
     }
 
-    /**
-     * The blocks that the pod's hull would meet on the next stretch of its tower's path, its own length and {@link
-     * #CAUSE_STRETCH}. The tower may have flown beside the middle of the way, so at each point the hull stands where it
-     * meets the fewest, of the places that still cover the tower's.
-     */
-    private static Map<BlockPos, Block> inTheWay(PodEntity tower, PodEntity towed, Line line) {
+    /** As below, from the pod on to {@code to}, a place on or beside the path. */
+    private static Map<BlockPos, Block> inTheWay(PodEntity tower, PodEntity towed, Line line, Vec3 to) {
         List<Vec3> path = new ArrayList<>(line.path);
+        int at = nearest(path, towed.position());
+        double stretch = 0;
+        for (int i = at; i > nearest(path, to); i--) {
+            stretch += path.get(i).distanceTo(path.get(i - 1));
+        }
+        Map<BlockPos, Block> met = inTheWay(tower, towed, line, stretch + PATH_STEP);
+        // And between the pod and the path, where it lies off it.
+        Vec3 off = path.get(at).subtract(towed.position());
+        for (double share = 0; share <= 1; share += PATH_STEP / Math.max(PATH_STEP, off.length())) {
+            Vec3 spot = towed.position().add(off.scale(share));
+            solid(towed, hullAt(towed, spot)).entrySet().stream()
+                    .filter(entry -> isFormedStone(entry.getValue()))
+                    .forEach(entry -> met.put(entry.getKey(), entry.getValue()));
+        }
+        return met;
+    }
+
+    /** The index of the point of {@code path} nearest to {@code to}. */
+    private static int nearest(List<Vec3> path, Vec3 to) {
         int at = 0;
         for (int i = 1; i < path.size(); i++) {
-            if (path.get(i).distanceToSqr(towed.position()) < path.get(at).distanceToSqr(towed.position())) {
+            if (path.get(i).distanceToSqr(to) < path.get(at).distanceToSqr(to)) {
                 at = i;
             }
         }
+        return at;
+    }
+
+    /**
+     * The blocks that the pod's hull would meet on the next {@code stretch} of its tower's path. The tower may have
+     * flown beside the middle of the way, so at each point the hull stands where it meets the fewest, of the places
+     * that still cover the tower's.
+     */
+    private static Map<BlockPos, Block> inTheWay(PodEntity tower, PodEntity towed, Line line, double stretch) {
+        List<Vec3> path = new ArrayList<>(line.path);
+        int at = nearest(path, towed.position());
         Map<BlockPos, Block> found = new HashMap<>();
-        double left = Math.max(towed.getBbWidth(), towed.getBbHeight()) + CAUSE_STRETCH;
+        double left = stretch;
         double aside = Math.max(0, towed.getBbWidth() - tower.getBbWidth()) / 2;
         for (int i = at; i >= 0 && left > 0; i--) {
             Vec3 point = path.get(i);

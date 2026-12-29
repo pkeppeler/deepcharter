@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.BreachEvents;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -42,6 +43,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -185,7 +187,7 @@ public class TowingTest {
     public void aTowedPodTrailsOnTheGroundAtTheLineLengthWithoutSinkingOrTakingDamage(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         int x = GROUND_X;
-        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, Blocks.STONE);
+        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, LayerBlocks.PACKED_SHALE);
         RoomCarver.carve(level, x, x + 40, TOW_FLOOR, TOW_FLOOR + 8, TOW_Z, TOW_Z + 10, Blocks.AIR);
         Vec3 start = new Vec3(x + 12.5, TOW_FLOOR, TOW_Z + 5.5);
         Vec3[] towedStart = {null};
@@ -403,7 +405,8 @@ public class TowingTest {
         ServerLevel level = TestLayers.level(helper, 1);
         Vec3 start = skyRoom(level, SKY_X + 500);
         BlockPos below = BlockPos.containing(start).below();
-        RoomCarver.carve(level, below.offset(-2, -2, -1), below.offset(10, 0, 1), Blocks.STONE.defaultBlockState());
+        RoomCarver.carve(
+                level, below.offset(-2, -2, -1), below.offset(10, 0, 1), LayerBlocks.PACKED_SHALE.defaultBlockState());
         double trail = TowTuning.DEFAULT.trailDistance(Chassis.MOLE, Chassis.MOLE);
         Vec3[] resting = {Vec3.ZERO};
         towScene(
@@ -535,9 +538,10 @@ public class TowingTest {
     public void aPodHookedPastAPillarStaysAndThenComesRoundIt(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         int x = PILLAR_X;
-        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, Blocks.STONE);
+        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, LayerBlocks.PACKED_SHALE);
         RoomCarver.carve(level, x, x + 40, TOW_FLOOR, TOW_FLOOR + 8, TOW_Z, TOW_Z + 10, Blocks.AIR);
-        RoomCarver.carve(level, x + 10, x + 10, TOW_FLOOR, TOW_FLOOR + 6, TOW_Z + 6, TOW_Z + 6, Blocks.STONE);
+        RoomCarver.carve(
+                level, x + 10, x + 10, TOW_FLOOR, TOW_FLOOR + 6, TOW_Z + 6, TOW_Z + 6, LayerBlocks.PACKED_SHALE);
         Vec3 tower = new Vec3(x + 14.5, TOW_FLOOR, TOW_Z + 5.5);
         Vec3 pod = new Vec3(x + 8.5, TOW_FLOOR, TOW_Z + 5.5);
         int waits = 30;
@@ -772,7 +776,7 @@ public class TowingTest {
         int x = HAULER_X;
         int z = TOW_Z + 100;
         int drift = 24;
-        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR + 16, z, z + 12, Blocks.STONE);
+        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR + 16, z, z + 12, LayerBlocks.PACKED_SHALE);
         RoomCarver.carve(level, x, x + 40, TOW_FLOOR + 17, TOW_FLOOR + 40, z, z + 12, Blocks.AIR);
         // Where the wreck lay, the drift, and the shaft at its end.
         RoomCarver.carve(level, x + 2, x + 8, TOW_FLOOR, TOW_FLOOR + 5, z + 4, z + 7, Blocks.AIR);
@@ -830,10 +834,13 @@ public class TowingTest {
                         return false;
                     }
                     if (age == trip) {
+                        pilot.readSent();
                         expect(
                                 helper,
-                                TowTightBoreTest.toldStuck(pilot) > 0,
-                                "the pilot was not told of the stuck tow");
+                                pilot.actionBarMessages().stream()
+                                        .anyMatch(line -> line.getContents() instanceof TranslatableContents told
+                                                && told.getKey().equals("message.deepcharter.towing.stuck_low")),
+                                "the pilot was not told that the drift is a row too low");
                         // The Badger bores the floor down a row, back at the wreck.
                         RoomCarver.carve(
                                 level, x + 2, x + 8 + drift, TOW_FLOOR - 1, TOW_FLOOR - 1, z + 4, z + 7, Blocks.AIR);
@@ -860,10 +867,11 @@ public class TowingTest {
     public void aPodWithNoPathBehindItsTowerStillFollowsAfterAReload(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         int x = RELOAD_X;
-        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, Blocks.STONE);
+        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, LayerBlocks.PACKED_SHALE);
         RoomCarver.carve(level, x, x + 40, TOW_FLOOR, TOW_FLOOR + 8, TOW_Z, TOW_Z + 10, Blocks.AIR);
         // A Mole at z + 5.0 clears this pillar by 0.05, a Prospector does not.
-        RoomCarver.carve(level, x + 10, x + 10, TOW_FLOOR, TOW_FLOOR + 6, TOW_Z + 6, TOW_Z + 6, Blocks.STONE);
+        RoomCarver.carve(
+                level, x + 10, x + 10, TOW_FLOOR, TOW_FLOOR + 6, TOW_Z + 6, TOW_Z + 6, LayerBlocks.PACKED_SHALE);
         Vec3 start = new Vec3(x + 10.5, TOW_FLOOR, TOW_Z + 5.0);
         double[] widest = {0};
         towScene(
@@ -966,7 +974,8 @@ public class TowingTest {
                 return;
             }
             // A room the Badger fits, and a bore east of it that only the tug does.
-            RoomCarver.carve(level, x, x + 64, TOW_FLOOR - 2, TOW_FLOOR + 4, TOW_Z + 2, TOW_Z + 8, Blocks.STONE);
+            RoomCarver.carve(
+                    level, x, x + 64, TOW_FLOOR - 2, TOW_FLOOR + 4, TOW_Z + 2, TOW_Z + 8, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, x + 2, x + 22, TOW_FLOOR, TOW_FLOOR + 3, TOW_Z + 3, TOW_Z + 7, Blocks.AIR);
             RoomCarver.carve(level, x + 23, x + 62, TOW_FLOOR, TOW_FLOOR + 1, TOW_Z + 5, TOW_Z + 5, Blocks.AIR);
             pods[1] = spawn(level, PodRegistry.BADGER, x + 5.5, TOW_FLOOR, z);
@@ -1024,7 +1033,15 @@ public class TowingTest {
         int[] ready = {0};
         FarChunks.awaitEntityTicking(helper, level, List.of(towerColumn, podColumn), index -> {
             if (++ready[0] == 2) {
-                RoomCarver.carve(level, x + 4, x + 28, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 8, Blocks.STONE);
+                RoomCarver.carve(
+                        level,
+                        x + 4,
+                        x + 28,
+                        TOW_FLOOR - 12,
+                        TOW_FLOOR - 1,
+                        TOW_Z,
+                        TOW_Z + 8,
+                        LayerBlocks.PACKED_SHALE);
                 RoomCarver.carve(level, x + 4, x + 28, TOW_FLOOR, TOW_FLOOR + 6, TOW_Z, TOW_Z + 8, Blocks.AIR);
                 pods[0] = spawn(level, x + 15.5, TOW_FLOOR, TOW_Z + 5.0);
                 pods[1] = spawn(level, x + 16 + 6.5, TOW_FLOOR, TOW_Z + 5.0);
@@ -1155,7 +1172,7 @@ public class TowingTest {
 
     @GameTest(maxTicks = 100)
     public void aTowedPodsMassCutsTheTowersLift(GameTestHelper helper) {
-        fillFloor(helper, Blocks.STONE);
+        fillFloor(helper, LayerBlocks.PACKED_SHALE);
         PodEntity tower = helper.spawn(PodRegistry.POD, new Vec3(FLOOR_RADIUS + 0.5, FLOOR_Y + 1, FLOOR_RADIUS + 0.5));
         PodEntity towed = helper.spawn(PodRegistry.POD, new Vec3(FLOOR_RADIUS + 0.5, FLOOR_Y + 1, FLOOR_RADIUS + 2.4));
         MockPlayer pilot = MockPlayers.join(helper, "tow-pilot");
@@ -1369,7 +1386,7 @@ public class TowingTest {
 
     @GameTest
     public void aPodFreedInRockIsMovedIntoOpenSpaceTowardItsTower(GameTestHelper helper) {
-        fillRock(helper, Blocks.STONE);
+        fillRock(helper, LayerBlocks.PACKED_SHALE);
         PodEntity tower = helper.spawn(PodRegistry.POD, ROCK_TOWER);
         PodEntity towed = helper.spawn(PodRegistry.POD, ROCK_POD);
         Vec3 towerAt = tower.position();
@@ -1416,7 +1433,7 @@ public class TowingTest {
 
     @GameTest
     public void aPodLeftInRockByATowerThatIsAwayIsMovedIntoOpenSpace(GameTestHelper helper) {
-        fillRock(helper, Blocks.STONE);
+        fillRock(helper, LayerBlocks.PACKED_SHALE);
         PodEntity tower = helper.spawn(PodRegistry.POD, ROCK_TOWER);
         PodEntity towed = helper.spawn(PodRegistry.POD, ROCK_POD);
         Vec3 inRock = towed.position();
@@ -1769,7 +1786,7 @@ public class TowingTest {
 
     /** An open room in layer 1 over a bed of stone, 41 x 33 x 11 blocks, and the point in it where the tower starts, high above its floor. */
     private static Vec3 skyRoom(ServerLevel level, int x) {
-        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, Blocks.STONE);
+        RoomCarver.carve(level, x, x + 40, TOW_FLOOR - 12, TOW_FLOOR - 1, TOW_Z, TOW_Z + 10, LayerBlocks.PACKED_SHALE);
         RoomCarver.carve(level, x, x + 40, TOW_FLOOR, TOW_FLOOR + 32, TOW_Z, TOW_Z + 10, Blocks.AIR);
         return new Vec3(x + 6.5, TOW_FLOOR + 25, TOW_Z + 5.5);
     }
@@ -1781,7 +1798,7 @@ public class TowingTest {
      */
     private static Vec3 shaft(ServerLevel level, int x) {
         int z = TOW_Z + 100;
-        RoomCarver.carve(level, x, x + 22, TOW_FLOOR - 12, TOW_FLOOR + 16, z, z + 6, Blocks.STONE);
+        RoomCarver.carve(level, x, x + 22, TOW_FLOOR - 12, TOW_FLOOR + 16, z, z + 6, LayerBlocks.PACKED_SHALE);
         RoomCarver.carve(level, x - 5, x + 27, TOW_FLOOR + 17, TOW_FLOOR + 40, z - 5, z + 11, Blocks.AIR);
         RoomCarver.carve(level, x + 2, x + 3, TOW_FLOOR, TOW_FLOOR + 16, z + 2, z + 3, Blocks.AIR);
         RoomCarver.carve(
@@ -1800,7 +1817,8 @@ public class TowingTest {
     private static Vec3 ledgeRoom(ServerLevel level, int x) {
         Vec3 start = skyRoom(level, x);
         BlockPos ledge = BlockPos.containing(start).below();
-        RoomCarver.carve(level, ledge.offset(-1, 0, -1), ledge.offset(1, 0, 1), Blocks.STONE.defaultBlockState());
+        RoomCarver.carve(
+                level, ledge.offset(-1, 0, -1), ledge.offset(1, 0, 1), LayerBlocks.PACKED_SHALE.defaultBlockState());
         return start;
     }
 

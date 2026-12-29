@@ -838,8 +838,8 @@ final class TestSiteTable {
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowingTest", 2, 2297, 2303, 2297, 2303);
-        claim("TowNeverJumpsTest", 1, 16399, 16441, 14399, 14805);
-        claim("TowThroughRealRockTest", 1, 17599, 17649, 19899, 19909);
+        claim("TowNeverJumpsTest", 1, 16399, 16441, 14335, 14805);
+        claim("TowThroughRealRockTest", 4, 17599, 17649, 19899, 19909);
         claim("TowThroughRealRockTest", 1, 17584, 17839, 20048, 20111);
         // A lane of 6 for each pair of pod sizes, room for eight sizes.
         claim("TowTightBoreTest", 1, 16399, 16441, 14999, 15385);

@@ -4,9 +4,13 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -22,6 +26,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -31,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -38,8 +45,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -68,17 +77,19 @@ public class TowThroughRealRockTest {
     private static final double BRAKED = -0.6;
     /** The first layer whose caves hold lava and water side by side: what they leave in a bore holds a tow. */
     private static final int WET_LAYER = 4;
+    /** Sticks of dynamite a crew sets on one row at most. */
+    private static final int CHARGES_MOST = 2;
     /** Ticks an iron pick takes for a block of cobblestone. */
     private static final int PICK_TICKS = 12;
     /** Ticks a pod's drill does nothing before the rock ahead counts as refused. */
     private static final int REFUSED_TICKS = 60;
 
     private static final double SPEED = 0.35;
-    /** Where the drift is cut in layer 1. */
+    /** Where the drift is cut, in the middle of layer 4: Haulers lie there. */
     private static final int DRIFT_X = 17600;
 
     private static final int DRIFT_Z = 19900;
-    private static final int DRIFT_FLOOR = TestLayers.worldY(1, 60);
+    private static final int DRIFT_FLOOR = TestLayers.worldY(4, 128);
     private static final int DRIFT = 20;
     /** Seconds the second pass through the drift may take. */
     private static final double SECOND_PASS_MOST = 60;
@@ -284,7 +295,11 @@ public class TowThroughRealRockTest {
                 double sign = flights.get(flight).side;
                 offset = new Vec3(aside * sign, 0, aside * sign);
                 clearing = 0;
+                charges = 0;
                 reopen();
+                if (flights.get(flight).clears) {
+                    placeRow();
+                }
                 PodEntity lies = spawn(level, chassis, home.getFirst());
                 lies.damageHull(lies.maxHull());
                 flown = 5;
@@ -407,6 +422,7 @@ public class TowThroughRealRockTest {
         private int clearTicks;
         private long outside;
         private int broken;
+        private int charges;
         private float healthy;
         private String freed = "";
 
@@ -432,12 +448,17 @@ public class TowThroughRealRockTest {
                     }
                     freed = ", told " + told(pilot);
                     flown = arcAt(Vec3.atCenterOf(shut.getFirst())) + 2;
-                    towing.setPos(along(flown));
-                    towing.setDeltaMovement(Vec3.ZERO);
                     clearTicks = 0;
                     clearing = 1;
                 }
                 case 1 -> {
+                    // Back at its own speed, then at rest there.
+                    double back = arcAt(towing.position().subtract(offset)) - flown;
+                    if (back > SPEED) {
+                        towing.setPos(along(flown + back - SPEED));
+                        towing.setDeltaMovement(Vec3.ZERO);
+                        clearTicks = 0;
+                    }
                     if (clearTicks < 40) {
                         return true;
                     }
@@ -477,17 +498,19 @@ public class TowThroughRealRockTest {
                             .min(Comparator.comparingDouble(
                                     at -> Vec3.atCenterOf(at).distanceTo(person.getEyePosition())))
                             .orElseThrow();
-                    ItemStack charge = new ItemStack(RepairRegistry.item(Consumable.BLASTING_CHARGE));
+                    Direction face = person.getZ() < cell.getZ() ? Direction.NORTH : Direction.SOUTH;
+                    ItemStack charge = new ItemStack(RepairRegistry.item(Consumable.DYNAMITE));
                     person.setItemInHand(InteractionHand.MAIN_HAND, charge);
                     InteractionResult set = person.gameMode.useItemOn(
                             person,
                             level,
                             charge,
                             InteractionHand.MAIN_HAND,
-                            new BlockHitResult(Vec3.atCenterOf(cell).add(0, 0.5, 0), Direction.UP, cell, false));
+                            new BlockHitResult(Vec3.atCenterOf(cell).relative(face, 0.5), face, cell, false));
                     pilot.readSent();
                     freed += ", the charge: " + set.consumesAction() + " "
                             + pilot.actionBarMessages().getLast().getString();
+                    charges++;
                     clearTicks = 0;
                     clearing = 4;
                 }
@@ -501,6 +524,13 @@ public class TowThroughRealRockTest {
                     }
                     towing.setPos(along(flown));
                     towing.setDeltaMovement(Vec3.ZERO);
+                    if (clearTicks > 100 && !shut.isEmpty() && charges < CHARGES_MOST) {
+                        // One stick takes out three across, so a wide way asks for a second.
+                        flown = arcAt(Vec3.atCenterOf(shut.getFirst())) + 2;
+                        clearTicks = 0;
+                        clearing = 1;
+                        return true;
+                    }
                     if (clearTicks > 100) {
                         freed += ", left in the bore " + shut();
                         clearing = 5;
@@ -542,6 +572,16 @@ public class TowThroughRealRockTest {
                 }
             }
             return best;
+        }
+
+        /** Puts a row of rock across the roof of the last gallery: a tug flies on under it and a wreck does not. */
+        private void placeRow() {
+            Vec3 at = along(arcAt(home.getFirst().add(0, 5, -4)));
+            int roof = Mth.floor(at.y) + chassis.boreHeight() - 1;
+            int z = Mth.floor(at.z);
+            bore(at.subtract(offset))
+                    .filter(cell -> cell.getY() == roof && cell.getZ() == z)
+                    .forEach(cell -> level.setBlockAndUpdate(cell, LayerBlocks.GREEN_SHALE.defaultBlockState()));
         }
 
         /** The solid blocks that are in the bore now, by kind: it was open when it was dug. */
@@ -619,7 +659,13 @@ public class TowThroughRealRockTest {
                         layer,
                         pods.get(i),
                         i,
-                        List.of(Flight.MIDDLE, Flight.CORNER, Flight.OTHER_CORNER, Flight.ITSELF)));
+                        List.of(
+                                Flight.MIDDLE,
+                                Flight.CORNER,
+                                Flight.OTHER_CORNER,
+                                Flight.ITSELF,
+                                Flight.PICK,
+                                Flight.CHARGE)));
             }
         }
         for (int i = 0; i < trips.size(); i++) {
@@ -651,7 +697,7 @@ public class TowThroughRealRockTest {
 
     /**
      * A Badger's drift is a row too low for a Hauler. Its pilot sinks one slab before the wreck and drives the drift
-     * again a row lower, in under a minute for 20 blocks, comes back, hooks the wreck and brings it along the drift
+     * again a row lower, in under a minute for 20 blocks of layer 4's rock with the drill a crew has there, comes back, hooks the wreck and brings it along the drift
      * and up the shaft, with the keys of a pilot and the real drill.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 4000)
@@ -675,7 +721,7 @@ public class TowThroughRealRockTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, x, end + 4, floor - 6, floor + 16, z, z + 8, Blocks.STONE);
+            RoomCarver.carve(level, x, end + 4, floor - 6, floor + 16, z, z + 8, LayerBlocks.SILTSTONE);
             RoomCarver.carve(level, x, end + 4, floor + 17, floor + 34, z, z + 8, Blocks.AIR);
             RoomCarver.carve(level, x + 2, x + 12, floor, floor + 5, z + 2, z + 5, Blocks.AIR);
             RoomCarver.carve(level, x + 13, end, floor, floor + 2, z + 2, z + 5, Blocks.AIR);
@@ -686,6 +732,7 @@ public class TowThroughRealRockTest {
             for (PodEntity pod : pods) {
                 TestCleanups.onFinish(helper, pod::discard);
             }
+            fitDrill(pods[0], 3);
             board(pilot, pods[0]);
             dig[0] = new Dig(
                     pods[0], pilot, List.of(new Leg(Direction.DOWN, 1), new Leg(Direction.EAST, end - 1 - (x + 8))));
@@ -763,6 +810,20 @@ public class TowThroughRealRockTest {
         pod.setPos(at);
         level.addFreshEntity(pod);
         return pod;
+    }
+
+    /** Fits {@code pod} with a drill of {@code tier}, as a pod of a new charter. */
+    private static void fitDrill(PodEntity pod, int tier) {
+        MinecraftServer server = ((ServerLevel) pod.level()).getServer();
+        UUID founder = UUID.randomUUID();
+        if (Charters.found(server, founder, "Rock " + founder.toString().substring(0, 8))
+                .isPresent()) {
+            throw new IllegalStateException("founding a charter should succeed");
+        }
+        CharterId charter =
+                Charters.charterOfOrThrow(server, founder).orElseThrow().id();
+        PodComponents.register(pod, charter);
+        PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.DRILL, tier, charter));
     }
 
     // seats-pod: puts the pilot in the pod it digs with

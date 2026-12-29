@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -23,6 +24,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -36,7 +38,7 @@ public class TowNeverJumpsTest {
     /** The halls stand in a row along z in layer 1, {@link #STEP} apart (TestSiteTable). */
     private static final int X = 16400;
 
-    private static final int Z = 14400;
+    private static final int Z = 14336;
     private static final int STEP = 32;
     private static final int LENGTH = 40;
     private static final int WIDTH = 20;
@@ -110,7 +112,7 @@ public class TowNeverJumpsTest {
         // A bay on the hall's long side: the tower waits at its mouth and turns off behind its wall.
         Dig dig = (level, at) -> {
             hall().in(level, at);
-            RoomCarver.carve(level, X + 1, X + 12, FLOOR, FLOOR + 6, at + 9, at + 10, Blocks.STONE);
+            RoomCarver.carve(level, X + 1, X + 12, FLOOR, FLOOR + 6, at + 9, at + 10, LayerBlocks.PACKED_SHALE);
         };
         Vec3 lies = new Vec3(X + 8, FLOOR, z + 5);
         Vec3 start = new Vec3(X + 15, FLOOR, z + 5);
@@ -143,7 +145,7 @@ public class TowNeverJumpsTest {
     public void aTowBelowANarrowWayDoesNotJumpOutOfIt(GameTestHelper helper) {
         int z = Z + 4 * STEP;
         Dig dig = (level, at) -> {
-            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + 30, at, at + 12, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + 30, at, at + 12, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 1, X + 19, FLOOR, FLOOR + 4, at + 1, at + 11, Blocks.AIR);
             RoomCarver.carve(level, X + 10, X + 10, FLOOR + 5, FLOOR + 8, at + 6, at + 7, Blocks.AIR);
             RoomCarver.carve(level, X + 1, X + 19, FLOOR + 9, FLOOR + 29, at + 1, at + 11, Blocks.AIR);
@@ -182,7 +184,7 @@ public class TowNeverJumpsTest {
                         FLOOR + 6,
                         Z + 5 * STEP + 1,
                         Z + 5 * STEP + WIDTH - 1,
-                        Blocks.STONE);
+                        LayerBlocks.PACKED_SHALE);
             }
             expect(
                     helper,
@@ -208,7 +210,7 @@ public class TowNeverJumpsTest {
         // The tower arrives 3 from the wall of a closed room, which lies on the side that its tow was on.
         Dig dig = (level, at) -> {
             hall().in(level, at);
-            RoomCarver.carve(level, X + 22, X + 22, FLOOR, FLOOR + 6, at + 1, at + WIDTH - 1, Blocks.STONE);
+            RoomCarver.carve(level, X + 22, X + 22, FLOOR, FLOOR + 6, at + 1, at + WIDTH - 1, LayerBlocks.PACKED_SHALE);
         };
         Vec3 lies = new Vec3(X + 4, FLOOR, z + 10);
         Vec3 start = lies.add(7, 0, 0);
@@ -283,7 +285,7 @@ public class TowNeverJumpsTest {
                                 FLOOR + 6,
                                 z + 1,
                                 z + WIDTH - 1,
-                                age == 1 ? Blocks.STONE : Blocks.AIR);
+                                age == 1 ? LayerBlocks.PACKED_SHALE : Blocks.AIR);
                     }
                     if (age < dug) {
                         expect(helper, towed.getX() < row, "the tow came through the wall to %s", towed.position());
@@ -303,6 +305,60 @@ public class TowNeverJumpsTest {
     }
 
     /**
+     * A way that is wide enough but for one row of blocks at its roof, which the tug flies under: stone that lava and
+     * water leave lets the tow through to the path beyond, as nobody can keep it clear (#2792), and any other block
+     * stops it.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTowPassesNoBlockButTheStoneThatLavaAndWaterMake(GameTestHelper helper) {
+        rowAtTheRoof(helper, 13, Blocks.COBBLESTONE, true);
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
+    public void aTowStopsAtARowOfTheLayersOwnRock(GameTestHelper helper) {
+        rowAtTheRoof(helper, 14, LayerBlocks.GREEN_SHALE, false);
+    }
+
+    private static void rowAtTheRoof(GameTestHelper helper, int hall, Block row, boolean passes) {
+        int z = Z + hall * STEP;
+        Dig dig = (level, at) -> {
+            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 5, at, at + 9, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
+            RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 3, at + 6, row);
+        };
+        Vec3 lies = new Vec3(X + 4, FLOOR, z + 5);
+        Vec3 start = lies.add(6, 0, 0);
+        stage(
+                helper,
+                hall,
+                dig,
+                start,
+                lies,
+                age -> start.add(Math.min(24, age * SPEED), 0, 0),
+                (tower, towed, age) -> {
+                    if (!passes) {
+                        expect(
+                                helper,
+                                towed.getBoundingBox().maxX < X + 12.01,
+                                "the tow passed a row of %s, to %s",
+                                row,
+                                towed.position());
+                    }
+                    if (age < 120) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            !passes || towed.getX() > X + 22,
+                            "the tow did not pass a row of %s, it is at %s",
+                            row,
+                            towed.position());
+                    return true;
+                },
+                true);
+    }
+
+    /**
      * A tower that a teleporter sets into a place too small for its tow leaves it where it was, off the cable, and the
      * pilot is told.
      */
@@ -314,7 +370,7 @@ public class TowNeverJumpsTest {
         Vec3 there = new Vec3(X + 33.5, FLOOR, z + 10.5);
         Dig dig = (level, at) -> {
             hall().in(level, at);
-            RoomCarver.carve(level, X + 26, X + LENGTH, FLOOR, FLOOR + 7, at, at + WIDTH, Blocks.STONE);
+            RoomCarver.carve(level, X + 26, X + LENGTH, FLOOR, FLOOR + 7, at, at + WIDTH, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 33, X + 33, FLOOR, FLOOR + 1, at + 10, at + 10, Blocks.AIR);
         };
         MockPlayer pilot = MockPlayers.join(helper, "no-room-pilot");
@@ -323,7 +379,14 @@ public class TowNeverJumpsTest {
                 pilot.teleportTo((ServerLevel) tower.level(), start, 0f, 0f);
                 expect(helper, pilot.player().startRiding(tower, true, false), "the pilot could not board");
             }
-            expect(helper, towed.position().distanceTo(lies) < 0.01, "the tow left its place for %s", towed.position());
+            expect(
+                    helper,
+                    towed.position().distanceTo(lies) < 0.01,
+                    "on tick %s the tow left its place for %s, the tower at %s, on a cable %s",
+                    age,
+                    towed.position(),
+                    tower.position(),
+                    PodTowing.isTowed(towed));
             if (age < 20) {
                 return false;
             }
@@ -365,7 +428,7 @@ public class TowNeverJumpsTest {
         int z = Z + 10 * STEP;
         int deep = 60;
         Dig dig = (level, at) -> {
-            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + deep + 10, at, at + 12, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + deep + 10, at, at + 12, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 1, X + 19, FLOOR, FLOOR + deep + 9, at + 1, at + 11, Blocks.AIR);
         };
         Vec3 start = new Vec3(X + 6, FLOOR + deep, z + 6);
@@ -442,7 +505,7 @@ public class TowNeverJumpsTest {
             for (int i = 0; i < 40; i++) {
                 int x = X + 8 + random.nextInt(LENGTH - 9);
                 int row = at + 5 + random.nextInt(11);
-                RoomCarver.carve(level, x, x, FLOOR, FLOOR + random.nextInt(most), row, row, Blocks.STONE);
+                RoomCarver.carve(level, x, x, FLOOR, FLOOR + random.nextInt(most), row, row, LayerBlocks.PACKED_SHALE);
             }
         };
         Vec3 start = lies.add(7, over, 0);
@@ -497,7 +560,7 @@ public class TowNeverJumpsTest {
     /** One open hall. */
     private static Dig hall() {
         return (level, z) -> {
-            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 7, z, z + WIDTH, Blocks.STONE);
+            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 7, z, z + WIDTH, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 6, z + 1, z + WIDTH - 1, Blocks.AIR);
         };
     }
@@ -506,7 +569,7 @@ public class TowNeverJumpsTest {
     private static Dig walled() {
         return (level, z) -> {
             hall().in(level, z);
-            RoomCarver.carve(level, X + 9, X + 9, FLOOR, FLOOR + 6, z + 1, z + WIDTH - 1, Blocks.STONE);
+            RoomCarver.carve(level, X + 9, X + 9, FLOOR, FLOOR + 6, z + 1, z + WIDTH - 1, LayerBlocks.PACKED_SHALE);
         };
     }
 

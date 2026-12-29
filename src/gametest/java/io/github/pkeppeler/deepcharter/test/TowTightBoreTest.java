@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -150,7 +151,8 @@ public class TowTightBoreTest {
         }
 
         void cut() {
-            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + ROCK - 1, z, z + LANE - 1, Blocks.STONE);
+            RoomCarver.carve(
+                    level, X, X + LENGTH, FLOOR - 1, FLOOR + ROCK - 1, z, z + LANE - 1, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X, X + LENGTH, FLOOR + ROCK, FLOOR + ROCK + AIR, z, z + LANE - 1, Blocks.AIR);
             RoomCarver.carve(
                     level, X + 1, X + SHAFT_AT + width - 1, FLOOR, FLOOR + height - 1, z + 1, z + width, Blocks.AIR);
@@ -332,7 +334,7 @@ public class TowTightBoreTest {
         pilot.readSent();
         return pilot.actionBarMessages().stream()
                 .filter(line -> line.getContents() instanceof TranslatableContents contents
-                        && contents.getKey().equals("message.deepcharter.towing.stuck"))
+                        && contents.getKey().startsWith("message.deepcharter.towing.stuck"))
                 .count();
     }
 
@@ -474,7 +476,7 @@ public class TowTightBoreTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + 32, NARROW_Z, NARROW_Z + 7, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + 32, NARROW_Z, NARROW_Z + 7, LayerBlocks.PACKED_SHALE);
             // The room, the tug's own shaft, the wide one beside it, and the hall over the first.
             RoomCarver.carve(level, X + 1, X + 19, FLOOR, FLOOR + 3, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
             RoomCarver.carve(level, X + 3, X + 3, FLOOR + 4, FLOOR + 20, NARROW_Z + 3, NARROW_Z + 4, Blocks.AIR);
@@ -565,9 +567,10 @@ public class TowTightBoreTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, CORNER_Z, CORNER_Z + 20, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, CORNER_Z, CORNER_Z + 20, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 1, X + 23, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 19, Blocks.AIR);
-            RoomCarver.carve(level, wall, wall + 1, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 9, Blocks.STONE);
+            RoomCarver.carve(
+                    level, wall, wall + 1, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 9, LayerBlocks.PACKED_SHALE);
             pods[0] = spawn(level, Chassis.TUG, start);
             pods[1] = spawn(level, Chassis.HAULER, lies);
             TestCleanups.onFinish(helper, pods[0]::discard);
@@ -640,7 +643,14 @@ public class TowTightBoreTest {
                 from[0] = wreck.getX();
                 int row = Mth.floor(wreck.getX() + 1.5);
                 RoomCarver.carve(
-                        (ServerLevel) wreck.level(), row, row, FLOOR, FLOOR + 5, LAID_Z + 1, LAID_Z + 19, Blocks.STONE);
+                        (ServerLevel) wreck.level(),
+                        row,
+                        row,
+                        FLOOR,
+                        FLOOR + 5,
+                        LAID_Z + 1,
+                        LAID_Z + 19,
+                        LayerBlocks.PACKED_SHALE);
             }
             expect(
                     helper,
@@ -679,7 +689,7 @@ public class TowTightBoreTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, z, z + 20, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, z, z + 20, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 1, wall - 1, FLOOR, FLOOR + 5, z + 1, z + 19, Blocks.AIR);
             RoomCarver.carve(level, wall + 2, X + 23, FLOOR, FLOOR + 2, z + 1, z + 19, Blocks.AIR);
             pods[0] = spawn(level, Chassis.TUG, start);
