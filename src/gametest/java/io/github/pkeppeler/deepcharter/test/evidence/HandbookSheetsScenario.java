@@ -19,8 +19,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * Every sheet Next turns to from the cover (#2767, #2788), at both sizes, of two books: of a player who has just signed
- * on, nothing read, and with everything found, chapter 5's last text unread. It names no page by its number, so it also
+ * Every sheet Next turns to from the cover (#2767, #2788), at both sizes, of three books: of a player who has just signed
+ * on, nothing read, at the end of the opening, and with everything found, chapter 5's last text unread. It names no page by its number, so it also
  * runs on a tree from before the parts ran on, for the pictures of how it was.
  */
 public class HandbookSheetsScenario extends EvidenceScenario {
@@ -46,6 +46,7 @@ public class HandbookSheetsScenario extends EvidenceScenario {
                 context.runOnClient(client -> client.options.guiScale().set(2));
                 context.waitTicks(5); // tick-wait: the resize reaches the GUI
                 walk(context, size, "signed-on", context.computeOnClient(ShippedHandbook::signedOn), id -> false);
+                walk(context, size, "opening", context.computeOnClient(ShippedHandbook::afterTheOpening), id -> true);
                 walk(
                         context,
                         size,
