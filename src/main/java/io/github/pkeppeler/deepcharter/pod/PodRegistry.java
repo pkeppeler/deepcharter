@@ -4,7 +4,6 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -61,13 +60,14 @@ public final class PodRegistry {
 
     /**
      * Two rows of two (#713): the pilot on the left and the navigator on the right, the operator behind the pilot and
-     * the fitter behind the navigator. Its cab stands 5 pixels higher than another pod's, so the pilot sees over the
-     * drill.
+     * the fitter behind the navigator. The first row sits 2 pixels higher than in another pod, to see over the drill,
+     * and the second 6 more, to see over the heads of the first.
      */
-    private static final List<Vec3> CRAWLER_SEATS = Stream.of(
-                    seat(8.5, 5), seat(-8.5, 5), seat(8.5, 20), seat(-8.5, 20))
-            .map(seat -> seat.add(0, 5 / 16.0, 0))
-            .toList();
+    private static final List<Vec3> CRAWLER_SEATS = List.of(
+            seat(8.5, 5).add(0, 2 / 16.0, 0),
+            seat(-8.5, 5).add(0, 2 / 16.0, 0),
+            seat(8.5, 20).add(0, 8 / 16.0, 0),
+            seat(-8.5, 20).add(0, 8 / 16.0, 0));
 
     /** The tug's one pilot sits on its middle line, six pixels back, in an open tub (#1627). */
     private static final List<Vec3> TUG_SEATS = List.of(seat(0, 6));
