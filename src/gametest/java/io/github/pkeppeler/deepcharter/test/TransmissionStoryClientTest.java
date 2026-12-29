@@ -38,6 +38,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for #2752: what the overlay makes of the script's fields, empty message and echoing headers, and that
@@ -212,6 +213,16 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                         && PodStatusHud.readout(client.player, ridden).stream()
                                 .anyMatch(line -> line.kind() == PodStatusHud.Kind.ALERT));
         require(!context.computeOnClient(client -> waits()), "a dry tank may stand for long: it holds nothing back");
+        setLava(singleplayer, pod, true);
+        ClientWait.until(
+                context,
+                "lava on the hull",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity ridden
+                        && ridden.hullBurning());
+        require(context.computeOnClient(client -> waits()), "a warning that costs hull holds a message");
+        setLava(singleplayer, pod, false);
+        ClientWait.until(context, "the lava gone", client -> !waits());
         singleplayer
                 .getServer()
                 .runOnServer(server -> TestEntities.require(server.overworld(), pod, PodEntity.class)
@@ -256,8 +267,13 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                 "the popup over the waiting message",
                 client -> popup.placement().isPresent());
         context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
+        // Within a second: the popup's own life is far longer, so only the key can end it this soon.
         ClientWait.until(
-                context, "the key clears the popup", client -> popup.getWantedVisibility() == Toast.Visibility.HIDE);
+                context,
+                "the key clears the popup",
+                1,
+                () -> context.computeOnClient(client -> popup.getWantedVisibility() == Toast.Visibility.HIDE),
+                () -> "visibility " + context.computeOnClient(client -> popup.getWantedVisibility()));
         require(context.computeOnClient(client -> TransmissionOverlay.active()), "and leaves the waiting message");
 
         context.runOnClient(
@@ -270,10 +286,10 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                                 .filter(shown -> shown.id().equals(id("t24")))
                                 .isPresent());
         context.runOnClient(client -> TransmissionOverlay.dismiss());
-        context.waitTicks(2);
+        context.waitTicks(WATCHED_TICKS);
         require(
-                context.computeOnClient(client -> TransmissionOverlay.active() && !TransmissionOverlay.drawn()),
-                "the one that waited waits still");
+                context.computeOnClient(client -> !TransmissionOverlay.active()),
+                "the one that waited is back in the queue, and still waits");
         setHull(singleplayer, pod, 1f);
         ClientWait.until(
                 context,
@@ -293,6 +309,21 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
 
     private static Identifier id(String name) {
         return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name);
+    }
+
+    private static void setLava(TestSingleplayerContext singleplayer, int pod, boolean lava) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            player.setPermanentlyInvulnerable(true);
+            PodEntity found = TestEntities.require(server.overworld(), pod, PodEntity.class);
+            server.overworld()
+                    .setBlockAndUpdate(
+                            found.blockPosition(),
+                            lava ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState());
+            if (!lava) {
+                found.setHull(found.maxHull());
+            }
+        });
     }
 
     private static void setHull(TestSingleplayerContext singleplayer, int pod, float share) {
