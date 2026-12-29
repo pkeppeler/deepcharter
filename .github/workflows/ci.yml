@@ -501,6 +501,9 @@ jobs:
             echo "::error::plan finished as '$PLAN', compile as '$COMPILE', compile-checks-main as '$CHECK_MAIN', compile-checks-gametest as '$CHECK_GAMETEST', the build shards as '$SHARDS' ($COUNT selected), build-checks as '$CHECKS', build-style as '$STYLE' and build-health as '$HEALTH' (build needed: $NEEDED, full: $FULL, game Java: $GAME_JAVA; stalled once: ${STALLED:-none}, stalled twice: ${STALLED_AGAIN:-none}, ci-stalls says why a job did or did not count)"
             exit 1
           fi
+          if [ -n "$STALLED" ]; then
+            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED; each passed at a later try${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
+          fi
       - &checkout-main
         id: checkout-main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -875,6 +878,9 @@ jobs:
           if [ "$PARTS" != success ] || { [ "$GATES" != success ] && { [ "$GATES" != skipped ] || [ "$NEEDED" = true ]; }; }; then
             echo "::error::The tool-test parts finished as '$PARTS' and the gate checks as '$GATES' (Gradle needed: $NEEDED; stalled once: ${STALLED:-none}, stalled twice: ${STALLED_AGAIN:-none})"
             exit 1
+          fi
+          if [ -n "$STALLED" ]; then
+            echo "::notice title=stalled jobs::GitHub held up the set-up of $STALLED; each passed at a later try${STALLED_AGAIN:+; of those $STALLED_AGAIN twice}"
           fi
       - *checkout-main
       - *checkout-main-kill

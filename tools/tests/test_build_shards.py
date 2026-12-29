@@ -231,6 +231,23 @@ class BuildShardWorkflowTest(unittest.TestCase):
         self.assertTrue(passes(script, {**both, "STALLED_AGAIN": "build-style", "STYLE_THIRD": "success"}))
         self.assertFalse(passes(script, {**both, "STALLED_AGAIN": "build-style", "STYLE_THIRD": "failure"}))
 
+    def test_an_aggregate_that_passes_after_a_stall_names_what_stalled_how_often(self):
+        script = aggregate_script("build-result")
+        kinds = ("SHARDS", "CHECKS", "CHECK_GAMETEST", "STYLE", "HEALTH")
+        green = {"PLAN": "success", "COMPILE": "success", "COUNT": "30", "NEEDED": "true", "FULL": "true", "WARM": "true", "GAME_JAVA": "false",
+                 "CHECK_MAIN": "success", "STALLED": "", "STALLED_AGAIN": "",
+                 **{kind + end: result for kind in kinds for end, result in (("", "success"), ("_AGAIN", "skipped"), ("_THIRD", "skipped"))}}
+        for env, want in (({}, None),
+                          ({"STALLED": "build-style", "STYLE": "cancelled", "STYLE_AGAIN": "success"}, "build-style; each passed at a later try"),
+                          ({"STALLED": "build-shard 1, build-style", "STALLED_AGAIN": "build-shard 1", "SHARDS": "failure",
+                            "SHARDS_AGAIN": "failure", "SHARDS_THIRD": "success", "STYLE": "cancelled", "STYLE_AGAIN": "success"},
+                           "build-shard 1, build-style; each passed at a later try; of those build-shard 1 twice")):
+            with self.subTest(want=want):
+                done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **green, **env}, capture_output=True, text=True, check=False)
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                said = "" if want is None else f"::notice title=stalled jobs::GitHub held up the set-up of {want}\n"
+                self.assertEqual(said, done.stdout)
+
     def test_the_aggregate_records_the_agreed_main_sha_without_merging(self):
         aggregate = job("build-result")
         self.assertIn("pattern: merged-main-*", aggregate)

@@ -3,7 +3,9 @@ exactly once, no part may outweigh gradle/ci-budget.txt's tool-part-seconds, and
 parts as the matrix has. The selection itself is tools/ci_tool_parts.py."""
 import importlib
 import itertools
+import os
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -89,6 +91,14 @@ class ToolTestPartsTest(unittest.TestCase):
             gates_ok = gates == "success" or gates == "skipped" and needed == "false" or later
             with self.subTest(**env):
                 self.assertEqual(tool_parts == "success" and gates_ok, passes(script, env))
+
+    def test_a_tool_tests_aggregate_that_passes_after_a_stall_names_what_stalled_how_often(self):
+        script = aggregate_script("tool-tests")
+        env = {"PARTS": "success", "GATES": "failure", "NEEDED": "true", "STALLED": "tool-tests-gates 17", "GATES_AGAIN": "failure",
+               "STALLED_AGAIN": "tool-tests-gates 17", "GATES_THIRD": "success"}
+        done = subprocess.run(["bash", "-e", "-c", script], env={**os.environ, **env}, capture_output=True, text=True, check=False)
+        self.assertEqual((0, "::notice title=stalled jobs::GitHub held up the set-up of tool-tests-gates 17; each passed at a later try; "
+                             "of those tool-tests-gates 17 twice\n"), (done.returncode, done.stdout), done.stderr)
 
     def test_every_test_file_is_in_exactly_one_part_and_no_part_is_empty(self):
         for kind, pattern in parts.KINDS.items():
