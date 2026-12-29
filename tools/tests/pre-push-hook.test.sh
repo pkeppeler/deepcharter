@@ -14,6 +14,7 @@ cp "$repo/tools/shellcheck.sh" "$repo/tools/py" "$work/tools/"
 cp "$repo/tools/lib/jdk25.sh" "$work/tools/lib/"
 cp "$repo/.python-version" "$work/.python-version"
 cp "$repo/.githooks/pre-push" "$work/.githooks/pre-push"
+git init -q "$work" # tools/shellcheck.sh asks git which files to lint
 # The hook's repo lints step runs the real runner over the marked tests of the tree being pushed: here one fixture lint.
 add_lint() { # add_lint <tree>
   mkdir -p "$1/tools/tests"
@@ -51,7 +52,8 @@ S
 cat >"$work/bin/shellcheck" <<'S'
 #!/usr/bin/env bash
 if [[ ${1:-} == --version ]]; then echo "version: ${STUB_SC_VERSION-0.11.0}"; exit 0; fi
-echo "shellcheck $*" >>"$STUB_LOG"
+# The pass over the sourced files is part of the one lint step, so it is not a call of its own.
+[[ " $* " == *' -s bash '* ]] || echo "shellcheck $*" >>"$STUB_LOG"
 [[ ${STUB_FAIL:-} != shellcheck ]]
 S
 # stub_java <bin dir> <version>: a java that reports <version> as a JDK does. The gate checks need 25 (tools/lib/jdk25.sh).

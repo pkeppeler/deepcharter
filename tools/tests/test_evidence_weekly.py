@@ -395,6 +395,33 @@ class WorkflowTest(unittest.TestCase):
         for mark in ("START", "PASS", "FAIL"):
             self.assertIn(f"EVIDENCE {mark} {{}}", scenario)
 
+    def test_a_failed_shard_job_leaves_the_run_to_the_report_job(self):
+        text = (REPO / ".github/workflows/evidence-weekly.yml").read_text()
+        parts = re.split(r"\n  (\w+):\n", text.split("\njobs:")[1])
+        passing = [job for job, body in zip(parts[1::2], parts[2::2]) if "\n    continue-on-error: true\n" in body]
+        self.assertEqual(["scenarios", "again"], passing)
+
+    def report_exit(self, results):
+        """What `report` exits with for these results of the scenarios a and b."""
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "results-1.json").write_text(json.dumps(results))
+            argv = ["evidence_weekly.py", "report", "--results", tmp, "--run-url", "u", "--dry-run"]
+            with mock.patch.object(weekly, "expected", return_value=["a", "b"]), mock.patch.object(sys, "argv", argv):
+                with mock.patch.object(sys, "stdout"):
+                    try:
+                        weekly.main()
+                    except SystemExit as stop:
+                        return str(stop)
+        return None
+
+    def test_the_report_fails_for_what_did_not_run_and_for_nothing_else(self):
+        passed, failed, slow = {"status": "pass"}, {"status": "fail"}, {"status": "timeout"}
+        self.assertIsNone(self.report_exit({"a": passed, "b": passed}))
+        self.assertIsNone(self.report_exit({"a": failed, "b": slow}), "the issue reports these, the run stays green")
+        for name, results in (("no result", {"a": passed}), ("not run", {"a": passed, "b": {"status": "not-run"}})):
+            with self.subTest(name):
+                self.assertEqual("1 scenarios did not run: b", self.report_exit(results))
+
     def test_only_the_report_job_may_write_and_only_issues(self):
         text = (REPO / ".github/workflows/evidence-weekly.yml").read_text()
         parts = re.split(r"\n  (\w+):\n", text.split("\njobs:")[1])
