@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodHolds;
+import io.github.pkeppeler.deepcharter.pod.PodLavaWatch;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
@@ -84,6 +85,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -2456,5 +2458,58 @@ public class RecoveryUnitTest {
                     expect(helper, shaft.held() >= at, "it let go before");
                     return shaft.ore(OreType.IRONIUM) == 3;
                 });
+    }
+
+    /** Ore that lies in the crafting grid is no better hidden than on the cursor. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oreInTheCraftingGridIsTakenToo(GameTestHelper helper) {
+        onFoot(helper, 80, walker -> walker.carry(OreType.IRONIUM, 1), walker -> {
+            ServerPlayer person = walker.person.player();
+            Slot grid = person.inventoryMenu.getInputGridSlots().getFirst();
+            if (walker.held() == 20) {
+                int slot = person.getInventory().findSlotMatchingItem(OreRegistry.stack(OreType.IRONIUM));
+                grid.set(person.getInventory().removeItemNoUpdate(slot));
+            }
+            if (walker.freeAt < 0) {
+                return false;
+            }
+            expect(helper, grid.getItem().isEmpty(), "the ore lies in the grid still");
+            return walker.shaft.told(walker.person, "takes");
+        });
+    }
+
+    /**
+     * A fall of lava that has long stood by a held pod is no way out: the watch starts afresh as the crew gets out and
+     * in again, and the hold goes on.
+     */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void hoppingOutBesideStandingLavaFreesNobody(GameTestHelper helper) {
+        int out = 40;
+        run(helper, 81, 4, PodRegistry.POD, Blocks.STONE, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.age() == 1) {
+                // It falls past the shaft in a niche of the wall, into a pit from which it does not spread.
+                BlockPos niche = shaft.low.offset(4, 0, 1);
+                for (int up = -2; up <= 4; up++) {
+                    // room-carver: a niche in this test's own block of stone
+                    shaft.level.setBlock(
+                            niche.above(up),
+                            (up == 4 ? Blocks.LAVA : Blocks.AIR).defaultBlockState(),
+                            Block.UPDATE_ALL);
+                }
+            }
+            if (shaft.held() == out) {
+                expect(helper, PodLavaWatch.reading(shaft.pod).isPresent(), "the watch reads the lava");
+                shaft.pilot.player().stopRiding();
+            }
+            if (shaft.held() == out + 40) {
+                expect(helper, PodLavaWatch.reading(shaft.pod).isEmpty(), "with nobody aboard it reads none");
+                expect(helper, shaft.pilot.player().startRiding(shaft.pod), "the pilot is back");
+            }
+            if (shaft.freeAt < 0) {
+                return shaft.held() > out + 140;
+            }
+            expect(helper, false, "it let go after %s ticks", shaft.freeAt - shaft.clampedAt);
+            return true;
+        });
     }
 }

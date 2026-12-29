@@ -42,7 +42,9 @@ public final class PodInit {
         PodStrongbox.init();
         PodHolder.init();
         PodLavaWatch.init();
-        PodTroubles.register(PodLavaWatch::isComing);
+        PodTroubles.register(
+                PodLavaWatch::isComing, pod -> PodLavaWatch.reading(pod).isPresent());
+        PodTroubles.register(PodEntity::hullBurning);
         PodTroubles.init();
         PodBrace.init();
         PodHeatShield.init();

@@ -100,12 +100,18 @@ public final class RecoveryDraw {
         });
     }
 
+    /**
+     * Whether a level looks round in this tick: every few seconds, and never where the game has its mobs switched
+     * off.
+     */
+    // test-seam: difficulty and rules are the whole server's, which other tests share
+    public static boolean isTimeToLook(long now, Difficulty difficulty, boolean spawnsMobs) {
+        return now % RecoveryTuning.DEFAULT.draw().checkTicks() == 0 && difficulty != Difficulty.PEACEFUL && spawnsMobs;
+    }
+
     private static void tick(ServerLevel level) {
-        RecoveryTuning.Draw tuning = RecoveryTuning.DEFAULT.draw();
         long now = level.getGameTime();
-        if (now % tuning.checkTicks() != 0
-                || level.getDifficulty() == Difficulty.PEACEFUL
-                || !level.getGameRules().get(GameRules.SPAWN_MOBS)) {
+        if (!isTimeToLook(now, level.getDifficulty(), level.getGameRules().get(GameRules.SPAWN_MOBS))) {
             return;
         }
         List.of(CHARTERS.values(), PEOPLE.values(), WALKERS.values(), UNWATCHED.values())

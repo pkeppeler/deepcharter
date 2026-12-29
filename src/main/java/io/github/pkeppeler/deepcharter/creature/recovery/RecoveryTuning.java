@@ -119,7 +119,7 @@ public record RecoveryTuning(Way way, Clamp clamp, Foot foot, Draw draw, long fe
      * What brings one, and how often. A zone that is not named has none: only those below the authorised area are.
      *
      * @param minutes     by the zone's name, the mean minutes until a visit for who draws one all the time, once the
-     *                    pause after the last is over: from visit to visit it is some 3 minutes more, the pause and
+     *                    pause after the last is over: from visit to visit it is some 2.4 minutes more, the pause and
      *                    the visit itself. First figures; what counts is the visits of a measured dive
      * @param checkTicks  ticks between two looks at who draws one
      * @param gapTicks    ticks after a visit in which its charter, and everybody it was with, has no other

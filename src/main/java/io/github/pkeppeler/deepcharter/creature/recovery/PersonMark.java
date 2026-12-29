@@ -13,13 +13,18 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.suit.OnFoot;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitTuning;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
@@ -129,32 +134,46 @@ final class PersonMark implements RecoveryMark {
         return false;
     }
 
-    /** The loose ores of the pack: not what is in a box or a bundle, and what the cursor has picked up. */
+    /**
+     * Everything loose that they have about them: the pack, what the cursor has picked up, and what lies in the grid
+     * they craft in. Not what is in a box or a bundle.
+     */
+    private List<ItemStack> loose() {
+        List<ItemStack> loose = new ArrayList<>();
+        Inventory pack = person.getInventory();
+        for (int slot = 0; slot < pack.getContainerSize(); slot++) {
+            loose.add(pack.getItem(slot));
+        }
+        loose.add(person.containerMenu.getCarried());
+        Set<AbstractContainerMenu> menus = new LinkedHashSet<>(List.of(person.inventoryMenu, person.containerMenu));
+        for (AbstractContainerMenu menu : menus) {
+            if (menu instanceof AbstractCraftingMenu crafting) {
+                crafting.getInputGridSlots().forEach(slot -> loose.add(slot.getItem()));
+            }
+        }
+        return loose;
+    }
+
     @Override
     public int ores() {
-        Inventory pack = person.getInventory();
-        int ores = 0;
-        for (int slot = 0; slot < pack.getContainerSize(); slot++) {
-            ItemStack stack = pack.getItem(slot);
-            ores += OreRegistry.typeOf(stack).isPresent() ? stack.getCount() : 0;
-        }
-        ItemStack picked = person.containerMenu.getCarried();
-        return ores + (OreRegistry.typeOf(picked).isPresent() ? picked.getCount() : 0);
+        return loose().stream()
+                .filter(stack -> OreRegistry.typeOf(stack).isPresent())
+                .mapToInt(ItemStack::getCount)
+                .sum();
     }
 
     @Override
     public Optional<ItemStack> takeCheapest() {
-        Inventory pack = person.getInventory();
-        ItemStack found = person.containerMenu.getCarried();
-        int least = OreRegistry.typeOf(found).map(OreType::value).orElse(Integer.MAX_VALUE);
-        for (int slot = 0; slot < pack.getContainerSize(); slot++) {
-            Optional<OreType> ore = OreRegistry.typeOf(pack.getItem(slot));
+        ItemStack found = ItemStack.EMPTY;
+        int least = Integer.MAX_VALUE;
+        for (ItemStack stack : loose()) {
+            Optional<OreType> ore = OreRegistry.typeOf(stack);
             if (ore.isPresent() && ore.get().value() < least) {
                 least = ore.get().value();
-                found = pack.getItem(slot);
+                found = stack;
             }
         }
-        if (OreRegistry.typeOf(found).isEmpty()) {
+        if (found.isEmpty()) {
             return Optional.empty();
         }
         ItemStack ore = found.split(1);

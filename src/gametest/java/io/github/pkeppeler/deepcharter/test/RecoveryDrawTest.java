@@ -56,6 +56,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
@@ -255,7 +256,11 @@ public class RecoveryDrawTest {
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void aTroubleKeepsOneAwayForAMinute(GameTestHelper helper) {
         int[] began = {-1};
+        boolean[] left = {false};
         run(helper, 15, crew -> {
+            if (left[0]) {
+                return false;
+            }
             if (began[0] < 0) {
                 crew.actThree();
                 TROUBLED.add(crew.pod);
@@ -272,13 +277,21 @@ public class RecoveryDrawTest {
             }
             expect(helper, !busy, "it still counts after %s ticks", since);
             crew.comes(crew.pod);
-            // Over and begun anew it counts again.
+            // Gone for a moment it is the same trouble; gone for long enough, a new one.
             TROUBLED.remove(crew.pod);
             expect(helper, !PodTroubles.any(crew.pod), "it is over");
             TROUBLED.add(crew.pod);
-            expect(helper, PodTroubles.any(crew.pod), "it has begun anew");
+            expect(helper, !PodTroubles.any(crew.pod), "a moment's break makes a new trouble of it");
             TROUBLED.remove(crew.pod);
-            return true;
+            helper.runAfterDelay(PodTroubles.GONE_TICKS + 20, () -> {
+                TROUBLED.add(crew.pod);
+                expect(helper, PodTroubles.any(crew.pod), "it has begun anew");
+                TROUBLED.remove(crew.pod);
+                crew.clear();
+                helper.succeed();
+            });
+            left[0] = true;
+            return false;
         });
     }
 
@@ -703,5 +716,46 @@ public class RecoveryDrawTest {
             helper.runAfterDelay(
                     5, () -> crew.pod.cargo().tryAdd(crew.pod, HoldReason.MINED, OreRegistry.stack(OreType.IRONIUM)));
         });
+    }
+
+    /** A pod whose hull burns gets none, also where the lava round it comes no nearer. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aBurningPodGetsNone(GameTestHelper helper) {
+        run(helper, 20, crew -> {
+            if (crew.age() == SETTLED) {
+                crew.actThree();
+                crew.pod.setHull(crew.pod.maxHull());
+                // Still lava in every open cell round the hull, one row deep.
+                for (BlockPos cell : BlockPos.betweenClosed(crew.low, crew.low.offset(3, 0, 3))) {
+                    // room-carver: lava in this test's own shaft
+                    crew.level.setBlock(cell, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
+            if (crew.age() < SETTLED + 100) {
+                return false;
+            }
+            expect(helper, crew.pod.hullBurning(), "the hull burns");
+            expect(
+                    helper,
+                    RecoveryUnits.refusal(crew.level, crew.pod).equals(Optional.of(RecoveryUnits.Refusal.BUSY)),
+                    "it is trouble enough: %s",
+                    RecoveryUnits.refusal(crew.level, crew.pod));
+            for (BlockPos cell : BlockPos.betweenClosed(crew.low, crew.low.offset(3, 0, 3))) {
+                // room-carver: the lava goes from this test's own shaft
+                crew.level.setBlock(cell, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            return true;
+        });
+    }
+
+    /** The draw keeps to its beat, and to the game's own switches. */
+    @GameTest
+    public void itLooksOnTheBeatAndWhereMobsAreOn(GameTestHelper helper) {
+        long beat = 7L * DRAW.checkTicks();
+        expect(helper, RecoveryDraw.isTimeToLook(beat, Difficulty.EASY, true), "it looks");
+        expect(helper, !RecoveryDraw.isTimeToLook(beat + 1, Difficulty.EASY, true), "off the beat it does not");
+        expect(helper, !RecoveryDraw.isTimeToLook(beat, Difficulty.PEACEFUL, true), "on Peaceful it does not");
+        expect(helper, !RecoveryDraw.isTimeToLook(beat, Difficulty.EASY, false), "without mobs it does not");
+        helper.succeed();
     }
 }
