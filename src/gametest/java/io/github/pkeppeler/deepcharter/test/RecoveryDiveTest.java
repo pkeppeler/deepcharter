@@ -25,10 +25,10 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
-import io.github.pkeppeler.deepcharter.test.support.balance.Hazards;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
+import io.github.pkeppeler.deepcharter.test.support.balance.Hazards;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,7 +66,7 @@ public class RecoveryDiveTest {
     private static final String DIVES_ENV = "DEEPCHARTER_RECOVERY_DIVES";
     private static final int USUAL = 4;
     /** How far the share of so few shafts may be from that of twenty. */
-    private static final double BAND = 0.15;
+    private static final double BAND = 0.10;
 
     private static final int DIVES = Integer.parseInt(Optional.ofNullable(System.getenv(DIVES_ENV))
             .filter(text -> !text.isBlank())
@@ -115,9 +115,7 @@ public class RecoveryDiveTest {
         }
 
         private boolean isOver() {
-            return pod.isRemoved()
-                    || pod.getBlockY() <= span.low() + OVER_THE_CRUST
-                    || ticks >= LONGEST;
+            return pod.isRemoved() || pod.getBlockY() <= span.low() + OVER_THE_CRUST || ticks >= LONGEST;
         }
 
         private void tick(ServerLevel level) {

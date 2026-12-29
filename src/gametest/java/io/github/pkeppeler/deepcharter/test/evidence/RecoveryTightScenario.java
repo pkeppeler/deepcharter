@@ -60,7 +60,7 @@ public class RecoveryTightScenario extends EvidenceScenario {
             ClientWait.arrived(context, server);
             context.runOnClient(client -> ObjectiveHud.toggle());
             try {
-                onFoot(context, server, "wall", new Vec3(X - HALF + 0.5, FLOOR_Y, Z + 0.5), 90, 40);
+                onFoot(context, server, "wall", new Vec3(X - HALF + 0.5, FLOOR_Y, Z + 0.5), 90, 60);
                 onFoot(context, server, "hole", new Vec3(X + 5.5, FLOOR_Y - HOLE, Z + 0.5), 0, -80);
                 inABore(context, server);
             } finally {
@@ -81,10 +81,10 @@ public class RecoveryTightScenario extends EvidenceScenario {
         server.runOnServer(_ -> player.teleportTo(player.level(), at.x, at.y, at.z, Set.of(), yaw, pitch, true));
         ClientWait.arrived(context, server);
         context.waitTicks(20); // tick-wait: they stand
-        int id = server.computeOnServer(_ ->
-                RecoveryUnits.send(player.level(), player).orElseThrow().getId());
+        int id = server.computeOnServer(
+                _ -> RecoveryUnits.send(player.level(), player).orElseThrow().getId());
         RecoveryHullsScenario.await(context, id, Act.SHACKLES);
-        for (int tick = 0; tick < 40; tick++) {
+        for (int tick = 0; tick < 14; tick++) {
             context.runOnClient(client -> {
                 ClientSession.player(client).setYRot(yaw);
                 ClientSession.player(client).setXRot(pitch);
@@ -92,8 +92,8 @@ public class RecoveryTightScenario extends EvidenceScenario {
             framesWithinTicks(context, 1, 1);
         }
         screenshot(context, "tight-" + name);
-        server.runOnServer(_ -> Objects.requireNonNull(player.level().getEntity(id), "the unit")
-                .discard());
+        server.runOnServer(_ ->
+                Objects.requireNonNull(player.level().getEntity(id), "the unit").discard());
         context.waitTicks(80); // tick-wait: the lines fade
     }
 
@@ -102,8 +102,7 @@ public class RecoveryTightScenario extends EvidenceScenario {
         ServerPlayer player = player(server);
         server.runOnServer(_ -> {
             ServerLevel level = player.level();
-            RoomCarver.carve(
-                    level, x - 5, x + 4, FLOOR_Y - 3, FLOOR_Y + 6, Z - LONG - 3, Z + 5, LayerBlocks.SCORIA);
+            RoomCarver.carve(level, x - 5, x + 4, FLOOR_Y - 3, FLOOR_Y + 6, Z - LONG - 3, Z + 5, LayerBlocks.SCORIA);
             RoomCarver.carve(level, x - 1, x, FLOOR_Y, FLOOR_Y + 2, Z - LONG, Z, Blocks.AIR);
             for (int back : new int[] {5, 12}) {
                 level.setBlock(
@@ -121,10 +120,10 @@ public class RecoveryTightScenario extends EvidenceScenario {
                 "the client aboard",
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
         context.waitTicks(20); // tick-wait: the Mole stands
-        int id = server.computeOnServer(_ -> RecoveryUnits.send(
-                        player.level(), TestEntities.vehicle(player, PodEntity.class))
-                .orElseThrow()
-                .getId());
+        int id = server.computeOnServer(
+                _ -> RecoveryUnits.send(player.level(), TestEntities.vehicle(player, PodEntity.class))
+                        .orElseThrow()
+                        .getId());
         RecoveryHullsScenario.await(context, id, Act.DRINKS);
         framesWithinTicks(context, 16, 1);
         screenshot(context, "tight-bore-seat");

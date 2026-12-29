@@ -4774,7 +4774,7 @@ Beside a lining that holds lava back, a held pod gathers no strain: it cannot mo
 
 **What it never does.** It harms nobody, says nothing yet and holds nothing. Nothing harms it, nobody runs into it, and a click or a shot goes through it.
 
-**Where they stand.** Four, on the side of the gate that a crew comes from: one in each booth and one to each side of the gate, with the arm on the gate's side. `Wardens` puts one at each post with somebody within 96 blocks. They are not saved. Glass hides nobody from them.
+**Where they stand.** Four, on the side of the gate that a crew comes from: one before each booth and one to each side of the gate, with the arm on the gate's side. None stands inside a booth, whose barred windows hide a palm and a wave. `Wardens` puts one at each post with somebody within 96 blocks. They are not saved. Glass hides nobody from them.
 
 **The hall itself.** No Recovery unit comes to anybody in it, none goes through it, and one that holds a pod or a person there lets go with nothing. The altimeter reads PLEASE PROCEED under the depth instead of how far past the authorised area the crew is (`CheckpointPresence`).
 

@@ -26,7 +26,7 @@ import net.minecraft.world.phys.Vec3;
 public class WardenHallScenario extends EvidenceScenario {
     private static final int LAYER = 6;
     private static final int FAR = 22;
-    private static final int NEAR = 10;
+    private static final int NEAR = 12;
     private static final int WARDENS = 4;
     private static final int CHAT_FADE_TICKS = 220;
 
@@ -94,7 +94,7 @@ public class WardenHallScenario extends EvidenceScenario {
         return server.getPlayerList().getPlayers().getFirst();
     }
 
-    /** The player on the hall's floor, {@code before} blocks before its middle, turned to the gate. */
+    /** The player on the hall's floor, {@code before} blocks before its middle. The gate is to the east. */
     private static void stand(MinecraftServer server, BlockPos middle, int before) {
         Vec3 to = Vec3.atBottomCenterOf(middle).subtract(before, 0, 0);
         player(server).teleportTo(TestLayers.level(server, LAYER), to.x, to.y, to.z, Set.of(), -90f, -5f, true);

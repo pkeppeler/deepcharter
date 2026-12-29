@@ -38,6 +38,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -218,7 +219,9 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                     require(
                             player.level().getEntity(id) instanceof RecoveryUnit unit
                                     && unit.hurtServer(
-                                            player.level(), player.level().damageSources().playerAttack(player), 1),
+                                            player.level(),
+                                            player.level().damageSources().playerAttack(player),
+                                            1),
                             "the blow lands");
                 });
             }
@@ -269,8 +272,10 @@ public class CompanyMachinesClientTest implements FabricClientGameTest {
                     require(state.hang == (spot == HullSpot.TOP ? 1 : 0), where + " and hangs its mouth " + state.hang);
                     if (spot == HullSpot.TOP) {
                         double mouth = state.y + (MOUTH_UP - state.hangDown) / 16 - pod.getY();
-                        double eyes = pod.getPassengerRidingPosition(ClientSession.player(client)).y
-                                + ClientSession.player(client).getEyeHeight()
+                        LocalPlayer pilot = ClientSession.player(client);
+                        double eyes = pod.getPassengerRidingPosition(pilot).y
+                                - pilot.getVehicleAttachmentPoint(pod).y
+                                + pilot.getEyeHeight()
                                 - pod.getY();
                         require(
                                 Math.abs(mouth - eyes) < BEFORE_THEIR_EYES,

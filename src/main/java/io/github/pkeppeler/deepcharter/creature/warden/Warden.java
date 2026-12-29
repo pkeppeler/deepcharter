@@ -155,7 +155,7 @@ public final class Warden extends Entity {
         }
     }
 
-    /** Whether nothing that is not glass stands between them: two of them stand in a booth. */
+    /** Whether nothing that is not glass stands between them, as the booths' windows are. */
     private boolean isSeenBy(ServerPlayer person) {
         return level().isBlockInLine(new ClipBlockStateContext(
                                 person.getEyePosition(), getEyePosition(), BlockState::canOcclude))

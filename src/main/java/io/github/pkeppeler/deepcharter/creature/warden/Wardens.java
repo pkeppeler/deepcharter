@@ -27,10 +27,13 @@ public final class Wardens {
     private static final double NEAR = 96;
 
     /** The posts of the hall, in blocks from its middle: how far toward the gate, and how far to each side of it. */
-    private static final double ALONG = 2;
+    private static final double BY_THE_GATE = 2;
 
     private static final double BESIDE_THE_GATE = 5.9;
-    private static final double IN_A_BOOTH = 9;
+    /** Outside the booth, on the side a crew comes from: its barred windows would hide a palm and a wave. */
+    private static final double BEFORE_THE_BOOTHS = -2.5;
+
+    private static final double BESIDE_A_BOOTH = 9;
     /** Degrees from straight through the gate to its opening, as one beside it waves. */
     private static final float INWARD = 60;
     /** The way through the gate: east. */
@@ -46,13 +49,15 @@ public final class Wardens {
         });
     }
 
-    /** The posts of the hall round {@code middle}: one in each booth and one to each side of the gate. */
+    /** The posts of the hall round {@code middle}: one before each booth and one to each side of the gate. */
     // test-seam: a test stands somebody by each
     public static List<Post> posts(BlockPos middle) {
-        Vec3 floor = Vec3.atBottomCenterOf(middle).add(ALONG, 0, 0);
-        return Stream.of(-IN_A_BOOTH, -BESIDE_THE_GATE, BESIDE_THE_GATE, IN_A_BOOTH)
-                .map(aside ->
-                        new Post(floor.add(0, 0, aside), THROUGH - (float) Math.signum(aside) * INWARD, aside < 0))
+        Vec3 floor = Vec3.atBottomCenterOf(middle);
+        return Stream.of(-1, 1)
+                .flatMap(side -> Stream.of(
+                                floor.add(BEFORE_THE_BOOTHS, 0, side * BESIDE_A_BOOTH),
+                                floor.add(BY_THE_GATE, 0, side * BESIDE_THE_GATE))
+                        .map(at -> new Post(at, THROUGH - side * INWARD, side < 0)))
                 .toList();
     }
 

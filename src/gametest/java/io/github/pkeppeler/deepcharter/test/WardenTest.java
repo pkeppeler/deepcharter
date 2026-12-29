@@ -268,7 +268,7 @@ public class WardenTest {
         });
     }
 
-    /** Glass between them hides nobody: two of Checkpoint's stand in booths. */
+    /** Glass between them hides nobody: Checkpoint's stand by booths with windows. */
     @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
     public void itSeesThroughGlass(GameTestHelper helper) {
         run(helper, 7, (post, tick) -> {
