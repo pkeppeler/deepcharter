@@ -14,6 +14,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks.Box;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
+import io.github.pkeppeler.deepcharter.test.support.HandbookRunOnChecks;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.ArrayList;
 import java.util.List;
@@ -99,6 +100,7 @@ public class HandbookPageFlowClientTest implements FabricClientGameTest {
                 }
                 ClientHandbook.setRevision(synced);
             });
+            context.runOnClient(HandbookRunOnChecks::all);
         }
     }
 

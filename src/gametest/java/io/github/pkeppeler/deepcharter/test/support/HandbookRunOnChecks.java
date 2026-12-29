@@ -1,4 +1,4 @@
-package io.github.pkeppeler.deepcharter.test;
+package io.github.pkeppeler.deepcharter.test.support;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
@@ -13,11 +13,7 @@ import io.github.pkeppeler.deepcharter.handbook.ControlSheet;
 import io.github.pkeppeler.deepcharter.handbook.HandbookChapter;
 import io.github.pkeppeler.deepcharter.handbook.HandbookParts;
 import io.github.pkeppeler.deepcharter.handbook.Revisions;
-import io.github.pkeppeler.deepcharter.test.support.ClientWait;
-import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText.Drawn;
-import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
-import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -28,9 +24,6 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
-import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -41,12 +34,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Client GameTest for #2767: the parts of a page run on. How many sheets the book takes, where the margin notes and the
+ * The checks of #2767, that the parts of a page run on, which {@code HandbookPageFlowClientTest} runs in its world. How many sheets the book takes, where the margin notes and the
  * NEW of a part stand, which parts a sheet marks read, that the book opens again at the part it was left at, and what
- * the contents list. {@code HandbookPageFlowClientTest} walks the text itself.
+ * the contents list. That test walks the text itself.
  */
-public class HandbookRunOnClientTest implements FabricClientGameTest {
-    private static final Logger LOGGER = LoggerFactory.getLogger(HandbookRunOnClientTest.class);
+public final class HandbookRunOnChecks {
+    private static final Logger LOGGER = LoggerFactory.getLogger(HandbookRunOnChecks.class);
     private static final int HEIGHT = 240;
     private static final int WIDE = 427;
     private static final int NARROW = 320;
@@ -58,31 +51,23 @@ public class HandbookRunOnClientTest implements FabricClientGameTest {
 
     private static final int SAFETY = 5;
 
-    @Override
-    public void runTest(ClientGameTestContext context) {
-        ClientTestLog.start(this);
-        // The world is only here for the chapter registry it syncs; the screens do not touch it.
-        try (TestSingleplayerContext _ = context.worldBuilder().create()) {
-            ClientWait.until(
-                    context,
-                    "the player and the synced chapters",
-                    client -> client.player != null && client.getConnection() != null);
-            context.runOnClient(client -> {
-                int synced = ClientHandbook.revision();
-                for (int revision : new int[] {Revisions.FIRST, 2}) {
-                    ClientHandbook.setRevision(revision);
-                    theBookIsShort(client, revision);
-                    eachMarginNoteStandsBesideItsPart(client);
-                }
-                ClientHandbook.setRevision(synced);
-                theContentsListTheWholeBook(client);
-                aSheetThatOpensInsideATopicNamesIt(client);
-                aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(client);
-                aBookNobodyOpenedMarksNoSinglePart(client);
-                aSheetReadsOnlyThePartsOnIt(client);
-                theBookOpensAgainAtThePartItWasLeftAt(client);
-            });
+    private HandbookRunOnChecks() {}
+
+    /** Every check, on books built by hand from the chapters the world synced. Client thread. */
+    public static void all(Minecraft client) {
+        int synced = ClientHandbook.revision();
+        for (int revision : new int[] {Revisions.FIRST, 2}) {
+            ClientHandbook.setRevision(revision);
+            theBookIsShort(client, revision);
+            eachMarginNoteStandsBesideItsPart(client);
         }
+        ClientHandbook.setRevision(synced);
+        theContentsListTheWholeBook(client);
+        aSheetThatOpensInsideATopicNamesIt(client);
+        aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(client);
+        aBookNobodyOpenedMarksNoSinglePart(client);
+        aSheetReadsOnlyThePartsOnIt(client);
+        theBookOpensAgainAtThePartItWasLeftAt(client);
     }
 
     private static void theBookIsShort(Minecraft client, int revision) {
@@ -367,7 +352,7 @@ public class HandbookRunOnClientTest implements FabricClientGameTest {
             HandbookPage.ChapterText text = (HandbookPage.ChapterText) held.get(chapter(held, SAFETY));
             String top = text.parts().stream()
                     .map(part -> HandbookScreen.chapterText(text.id(), part).getString())
-                    .map(HandbookRunOnClientTest::spaced)
+                    .map(HandbookRunOnChecks::spaced)
                     .filter(sheet::contains)
                     .findFirst()
                     .orElseThrow();
