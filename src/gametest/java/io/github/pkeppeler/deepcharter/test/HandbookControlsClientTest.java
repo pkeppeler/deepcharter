@@ -125,8 +125,8 @@ public class HandbookControlsClientTest implements FabricClientGameTest {
 
     private static long chapterPages(List<HandbookPage> pages) {
         return pages.stream()
-                .filter(HandbookPage.ChapterText.class::isInstance)
-                .mapToLong(page -> ((HandbookPage.ChapterText) page).parts().size())
+                .filter(HandbookPage.Chapter.class::isInstance)
+                .mapToLong(page -> ((HandbookPage.Chapter) page).parts().size())
                 .sum();
     }
 

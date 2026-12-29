@@ -89,10 +89,8 @@ public class HandbookChaptersSixToNineScenario extends EvidenceScenario {
     /** The name of a page from chapter 6 on, and of the end page; empty for every page before them. */
     private static String label(HandbookPage page) {
         return switch (page) {
-            case HandbookPage.ChapterText text
-            when text.number() >= FIRST_SHOWN_CHAPTER -> "chapter-" + text.number() + "-text";
             case HandbookPage.Chapter chapter
-            when chapter.number() >= FIRST_SHOWN_CHAPTER -> "chapter-" + chapter.number() + "-directives";
+            when chapter.number() >= FIRST_SHOWN_CHAPTER -> "chapter-" + chapter.number();
             case HandbookPage.Appendix appendix -> "end-of-chapters";
             default -> "";
         };
