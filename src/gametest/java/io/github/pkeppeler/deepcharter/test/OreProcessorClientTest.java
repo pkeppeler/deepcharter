@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.test;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.market.OrderRowButton;
 import io.github.pkeppeler.deepcharter.client.market.OreProcessorScreen;
@@ -34,6 +35,7 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MoneyLine;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.ScreenScroll;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -125,6 +127,14 @@ public class OreProcessorClientTest implements FabricClientGameTest {
             context.waitTicks(5);
             context.takeScreenshot("processor-default-prices");
             context.clickScreenButton("BACK");
+            // Escape on a sheet goes where its BACK does, and leaves the terminal open (#2736).
+            context.clickScreenButton("PRICES");
+            RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+            ClientWait.until(
+                    context,
+                    "the main sheet after Escape on the prices",
+                    client -> client.gui.screen() == screen && !screen.showingPrices(),
+                    client -> "screen " + client.gui.screen());
             fitsAtEveryWindow(context, screen);
             for (int i = 0; i < names.size(); i++) {
                 require(
@@ -287,6 +297,14 @@ public class OreProcessorClientTest implements FabricClientGameTest {
                     "the sheet back",
                     client -> !screen.withdrawing(),
                     client -> "withdrawing " + screen.withdrawing());
+            context.clickScreenButton("WITHDRAW ORE");
+            ClientWait.until(context, "the withdraw list again", client -> screen.withdrawing());
+            RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
+            ClientWait.until(
+                    context,
+                    "the main sheet after Escape on the withdraw list",
+                    client -> client.gui.screen() == screen && !screen.withdrawing(),
+                    client -> "screen " + client.gui.screen());
             singleplayer.getServer().runOnServer(server -> {
                 Inventory pack = server.getPlayerList().getPlayers().getFirst().getInventory();
                 for (int slot = 0; slot < pack.getContainerSize(); slot++) {

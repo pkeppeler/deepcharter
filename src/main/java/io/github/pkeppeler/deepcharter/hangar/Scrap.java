@@ -223,7 +223,7 @@ public final class Scrap {
         // A void part drops too, but the line promises only what this charter can fit.
         boolean dropped = PodComponents.dropParts(wreck).stream()
                 .anyMatch(label -> label.charter().equals(charter.id()));
-        HangarTerminal.handBackPack(server, wreck, place.map(HangarData.Slot::player));
+        HangarTerminal.handBackPack(server, wreck, place.map(HangarData.Slot::player), Optional.empty());
         Wrecks.salvage(player, wreck);
         // The salvage took the hold, hopper and rack. What is left goes to the scrapper too: the fuel slot, and what a
         // strongbox kept (its pod had no owner when it went down, #1878).

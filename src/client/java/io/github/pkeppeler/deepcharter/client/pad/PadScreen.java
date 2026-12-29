@@ -135,7 +135,7 @@ public final class PadScreen extends TerminalViewScreen {
                 // From a fuel pump it goes back to the pump.
                 Component.translatable(
                         atDesk() ? "screen.deepcharter.terminal.close" : "screen.deepcharter.hangar.paint.back"),
-                button -> close()));
+                button -> onClose()));
         if (atDesk()) {
             Optional<Component> why = deskLine();
             CrtButton buy = addRenderableWidget(new CrtButton(
@@ -204,11 +204,12 @@ public final class PadScreen extends TerminalViewScreen {
                 + GAP;
     }
 
-    private void close() {
+    /** CLOSE at the desk; from a fuel pump, BACK and Escape go to the pump, built from the newest view (#2736). */
+    @Override
+    public void onClose() {
         if (atDesk()) {
-            onClose();
+            super.onClose();
         } else {
-            // Back to the pump, built from the newest view.
             minecraft.gui.setScreen(new FuelPumpScreen(view));
         }
     }
