@@ -145,6 +145,7 @@ public class TransmissionStoryScenario extends EvidenceScenario {
         context.runOnClient(client -> client.gui.toastManager().clear());
         theLog(context, "Template 0", "log-t33");
         theLog(context, "Convoy Nine", "log-t25");
+        theLog(context, "breaching into layer 5", "log-t29");
         // T29 again, from its row of the log.
         openLog(context);
         choose(context, "breaching into layer 5");

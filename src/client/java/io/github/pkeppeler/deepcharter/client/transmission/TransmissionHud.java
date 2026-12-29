@@ -97,17 +97,21 @@ public final class TransmissionHud {
 
     /**
      * The text of a panel {@code width} wide, wrapped, and the height that holds it: the header, the lines of the whole
-     * body, for which the panel is sized so the letters appear in one that does not grow, and the dim lines under it
-     * (the joiner's note and the key hint).
+     * body, for which the panel is sized so the letters appear in one that does not grow, and the rows under it (the
+     * catch-up note, the pay and the key hint).
      */
-    private record Wrapped(
-            int width, List<String> header, List<String> lines, List<String> footer, int bright, int height) {}
+    private record Wrapped(int width, List<String> header, List<String> lines, List<List<Run>> footer, int height) {}
+
+    /** A part of a footer row in one colour: the text's where {@code bright}, else dim. */
+    private record Run(String text, boolean bright) {}
 
     /** A line of the panel and where its left and top are drawn. */
     private record Line(String text, int x, int y) {}
 
     /** Every line the panel draws, where {@link #extract} draws it. */
-    private record Lines(List<Line> header, List<Line> body, List<Line> footer) {}
+    private record Lines(List<Line> header, List<Line> body, List<FooterText> footer) {}
+
+    private record FooterText(Line line, boolean bright) {}
 
     /**
      * What a placement on one GUI was worked out from but the rest of the HUD: the text, the key names, and the theme,
@@ -340,43 +344,43 @@ public final class TransmissionHud {
         // The header may run into the right padding: it wraps only where it would reach the border.
         List<String> header = wrap(font, TransmissionOverlay.headerFull(), width - padding - 3);
         List<String> lines = wrap(font, TransmissionOverlay.bodyFull(), textWidth);
-        List<String> footer = new ArrayList<>();
-        int filed = TransmissionOverlay.filed();
-        if (filed > 0) {
-            // A member who joined later hears only the latest: say how many came before it and where they are (#1954).
-            footer.addAll(wrap(
-                    font,
-                    Component.translatable(
-                                    "deepcharter.transmission.filed_hint",
-                                    filed + 1,
-                                    TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
-                            .getString(),
-                    textWidth));
-        }
-        // The count is read, so it has the text's colour; what follows it is dim.
-        int bright = footer.size();
         if (TransmissionOverlay.radioShown().isPresent()) {
             // No key hint and no log: it is gone in a moment.
             int height = 2 * padding + look.headerGap() + (header.size() + lines.size()) * step;
-            return new Wrapped(width, header, lines, List.of(), 0, height);
+            return new Wrapped(width, header, lines, List.of(), height);
         }
-        // With the player's own bindings: how to dismiss it (#1949) and how to read it again (#1615).
-        String hint = Component.translatable(
-                        "deepcharter.transmission.log_hint",
-                        TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage(),
-                        TransmissionLogKeys.OPEN.getTranslatedKeyMessage())
+        List<List<Run>> footer = footer(font, textWidth);
+        int height = 2 * padding + look.headerGap() + (header.size() + lines.size() + footer.size()) * step;
+        return new Wrapped(width, header, lines, footer, height);
+    }
+
+    /** The rows under the text: what is read (the catch-up, the pay) in its colour, the keys dim. */
+    private static List<List<Run>> footer(Font font, int width) {
+        List<List<Run>> footer = new ArrayList<>();
+        int filed = TransmissionOverlay.filed();
+        Component dismiss = TransmissionDismissKeys.DISMISS.getTranslatedKeyMessage();
+        Component log = TransmissionLogKeys.OPEN.getTranslatedKeyMessage();
+        if (filed > 0) {
+            // A member who joined later hears only the latest: say how many came before it and where they are (#1954).
+            String note = Component.translatable("deepcharter.transmission.filed_hint", filed + 1, log)
+                    .getString();
+            wrap(font, note, width).forEach(line -> footer.add(List.of(new Run(line, true))));
+        }
+        // With the player's own bindings: how to dismiss it (#1949) and, unless the note above said so, how to read
+        // it again (#1615).
+        String hint = (filed > 0
+                        ? Component.translatable("deepcharter.transmission.dismiss_hint", dismiss)
+                        : Component.translatable("deepcharter.transmission.log_hint", dismiss, log))
                 .getString();
         Optional<String> bonus = TransmissionOverlay.bonusLine();
         // One row for both where it fits: a row more and the panel reaches the HUD on a narrow GUI.
-        String both = bonus.map(line -> line + " · " + hint).orElse(hint);
-        if (font.width(both) <= textWidth) {
-            footer.add(both);
+        if (bonus.isPresent() && font.width(bonus.get() + " · " + hint) <= width) {
+            footer.add(List.of(new Run(bonus.get(), true), new Run(" · " + hint, false)));
         } else {
-            bonus.ifPresent(line -> footer.addAll(wrap(font, line, textWidth)));
-            footer.addAll(wrap(font, hint, textWidth));
+            bonus.ifPresent(line -> wrap(font, line, width).forEach(part -> footer.add(List.of(new Run(part, true)))));
+            wrap(font, hint, width).forEach(line -> footer.add(List.of(new Run(line, false))));
         }
-        int height = 2 * padding + look.headerGap() + (header.size() + lines.size() + footer.size()) * step;
-        return new Wrapped(width, header, lines, List.copyOf(footer), bright, height);
+        return List.copyOf(footer);
     }
 
     /**
@@ -425,14 +429,18 @@ public final class TransmissionHud {
             body.add(new Line(line, x, y));
             y += step;
         }
-        List<Line> footer = new ArrayList<>();
+        List<FooterText> footer = new ArrayList<>();
         int footerY = panel.top()
                 + panel.height()
                 - padding
                 - font.lineHeight
                 - (panel.text().footer().size() - 1) * step;
-        for (String line : panel.text().footer()) {
-            footer.add(new Line(line, x, footerY));
+        for (List<Run> row : panel.text().footer()) {
+            int runX = x;
+            for (Run run : row) {
+                footer.add(new FooterText(new Line(run.text(), runX, footerY), run.bright()));
+                runX += font.width(run.text());
+            }
             footerY += step;
         }
         return new Lines(header, body, footer);
@@ -447,13 +455,19 @@ public final class TransmissionHud {
         Font font = client.font;
         Lines lines = lines(font, placed(client, guiWidth, guiHeight));
         List<HudKeepClear.Rect> boxes = new ArrayList<>();
-        Map.of("header", lines.header(), "body", lines.body(), "footer", lines.footer())
-                .forEach((what, of) -> of.forEach(line -> boxes.add(new HudKeepClear.Rect(
-                        what + " line \"" + line.text() + "\"",
-                        line.x(),
-                        line.y(),
-                        font.width(line.text()),
-                        font.lineHeight))));
+        Map<String, List<Line>> drawn = new LinkedHashMap<>();
+        drawn.put("header", lines.header());
+        drawn.put("body", lines.body());
+        for (FooterText text : lines.footer()) {
+            drawn.computeIfAbsent(text.bright() ? "footer bright" : "footer dim", key -> new ArrayList<>())
+                    .add(text.line());
+        }
+        drawn.forEach((what, of) -> of.forEach(line -> boxes.add(new HudKeepClear.Rect(
+                what + " line \"" + line.text() + "\"",
+                line.x(),
+                line.y(),
+                font.width(line.text()),
+                font.lineHeight))));
         return boxes;
     }
 
@@ -497,9 +511,9 @@ public final class TransmissionHud {
             int x = last.x() + font.width(last.text());
             graphics.fill(x + 1, last.y(), x + font.width("W"), last.y() + font.lineHeight - 1, look.textColor());
         }
-        for (int i = 0; i < lines.footer().size(); i++) {
-            Line line = lines.footer().get(i);
-            int colour = i < panel.text().bright() ? look.textColor() : tuning.dimColor();
+        for (FooterText text : lines.footer()) {
+            Line line = text.line();
+            int colour = text.bright() ? look.textColor() : tuning.dimColor();
             CrtDraw.glowText(graphics, font, line.text(), line.x(), line.y(), colour);
         }
 

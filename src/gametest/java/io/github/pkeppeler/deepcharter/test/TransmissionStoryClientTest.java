@@ -300,6 +300,9 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     private static void thePayIsSaidUnderTheMessage(Minecraft client) {
         show("t29", CREW, 0);
         require(footer(client).contains("Personnel bonus: $10,000"), "T29 says its pay: " + footer(client));
+        HudKeepClear.Rect pay = footerPart(client, "bright", "Personnel bonus");
+        HudKeepClear.Rect keys = footerPart(client, "dim", "comms log");
+        require(pay.y() == keys.y(), "the pay, bright, and the dim keys share a row: " + pay + " " + keys);
         show("t24", CREW, 0);
         require(!footer(client).contains("Personnel bonus"), "T24 pays nothing: " + footer(client));
         TransmissionOverlay.reset();
@@ -308,15 +311,28 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         require(
                 footer(client).contains("Personnel bonuses: $21,000 in all"),
                 "a catch-up says what all of them paid: " + footer(client));
+        footerPart(client, "bright", "Latest of 15 messages");
+        footerPart(client, "bright", "Personnel bonuses");
+        footerPart(client, "dim", "dismiss");
+        require(!footer(client).contains("comms log"), "a catch-up names the log's key once: " + footer(client));
         TransmissionOverlay.reset();
     }
 
-    /** Every footer line of the panel on the narrowest GUI, joined as they are read. */
+    /** The footer's {@code colour} part, bright or dim, that reads {@code words}, on the narrowest GUI. */
+    private static HudKeepClear.Rect footerPart(Minecraft client, String colour, String words) {
+        return TransmissionHud.lineBoxes(client, 320, 240).stream()
+                .filter(box -> box.what().startsWith("footer " + colour + " ")
+                        && box.what().contains(words))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no " + colour + " footer part reads " + words));
+    }
+
+    /** Every footer part of the panel on the narrowest GUI, joined as they are read. */
     private static String footer(Minecraft client) {
         return TransmissionHud.lineBoxes(client, 320, 240).stream()
                 .map(HudKeepClear.Rect::what)
-                .filter(what -> what.startsWith("footer line "))
-                .map(what -> what.substring("footer line \"".length(), what.length() - 1))
+                .filter(what -> what.startsWith("footer "))
+                .map(what -> what.substring(what.indexOf('"') + 1, what.length() - 1))
                 .collect(Collectors.joining(" "));
     }
 

@@ -104,14 +104,10 @@ public class TransmissionClearOfCockpitClientTest implements FabricClientGameTes
                     allowed(ON_FOOT, 320, "t01_road_lit", "status rows"),
                     allowed(ON_FOOT, 320, "t09", "status rows"),
                     allowed(ON_FOOT, 320, "t11", "status rows"),
-                    allowed(ON_FOOT, 320, "t17", "status rows", "hotbar"),
-                    allowed(ON_FOOT, 320, "t18", "status rows"),
+                    allowed(ON_FOOT, 320, "t17", "status rows"),
                     // Joy's last recording is the longest text of the script.
                     allowed(ON_FOOT, 320, "t33", "status rows", "hotbar"),
-                    allowed(IN_POD, 320, "t09", "hotbar"),
-                    allowed(IN_POD, 320, "t11", "hotbar"),
-                    allowed(IN_POD, 320, "t17", "hotbar", "cockpit scanner window", "cockpit scanner bezel"),
-                    allowed(IN_POD, 320, "t18", "hotbar"),
+                    allowed(IN_POD, 320, "t17", "hotbar"),
                     allowed(IN_POD, 320, "t33", "hotbar"),
                     allowed(ON_FOOT, 427, "t17", "status rows"),
                     allowed(ON_FOOT, 427, "t33", "status rows"))
