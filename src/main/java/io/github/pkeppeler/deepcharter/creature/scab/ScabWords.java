@@ -77,6 +77,7 @@ public final class ScabWords {
                 .filter(other -> ScabLid.over(other).isPresent())
                 .forEach(other -> crew(other, under::add));
         Vec3 along = Vec3.ZERO.with(row.axis(), ON_FOOT);
+        // entity-query: who is on foot this near a row that has just shut stands on loaded ground
         under.addAll(level.getEntitiesOfClass(
                 ServerPlayer.class,
                 box.inflate(along.x, along.y, along.z),

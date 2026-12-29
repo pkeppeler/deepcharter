@@ -99,6 +99,7 @@ public final class Scabs {
     }
 
     /** Whether a pair is out for {@code pod}. */
+    // test-seam: a pair sent home still walks about, so the Scabs in a level do not say whether one is at work
     public static boolean outFor(PodEntity pod) {
         return PAIRS.containsKey(pod);
     }

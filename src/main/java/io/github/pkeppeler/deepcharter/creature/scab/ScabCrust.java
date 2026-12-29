@@ -325,11 +325,11 @@ public final class ScabCrust {
     /** The pods within {@code sameBore} to the side of {@code box}, over it and down to the floor of the layer. */
     static List<PodEntity> podsNear(ServerLevel level, AABB box) {
         ScabTuning.Place tuning = ScabTuning.DEFAULT.place();
-        // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
         AABB near = box.inflate(tuning.sameBore(), tuning.boreBlocks(), tuning.sameBore());
         double floor = LayerChain.layerAt(level, Mth.floor(box.minY))
                 .map(band -> (double) band.minY())
                 .orElse(near.minY);
+        // entity-query: a pod whose chunk is not loaded has nobody at its controls, and crust crumbles
         return level.getEntities(
                 EntityTypeTest.forClass(PodEntity.class), near.setMinY(Math.min(near.minY, floor)), one -> true);
     }
@@ -401,9 +401,8 @@ public final class ScabCrust {
             } else {
                 under = Math.min(under, off);
             }
-            // Nobody goes home down a shaft, so one that is wholly over its row need not pass it. In a tunnel either
-            // way
-            // may be the way home.
+            // Nobody goes home down a shaft, so one that is wholly over its row need not pass it. Along a tunnel each
+            // way may be the way home.
             if ((row.axis() != Direction.Axis.Y || hull.minY < box.maxY) && isOwedAWay(level, pod, row)) {
                 below.add(pod);
             }
