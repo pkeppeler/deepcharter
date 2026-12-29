@@ -54,3 +54,13 @@ In run 52399760192 GitHub stalled shard 65 twice, and the merge tool repeated al
 - **There is no fourth try.** A third try that fails leaves the aggregate red, naming what stalled once and twice. The merge tools then do what they did before: they repeat the whole `Client tests` run once for a `[client-only]` failure, and stop on a red `build` or `tool-tests`.
 - A stall that lasts both tries costs about 30 s more for the decision and up to five minutes for the job; each job's own limit bounds a run's chain at fifteen.
 - **Our own downloads that give up** (`##[error]Network failure`, from `merge-main` or `tools/ci-gradle-actions.sh`) count as a job that never began, as the runner's "Failed to download action" does.
+
+## Amendment (2026-12-29, #2755): a checkout that is slow, not dead
+
+The first limit on a checkout, under 1000 bytes a second for 20 s (#2746), let the real case through. In run 52410973460 the lazy fetch of `client-gametest-shard 25`'s checkout took 236 s, was never slow enough to be given up, and ended green, so no second try ran. That fetch is 14.4 MB: a healthy one takes a few seconds, and that one averaged about 61,000 bytes a second (worked out from the size; the log has no rate).
+
+- **The speed limit is 200,000 bytes a second over 15 s**, for every transfer we set one on. In a clone from a cloud container the server began to send after 0.4 s and was done in 2 s.
+- **The first checkout also has `timeout-minutes: 1`.** The runner reports a step ended by it as failed, so the second checkout runs. `actions/checkout` removes a leftover `index.lock` itself.
+- **A step between them runs `pkill -KILL '^git'`.** The runner signals only the action's process, so its `git` can live on beside the second checkout.
+- **Our own fetches have a time limit for each try too** (`merge-main`, `tools/ci-gradle-actions.sh`).
+- **The second checkout has no time limit of its own.** The speed limit and the job's five minutes bound it.

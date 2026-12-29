@@ -1,12 +1,14 @@
-"""A hung checkout is given up and tried again, in every workflow a merge waits for (#2746): those a PR starts, since the merge tools
-wait for every run of a head.
+"""A slow or hung checkout is given up and tried again, in every workflow a merge waits for (#2746, #2755): those a PR starts, since
+the merge tools wait for every run of a head.
 
-Two things do it. The checkout step sets git's low-speed limit, without which git waits on a transfer that stands still until the job dies.
-actions/checkout then tries its own fetch again, but not the request `git checkout` makes for the file contents of a `filter: blob:none`
-(or `sparse-checkout`, which implies it) clone, so such a step has a second one that runs when it failed. The last test shows git's part
-against a server that stands still. The standard library only: no YAML parser, so a step starts at `      - ` and aliases are expanded
-by hand."""
+Three things do it. The checkout step sets git's low-speed limit, without which git waits on a dead or slow transfer until the job
+dies. A step's time limit ends what that misses. actions/checkout then tries its own fetch again, but not the request `git checkout`
+makes for the file contents of a `filter: blob:none` (or `sparse-checkout`, which implies it) clone, so such a step has a second one
+that runs when it failed, after a step that kills what the first left running. The last tests show git's part against a server that
+stands still or trickles. The standard library only: no YAML parser, so a step starts at `      - ` and aliases are expanded by
+hand."""
 import gzip
+import os
 import re
 import subprocess
 import tempfile
@@ -21,6 +23,11 @@ import git_env
 REPO = Path(__file__).resolve().parents[2]
 LIMIT, TIME = "GIT_HTTP_LOW_SPEED_LIMIT", "GIT_HTTP_LOW_SPEED_TIME"
 MOST_SECONDS = 30
+# A healthy fetch of this repo's file contents is 14 MB in a few seconds; the slow one that ran a shard out of time was 61 kB/s
+# (run 52410973460). Below this a limit does not catch it.
+LEAST_BYTES = 100_000
+# The runner signals only a step's first process, so a timed-out checkout can leave its git running beside the second try.
+KILL = "pkill -KILL '^git' || true"
 STEP = re.compile(r"(?m)^      - ")
 CHECKOUT = re.compile(r"(?m)^\s*(?:-\s+)?(?:&[\w-]+\s+)?uses:\s*['\"]?actions/checkout@")
 LAZY = re.compile(r"(?m)^\s+(?:filter|sparse-checkout):")
@@ -51,6 +58,8 @@ def env_problems(step: str) -> list[str]:
     found = [f"its env has no {name} above 0" for name in (LIMIT, TIME) if not re.fullmatch(r"0*[1-9][0-9]*", env.get(name, ""))]
     if not found and int(env[TIME]) > MOST_SECONDS:
         found.append(f"{TIME} is {env[TIME]}, over {MOST_SECONDS} s")
+    if not found and int(env[LIMIT]) < LEAST_BYTES:
+        found.append(f"{LIMIT} is {env[LIMIT]}, under {LEAST_BYTES} bytes a second")
     return found
 
 
@@ -103,14 +112,17 @@ def step_problems(steps: list[str]) -> list[str]:
             continue
         what = f"the checkout in step {number + 1} fetches its files lazily"
         name = key(step, "id")
-        second = steps[number + 1] if number + 1 < len(steps) else ""
-        if not name or key(step, "continue-on-error") != "true":
-            return [f"{what}, so it needs an `id` and `continue-on-error: true`, and a second step after it"]
-        elif key(second, "if") != f"steps.{name}.outcome == 'failure'" or key(second, "uses") != key(step, "uses") or inputs(second) != inputs(step):
-            return [f"{what}, so the next step is the same checkout with `if: steps.{name}.outcome == 'failure'`"]
-        elif key(second, "continue-on-error"):
+        kill, second = (steps[number + 1:number + 3] + ["", ""])[:2]
+        if not name or key(step, "continue-on-error") != "true" or key(step, "timeout-minutes") != "1":
+            return [f"{what}, so it needs an `id`, `continue-on-error: true` and `timeout-minutes: 1`, and two steps after it"]
+        failed = f"steps.{name}.outcome == 'failure'"
+        if key(kill, "if") != failed or key(kill, "run") != KILL:
+            return [f"{what}, so the next step is `run: {KILL}` with `if: {failed}`"]
+        if key(second, "if") != failed or key(second, "uses") != key(step, "uses") or inputs(second) != inputs(step):
+            return [f"{what}, so the step after that is the same checkout with `if: {failed}`"]
+        if key(second, "continue-on-error"):
             return [f"{what}: its second try may not `continue-on-error`"]
-        seconds.add(number + 1)
+        seconds.add(number + 2)
     return []
 
 
@@ -148,11 +160,15 @@ jobs:
         id: checkout
         uses: actions/checkout@abc # v7
         continue-on-error: true
+        timeout-minutes: 1
         env: &limit
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 20
+          GIT_HTTP_LOW_SPEED_LIMIT: 200000
+          GIT_HTTP_LOW_SPEED_TIME: 15
         with:
           filter: blob:none
+      - &kill
+        if: steps.checkout.outcome == 'failure'
+        run: pkill -KILL '^git' || true
       - &checkout-again
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@abc # v7
@@ -165,6 +181,7 @@ jobs:
     steps:
       - *checkout
       # why
+      - *kill
       - *checkout-again
   c:
     runs-on: x
@@ -235,12 +252,15 @@ class CheckoutRuleTest(unittest.TestCase):
         for label, old, new, message, count in (
             ("a bare lazy checkout", "      - uses: actions/checkout@abc\n",
              "      - uses: actions/checkout@abc\n        with:\n          sparse-checkout: tools\n", "job d: the checkout in step 1", 1),
-            ("no second step", "      - *checkout\n      # why\n      - *checkout-again\n", "      - *checkout\n", "job b", 1),
+            ("no second step", "      - *kill\n      - *checkout-again\n", "      - *kill\n", "job b", 1),
+            ("no kill between", "      - *kill\n      - *checkout-again\n", "      - *checkout-again\n", "job b", 1),
+            ("no time limit", "        timeout-minutes: 1\n", "", "`timeout-minutes: 1`", 3),
+            ("a limit a slow transfer passes", "LIMIT: 200000", "LIMIT: 1000", "under 100000 bytes a second", 7),
             ("first may not go on", "        continue-on-error: true\n", "", "needs an `id`", 3),
-            ("another condition", "if: steps.checkout.outcome == 'failure'", "if: failure()", "the next step is the same", 3),
-            ("other inputs", "        with:\n          filter: blob:none\n      - run: true", "      - run: true", "the next step is the same", 3),
-            ("no limit", "          GIT_HTTP_LOW_SPEED_LIMIT: 1000\n", "", "no GIT_HTTP_LOW_SPEED_LIMIT", 7),
-            ("too long", "TIME: 20", "TIME: 90", "over 30 s", 7),
+            ("another condition", "if: steps.checkout.outcome == 'failure'", "if: failure()", "the next step is `run:", 3),
+            ("other inputs", "        with:\n          filter: blob:none\n      - run: true", "      - run: true", "the step after that is the same", 3),
+            ("no limit", "          GIT_HTTP_LOW_SPEED_LIMIT: 200000\n", "", "no GIT_HTTP_LOW_SPEED_LIMIT", 7),
+            ("too long", "TIME: 15", "TIME: 90", "over 30 s", 7),
             ("a checkout with none", "      - uses: actions/checkout@abc\n        env: *limit\n", "      - uses: actions/checkout@abc\n", "job d", 2),
         ):
             with self.subTest(label):
@@ -251,8 +271,8 @@ class CheckoutRuleTest(unittest.TestCase):
 
 
 class StandingStill(BaseHTTPRequestHandler):
-    """git's smart HTTP server (git http-backend) that answers the `fetch` requests numbered in `server.stall` with its headers and
-    then nothing."""
+    """git's smart HTTP server (git http-backend). It answers the `fetch` requests numbered in `server.stall` with its headers and then
+    nothing, or, with `server.rate` above 0, with the whole answer at that many bytes a second."""
 
     def log_message(self, *_args):
         pass
@@ -266,6 +286,9 @@ class StandingStill(BaseHTTPRequestHandler):
         if b"command=fetch" in sent:
             self.server.fetches += 1
             if self.server.fetches in self.server.stall:
+                if self.server.rate:
+                    self.trickle(body)
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-git-upload-pack-result")
                 self.end_headers()
@@ -273,7 +296,20 @@ class StandingStill(BaseHTTPRequestHandler):
                 return
         self.backend(body)
 
-    def backend(self, body: bytes) -> None:
+    def trickle(self, body: bytes) -> None:
+        answer = self.answer(body)
+        step = max(1, self.server.rate // 10)
+        try:
+            for start in range(0, len(answer), step):
+                self.wfile.write(answer[start:start + step])
+                self.wfile.flush()
+                if self.server.release.wait(0.1):
+                    return
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # git gave up
+
+    def answer(self, body: bytes) -> bytes:
+        """git http-backend's answer, its status and headers sent."""
         path, _, query = self.path.partition("?")
         env = {
             **self.server.env, "GIT_PROJECT_ROOT": self.server.root, "GIT_HTTP_EXPORT_ALL": "1", "REQUEST_METHOD": self.command,
@@ -288,14 +324,17 @@ class StandingStill(BaseHTTPRequestHandler):
         for name, value in headers.items():
             self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(answer)
+        return answer
+
+    def backend(self, body: bytes) -> None:
+        self.wfile.write(self.answer(body))
 
 
-def standing_still(test: unittest.TestCase, env: dict[str, str], root: str, stall: set[int]) -> ThreadingHTTPServer:
+def standing_still(test: unittest.TestCase, env: dict[str, str], root: str, stall: set[int], rate: int = 0) -> ThreadingHTTPServer:
     """A running StandingStill server over the repos in `root`, stopped when the test ends."""
     server = ThreadingHTTPServer(("127.0.0.1", 0), StandingStill)
     server.daemon_threads, server.env, server.root = True, env, root
-    server.fetches, server.stall, server.release = 0, stall, threading.Event()
+    server.fetches, server.stall, server.rate, server.release = 0, stall, rate, threading.Event()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     test.addCleanup(server.server_close)
     test.addCleanup(server.shutdown)
@@ -305,50 +344,69 @@ def standing_still(test: unittest.TestCase, env: dict[str, str], root: str, stal
 
 class GitGivesUpTest(unittest.TestCase):
     SECONDS = 2  # in place of the workflow's, so the test is short
+    TRICKLE = 5000  # bytes a second: above the 1000 that once was the limit, far below a healthy transfer
 
-    def test_a_checkout_whose_transfer_stands_still_fails_and_the_next_try_gets_the_files(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            top = Path(tmp)
-            env = {name: value for name, value in git_env.clean_env(top).items() if not name.lower().endswith("_proxy")}
-            env.update(HOME=tmp, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.top = Path(tmp.name)
+        self.env = {name: value for name, value in git_env.clean_env(self.top).items() if not name.lower().endswith("_proxy")}
+        self.env.update(HOME=tmp.name, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+        self.need("init", "-q", "-b", "main", "src")
+        self.contents = os.urandom(300_000)  # does not compress: a minute at the trickle's rate
+        (self.top / "src/file").write_bytes(self.contents)
+        self.need("add", "file", cwd=self.top / "src")
+        self.need("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c", cwd=self.top / "src")
+        self.need("clone", "-q", "--bare", "src", "served.git")
+        self.need("config", "uploadpack.allowFilter", "true", cwd=self.top / "served.git")
+        self.need("config", "uploadpack.allowAnySHA1InWant", "true", cwd=self.top / "served.git")
+        steps = job_steps((REPO / ".github/workflows/ci.yml").read_text())["plan"]
+        self.workflow = step_env(next(step for step in steps if CHECKOUT.search(step)))
+        self.limits = {LIMIT: self.workflow[LIMIT], TIME: str(self.SECONDS)}
 
-            def git(*args: str, cwd: Path = top, **more: str) -> subprocess.CompletedProcess[str]:
-                return subprocess.run(["git", *args], cwd=cwd, env={**env, **more}, capture_output=True, text=True, timeout=40)
+    def git(self, *args: str, cwd: Path | None = None, **more: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["git", *args], cwd=cwd or self.top, env={**self.env, **more}, capture_output=True, text=True, timeout=40)
 
-            def need(*args: str, cwd: Path = top) -> None:
-                done = git(*args, cwd=cwd)
-                self.assertEqual(0, done.returncode, f"git {' '.join(args)}: {done.stderr}")
+    def need(self, *args: str, cwd: Path | None = None) -> None:
+        done = self.git(*args, cwd=cwd)
+        self.assertEqual(0, done.returncode, f"git {' '.join(args)}: {done.stderr}")
 
-            need("init", "-q", "-b", "main", "src")
-            (top / "src/file").write_text("contents\n")
-            need("add", "file", cwd=top / "src")
-            need("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c", cwd=top / "src")
-            need("clone", "-q", "--bare", "src", "served.git")
-            need("config", "uploadpack.allowFilter", "true", cwd=top / "served.git")
-            need("config", "uploadpack.allowAnySHA1InWant", "true", cwd=top / "served.git")
+    def clone(self, rate: int) -> ThreadingHTTPServer:
+        """A blobless clone in `work`, from a server whose second fetch, the one `git checkout` makes, stands still or trickles."""
+        server = standing_still(self, self.env, str(self.top), {2}, rate)
+        url = f"http://127.0.0.1:{server.server_address[1]}/served.git"
+        self.need("clone", "-q", "--filter=blob:none", "--no-checkout", url, "work")
+        self.assertEqual(1, server.fetches, "the clone asked once")
+        return server
 
-            # The second fetch is the request a blobless clone's `git checkout` makes, after the clone's own.
-            server = standing_still(self, env, tmp, {2})
+    def check_gives_up_and_the_next_try_gets_the_files(self, rate: int) -> None:
+        server = self.clone(rate)
+        started = time.monotonic()
+        first = self.git("checkout", "-q", "--force", "main", cwd=self.top / "work", **self.limits)
+        self.assertNotEqual(0, first.returncode, "git did not give up")
+        self.assertRegex(first.stderr, r"(?i)too slow|timed out|less than \d+ bytes/sec")
+        self.assertEqual(2, server.fetches)
+        self.assertLess(time.monotonic() - started, self.SECONDS + 15)
+        # With the workflow's own time: a loaded machine can be slow for longer than the short one.
+        again = self.git("checkout", "-q", "--force", "main", cwd=self.top / "work", **{**self.limits, TIME: self.workflow[TIME]})
+        self.assertEqual(0, again.returncode, again.stderr)
+        self.assertEqual(self.contents, (self.top / "work/file").read_bytes())
 
-            steps = job_steps((REPO / ".github/workflows/ci.yml").read_text())["plan"]
-            workflow = step_env(next(step for step in steps if CHECKOUT.search(step)))
-            limits = {LIMIT: workflow[LIMIT], TIME: str(self.SECONDS)}
-            url = f"http://127.0.0.1:{server.server_address[1]}/served.git"
-            need("clone", "-q", "--filter=blob:none", "--no-checkout", url, "work")
-            self.assertEqual(1, server.fetches, "the clone asked once, so the checkout's request is the one that stands still")
+    def test_a_checkout_whose_transfer_stands_still_fails(self):
+        self.check_gives_up_and_the_next_try_gets_the_files(0)
 
-            started = time.monotonic()
-            first = git("checkout", "-q", "--force", "main", cwd=top / "work", **limits)
-            took = time.monotonic() - started
-            self.assertNotEqual(0, first.returncode, "git did not give up")
-            self.assertRegex(first.stderr, r"(?i)too slow|timed out|less than \d+ bytes/sec")
-            self.assertEqual(2, server.fetches)
-            self.assertLess(took, self.SECONDS + 10)
+    def test_a_checkout_whose_transfer_trickles_fails(self):
+        self.check_gives_up_and_the_next_try_gets_the_files(self.TRICKLE)
 
-            # With the workflow's own time: a loaded machine can be slow for longer than the short one.
-            again = git("checkout", "-q", "--force", "main", cwd=top / "work", **{**limits, TIME: workflow[TIME]})
-            self.assertEqual(0, again.returncode, again.stderr)
-            self.assertEqual("contents\n", (top / "work/file").read_text())
+    def test_a_checkout_that_was_killed_leaves_a_clone_the_next_one_can_use(self):
+        # What the step's time limit and the kill step leave: actions/checkout removes a leftover index.lock and checks out again.
+        server = self.clone(self.TRICKLE)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            subprocess.run(["git", "checkout", "-q", "--force", "main"], cwd=self.top / "work", env=self.env, capture_output=True, timeout=2)
+        server.release.set()
+        (self.top / "work/.git/index.lock").unlink(missing_ok=True)
+        self.need("checkout", "-q", "--force", "main", cwd=self.top / "work")
+        self.assertEqual(self.contents, (self.top / "work/file").read_bytes())
 
 
 if __name__ == "__main__":

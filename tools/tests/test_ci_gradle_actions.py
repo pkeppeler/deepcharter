@@ -5,6 +5,7 @@ server that stands still."""
 import json
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -146,6 +147,18 @@ class FetchTest(unittest.TestCase):
 
     def test_a_fetch_that_stands_still_is_given_up_and_tried_again(self):
         # The first request is the commit and its trees, the second the file contents.
+        for stall in ({1}, {2}):
+            with self.subTest(stall=stall):
+                self.server.fetches = 0
+                done = self.fetch(self.pin, stall)
+                self.assert_fetched(done)
+                self.assertIn("::warning::fetching gradle/actions failed (attempt 1 of 4)", done.stdout)
+
+    @unittest.skipUnless(shutil.which("timeout"), "no `timeout` here; the runners have it")
+    def test_a_fetch_that_trickles_is_cut_and_tried_again(self):
+        # git's speed limit set to pass it: only a try's own time limit ends it.
+        self.server.rate = 100
+        self.env.update(GIT_HTTP_LOW_SPEED_LIMIT="1", CI_FETCH_TRY_SECONDS="3")
         for stall in ({1}, {2}):
             with self.subTest(stall=stall):
                 self.server.fetches = 0

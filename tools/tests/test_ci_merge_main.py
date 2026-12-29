@@ -2,6 +2,7 @@
 transfer is given up and tried again, in its own fetch and in the merge's lazy fetch of file contents, and only a conflict is called
 one. ci-merge-main.test.sh holds the rest of the script."""
 import os
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -29,6 +30,9 @@ class MergeMainOverAStallingServerTest(unittest.TestCase):
         (self.top / "bin").mkdir()
         (self.top / "bin/sleep").write_text("#!/bin/sh\n")
         (self.top / "bin/sleep").chmod(0o755)
+        if not shutil.which("timeout"):  # a Mac: the step's `timeout -k 5 N command` runs the command
+            (self.top / "bin/timeout").write_text('#!/bin/sh\nshift 3\nexec "$@"\n')
+            (self.top / "bin/timeout").chmod(0o755)
         self.env["PATH"] = f"{self.top / 'bin'}{os.pathsep}{self.env['PATH']}"
         self.src, self.work = self.top / "src", self.top / "work"
         self.need("init", "-q", "-b", "main", "src", cwd=self.top)
@@ -104,6 +108,27 @@ class MergeMainOverAStallingServerTest(unittest.TestCase):
         self.assertEqual(1, done.returncode, done.stdout)
         self.assertIn("::error::Network failure: could not read tools/ci-merge-main.sh", done.stdout)
         self.assertEqual(self.head, self.need("rev-parse", "HEAD", cwd=self.work))
+
+    def trickle(self) -> None:
+        """A transfer that git's speed limit passes, set here to 1 byte a second: only a try's own time limit ends it."""
+        self.server.rate = 10  # the answers here are a few hundred bytes
+        self.env.update(GIT_HTTP_LOW_SPEED_LIMIT="1", CI_FETCH_TRY_SECONDS="3")
+
+    @unittest.skipUnless(shutil.which("timeout"), "no `timeout` here; the runners have it")
+    def test_a_merge_whose_lazy_fetch_trickles_is_cut_and_tried_again(self):
+        self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n")
+        self.trickle()
+        done = self.run_script({2})
+        self.assert_merged(done)
+        self.assertIn("::warning::git merge could not fetch file contents (attempt 1 of 4)", done.stdout)
+
+    @unittest.skipUnless(shutil.which("timeout"), "no `timeout` here; the runners have it")
+    def test_a_fetch_and_a_script_download_that_trickle_are_cut_and_tried_again(self):
+        self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n", head_script="exit 99\n")
+        self.trickle()
+        done = self.run_step({1, 3})  # the script blob, and after its second try the fetch of main
+        self.assert_merged(done)
+        self.assertIn("::warning::git fetch origin main failed (attempt 1 of 4)", done.stdout)
 
     def test_a_fetch_that_stands_still_is_given_up_and_tried_again(self):
         self.clone("x\n2\n3\n4\n5\n", "1\n2\n3\n4\ny\n")

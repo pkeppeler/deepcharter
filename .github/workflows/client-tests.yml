@@ -58,22 +58,27 @@ jobs:
         && (steps.plan.outputs.client-compile == 'true' || steps.seeded.outputs.cache-matched-key == '') }}
     steps:
       # The PR head merged with the real main (#979): main-sha..HEAD is exactly the PR's changes.
-      # git never gives up a transfer that stands still by itself; under 1000 bytes a second for 20 s, it does (#2746).
+      # git never gives up a dead or slow transfer by itself; under 200,000 bytes a second for 15 s it does
+      # (#2746, #2755).
       # actions/checkout then tries its own fetch again, but not the one `git checkout` makes for the file contents
-      # (blob:none, which sparse-checkout implies), so a second step does. The limit is on the checkout steps only: a
-      # `git merge` that gave up its fetch would be reported as a merge conflict. test_ci_checkout.py holds both.
+      # (blob:none, which sparse-checkout implies), so a second step does, when the first failed or ran a minute. The
+      # runner signals only the action, so a step between them kills the git it left. test_ci_checkout.py holds this.
       - &checkout
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         env: &git-limit
-          GIT_HTTP_LOW_SPEED_LIMIT: 1000
-          GIT_HTTP_LOW_SPEED_TIME: 20
+          GIT_HTTP_LOW_SPEED_LIMIT: 200000
+          GIT_HTTP_LOW_SPEED_TIME: 15
         continue-on-error: true
+        timeout-minutes: 1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      - &checkout-kill
+        if: steps.checkout.outcome == 'failure'
+        run: pkill -KILL '^git' || true
       - &checkout-again
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,7 +90,7 @@ jobs:
           persist-credentials: false
       # tools/ci-merge-main.sh as the pinned commit of main has it (ADR 0298), so a head cannot swap the script. It is
       # read out of the checkout's own history: an action of this repository would make the runner download all of it
-      # (#2755). The blob is fetched lazily, so it has the checkouts' limit and tries of its own.
+      # (#2755). The blob is fetched lazily, so it has the checkouts' speed limit, a time limit and tries of its own.
       # test_ci_action_pin.py says when the pin moves.
       - &merge-main
         id: merge
@@ -96,7 +101,8 @@ jobs:
         run: |
           script="$RUNNER_TEMP/ci-merge-main.sh"
           for attempt in 1 2 3 4; do
-            GIT_HTTP_LOW_SPEED_LIMIT=1000 GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-20}" git show "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > "$script" && break
+            GIT_HTTP_LOW_SPEED_LIMIT="${GIT_HTTP_LOW_SPEED_LIMIT:-200000}" GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-15}" \
+              timeout -k 5 "${CI_FETCH_TRY_SECONDS:-30}" git show "$MERGE_MAIN_PIN:tools/ci-merge-main.sh" > "$script" && break
             [ "$attempt" != 4 ] || { echo "::error::Network failure: could not read tools/ci-merge-main.sh at $MERGE_MAIN_PIN (the error is above)"; exit 1; }
             sleep $((attempt * 5))
           done
@@ -144,6 +150,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - *checkout
+      - *checkout-kill
       - *checkout-again
       - *merge-main
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -193,6 +200,7 @@ jobs:
       # The tree every other job runs: the PR head merged with the run's pinned main. The head alone fails on a branch cut before
       # tools/ci_await.py existed (#1826), while main's copy is in every merged tree.
       - *checkout
+      - *checkout-kill
       - *checkout-again
       - *merge-main
       - uses: ./.github/actions/setup-python-uv
@@ -235,6 +243,7 @@ jobs:
           echo "Runner.Worker had run for ${worker:-(no such process found) 0} s before this step"
           echo "JOB_START=$(( $(date +%s) - ${worker:-0} ))" >> "$GITHUB_ENV"
       - *checkout
+      - *checkout-kill
       - *checkout-again
       - *merge-main
       # With the compile job planned, the action resolves, then waits for its artifact and downloads it.
@@ -267,6 +276,7 @@ jobs:
       stalled: ${{ steps.stalled.outputs.stalled }}
     steps: &stalls-steps
       - *checkout
+      - *checkout-kill
       - *checkout-again
       - *merge-main
       - uses: ./.github/actions/setup-python-uv

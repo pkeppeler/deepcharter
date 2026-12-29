@@ -267,7 +267,7 @@ class JudgeCiJobTest(unittest.TestCase):
         self.assertIn("a hang", reason)
 
     def test_the_limit_is_the_jobs_own(self):
-        self.assertEqual({str(int(ci_stalled.JOB_LIMIT_SECONDS / 60))}, set(re.findall(r"timeout-minutes: (\d+)", CI)))
+        self.assertEqual({str(int(ci_stalled.JOB_LIMIT_SECONDS / 60))}, set(re.findall(r"(?m)^    timeout-minutes: (\d+)", CI)))
 
 
 NOTHING = {"build-shard": "", "build-checks": "", "compile-checks-gametest": "", "build-style": "", "build-health": "", "tool-tests-gates": "", "stalled": ""}
