@@ -51,6 +51,7 @@ final class TestSiteTable {
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
         claim("CrawlerWreckTest", 6, -208, 207, -208, 207);
+        claim("SiphonChalkTest", 6, 33980, 34240, 35980, 36020);
         exempt("HaulerChassisTest", "only in the test structure");
         exempt("CrawlerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.

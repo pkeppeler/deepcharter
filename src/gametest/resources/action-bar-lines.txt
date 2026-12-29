@@ -508,6 +508,9 @@ message.deepcharter.shrine.built_on
 
 # Roz's Crawler at Checkpoint (#713)
 message.deepcharter.checkpoint.built_on
+message.deepcharter.chalk.close
+message.deepcharter.chalk.way  500 | @deepcharter.compass.NW
+message.deepcharter.chalk.far  4800 | @deepcharter.compass.NW
 
 # Pads (#2208)
 message.deepcharter.pad.*

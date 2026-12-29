@@ -243,6 +243,12 @@ abstract class LastingWreck {
                 .filter(id -> lies(level, id).isPresent());
     }
 
+    /** Whether the place's wreck holds the place from somewhere else: a crew has it, or left it on the way. */
+    final boolean isAway(ServerLevel level, FindData data) {
+        return find(level, data).isPresent()
+                && data.set(level.dimension()).flatMap(FindData.Find::taken).isPresent();
+    }
+
     /**
      * Where the wreck {@code id} lies for a charter to restore: empty for one that a charter has restored, or that was
      * lost to the void, and for one whose ground is loaded and does not hold it.

@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -38,6 +39,13 @@ public final class CrawlerWreck {
     /** {@link LastingWreck#awaited} for a Crawler. */
     static Optional<BlockPos> awaited(ServerLevel level, Optional<CharterId> charter, BlockPos from, int range) {
         return BAY.awaited(level, charter, from, range);
+    }
+
+    /** Whether {@code player} may still find one there: they are due it, and no crew is towing it home now. */
+    static boolean isDue(ServerLevel level, ServerPlayer player) {
+        return CrawlerData.readable(level.getServer())
+                .filter(data -> LastingWreck.isDue(player, data) && !BAY.isAway(level, data))
+                .isPresent();
     }
 
     /** The place of the wreck in {@code level}, if Checkpoint lies there. */
