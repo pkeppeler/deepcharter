@@ -69,12 +69,16 @@ creature.deepcharter.recovery_foot_ore  2 | 3
 creature.deepcharter.recovery_gives_up
 creature.deepcharter.recovery_less  6
 creature.deepcharter.recovery_off
+creature.deepcharter.recovery_let_go
+creature.deepcharter.recovery_foot_let_go
 creature.deepcharter.recovery_foot_off
 creature.deepcharter.recovery_takes  6 | 10
 creature.deepcharter.recovery_broken
 creature.deepcharter.recovery_won_back  6
 creature.deepcharter.recovery_spilled  6 | 6
 creature.deepcharter.recovery_blow  2
+creature.deepcharter.recovery_blow_shackle  2
+creature.deepcharter.recovery_blow_free  2
 creature.deepcharter.recovery_freed
 creature.deepcharter.listener_cuts
 creature.deepcharter.listener_cuts_foot

@@ -30,6 +30,8 @@ final class PodMark implements RecoveryMark {
 
     private final PodEntity pod;
     private HullSpot spot = HullSpot.TOP;
+    /** The ores in the hold as it was clamped. */
+    private int had;
 
     PodMark(PodEntity pod) {
         this.pod = pod;
@@ -54,8 +56,12 @@ final class PodMark implements RecoveryMark {
     public Optional<Refusal> refusal(ServerLevel level) {
         // A wreck has thrown its crew out, so it is asked for first.
         return RecoveryUnits.isMinded(pod) || Wrecks.isWreck(pod)
-                ? RecoveryUnits.barred(level, pod)
+                ? RecoveryUnits.barred(level, pod).or(this::noOre)
                 : Optional.of(Refusal.NOBODY);
+    }
+
+    private Optional<Refusal> noOre() {
+        return pod.cargo().isReadable() && ores() > 0 ? Optional.empty() : Optional.of(Refusal.NO_ORE);
     }
 
     @Override
@@ -92,6 +98,7 @@ final class PodMark implements RecoveryMark {
     @Override
     public void takeHold(Vec3 from) {
         spot = HullSpot.nearestOpen(pod, from);
+        had = ores();
     }
 
     @Override
@@ -148,7 +155,14 @@ final class PodMark implements RecoveryMark {
 
     @Override
     public Component off() {
-        return Component.translatable("creature.deepcharter.recovery_off");
+        boolean whole = pod.cargo().isReadable() && had > 0 && ores() >= had;
+        return Component.translatable(
+                whole ? "creature.deepcharter.recovery_off" : "creature.deepcharter.recovery_let_go");
+    }
+
+    @Override
+    public Component blow(int left) {
+        return Component.translatable("creature.deepcharter.recovery_blow", left);
     }
 
     @Override

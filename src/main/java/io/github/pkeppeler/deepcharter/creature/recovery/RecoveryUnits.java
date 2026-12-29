@@ -27,12 +27,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
@@ -102,7 +106,7 @@ public final class RecoveryUnits {
         RecoveryGrip.init();
         PodEvents.AFTER_TICK.register(RecoveryUnits::keepInPlace);
         PodEvents.CAN_MOUNT.register((pod, passenger) -> mayBoard(passenger));
-        ServerTickEvents.END_SERVER_TICK.register(server -> freeTheLeftBehind());
+        ServerTickEvents.END_SERVER_TICK.register(RecoveryUnits::freeTheLeftBehind);
         ServerPlayerEvents.LEAVE.register(person -> unitOn(person).ifPresent(RecoveryUnit::drop));
         PodCharge.BLASTED.register((level, volume, gas) -> blasted(level, volume));
     }
@@ -140,7 +144,8 @@ public final class RecoveryUnits {
     }
 
     /**
-     * Why a unit has no business with {@code pod}, whoever is aboard: asked before one is sent, as it clamps, and
+     * Why a unit has no business with {@code pod}, whoever is aboard and whatever it holds: asked before one is
+     * sent, as it clamps, and
      * for as long as it holds.
      */
     static Optional<Refusal> barred(ServerLevel level, PodEntity pod) {
@@ -158,9 +163,6 @@ public final class RecoveryUnits {
         }
         if (!HullSpot.knows(pod.chassis())) {
             return Optional.of(Refusal.CHASSIS);
-        }
-        if (!pod.cargo().isReadable() || ores(pod.cargo()) == 0) {
-            return Optional.of(Refusal.NO_ORE);
         }
         if (PodTowing.isTowed(pod) || PodTowing.isTowing(pod)) {
             return Optional.of(Refusal.TOW);
@@ -204,7 +206,7 @@ public final class RecoveryUnits {
         if (refusal(level, mark).isPresent()) {
             return Optional.empty();
         }
-        Optional<List<BlockPos>> way = RecoveryWay.from(level, mark.body(), cell -> mayStart(level, cell));
+        Optional<List<BlockPos>> way = RecoveryWay.from(level, mark.body(), new Starts(level, mark.body()));
         if (way.isEmpty()) {
             return Optional.empty();
         }
@@ -220,23 +222,56 @@ public final class RecoveryUnits {
         return Optional.of(unit);
     }
 
-    /** Whether one may start in {@code cell}: ticking ground, clear of everybody and out of their plain sight. */
-    private static boolean mayStart(ServerLevel level, BlockPos cell) {
-        if (!level.isPositionEntityTicking(cell)) {
-            return false;
+    /**
+     * Where one may start: ticking ground, clear of everybody and out of their plain sight. For one search, which has
+     * only so many looks: a line of sight for each of thousands of cells would hold the server up.
+     */
+    private static final class Starts implements Predicate<BlockPos> {
+        /** The most cells that are looked at from where people stand. */
+        private static final int MOST_LOOKS = 48;
+        /** One cell in so many is, along whichever axis a way runs, so that the looks do not go into one corner. */
+        private static final int LOOK_EVERY = 4;
+
+        private final ServerLevel level;
+        /** Everybody who is near enough to any cell of the search. */
+        private final List<ServerPlayer> people;
+
+        private int looks;
+
+        Starts(ServerLevel level, Entity body) {
+            this.level = level;
+            RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
+            double reach = tuning.maxSteps() + tuning.hiddenBlocks();
+            people = level.players().stream()
+                    .filter(EntitySelector.NO_SPECTATORS)
+                    .filter(person -> person.distanceToSqr(body) < reach * reach)
+                    .toList();
         }
-        RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
-        Vec3 at = Vec3.atCenterOf(cell);
-        for (ServerPlayer person : level.players()) {
-            if (!EntitySelector.NO_SPECTATORS.test(person)) {
-                continue;
-            }
-            double far = person.getEyePosition().distanceTo(at);
-            if (far < tuning.clearBlocks() || (far < tuning.hiddenBlocks() && sees(level, person, at))) {
+
+        @Override
+        public boolean test(BlockPos cell) {
+            if (!level.isPositionEntityTicking(cell)) {
                 return false;
             }
+            RecoveryTuning.Way tuning = RecoveryTuning.DEFAULT.way();
+            Vec3 at = Vec3.atCenterOf(cell);
+            double nearest = Double.MAX_VALUE;
+            for (ServerPlayer person : people) {
+                nearest = Math.min(nearest, person.getEyePosition().distanceToSqr(at));
+            }
+            if (nearest >= tuning.hiddenBlocks() * tuning.hiddenBlocks()) {
+                return true;
+            }
+            if (nearest < tuning.clearBlocks() * tuning.clearBlocks()
+                    || Math.floorMod(cell.getX() + cell.getY() + cell.getZ(), LOOK_EVERY) != 0
+                    || looks >= MOST_LOOKS) {
+                return false;
+            }
+            looks++;
+            return people.stream()
+                    .filter(person -> person.getEyePosition().distanceTo(at) < tuning.hiddenBlocks())
+                    .noneMatch(person -> sees(level, person, at));
         }
-        return true;
     }
 
     private static boolean sees(ServerLevel level, ServerPlayer person, Vec3 at) {
@@ -271,16 +306,16 @@ public final class RecoveryUnits {
         return false;
     }
 
-    /** A unit whose chunk unloads is gone without a word, and would leave the person in its shackle. */
-    private static void freeTheLeftBehind() {
-        HELD.entrySet().removeIf(held -> {
-            boolean left = held.getKey() instanceof ServerPlayer
-                    && unitOn(held.getKey()).isEmpty();
-            if (left) {
-                new PersonMark((ServerPlayer) held.getKey()).release();
+    /**
+     * Takes the shackle off everybody whose unit is gone, unloaded or stands still in a chunk that does not tick. It
+     * goes by the shackle itself: nothing else is sure to remember a unit that went without a word.
+     */
+    private static void freeTheLeftBehind(MinecraftServer server) {
+        for (ServerPlayer person : server.getPlayerList().getPlayers()) {
+            if (Shackle.isOn(person) && !shackles(person)) {
+                Shackle.takeOff(person);
             }
-            return left;
-        });
+        }
     }
 
     /** Whether {@code body} is so far from where it was held that something took it there, a teleporter say. */
@@ -464,6 +499,7 @@ public final class RecoveryUnits {
         for (ServerPlayer rider : mark.people()) {
             // action-bar: creature.deepcharter.recovery_gives_up creature.deepcharter.recovery_less
             // action-bar: creature.deepcharter.recovery_takes creature.deepcharter.recovery_foot_off
+            // action-bar: creature.deepcharter.recovery_let_go creature.deepcharter.recovery_foot_let_go
             // action-bar: creature.deepcharter.recovery_off creature.deepcharter.recovery_broken
             // action-bar: creature.deepcharter.recovery_won_back creature.deepcharter.recovery_spilled
             rider.sendOverlayMessage(line);
@@ -471,10 +507,11 @@ public final class RecoveryUnits {
     }
 
     /**
-     * Bills {@code payer} for {@code taken} from {@code body}, and gives the receipt, in the chat of whoever is aboard
+     * Bills {@code payer} for {@code taken} from {@code body}, and gives the receipt to all of {@code robbed}, wherever
+     * they are now, and, in the chat of whoever is aboard
      * {@code body} or on foot near it.
      */
-    static void bill(Entity body, Optional<CharterId> payer, List<ItemStack> taken) {
+    static void bill(Entity body, Optional<CharterId> payer, List<ItemStack> taken, Set<UUID> robbed) {
         Map<Item, Integer> counts = new LinkedHashMap<>();
         taken.forEach(ore -> counts.merge(ore.getItem(), ore.getCount(), Integer::sum));
         MutableComponent goods = Component.empty();
@@ -491,9 +528,12 @@ public final class RecoveryUnits {
                     .orElse(0L);
             Component receipt = Component.translatable(
                     "creature.deepcharter.recovery_receipt", goods, Money.format(0), Money.format(fee));
-            level.players().stream()
-                    .filter(person -> person.getVehicle() == body
-                            || (!person.isPassenger() && person.distanceToSqr(body) <= near * near))
+            level.getServer().getPlayerList().getPlayers().stream()
+                    .filter(person -> robbed.contains(person.getUUID())
+                            || person.getVehicle() == body
+                            || (person.level() == level
+                                    && !person.isPassenger()
+                                    && person.distanceToSqr(body) <= near * near))
                     .forEach(person -> person.sendSystemMessage(receipt));
         }
     }

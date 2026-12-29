@@ -56,6 +56,7 @@ import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -68,6 +69,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
@@ -75,6 +77,8 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
@@ -1390,7 +1394,7 @@ public class RecoveryUnitTest {
             expect(helper, since <= 60 + 5 * (CLAMP.blows() + 1), "three blows break it, not %s ticks of them", since);
             expect(helper, shaft.clampedAt < 0 && shaft.ore(OreType.IRONIUM) == 2, "the pod was never held");
             expect(helper, shaft.fallen().isEmpty(), "it drops nothing");
-            return shaft.told(hand[0], "broken");
+            return shaft.told(hand[0], "broken") && shaft.told(hand[0], "blow_free");
         });
     }
 
@@ -1630,7 +1634,14 @@ public class RecoveryUnitTest {
                     MockPlayer guest = shaft.person("RecoveryGuest", shaft.low.above(ROWS + 4));
                     guests[0] = TestCharters.found(helper, shaft.level.getServer(), guest.player());
                     TestMoney.deposit(shaft.level.getServer(), guests[0], 5000);
-                    expect(helper, guest.player().startRiding(shaft.pod, true, false), "the guest rides along");
+                    // The guest at the controls: neither the pilot's charter nor the first rider's is asked.
+                    shaft.pilot.player().stopRiding();
+                    expect(helper, guest.player().startRiding(shaft.pod, true, false), "the guest boards");
+                    expect(helper, shaft.pilot.player().startRiding(shaft.pod, true, false), "the owner rides along");
+                    expect(
+                            helper,
+                            shaft.pod.getControllingPassenger() == guest.player(),
+                            "the guest is at the controls");
                 },
                 shaft -> {
                     if (shaft.freeAt < 0 || !shaft.sent().isRemoved()) {
@@ -1980,7 +1991,8 @@ public class RecoveryUnitTest {
                         return false;
                     }
                     expect(helper, walker.shaft.account() == 5000, "nothing is billed");
-                    return walker.shaft.told(walker.person, "blow") && walker.shaft.told(walker.person, "foot_off");
+                    return walker.shaft.told(walker.person, "blow_shackle")
+                            && walker.shaft.told(walker.person, "foot_off");
                 });
     }
 
@@ -2162,5 +2174,203 @@ public class RecoveryUnitTest {
             }
             return walker.freeAt >= 0 && person.startRiding(walker.shaft.pod);
         });
+    }
+
+    /** Whoever was robbed learns what it cost, also from a seat they have taken since. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void theReceiptFollowsTheRobbed(GameTestHelper helper) {
+        onFoot(
+                helper,
+                71,
+                walker -> {
+                    walker.carry(OreType.IRONIUM, 3);
+                    walker.shaft.pay(5000);
+                },
+                walker -> {
+                    if (walker.freeAt < 0) {
+                        return false;
+                    }
+                    if (walker.shaft.age() == walker.freeAt + 5) {
+                        expect(helper, walker.person.player().startRiding(walker.shaft.pod), "they board");
+                        walker.shaft.pod.setNoGravity(true);
+                        walker.shaft.pod.setPos(walker.shaft.middle(ROWS - 10));
+                    }
+                    if (!walker.sent().isRemoved()) {
+                        return false;
+                    }
+                    expect(helper, walker.shaft.account() < 5000, "the fee is paid");
+                    expect(
+                            helper,
+                            walker.shaft.age() < walker.freeAt + WAY.leaveTicks() + 20,
+                            "they never learn of it: %s",
+                            walker.shaft.lines(walker.person).toList());
+                    return walker.shaft.told(walker.person, "receipt");
+                });
+    }
+
+    /** A shackle that no unit holds comes off by itself, and is never saved with the person. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void aShackleWithoutAUnitComesOff(GameTestHelper helper) {
+        MockPlayer person = MockPlayers.join(helper, "RecoveryLeft");
+        AttributeInstance speed = Objects.requireNonNull(person.player().getAttribute(Attributes.MOVEMENT_SPEED));
+        Identifier shackle = Identifier.fromNamespaceAndPath("deepcharter", "recovery_shackle");
+        speed.addOrUpdateTransientModifier(
+                new AttributeModifier(shackle, -1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        expect(helper, speed.getValue() == 0, "it holds them");
+        expect(
+                helper,
+                speed.pack().modifiers().stream().noneMatch(saved -> saved.is(shackle)),
+                "it is saved with them: %s",
+                speed.pack());
+        helper.runAfterDelay(3, () -> {
+            expect(helper, !speed.hasModifier(shackle) && speed.getValue() > 0, "it is still on");
+            helper.succeed();
+        });
+    }
+
+    /** Ore taken on the cursor ends no hold: the hose finds nothing when its time comes, and it goes with nothing. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oreOnTheCursorEndsNoShackle(GameTestHelper helper) {
+        int first = RecoveryTuning.DEFAULT.foot().siphon().firstOreTicks();
+        onFoot(
+                helper,
+                72,
+                walker -> {
+                    walker.carry(OreType.IRONIUM, 1);
+                    walker.shaft.pay(5000);
+                },
+                walker -> {
+                    ServerPlayer person = walker.person.player();
+                    if (walker.held() == 20) {
+                        int slot = person.getInventory().findSlotMatchingItem(OreRegistry.stack(OreType.IRONIUM));
+                        person.containerMenu.setCarried(person.getInventory().removeItemNoUpdate(slot));
+                        expect(helper, walker.ore(OreType.IRONIUM) == 0, "it is on the cursor");
+                    }
+                    if (walker.freeAt < 0) {
+                        return false;
+                    }
+                    int heldFor = walker.freeAt - walker.heldAt;
+                    expect(helper, Math.abs(heldFor - first) <= SLACK, "it lets go after %s ticks", heldFor);
+                    expect(helper, person.containerMenu.getCarried().getCount() == 1, "the ore is on the cursor still");
+                    if (!walker.sent().isRemoved()) {
+                        return false;
+                    }
+                    expect(helper, walker.shaft.account() == 5000, "nothing is billed");
+                    expect(
+                            helper,
+                            !walker.shaft.told(walker.person, "foot_off"),
+                            "it does not say all the ore is there");
+                    return walker.shaft.told(walker.person, "foot_let_go");
+                });
+    }
+
+    /** The same of a pod's hold that is emptied. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void anEmptiedHoldEndsNoClamp(GameTestHelper helper) {
+        run(helper, 73, shaft -> shaft.load(OreType.IRONIUM, 2), shaft -> {
+            if (shaft.held() == 50) {
+                shaft.pod.cargo().take(shaft.pod, HoldReason.DUMPED, OreType.IRONIUM, 2);
+            }
+            if (shaft.freeAt < 0) {
+                return false;
+            }
+            int heldFor = shaft.freeAt - shaft.clampedAt;
+            expect(helper, Math.abs(heldFor - CLAMP.firstOreTicks()) <= SLACK, "it lets go after %s ticks", heldFor);
+            expect(helper, !shaft.told(shaft.pilot, "off"), "it does not say all the ore is there");
+            return shaft.told(shaft.pilot, "let_go");
+        });
+    }
+
+    /** The dead are let go of, and told nothing of their ore. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void theDeadAreToldNothing(GameTestHelper helper) {
+        onFoot(helper, 74, walker -> walker.carry(OreType.IRONIUM, 3), walker -> {
+            if (walker.held() == 20) {
+                walker.person.player().setHealth(0);
+            }
+            if (walker.freeAt < 0 || walker.shaft.age() < walker.freeAt + 5) {
+                return false;
+            }
+            expect(
+                    helper,
+                    !walker.shaft.told(walker.person, "foot_off") && !walker.shaft.told(walker.person, "foot_let_go"),
+                    "the dead are told: %s",
+                    walker.shaft.lines(walker.person).toList());
+            return true;
+        });
+    }
+
+    /** One that is killed or cleared away as it leaves drops what it carried, and nothing is billed. */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void oneThatIsKilledDropsTheOre(GameTestHelper helper) {
+        run(
+                helper,
+                75,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    shaft.pay(5000);
+                },
+                shaft -> {
+                    if (shaft.freeAt < 0 || shaft.sent().distanceTo(shaft.pod) < 12) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            shaft.ore(OreType.IRONIUM) == 0 && shaft.fallen().isEmpty(),
+                            "it carries the ore");
+                    shaft.sent().kill(shaft.level);
+                    expect(helper, shaft.sent().isRemoved(), "it is gone");
+                    expect(helper, shaft.fallen().size() == 1, "the ore lies there: %s", shaft.fallen());
+                    expect(helper, shaft.account() == 5000, "nothing is billed");
+                    return true;
+                });
+    }
+
+    /**
+     * A big room with a winding passage behind it, all of it nearer than a unit may start: it takes many more than 36
+     * steps to its end, and still none comes.
+     */
+    @GameTest(maxTicks = MAX_TICKS, skyAccess = true)
+    public void noneStartsAtTheEndOfAWindingPassage(GameTestHelper helper) {
+        int width = 14;
+        int roof = 21;
+        run(
+                helper,
+                76,
+                width,
+                PodRegistry.POD,
+                Blocks.STONE,
+                shaft -> {
+                    shaft.load(OreType.IRONIUM, 1);
+                    for (int up = roof; up <= roof + 2; up++) {
+                        shaft.lid(up);
+                    }
+                    for (int z = 0; z < width; z++) {
+                        boolean lane = z % 2 == 0;
+                        for (int x = 0; x < width; x++) {
+                            if (lane || x == (z % 4 == 1 ? width - 1 : 0)) {
+                                // room-carver: a passage in this test's own block of stone
+                                shaft.level.setBlock(
+                                        shaft.low.offset(x, roof + 1, z),
+                                        Blocks.AIR.defaultBlockState(),
+                                        Block.UPDATE_CLIENTS);
+                            }
+                        }
+                    }
+                    // room-carver: the way into it
+                    shaft.level.setBlock(shaft.low.above(roof), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    expect(helper, width * width * roof > WAY.mostCells(), "the room is more than a search looks at");
+                },
+                shaft -> {
+                    if (shaft.sentAt < 0) {
+                        return false;
+                    }
+                    expect(
+                            helper,
+                            RecoveryUnits.refusal(shaft.level, shaft.pod).isEmpty(),
+                            "nothing but the way keeps it");
+                    expect(helper, shaft.unit.isEmpty(), "one starts at %s", shaft.unit.map(RecoveryUnit::position));
+                    return true;
+                });
     }
 }

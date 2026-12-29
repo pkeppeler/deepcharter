@@ -28,7 +28,7 @@ interface RecoveryMark {
     /** Whether there is nobody left to come for. */
     boolean isGone(ServerLevel level);
 
-    /** Why none is sent for it now, one that is under way or has hold of it apart. */
+    /** Why none is sent for it now, nor takes hold; one that is under way or has hold of it apart. */
     Optional<Refusal> refusal(ServerLevel level);
 
     /** Whether it stands on something, so that it is not held in the air. */
@@ -58,14 +58,17 @@ interface RecoveryMark {
 
     Optional<CharterId> charter();
 
-    /** Who is told of it. */
+    /** Who is there and is told of it; none for the dead. */
     List<ServerPlayer> people();
 
     /** Tells that a unit has taken hold. */
     void tellHeld();
 
-    /** The line that it is off and took nothing. */
+    /** The line that it is off and took nothing: that all the ore is there only where there was some, and is. */
     Component off();
+
+    /** The line for a blow at it that leaves {@code left}. */
+    Component blow(int left);
 
     /** Shows how far the unit is, after each tick of its hold. */
     void show(int hose, int siphoned, int cut);

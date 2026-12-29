@@ -5,10 +5,12 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
@@ -54,6 +56,8 @@ public final class RecoveryUnit extends PathfinderMob {
     private static final int LOOK_TICKS = 20;
 
     private static final int MOST_LOOK_TICKS = 160;
+    /** Ticks a unit that has hold may miss: the two sides of one tick, and one more. */
+    private static final int MOST_STALL_TICKS = 2;
     /** Cells from its pod within which it is by it: a pod that bobs in the air there gives it nothing to gain. */
     private static final int BY_IT = 3;
     /** Blocks from the hull at which it takes hold. */
@@ -99,6 +103,10 @@ public final class RecoveryUnit extends PathfinderMob {
     private final List<ItemStack> carried = new ArrayList<>();
     /** The charter of the pod it took that from. */
     private Optional<CharterId> payer = Optional.empty();
+    /** Everybody who was held, or aboard what was: they are told what it cost, wherever they have gone since. */
+    private final Set<UUID> robbed = new HashSet<>();
+    /** The game time of its last tick. */
+    private long ticked;
 
     public RecoveryUnit(EntityType<? extends RecoveryUnit> type, Level level) {
         super(type, level);
@@ -123,7 +131,12 @@ public final class RecoveryUnit extends PathfinderMob {
     /** The pod or the person it holds; null for one that holds none. */
     @Nullable
     Entity holds() {
-        return phase == Phase.HOLDS && isAlive() && mark != null ? mark.body() : null;
+        return phase == Phase.HOLDS && isAlive() && mark != null && !isStalled() ? mark.body() : null;
+    }
+
+    /** Whether it stands in a chunk that does not tick, and so holds nobody. */
+    private boolean isStalled() {
+        return level().getGameTime() - ticked > MOST_STALL_TICKS;
     }
 
     /** Where the pod it holds is kept. */
@@ -146,6 +159,12 @@ public final class RecoveryUnit extends PathfinderMob {
         if (level.getDifficulty() == Difficulty.PEACEFUL) {
             discard();
             return;
+        }
+        boolean stalled = isStalled();
+        ticked = level.getGameTime();
+        if (phase == Phase.HOLDS && stalled) {
+            // Whom it held has been free since, so it does not take them again.
+            drop();
         }
         since++;
         switch (phase) {
@@ -280,6 +299,7 @@ public final class RecoveryUnit extends PathfinderMob {
             return;
         }
         RecoveryTuning.Siphon tuning = target.siphon();
+        target.people().forEach(person -> robbed.add(person.getUUID()));
         setPos(target.seat());
         // With nobody aboard the siphon stands still and its time runs on: to hop out and in again gains nothing.
         siphoned += target.isMinded() ? 1 : 0;
@@ -353,7 +373,8 @@ public final class RecoveryUnit extends PathfinderMob {
         walk(way);
         if (since >= RecoveryTuning.DEFAULT.way().leaveTicks()) {
             if (mark != null && !carried.isEmpty()) {
-                RecoveryUnits.bill(mark.body(), payer, carried);
+                RecoveryUnits.bill(mark.body(), payer, carried, robbed);
+                carried.clear();
             }
             discard();
         }
@@ -378,6 +399,10 @@ public final class RecoveryUnit extends PathfinderMob {
         discard();
     }
 
+    private void spill(ServerLevel level, ItemStack ore) {
+        level.addFreshEntity(new ItemEntity(level, getX(), getY() + 0.3, getZ(), ore));
+    }
+
     /** Puts what it carried back where it is from, or on the ground here, and says which. */
     private Component giveBack(ServerLevel level) {
         double reach = RecoveryTuning.DEFAULT.clamp().wonBackBlocks();
@@ -388,7 +413,7 @@ public final class RecoveryUnit extends PathfinderMob {
             if (near && target != null && target.giveBack(level, ore)) {
                 back++;
             } else {
-                level.addFreshEntity(new ItemEntity(level, getX(), getY() + 0.3, getZ(), ore));
+                spill(level, ore);
             }
         }
         int fallen = carried.size() - back;
@@ -404,7 +429,12 @@ public final class RecoveryUnit extends PathfinderMob {
         int left = blowsLeft();
         if (left > 0) {
             cry(level, DeepSound.CREATURE_TALLY_CLICK);
-            hand.sendOverlayMessage(Component.translatable("creature.deepcharter.recovery_blow", left));
+            // action-bar: creature.deepcharter.recovery_blow creature.deepcharter.recovery_blow_shackle
+            // action-bar: creature.deepcharter.recovery_blow_free
+            hand.sendOverlayMessage(
+                    phase == Phase.HOLDS && mark != null
+                            ? mark.blow(left)
+                            : Component.translatable("creature.deepcharter.recovery_blow_free", left));
             return;
         }
         if (phase == Phase.HOLDS) {
@@ -442,10 +472,14 @@ public final class RecoveryUnit extends PathfinderMob {
         level.playSound(null, getX(), getY(), getZ(), sound.event(), SoundSource.HOSTILE, 1f, 1f);
     }
 
-    /** However it goes, the pod it held is free. */
+    /** However it goes, whom it held is free, and what it carried stays in the world unless its chunk unloads. */
     @Override
     public void remove(RemovalReason reason) {
         free();
+        if (reason.shouldDestroy() && level() instanceof ServerLevel level) {
+            carried.forEach(ore -> spill(level, ore));
+            carried.clear();
+        }
         super.remove(reason);
     }
 
