@@ -3,10 +3,13 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import com.mojang.serialization.JsonOps;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
+import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
@@ -16,10 +19,6 @@ import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.phys.AABB;
-import io.github.pkeppeler.deepcharter.test.support.FarChunks;
-import io.github.pkeppeler.deepcharter.creature.warden.Wardens;
-import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -27,6 +26,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Server GameTests for where Checkpoint's hall lies (#2717, ADR 0309): one in each world, whole, at the first of the

@@ -185,15 +185,22 @@ public class WardenTest {
             // Every member has it in their log, and it is saved with the charter's others.
             TransmissionData data = TransmissionData.get(server);
             TransmissionData saved = TransmissionData.CODEC
-                    .parse(NbtOps.INSTANCE, TransmissionData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow())
+                    .parse(
+                            NbtOps.INSTANCE,
+                            TransmissionData.CODEC
+                                    .encodeStart(NbtOps.INSTANCE, data)
+                                    .getOrThrow())
                     .getOrThrow();
-            CharterId charter = Charters.readableCharterOf(server, mate[0].player().getUUID())
+            CharterId charter = Charters.readableCharterOf(
+                            server, mate[0].player().getUUID())
                     .orElseThrow()
                     .id();
             for (TransmissionData each : List.of(data, saved)) {
                 expect(
                         helper,
-                        each.progress(charter).received(mate[0].player().getUUID()).contains(HALT),
+                        each.progress(charter)
+                                .received(mate[0].player().getUUID())
+                                .contains(HALT),
                         "a crewmate elsewhere has %s",
                         each.progress(charter));
             }

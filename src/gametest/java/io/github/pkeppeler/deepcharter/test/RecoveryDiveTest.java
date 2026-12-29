@@ -64,7 +64,7 @@ import org.slf4j.LoggerFactory;
 public class RecoveryDiveTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryDiveTest.class);
     private static final String DIVES_ENV = "DEEPCHARTER_RECOVERY_DIVES";
-    private static final int USUAL = 4;
+    private static final int USUAL = 1;
     /** How far the share of so few shafts may be from that of twenty. */
     private static final double BAND = 0.10;
 

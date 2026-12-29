@@ -33,6 +33,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Server GameTest for act 3 as it happens in play (#930), with nothing asked or rolled by the test: crews sit with ore
@@ -40,6 +42,7 @@ import net.minecraft.world.level.block.Blocks;
  * the game's own chance, not sooner than the notice leaves them time to read.
  */
 public class RecoveryComesTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger(RecoveryComesTest.class);
     private static final int LAYER = 6;
     private static final int X = 61008;
     private static final int Z = 61136;
@@ -50,7 +53,7 @@ public class RecoveryComesTest {
     private static final int ROWS = 52;
 
     private static final int GAP = RecoveryTuning.DEFAULT.draw().gapTicks();
-    private static final int LONGEST = GAP + 6_000;
+    private static final int LONGEST = 8_400;
     /** Ticks within which the notice comes to somebody who stands in its zone. */
     private static final int NOTICE_TICKS = 100;
 
@@ -68,7 +71,8 @@ public class RecoveryComesTest {
         }
     }
 
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LONGEST + 200)
+    /** In an environment of its own, as the test server has the rule off that Recovery units keep to: spawn_mobs. */
+    @GameTest(environment = "deepcharter-test:recovery_comes", maxTicks = FarChunks.AWAIT_BUDGET_TICKS + LONGEST + 200)
     public void theNoticeComesAndThenAUnit(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper.getLevel().getServer(), LAYER);
         LayerChain.Band band = TestLayers.band(level, LAYER);
@@ -96,6 +100,7 @@ public class RecoveryComesTest {
                     expect(helper, crew.noticeAt >= 0, "one comes before act 3");
                     expect(helper, now - crew.noticeAt >= GAP - 2, "one comes %s ticks on", now - crew.noticeAt);
                     over[0] = true;
+                    LOGGER.info("[recovery-comes] {} ticks after the notice", now - crew.noticeAt);
                 }
                 expect(helper, now - crew.from < LONGEST, "none has come");
             }
@@ -111,8 +116,7 @@ public class RecoveryComesTest {
         for (int i = 0; i < CREWS; i++) {
             places.add(new BlockPos(X + i * STEP + 8, top - ROWS, Z + 8));
         }
-        FarChunks.awaitEntityTicking(
-                helper, level, places, i -> crews.add(crew(helper, level, places.get(i), i)));
+        FarChunks.awaitEntityTicking(helper, level, places, i -> crews.add(crew(helper, level, places.get(i), i)));
     }
 
     /** A crew in a Mole with ore, at the bottom of a shaft in rock without a cave or lava. */
