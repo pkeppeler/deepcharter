@@ -77,11 +77,11 @@ runs:
     # - The fresh libegl-mesa0 needs the mesa it was built with, a 12.9 MB upgrade, and a mirror can trickle that
     #   without going silent, so apt's own timeout never fires. tools/ci-gl-fetch.sh downloads it with a speed floor,
     #   moving to the next host when one trickles, checks each file's SHA256, and the install runs with --no-download.
-    # - If those fail, a bounded `dpkg --configure -a` and an install from the mirror are the fallback. An install cut off
-    #   at its bound leaves its dpkg at work, holding the lock (#2815), so that call is tried again every 2 s while dpkg
-    #   says the database is locked, until lock_deadline seconds from the job's start. The install after it then finds
-    #   what that dpkg finished. Not `flock`: dpkg takes fcntl record locks, which flock(2) does not see. lock_deadline
-    #   leaves a full shard's tests (client-shard-seconds) and the client's start-up under the job's deadline.
+    # - If those fail, a bounded `dpkg --configure -a` and an install from the mirror are the fallback. An install cut
+    #   off at its bound leaves its dpkg at work, holding the lock (#2815), so that call is tried again every 2 s while
+    #   dpkg says the database is locked, until lock_deadline seconds from the job's start. The install after it then
+    #   finds what that dpkg finished. Not `flock`: dpkg takes fcntl record locks, which flock(2) does not see.
+    #   lock_deadline leaves a full shard's tests (client-shard-seconds) and the client's start-up under the deadline.
     # Every apt-get call has its own `timeout`, network timeouts and a dpkg lock wait inside that bound, so a stalled
     # install fails the shard with its log rather than at the job limit (#1866). The step starts at most
     # client-apt-start-seconds into the job (gradle/ci-budget.txt), and tools/tests/test_ci_budget.py holds that plus
