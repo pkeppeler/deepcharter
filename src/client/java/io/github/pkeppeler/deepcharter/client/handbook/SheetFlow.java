@@ -18,8 +18,15 @@ final class SheetFlow {
         void at(GuiGraphicsExtractor graphics, int y);
     }
 
-    /** One line: how far below it the next line starts (with any gap after it), and how to draw it. */
-    record Line(int pitch, Draw draw) {}
+    /**
+     * One line: how far below it the next line starts (with any gap after it), how to draw it, and whether it opens a
+     * paragraph that is kept whole. Such a paragraph runs to the next line that opens one, or to the end.
+     */
+    record Line(int pitch, Draw draw, boolean opensParagraph) {
+        Line(int pitch, Draw draw) {
+            this(pitch, draw, false);
+        }
+    }
 
     /** How far down {@code lines} reach, gaps included. */
     static int height(List<Line> lines) {
@@ -39,19 +46,34 @@ final class SheetFlow {
     /**
      * The index of the first line of each sheet, for lines that start at {@code firstTop} on the first sheet and at
      * {@code laterTop} on the others. A line fits while its first {@code inkHeight} pixels end at or above
-     * {@code bottom}. Every sheet takes at least one line, so the sheets always end; an empty body has one sheet.
+     * {@code bottom}. A paragraph kept whole that does not fit what is left of a sheet, but fits a sheet of its own,
+     * starts the next. Every sheet takes at least one line, so the sheets always end; an empty body has one sheet.
      */
     static List<Integer> starts(List<Line> lines, int firstTop, int laterTop, int bottom, int inkHeight) {
         List<Integer> starts = new ArrayList<>(List.of(0));
         int y = firstTop;
         for (int index = 0; index < lines.size(); index++) {
-            if (index > starts.getLast() && y + inkHeight > bottom) {
+            int reach = lines.get(index).opensParagraph() ? paragraphInk(lines, index, inkHeight) : inkHeight;
+            // A paragraph too long for a sheet of its own splits where its lines fall.
+            if (laterTop + reach > bottom) {
+                reach = inkHeight;
+            }
+            if (index > starts.getLast() && y + reach > bottom) {
                 starts.add(index);
                 y = laterTop;
             }
             y += lines.get(index).pitch();
         }
         return List.copyOf(starts);
+    }
+
+    /** How far below its top the letters of the paragraph opening at {@code first} end. */
+    private static int paragraphInk(List<Line> lines, int first, int inkHeight) {
+        int height = 0;
+        for (int index = first + 1; index < lines.size() && !lines.get(index).opensParagraph(); index++) {
+            height += lines.get(index - 1).pitch();
+        }
+        return height + inkHeight;
     }
 
     /** The lines of sheet {@code sheet} (from 0) of {@code starts}. */
