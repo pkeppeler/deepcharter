@@ -348,12 +348,10 @@ public final class LayerBlocks {
     public static final TagKey<Block> GROUND = TagKey.create(Registries.BLOCK, id("layer_ground"));
 
     /**
-     * Whether {@code state} is what lava and water leave where they meet. The layers' own rock is all of the mod's
-     * blocks, so in a layer it comes of that, or a player put it there.
+     * What lava and water leave where they meet. The layers' own rock is all of the mod's blocks, so in a layer these
+     * come of that, or a player put them there.
      */
-    public static boolean isLavaStone(BlockState state) {
-        return state.is(Blocks.STONE) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.OBSIDIAN);
-    }
+    public static final TagKey<Block> LAVA_STONE = TagKey.create(Registries.BLOCK, id("lava_stone"));
 
     /**
      * The ground of the layer that holds height {@code y} in {@code level}, for a room that is sealed or filled there: the layer's own rock,

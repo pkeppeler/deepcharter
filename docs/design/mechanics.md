@@ -3641,7 +3641,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 | Black Water | `#020406`, 2 to 24 | `#040506` | `#000208` | 24 | `#263a4a` |
 | the Basin | `#050806`, 3 to 32 | `#050605` | `#000a04` | 32 | `#4a6840` |
 
-**What lava and water leave (#2792).** Stone, cobblestone and obsidian, where a bore lets them meet. A drill takes these (`LayerBlocks.isLavaStone`) in any layer in no more time than the layer's own rock. Before that, one source that a flooded bore turned to obsidian held a Badger for about 56 s and took about 11% of its tank. They shut an unlined shaft over its pod: [#2799](https://github.com/pkeppeler/deepcharter/issues/2799) opens the way through.
+**What lava and water leave (#2792).** Stone, cobblestone and obsidian, where a bore lets them meet. A drill takes these (`#deepcharter:lava_stone`) in any layer in no more time than the layer's own rock. Before that, one source that a flooded bore turned to obsidian held a Badger for about 56 s and took about 11% of its tank. They shut an unlined shaft over its pod: [#2799](https://github.com/pkeppeler/deepcharter/issues/2799) opens the way through.
 
 **Steps.** The fill, the seal and the flood stand in decoration steps 1, 2 and 3, which no other band uses, so they reseed nothing above them ([ADR 0015](../adr/0015-zones-are-filled-block-by-block-from-the-originals-rows.md)'s amendment, `CampaignDecorationStepsTest`), and none writes outside its own chunk ([ADR 0088](../adr/0088-layer-features-never-write-outside-their-own-chunk.md)).
 
