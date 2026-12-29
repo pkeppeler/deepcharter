@@ -266,18 +266,16 @@ public final class NotePlacer {
     /** Looks after what is set for {@code charter}, and adds what is due to it now to {@code due}. */
     private void tend(PlacedNotesData data, Charter charter, List<ServerPlayer> crew, long now, List<Due> due) {
         for (PlacedNote note : PlacedNote.values()) {
-            Optional<Place> place = data.place(charter.id(), note);
-            place.ifPresent(known -> known.old().forEach(old -> clearAway(data, charter.id(), note, old)));
+            data.place(charter.id(), note)
+                    .ifPresent(known -> known.old().forEach(old -> clearAway(data, charter.id(), note, old)));
             if (Notes.hasFound(level.getServer(), charter.id(), note.id())) {
                 continue;
             }
+            Optional<Place> place = data.place(charter.id(), note);
             if (place.isPresent()
                     && !place.get().met()
                     && isMet(note, place.get().sheet())) {
-                data.put(
-                        charter.id(),
-                        note,
-                        data.place(charter.id(), note).orElseThrow().meet());
+                data.put(charter.id(), note, place.get().meet());
                 continue;
             }
             if (note.by() == By.MOLE) {
@@ -582,10 +580,10 @@ public final class NotePlacer {
         return floors;
     }
 
-    /** Where a crew's eyes are as they come by {@code at}. */
-    private Optional<Vec3> eyeOn(Way way, BlockPos at) {
+    /** Whether a Note at {@code at} is in plain view of a crew's eyes as they come by on {@code way}. */
+    private boolean isSeenFrom(Way way, PlacedNote note, BlockPos at) {
         BlockPos eye = way.column().atY(at.getY() + 2);
-        return ground.isOpen(eye) ? Optional.of(Vec3.atCenterOf(eye)) : Optional.empty();
+        return ground.isOpen(eye) && ground.isClear(Vec3.atCenterOf(eye), middle(note, at));
     }
 
     /** A sheet with its lamp beside {@code way}, set. */
@@ -595,12 +593,10 @@ public final class NotePlacer {
                 .flatMap(one -> beside(note, one, tried(due)).stream()
                         .filter(ground::holdsSheet)
                         .limit(JUDGED)
-                        .filter(at -> eyeOn(one, at)
-                                .filter(eye -> ground.isClear(eye, middle(note, at)))
-                                .isPresent()))
+                        .filter(at -> isSeenFrom(one, note, at)))
                 .filter(at -> isFree(note, at, seenWillDo))
                 .flatMap(at -> ground.lampBeside(at, way.orElseThrow().column().atY(at.getY())).stream()
-                        .map(lamp -> lay(note, at, Optional.of(lamp))))
+                        .map(lamp -> lay(note, at, lamp)))
                 .findFirst();
     }
 
@@ -661,15 +657,15 @@ public final class NotePlacer {
     }
 
     /** Sets the Note, and its lamp, in the look that judged the ground. */
-    private Sheet lay(PlacedNote note, BlockPos at, Optional<BlockPos> lamp) {
+    private Sheet lay(PlacedNote note, BlockPos at, BlockPos lamp) {
         level.setBlock(at, NoteBlock.stateOf(note.number()).setValue(NoteBlock.WATERLOGGED, isWet(at)), LAID);
-        lamp.ifPresent(by -> level.setBlock(
-                by,
-                LayerBlocks.MINERS_LAMP.defaultBlockState().setValue(MinersLampBlock.WATERLOGGED, isWet(by)),
-                LAID));
+        level.setBlock(
+                lamp,
+                LayerBlocks.MINERS_LAMP.defaultBlockState().setValue(MinersLampBlock.WATERLOGGED, isWet(lamp)),
+                LAID);
         LightSync.holdSendUntilLit(level, ChunkPos.containing(at));
-        lamp.ifPresent(by -> LightSync.holdSendUntilLit(level, ChunkPos.containing(by)));
-        return new Sheet(GlobalPos.of(level.dimension(), at), lamp);
+        LightSync.holdSendUntilLit(level, ChunkPos.containing(lamp));
+        return new Sheet(GlobalPos.of(level.dimension(), at), Optional.of(lamp));
     }
 
     private boolean isWet(BlockPos at) {
@@ -713,7 +709,7 @@ public final class NotePlacer {
                 // One that somebody looks at now waits.
                 return fresh.stream()
                         .filter(at -> !isInSight(note, middle(note, at)))
-                        .map(at -> lay(note, at, ground.lampBeside(at, column)))
+                        .flatMap(at -> ground.lampBeside(at, column).map(lamp -> lay(note, at, lamp)).stream())
                         .findFirst();
             }
         }
@@ -739,9 +735,7 @@ public final class NotePlacer {
                 .flatMap(one -> beside(note, one, tried).stream()
                         .filter(ground::holdsMole)
                         .limit(MOLES_JUDGED)
-                        .filter(at -> eyeOn(one, at)
-                                .filter(eye -> ground.isClear(eye, middle(note, at)))
-                                .isPresent()));
+                        .filter(at -> isSeenFrom(one, note, at)));
         return Stream.concat(beside, tried < tuning.moleLooks() ? Stream.of() : round(note, member, tried))
                 .filter(at -> isFree(note, at, tried >= tuning.patientLooks()) && !explorers.haveBeenIn(under(at)))
                 .findFirst()

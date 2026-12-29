@@ -5,8 +5,6 @@ import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
 import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
 import io.github.pkeppeler.deepcharter.layer.Zones;
-import java.util.Arrays;
-import java.util.Optional;
 import net.minecraft.resources.Identifier;
 
 /**
@@ -82,9 +80,5 @@ public enum PlacedNote {
 
     By by() {
         return by;
-    }
-
-    static Optional<PlacedNote> byNumber(int number) {
-        return Arrays.stream(values()).filter(note -> note.number == number).findFirst();
     }
 }

@@ -27,11 +27,11 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What everybody who ever played in the world has explored of the layers the placed Notes are in (#2760). Those in play
- * are asked block by block; the maps of the rest are read once, one at a time and off the server thread, and known by
- * their cubes, but for the very blocks they have been in below MOLE-0117. Server thread only.
+ * are asked block by block; the maps of the rest are read off the server thread, and again after whoever it is has
+ * played, and known by their cubes, but for the very blocks they have been in below MOLE-0117. Server thread only.
  */
 final class Explorers {
-    /** Maps read at a time. */
+    /** Maps read at a time: who logs in has theirs read by the same thread. */
     private static final int AT_A_TIME = 16;
 
     private final ServerLevel level;
@@ -39,7 +39,7 @@ final class Explorers {
     /** Whose saved maps are still to be read. */
     private final Set<UUID> unread = new LinkedHashSet<>();
 
-    /** The maps that are being read now: some at a time, since who logs in has theirs read by the same thread. */
+    /** The maps that are being read now. */
     private final Map<UUID, CompletableFuture<Optional<ExploredMaps.Trail>>> reading = new LinkedHashMap<>();
 
     private final Set<UUID> unreadable = new HashSet<>();

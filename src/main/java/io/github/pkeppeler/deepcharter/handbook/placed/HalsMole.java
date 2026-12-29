@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.handbook.placed;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
@@ -11,7 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 /** MOLE-0117 as a place that a crew looks for (#2760): from Hal's last message in Black Water until it has his log. */
 public final class HalsMole {
     /** T27, in which he says that he left his lamp on his pod. */
-    private static final Identifier LAST_MESSAGE = Identifier.fromNamespaceAndPath("deepcharter", "t27");
+    private static final Identifier LAST_MESSAGE = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t27");
 
     private HalsMole() {}
 

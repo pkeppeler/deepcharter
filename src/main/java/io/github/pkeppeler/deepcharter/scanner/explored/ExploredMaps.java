@@ -199,7 +199,7 @@ public final class ExploredMaps {
         ResourceKey<Level> dimension = level.dimension();
         return CompletableFuture.supplyAsync(
                         () -> maps.read(id, new ExploredFile(maps.folder.resolve(id + FILE_END)))
-                                .map(map -> trail(map, dimension, low, high))
+                                .map(map -> trail(map, dimension, low, high, low, high))
                                 .orElse(Trail.NONE),
                         maps.disk)
                 .exceptionally(e -> {
@@ -208,7 +208,8 @@ public final class ExploredMaps {
                 });
     }
 
-    private static Trail trail(ExploredMap map, ResourceKey<Level> level, int low, int high) {
+    /** The cubes of the rows {@code low} to {@code high}, and the blocks of the rows {@code from} to {@code to}. */
+    private static Trail trail(ExploredMap map, ResourceKey<Level> level, int low, int high, int from, int to) {
         Set<Long> seen = new HashSet<>();
         Set<Long> been = new HashSet<>();
         for (long section : map.cubes(level)) {
@@ -220,7 +221,7 @@ public final class ExploredMaps {
                 }
             }
         }
-        return new Trail(seen, been, map.visited(level, low, high, null));
+        return new Trail(seen, been, map.visited(level, from, to, null));
     }
 
     /** Whether a player in play has seen any of {@code sections} of {@code level}. */
@@ -402,11 +403,7 @@ public final class ExploredMaps {
         ResourceKey<Level> dimension = level.dimension();
         return CompletableFuture.supplyAsync(
                         () -> maps.read(id, new ExploredFile(maps.folder.resolve(id + FILE_END)))
-                                .map(map -> {
-                                    Trail whole = trail(map, dimension, low, high);
-                                    return new Trail(
-                                            whole.seen(), whole.been(), map.visited(dimension, from, to, null));
-                                }),
+                                .map(map -> trail(map, dimension, low, high, from, to)),
                         maps.disk)
                 .exceptionally(e -> {
                     DeepCharter.LOGGER.error("The explored map of {} could not be looked through", id, e);
