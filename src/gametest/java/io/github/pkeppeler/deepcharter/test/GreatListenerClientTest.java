@@ -321,8 +321,8 @@ public class GreatListenerClientTest implements FabricClientGameTest {
     /** Whether one who stands at the edge of its floor and looks straight up, the middle out of view, is drawn it. */
     private static void itHangsInTheRoof(
             ClientGameTestContext context, TestServerContext server, LairData.Lair lair, boolean drawn) {
-        server.runOnServer(running -> GreatListenerCampaign.to(
-                running, Vec3.atBottomCenterOf(lair.middle().pos()).add(17, 1, 0), 0, 0));
+        Vec3 edge = Vec3.atBottomCenterOf(lair.middle().pos()).add(17, 1, 0);
+        server.runOnServer(running -> GreatListenerCampaign.to(running, edge, 0, 0));
         ClientWait.arrived(context, server);
         ClientWait.until(
                 context,
@@ -330,7 +330,13 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                 client -> client.level != null
                         && Streams.stream(client.level.entitiesForRendering())
                                 .anyMatch(GreatListenerBody.class::isInstance));
-        context.waitTicks(2); // tick-wait: the body has taken its pose
+        // The client moves its player, and gives the body its pose, in ticks of its own.
+        ClientWait.until(context, "the player at the edge, and the body in its pose", client -> {
+            GreatListenerPose pose = body(client).pose();
+            return ClientSession.player(client).position().subtract(edge).horizontalDistance() < 0.5
+                    && !pose.legs().isEmpty()
+                    && body(client).motion().pose().equals(pose);
+        });
         context.runOnClient(client -> {
             GreatListenerBody body = body(client);
             Vec3 eye = ClientSession.player(client).getEyePosition();
