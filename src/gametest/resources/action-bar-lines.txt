@@ -55,6 +55,29 @@ creature.deepcharter.limpet_suit  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_gives  2
 creature.deepcharter.limpet_suit_cracks  @key.keyboard.right.control
 creature.deepcharter.limpet_suit_off
+creature.deepcharter.great_listener_burst_tight
+creature.deepcharter.great_listener_by_hand
+creature.deepcharter.great_listener_call  192 | NW
+creature.deepcharter.great_listener_held  5
+creature.deepcharter.great_listener_lifts
+creature.deepcharter.great_listener_no_node
+creature.deepcharter.great_listener_node_folded
+creature.deepcharter.great_listener_node_other
+creature.deepcharter.great_listener_node_pod
+creature.deepcharter.great_listener_node_shut
+creature.deepcharter.great_listener_node_taken
+creature.deepcharter.great_listener_node_up
+creature.deepcharter.great_listener_not_here
+creature.deepcharter.great_listener_not_yet
+creature.deepcharter.great_listener_opens
+creature.deepcharter.great_listener_quiet
+creature.deepcharter.great_listener_quiet_decoy  4
+creature.deepcharter.great_listener_set  3
+creature.deepcharter.great_listener_strikes_foot
+creature.deepcharter.great_listener_struck  11 | 4
+creature.deepcharter.great_listener_tight  4
+creature.deepcharter.great_listener_tight_once
+creature.deepcharter.great_listener_warns  10
 creature.deepcharter.listener_cuts
 creature.deepcharter.listener_cuts_foot
 creature.deepcharter.listener_glances
@@ -207,6 +230,8 @@ message.deepcharter.towing.lapsed
 message.deepcharter.towing.picked  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.picked_more  PROSPECTOR-0042 cobalt
 message.deepcharter.towing.put_away
+message.deepcharter.towing.stuck  4 | 4
+message.deepcharter.towing.stuck_one_wide  4
 message.deepcharter.towing.towing_now
 message.deepcharter.towing.refused.*
 message.deepcharter.towing.refused.grown_in
@@ -502,6 +527,9 @@ message.deepcharter.convoy.complement  192 | NW
 message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
+
+# The Nervium (#929)
+message.deepcharter.nervium.*
 
 # The Badger's shrine (#2551)
 message.deepcharter.shrine.built_on

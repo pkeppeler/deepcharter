@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectDone;
 
@@ -10,6 +11,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.Tally;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.Lairs;
 import io.github.pkeppeler.deepcharter.economy.TestMoney;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
@@ -72,6 +74,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -194,6 +197,22 @@ public class OutpostTest {
         return kit.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
     }
 
+    /** The Great Listener's lair (#929) comes over no outpost: it knows one by blocks that no layer is made of. */
+    private static void expectNoneIsWild(GameTestHelper helper, Stage stage) {
+        int own = 0;
+        for (BlockPos at : BlockPos.betweenClosed(
+                stage.floor().offset(-5, 0, -5), stage.floor().offset(5, 6, 5))) {
+            BlockState state = stage.level().getBlockState(at);
+            // The rest of the floor is the stage's own: crust, and the stone it was filled with.
+            if (state.isAir() || state.is(LayerBlocks.BREACH_CRUST) || state.is(Blocks.STONE)) {
+                continue;
+            }
+            own++;
+            expect(helper, !state.is(Lairs.GROUND), "%s of an outpost at %s passes for a layer's own", state, at);
+        }
+        expect(helper, own > 200, "only %s blocks of an outpost", own);
+    }
+
     private static void expectBlock(GameTestHelper helper, Stage stage, BlockPos offset, Block expected, String what) {
         BlockPos at = stage.floor().offset(offset);
         if (!stage.level().getBlockState(at).is(expected)) {
@@ -262,6 +281,7 @@ public class OutpostTest {
             expectBlock(helper, stage, new BlockPos(5, 3, 0), ColonyKit.RIVETED_PLATE, "the east wall");
             expectBlock(helper, stage, new BlockPos(0, 3, -5), ColonyKit.RIVETED_PLATE, "the north wall");
             expectBlock(helper, stage, new BlockPos(3, 6, 3), ColonyKit.RIVETED_PLATE, "the ceiling");
+            expectNoneIsWild(helper, stage);
             expectBlock(helper, stage, new BlockPos(0, 6, 0), Blocks.AIR, "the shaft, still open through the ceiling");
             expectBlock(helper, stage, new BlockPos(0, 3, 0), Blocks.AIR, "the hall");
             expectBlock(helper, stage, new BlockPos(3, 3, 3), Blocks.AIR, "the hall's corner");

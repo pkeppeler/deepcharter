@@ -247,3 +247,4 @@ deepcharter:rutherfordium_ore
 deepcharter:dubnium
 deepcharter:dubnium_ore
 deepcharter:lymphium
+deepcharter:nervium

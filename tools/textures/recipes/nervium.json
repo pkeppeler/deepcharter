@@ -1,0 +1,101 @@
+{
+  "recipes": {
+    "block/nervium_node": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "noise",
+          "ramp": [
+            "cold.3",
+            "cold.4",
+            "cold.4",
+            "cold.5",
+            "cold.5",
+            "platinium_look.5"
+          ],
+          "seed": 9290,
+          "cell": 4,
+          "octaves": 2,
+          "dither": 0.6
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "basalt3.4",
+            "basalt3.5"
+          ],
+          "density": 0.16,
+          "seed": 9291
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "platinium_look.5"
+          ],
+          "density": 0.08,
+          "seed": 9292
+        }
+      ]
+    },
+    "block/nervium_root": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "noise",
+          "ramp": [
+            "basalt3.1",
+            "basalt3.2",
+            "basalt3.2",
+            "basalt3.3",
+            "basalt3.4"
+          ],
+          "seed": 9293,
+          "cell": 4,
+          "octaves": 2,
+          "dither": 0.8
+        },
+        {
+          "op": "speckle",
+          "colours": [
+            "cold.4"
+          ],
+          "density": 0.05,
+          "seed": 9294
+        }
+      ]
+    },
+    "item/nervium": {
+      "template": "sprite",
+      "args": {
+        "legend": {
+          "o": "cold.1",
+          "d": "cold.2",
+          "m": "cold.3",
+          "l": "cold.4",
+          "p": "cold.5",
+          "w": "platinium_look.5",
+          "y": "cold.5",
+          "r": "basalt3.2",
+          "s": "basalt3.3"
+        },
+        "rows": [
+          "",
+          ".......rr",
+          ".......rs",
+          "......rrs.",
+          "....oodddoo",
+          "...odmmllmdo",
+          "..odmlllpplmo",
+          "..omllpwwpplo",
+          "..omlpwwwpplo",
+          "..omlppwppylo",
+          "..odllppppylo",
+          "..odmlppyylmo",
+          "...odmllllmo",
+          "....ooddddo",
+          "......oooo"
+        ]
+      }
+    }
+  }
+}

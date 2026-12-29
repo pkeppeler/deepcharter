@@ -74,6 +74,15 @@ public class SoundEventsTest {
             "creature.listener_freeze",
             "creature.listener_leave",
             "creature.listener_break",
+            "creature.great_listener_wake",
+            "creature.great_listener_stand",
+            "creature.great_listener_lift",
+            "creature.great_listener_strike",
+            "creature.great_listener_fold",
+            "creature.great_listener_rise",
+            "creature.great_listener_draw",
+            "creature.great_listener_leave",
+            "creature.great_listener_call",
             "pod.sonar_burst",
             "pod.arm_reach",
             "pod.brick_press",
@@ -305,6 +314,7 @@ public class SoundEventsTest {
                 || path.startsWith("town.")
                 || path.equals("creature.tally_take")
                 || path.startsWith("creature.undertow_")
+                || path.startsWith("creature.great_listener_")
                 || path.startsWith("creature.limpet_")
                 || path.startsWith("creature.listener_")
                 || path.equals("pod.sonar_burst")
