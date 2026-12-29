@@ -243,6 +243,8 @@ public final class PodTowing {
         private @Nullable Component stuckLine;
         /** The blocks that {@link #stuckLine} names, empty when it names none. */
         private Map<BlockPos, Block> named = Map.of();
+        /** Whether it names lava at one of them too. */
+        private boolean namedLava;
         /** Whether the tower's crew has heard the chime for this case. */
         boolean chimed;
         /** The game time from which the tower's crew may be told of it again. */
@@ -1168,8 +1170,12 @@ public final class PodTowing {
         for (PodEntity pod : List.of(tower, towed)) {
             for (Entity rider : pod.getPassengers()) {
                 if (rider instanceof ServerPlayer crew) {
-                    crew.sendOverlayMessage(Component.translatable(
-                            "message.deepcharter.towing.parted", at.getX(), at.getY(), at.getZ()));
+                    Component left = Component.translatable(
+                            "message.deepcharter.towing.parted", at.getX(), at.getY(), at.getZ());
+                    // action-bar: message.deepcharter.towing.parted
+                    crew.sendOverlayMessage(left);
+                    // The bar is gone in seconds, and nothing else says where the pod is.
+                    crew.sendSystemMessage(left);
                     SoundPackets.playTo(crew, DeepSound.UI_REFUSED, SoundSource.NEUTRAL);
                 }
             }
@@ -1380,6 +1386,7 @@ public final class PodTowing {
                 line.chimed = false;
                 line.stuckLine = null;
                 line.named = Map.of();
+                line.namedLava = false;
             }
             return;
         }
@@ -1400,7 +1407,9 @@ public final class PodTowing {
         }
         boolean chime = !line.chimed;
         if (line.named.entrySet().stream()
-                .anyMatch(block -> !towed.level().getBlockState(block.getKey()).is(block.getValue()))) {
+                        .anyMatch(block ->
+                                !towed.level().getBlockState(block.getKey()).is(block.getValue()))
+                || line.namedLava != lavaAt(towed.level(), line.named.keySet())) {
             line.stuckLine = null;
         }
         for (Entity rider : tower.getPassengers()) {
@@ -1430,6 +1439,7 @@ public final class PodTowing {
         Map<BlockPos, Block> inTheWay =
                 inTheWay(tower, towed, line, Math.max(towed.getBbWidth(), towed.getBbHeight()) + CAUSE_STRETCH);
         line.named = Map.of();
+        line.namedLava = false;
         int top = Mth.floor(hullAt(towed, startOfTick(towed)).maxY - EPSILON);
         if (inTheWay.size() > CAUSE_BLOCKS && inTheWay.keySet().stream().allMatch(at -> at.getY() == top)) {
             return Component.translatable("message.deepcharter.towing.stuck_low");
@@ -1439,12 +1449,9 @@ public final class PodTowing {
         }
         line.named = Map.copyOf(inTheWay);
         Set<Block> kinds = new HashSet<>(inTheWay.values());
-        // Lava at one of them runs in as soon as it is broken, or makes it anew with water.
-        boolean lava = inTheWay.keySet().stream()
-                .flatMap(at -> Direction.stream().map(at::relative))
-                .anyMatch(at -> towed.level().getFluidState(at).is(FluidTags.LAVA));
+        line.namedLava = lavaAt(towed.level(), inTheWay.keySet());
         return Component.translatable(
-                lava ? "message.deepcharter.towing.stuck_on_lava" : "message.deepcharter.towing.stuck_on",
+                line.namedLava ? "message.deepcharter.towing.stuck_on_lava" : "message.deepcharter.towing.stuck_on",
                 kinds.size() == 1
                         ? kinds.iterator().next().getName()
                         : Component.translatable("message.deepcharter.towing.rubble"));
@@ -1459,6 +1466,13 @@ public final class PodTowing {
             }
         }
         return at;
+    }
+
+    /** Whether lava stands at one of {@code blocks}: it runs in as soon as that is broken, or makes it anew with water. */
+    private static boolean lavaAt(Level level, Set<BlockPos> blocks) {
+        return blocks.stream()
+                .flatMap(at -> Direction.stream().map(at::relative))
+                .anyMatch(at -> level.getFluidState(at).is(FluidTags.LAVA));
     }
 
     /**

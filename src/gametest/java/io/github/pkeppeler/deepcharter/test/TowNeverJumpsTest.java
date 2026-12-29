@@ -552,11 +552,11 @@ public class TowNeverJumpsTest {
     }
 
     /**
-     * Two kinds of block hold a tow, and the pilot reads that it is rubble. Once one kind is broken the pilot reads the
-     * name of the other, not of what is gone.
+     * Two kinds of block hold a tow, with lava over one, and the pilot reads that it is rubble with lava at it. Once one
+     * kind is broken the pilot reads the name of the other, and once the lava is plugged no more of lava.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
-    public void aStuckTowNamesTheBlockThatStillHoldsIt(GameTestHelper helper) {
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 500)
+    public void aStuckTowNamesWhatStillHoldsIt(GameTestHelper helper) {
         int hall = 16;
         int z = Z + hall * STEP;
         Dig dig = (level, at) -> {
@@ -564,11 +564,13 @@ public class TowNeverJumpsTest {
             RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
             RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 3, at + 4, LayerBlocks.GREEN_SHALE);
             RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 5, at + 6, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 12, X + 12, FLOOR + 4, FLOOR + 4, at + 5, at + 5, Blocks.LAVA);
         };
         Vec3 lies = new Vec3(X + 4, FLOOR, z + 5);
         Vec3 start = lies.add(6, 0, 0);
         MockPlayer pilot = MockPlayers.join(helper, "names-the-block");
         int broken = 60;
+        int again = TowTuning.DEFAULT.stuckRepeatTicks() + 10;
         stage(
                 helper,
                 hall,
@@ -581,45 +583,48 @@ public class TowNeverJumpsTest {
                         pilot.teleportTo((ServerLevel) tower.level(), start, 0f, 0f);
                         expect(helper, pilot.player().startRiding(tower, true, false), "the pilot could not board");
                     }
+                    ServerLevel level = (ServerLevel) tower.level();
                     if (age == broken) {
-                        expect(
-                                helper,
-                                stuckOn(pilot).equals(List.of("message.deepcharter.towing.rubble")),
-                                "the pilot should have read of rubble, not of %s",
-                                stuckOn(pilot));
-                        RoomCarver.carve(
-                                (ServerLevel) tower.level(),
-                                X + 12,
-                                X + 12,
-                                FLOOR + 3,
-                                FLOOR + 3,
-                                z + 3,
-                                z + 4,
-                                Blocks.AIR);
+                        expectLastStuck(helper, pilot, "stuck_on_lava", "message.deepcharter.towing.rubble");
+                        // Not with the carver, which seals what runs in beside the cells it cuts.
+                level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 3), false);
+                level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 4), false);
                     }
-                    if (age < broken + TowTuning.DEFAULT.stuckRepeatTicks() + 20) {
+                    if (age == broken + again) {
+                        expectLastStuck(helper, pilot, "stuck_on_lava", LayerBlocks.PACKED_SHALE.getDescriptionId());
+                        RoomCarver.carve(
+                                level, X + 12, X + 12, FLOOR + 4, FLOOR + 4, z + 5, z + 5, LayerBlocks.PACKED_SHALE);
+                    }
+                    if (age < broken + 2 * again) {
                         return false;
                     }
-                    expect(
-                            helper,
-                            stuckOn(pilot).getLast().equals(LayerBlocks.PACKED_SHALE.getDescriptionId()),
-                            "the pilot should read what still holds the tow, not %s",
-                            stuckOn(pilot));
+                    expectLastStuck(helper, pilot, "stuck_on", LayerBlocks.PACKED_SHALE.getDescriptionId());
                     pilot.leave();
                     return true;
                 });
     }
 
-    /** What each line on a stuck tow that {@code pilot} read so far named, by its lang key, without repeats. */
-    private static List<String> stuckOn(MockPlayer pilot) {
+    /** The last line on a stuck tow that {@code pilot} read is {@code line} and names {@code block}, by its lang key. */
+    private static void expectLastStuck(GameTestHelper helper, MockPlayer pilot, String line, String block) {
         pilot.readSent();
-        return pilot.actionBarMessages().stream()
-                .filter(line -> line.getContents() instanceof TranslatableContents told
-                        && told.getKey().equals("message.deepcharter.towing.stuck_on"))
-                .map(line -> ((TranslatableContents) line.getContents()).getArgs()[0])
-                .map(name -> ((TranslatableContents) ((Component) name).getContents()).getKey())
-                .distinct()
-                .toList();
+        TranslatableContents last = pilot.actionBarMessages().stream()
+                .map(Component::getContents)
+                .filter(TranslatableContents.class::isInstance)
+                .map(TranslatableContents.class::cast)
+                .filter(told -> told.getKey().startsWith("message.deepcharter.towing.stuck"))
+                .reduce((before, after) -> after)
+                .orElseThrow(() -> helper.assertionException("the pilot read of no stuck tow"));
+        expect(
+                helper,
+                last.getKey().equals("message.deepcharter.towing." + line)
+                        && last.getArgs()[0] instanceof Component name
+                        && name.getContents() instanceof TranslatableContents named
+                        && named.getKey().equals(block),
+                "the pilot should have read %s of %s, not %s of %s",
+                line,
+                block,
+                last.getKey(),
+                List.of(last.getArgs()));
     }
 
     /**
@@ -669,6 +674,13 @@ public class TowNeverJumpsTest {
                                         && List.of(told.getArgs())
                                                 .equals(List.of(left.getX(), left.getY(), left.getZ()))),
                         "%s should have read where the tow was left",
+                        rider.player().getScoreboardName());
+                expect(
+                        helper,
+                        rider.chatMessages().stream()
+                                .anyMatch(line -> line.getContents() instanceof TranslatableContents told
+                                        && told.getKey().equals("message.deepcharter.towing.parted")),
+                        "%s should find it in chat too",
                         rider.player().getScoreboardName());
             }
             aboard.leave();

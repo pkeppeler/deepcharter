@@ -71,6 +71,9 @@ public class TowingTest {
     private static final String ATTACHMENTS_KEY = "fabric:attachments";
     private static final int FLOOR_Y = TestLayers.worldY(TestLayers.SURFACE, 1);
     private static final int FLOOR_RADIUS = 3;
+    /** Ticks a pod under a ledge may be past its line in all, on its way round the ledge. */
+    private static final int LEDGE_TICKS = 12;
+
     private static final double EPSILON = 1e-6;
     private static final float EAST_YAW = -90f;
     /** Ticks a pod needs, once its chunk ticks, to fall through the shaft and cross. */
@@ -455,6 +458,7 @@ public class TowingTest {
         Vec3 start = ledgeRoom(level, SKY_X + 400);
         double trail = TowTuning.DEFAULT.trailDistance(Chassis.MOLE, Chassis.MOLE);
         int driveFrom = 150;
+        int[] over = {0};
         Vec3[] was = {start.add(-3.0, 0, 0)};
         towScene(
                 helper,
@@ -468,19 +472,23 @@ public class TowingTest {
                     double gap = tower.position().distanceTo(towed.position());
                     double step = towed.position().distanceTo(was[0]);
                     was[0] = towed.position();
-                    // The pod goes aside from under the ledge and up past it, for a tick or two behind the line. It
-                    // used to be set on the ledge at once, a leap of 3 blocks (#2781).
-                    if (gap > PodTowing.reach()
+                    // The pod goes aside from under the ledge and up past it, for some ticks behind the line. It used
+                    // to be set on the ledge at once, a leap of 3 blocks (#2781).
+                    over[0] += gap > trail + 0.25 ? 1 : 0;
+                    if (over[0] > LEDGE_TICKS
+                            || gap > PodTowing.reach()
                             || step > 1 + EPSILON
                             || (age == driveFrom + 249 && gap > trail + 0.1)) {
                         throw failure(
                                 helper,
-                                "on tick %s the towed pod went %s and is %s from its tower on a line of %s, at %s",
+                                "on tick %s the towed pod went %s and is %s from its tower on a line of %s, at %s, past"
+                                        + " it for %s ticks",
                                 age,
                                 step,
                                 gap,
                                 trail,
-                                towed.position());
+                                towed.position(),
+                                over[0]);
                     }
                     if (age < driveFrom + 250) {
                         return false;
@@ -788,8 +796,11 @@ public class TowingTest {
         double speed = 0.15;
         int along = (int) Math.ceil((foot.x - start.x) / speed);
         int up = 220;
-        // Out and up, and the same again a row lower.
-        int trip = along + up + 40;
+        // Out and up, back in steps to where it started, and the same way again a row lower.
+        double back = 0.5;
+        int down = (int) Math.ceil(speed * up / back);
+        int out = along + up + 40;
+        int trip = out + down + (int) Math.ceil((foot.x - start.x) / back) + 20;
         MockPlayer pilot = MockPlayers.join(helper, "drift-pilot");
         Vec3[] was = {wreck};
         towScene(
@@ -801,6 +812,12 @@ public class TowingTest {
                 start,
                 wreck,
                 step -> {
+                    if (step > out && step <= trip) {
+                        int since = step - out;
+                        return since <= down
+                                ? foot.add(0, Math.max(0, speed * up - back * since), 0)
+                                : start.add(Math.max(0, foot.x - start.x - back * (since - down)), 0, 0);
+                    }
                     int now = step <= trip ? step : step - trip;
                     double lower = step <= trip ? 0 : 1;
                     return now <= along
@@ -818,7 +835,7 @@ public class TowingTest {
                             helper,
                             PodTowing.isTowed(towed)
                                     && level.noBlockCollision(towed, towed.getBoundingBox())
-                                    && (step <= 1.0 + EPSILON || age == trip + 2),
+                                    && step <= 1.0 + EPSILON,
                             "the wreck stays on the cable and out of the rock and never leaps, at tick %s it went %s"
                                     + " blocks to %s, the tower at %s",
                             age,
@@ -846,7 +863,7 @@ public class TowingTest {
                                 level, x + 2, x + 8 + drift, TOW_FLOOR - 1, TOW_FLOOR - 1, z + 4, z + 7, Blocks.AIR);
                         return false;
                     }
-                    if (age < 2 * trip) {
+                    if (age < trip + out) {
                         return false;
                     }
                     expect(

@@ -28,7 +28,7 @@
   "message.deepcharter.towing.refused.tower_is_wreck": "A wreck cannot tow. Click the working pod first",
   "message.deepcharter.towing.refused.unreadable": "A pod here has data from another version of the mod",
   "message.deepcharter.towing.stuck": "Tow stuck: needs a way %s blocks wide, %s tall. Go back for one",
-  "message.deepcharter.towing.stuck_low": "Tow stuck: too low. Go back, dig the floor 1 block deeper",
+  "message.deepcharter.towing.stuck_low": "Tow stuck: roof too low. Dig 1 block down, back under the tow",
   "message.deepcharter.towing.stuck_on": "Tow stuck on %s. Get out and break it",
   "message.deepcharter.towing.stuck_on_lava": "Tow stuck on %s: plug lava, then break it",
   "message.deepcharter.towing.rubble": "rubble",

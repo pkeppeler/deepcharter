@@ -9,7 +9,7 @@ A towed pod that did not fit where its line swung it was set on the first open p
 ## Decision
 
 - **A tow moves only as a pod could:** into open space, less than a block or swept there, a block a tick at most, or as far as its tower falls. A tow that no such step helps stops, and its tower's crew reads what holds it.
-- **One exception, until #2799:** where nothing but vanilla stone, cobblestone or obsidian stands between the tow and an open place on or beside the path, it goes there at once (`PodTowing.beyondFormedStone`). In the campaign's bands these blocks are never natural: lava and water leave them. Such a block that a player placed counts too.
+- **One exception, until #2799:** where nothing but vanilla stone, cobblestone or obsidian stands in the way of its hull to an open place on or beside the path, 10 blocks off at most, it goes there at once (`PodTowing.beyondFormedStone`). The whole way is swept, along the three axes in turn: a single block of natural rock in it, to the side too, holds the tow. In the campaign's bands these blocks are never natural: lava and water leave them. Such a block that a player placed counts too.
 
 ## Why the exception
 
@@ -31,4 +31,5 @@ In layer 4 lava and water meet in a fresh shaft and close it, on every pod: the 
   A tier 5 drill, which a Hauler takes and a Badger does not, drives 20 blocks of hornfels in 31. A Hauler's own drift needs no second pass.
 - **Considered and not built:** a Badger with a Hauler on its cable takes the row under its drift too. Layer 4's figure did not ask for it.
 - A tow in the exception still leaps, by up to 7 blocks in the flights measured. The old rule leapt 12.
+- **The tower's path is not saved.** After a restart a wreck that lies round a bend waits until its tower flies back to it, and the crew reads that it needs a wider way.
 - **A tow looks no further than 32 blocks from itself** (`PodTowing.LOOK_REACH`). A look loads every chunk it crosses, and a tow left behind may be far from its tower. A pod that ticks has two rings of chunks loaded round its own, and 32 blocks never leave the second.
