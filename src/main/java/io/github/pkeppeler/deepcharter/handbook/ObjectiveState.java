@@ -70,11 +70,6 @@ public enum ObjectiveState {
      */
     EMPTY_BAY,
     /**
-     * In layer 6 and has read Roz's chalk: the way to her Crawler (#713). As the empty bay's, it is told where they
-     * are, before the lines that send a sound player elsewhere.
-     */
-    CRAWLER_BELOW,
-    /**
      * On foot out of the colony near a crew's pod bigger than a Mole, with their own Mole away or gone: that pod has
      * the line (#2736). In town the hangar, the fuses and the open steps keep it.
      */
@@ -86,6 +81,11 @@ public enum ObjectiveState {
     BUILDING_FUSE,
     /** Their own Mole has no scanner though the crew has fitted one: earn, sell, buy (#2284). */
     BARE_MOLE,
+    /**
+     * In layer 6 and has lately read Roz's chalk: the way to her Crawler (#713), which nobody of their crew has found
+     * yet. After all that is about their own pod and their crew's, before the open steps.
+     */
+    CRAWLER_BELOW,
     OPEN_STEP,
     /** With no step open, and the crew's last Prospector scrapped: the way to another (#2648). */
     NEXT_PROSPECTOR,

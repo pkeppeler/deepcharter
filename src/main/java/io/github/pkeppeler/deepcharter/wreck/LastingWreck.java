@@ -98,6 +98,11 @@ abstract class LastingWreck {
     /** Whether the next one may be set while somebody looks at the place. */
     abstract boolean mayComeInSight(ServerLevel level, FindData data);
 
+    /** Whether {@code charter}, which has restored none, has one of this place's in hand and needs no other yet. */
+    boolean hasOneInHand(ServerLevel level, FindData data, CharterId charter) {
+        return false;
+    }
+
     /** Makes the new wreck {@code pod} this place's own, before it enters the world. */
     void prepare(ServerLevel level, FindData data, PodEntity pod) {}
 
@@ -142,7 +147,8 @@ abstract class LastingWreck {
             return Optional.empty();
         }
         return data(level.getServer())
-                .filter(data -> charter.filter(data::served).isEmpty())
+                .filter(data -> charter.filter(id -> data.served(id) || hasOneInHand(level, data, id))
+                        .isEmpty())
                 .filter(data -> find(level, data).isEmpty())
                 .flatMap(data -> foot(level, zone.get()))
                 .filter(at -> at.distSqr(from) <= (double) range * range);
@@ -183,11 +189,14 @@ abstract class LastingWreck {
         Vec3 middle = Vec3.atLowerCornerOf(foot);
         if (data.isCramped(level.dimension())
                 && LoadedBlocks.isLoaded(level, foot)
-                && level.getServer().getPlayerList().getPlayers().stream().anyMatch(player -> isDue(player, data))
+                && level.getServer().getPlayerList().getPlayers().stream()
+                        .anyMatch(player -> isWaiting(level, player, data))
                 && find(level, data).isEmpty()) {
             sayWhatIsInTheWay(level, zone, foot, data, players);
         }
-        if (players.stream().noneMatch(player -> player.position().closerThan(middle, near) && isDue(player, data))
+        if (players.stream()
+                        .noneMatch(
+                                player -> player.position().closerThan(middle, near) && isWaiting(level, player, data))
                 || (!mayComeInSight(level, data)
                         && players.stream().anyMatch(player -> sees(player, middle, tuning.convoyUnseen())))) {
             return;
@@ -204,7 +213,7 @@ abstract class LastingWreck {
      * Whether {@code player} could see a wreck come at {@code place}: it is within {@code range}, past which the water
      * or the fog there hides it, in front of them, and no rock stands between; or they stand where it would.
      */
-    private boolean sees(ServerPlayer player, Vec3 place, double range) {
+    final boolean sees(ServerPlayer player, Vec3 place, double range) {
         Vec3 eye = player.getEyePosition();
         Vec3 middle = place.add(0, chassis.height() / 2.0, 0);
         Vec3 way = middle.subtract(eye);
@@ -227,6 +236,14 @@ abstract class LastingWreck {
         Optional<Charter> charter = Charters.readableCharterOf(player.level().getServer(), player.getUUID());
         return !player.isSpectator()
                 && charter.filter(found -> data.served(found.id())).isEmpty();
+    }
+
+    /** {@link #isDue}, and with none in hand to restore. */
+    final boolean isWaiting(ServerLevel level, ServerPlayer player, FindData data) {
+        return isDue(player, data)
+                && Charters.readableCharterOf(level.getServer(), player.getUUID())
+                        .filter(found -> hasOneInHand(level, data, found.id()))
+                        .isEmpty();
     }
 
     /**

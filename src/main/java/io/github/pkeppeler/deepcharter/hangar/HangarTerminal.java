@@ -730,7 +730,7 @@ public final class HangarTerminal {
         }
         // Too dear to give a crew two of while nobody can tell.
         if (unowned && wreck.chassis().equals(Chassis.CRAWLER) && !CrawlerWreck.isReadable(server)) {
-            return refuse("unreadable");
+            return refuse("crawler_unreadable");
         }
         if (unowned && wreck.chassis().equals(Chassis.CRAWLER) && CrawlerWreck.hasHadItsCrawler(server, charter.id())) {
             return refuse("crawler_had");

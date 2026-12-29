@@ -55,6 +55,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.SiphonChalk;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -376,7 +377,13 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
 
         /** The way to Roz's Crawler, as rough as her chalk has it, for whoever has read a pipe. */
         private Optional<ObjectiveLine> toCrawler() {
-            return SiphonChalk.way(player).map(Facts::toCrawler);
+            // The locator says it better, in the same view.
+            boolean read = riding.flatMap(WreckLocator::reading)
+                    .filter(found -> found.found()
+                            && found.whose() == WreckLocator.Whose.NOBODY
+                            && found.chassis().equals(Optional.of(Chassis.CRAWLER.id())))
+                    .isPresent();
+            return read ? Optional.empty() : SiphonChalk.way(player).map(Facts::toCrawler);
         }
 
         private static ObjectiveLine toCrawler(ProspectorTrail.Way way) {

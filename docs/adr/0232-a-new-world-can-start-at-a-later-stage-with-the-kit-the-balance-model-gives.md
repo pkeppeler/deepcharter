@@ -46,7 +46,7 @@ Every saved record and attachment. A new one belongs in this table.
 |---|---|
 | `ColonySite`, `WorldFormat`, `PendingStructures`, `ColonyDisplays`, `CrashSiteData`, `CheckpointSites` | the world's build |
 | `FuseFinds` | asked only of a shut building |
-| `WreckSightings`, `LostPods`, `ConvoyData`, `ProspectorTrailData` | note wrecks, and a bigger pod that is handed out, by themselves |
+| `WreckSightings`, `LostPods`, `ConvoyData`, `CrawlerData`, `ProspectorTrailData` | note wrecks, and a bigger pod that is handed out, by themselves |
 | `PadData`, `FindSetData`, `WorkOrderData`, `RecordsData` | by choice, outside the model |
 | `SharedWaypoints` | a crew shares its own, once it has any |
 | `TowCables` | notes a tow by itself |

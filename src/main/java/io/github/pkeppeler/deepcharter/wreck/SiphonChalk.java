@@ -1,6 +1,8 @@
 package io.github.pkeppeler.deepcharter.wreck;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
@@ -22,6 +24,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -47,8 +50,8 @@ public final class SiphonChalk {
     private static final ResourceKey<Feature> RIVERS =
             ResourceKey.create(Registries.FEATURE, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "still_rivers"));
 
-    /** The last pipe a player has read, and the server's tick when they were last beside it. */
-    private record Read(BlockPos pipe, int beside) {}
+    /** The last pipe a player has read, and the server's ticks when they were last beside it and when they read it. */
+    private record Read(BlockPos pipe, int beside, int at) {}
 
     private static final Map<UUID, Read> READ = new HashMap<>();
 
@@ -149,22 +152,47 @@ public final class SiphonChalk {
         if (now - read.beside() >= ChalkTuning.DEFAULT.again()) {
             return true;
         }
-        READ.put(player.getUUID(), new Read(pipe, now));
+        READ.put(player.getUUID(), new Read(pipe, now, read.at()));
         return false;
     }
 
+    /** {@code charter} has the wreck on its cable: nobody of it is on the way there any more. */
+    static void forget(MinecraftServer server, CharterId charter) {
+        READ.keySet()
+                .removeIf(reader -> Charters.readableCharterOf(server, reader)
+                        .filter(found -> found.id().equals(charter))
+                        .isPresent());
+    }
+
     /**
-     * The way from where {@code player} is to Roz's Crawler, once they have read a pipe and for as long as it is there
-     * for them; roughly, as the chalk has it. Never throws and loads nothing.
+     * The way from where {@code player} is to Roz's Crawler, for a while after they have read a pipe and for as long as
+     * it is there for them and nobody of their crew has found it; roughly, as the chalk has it. Never throws and loads nothing.
      */
     public static Optional<ProspectorTrail.Way> way(ServerPlayer player) {
         ServerLevel level = player.level();
         return CrawlerWreck.place(level)
-                .filter(place -> READ.containsKey(player.getUUID()) && CrawlerWreck.isDue(level, player))
+                .filter(place -> hasReadLately(player))
+                .filter(place -> CrawlerWreck.isDue(level, player) && !CrawlerWreck.hasFound(level, player))
                 .map(place -> ProspectorTrail.way(
                         level,
                         player.blockPosition(),
                         new ProspectorTrail.Place(level.dimension(), place, Checkpoint.HEIGHT)));
+    }
+
+    /** {@code player} has just read {@code pipe}. */
+    static void note(ServerPlayer player, BlockPos pipe) {
+        int now = player.level().getServer().getTickCount();
+        READ.put(player.getUUID(), new Read(pipe, now, now));
+    }
+
+    /** Makes the last pipe {@code player} read {@code ticks} older. */
+    static void age(ServerPlayer player, int ticks) {
+        READ.computeIfPresent(player.getUUID(), (id, read) -> new Read(read.pipe(), read.beside(), read.at() - ticks));
+    }
+
+    private static boolean hasReadLately(ServerPlayer player) {
+        Read read = READ.get(player.getUUID());
+        return read != null && player.level().getServer().getTickCount() - read.at() < ChalkTuning.DEFAULT.keeps();
     }
 
     /** Whether nothing stands between {@code player}'s eyes and the pipe, at their height or its foot. */
@@ -183,7 +211,7 @@ public final class SiphonChalk {
     }
 
     private static void read(ServerPlayer player, BlockPos pipe, BlockPos wreck) {
-        READ.put(player.getUUID(), new Read(pipe, player.level().getServer().getTickCount()));
+        note(player, pipe);
         // action-bar: message.deepcharter.chalk.close message.deepcharter.chalk.way message.deepcharter.chalk.far
         player.sendOverlayMessage(line(pipe, wreck));
         SoundPackets.playTo(player, DeepSound.UI_CONFIRM);
