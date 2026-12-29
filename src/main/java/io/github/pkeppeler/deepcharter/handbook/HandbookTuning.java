@@ -12,8 +12,8 @@ package io.github.pkeppeler.deepcharter.handbook;
  * @param pencilReachBlocks    how close to a structure a player must come to have reached the place a pencil path points to, in
  *                             blocks beyond its bounds (the edge cell is inside; N blocks out is in, N + 1 is out)
  * @param readsPerSecond       how many entries a second one player may report as read; more are dropped. The whole book
- * has                             about 50 parts and chapters, so paging through it with the arrow key held stays under
- * it
+ *                             has about 50 parts and chapters, so paging through it with the arrow key held stays under
+ *                             it
  */
 public record HandbookTuning(
         int progressPollTicks,
