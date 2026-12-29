@@ -15,7 +15,7 @@ The liner and the coolant ask one predicate, `PodLining.overACrew`. A crew is a 
 
 The liner lays no brick in such a cell. The coolant boils its lava off to air in place of rock, every time, so the hull holds while the rack lasts.
 
-The lining key stays the pilot's own choice. Whoever minds the pod (its pilot, or the operator alone aboard) is told what became of the lava and how many metres down the nearest crew is that keeps it open: the liner's "Crew 34m below: lava left open. Lining by hand shuts them in", so that they do not take the liner for broken and line by hand, and the coolant's "Crew 34m below: lava boiled off, not plugged. Move off", since waiting there costs the rack. Each line comes at most once in 30 seconds. The coolant's is never held back for the liner's, and the liner's is held back for 30 seconds after the coolant's. While a creature holds them a line goes to chat, past the creature's own line.
+The lining key stays the pilot's own choice. Whoever minds the pod (its pilot, or the operator alone aboard) is told what became of the lava and how many metres down the nearest crew is that keeps it open: the liner's "Crew 34 m below: lava left open. Lining by hand traps them", so that they do not take the liner for broken and line by hand, and the coolant's "Crew 34 m below: lava boiled off, not plugged. Move off", since waiting there costs the rack. Each line comes at most once in 30 seconds. The coolant's is never held back for the liner's, and the liner's is held back for 30 seconds after the coolant's. While a creature holds them a line goes to chat, past the creature's own line.
 
 ## Considered
 
