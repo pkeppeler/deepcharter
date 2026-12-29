@@ -744,8 +744,8 @@ public final class HangarTerminal {
         boolean rareShort = rare.isPresent()
                 && count(player.getInventory(), rare.get().item()) < rare.get().count();
         // Each chassis says where its own comes from: the Prospector's bay's locker, the Basin's node (#2550), the
-        // Great Listener's (#713), and for
-        // the Badger its shrine until a charter has had one, layer 3's rock after that (#2551).
+        // Great Listener's (#713), and for the Badger its shrine until a charter has had one, layer 3's rock after
+        // that (#2551).
         boolean hauler = wreck.chassis().equals(Chassis.HAULER);
         boolean crawler = wreck.chassis().equals(Chassis.CRAWLER);
         boolean badger = wreck.chassis().equals(Chassis.BADGER);

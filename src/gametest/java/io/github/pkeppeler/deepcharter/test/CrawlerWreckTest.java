@@ -99,12 +99,8 @@ public class CrawlerWreckTest {
         finder.setPos(middle.add(100, 0, 0));
         ScannerPods.fit(level.getServer(), first.player(), finder, ComponentTrack.LOCATOR, 2);
         expect(helper, isRead(level, finder), "a locator reads %s", WreckLocator.locate(level, finder));
-        FarChunks.overBlocks(
-                        level,
-                        chunk.getMinBlockX() - 48,
-                        chunk.getMinBlockZ() - 16,
-                        chunk.getMaxBlockX() + 16,
-                        chunk.getMaxBlockZ() + 16)
+        // Her place, and the way out of it: each chunk more takes the test seconds of waiting.
+        FarChunks.overBlocks(level, place.getX() - Tow.OUT - 3, place.getZ() - 3, place.getX() + 3, place.getZ() + 3)
                 .forEach(at -> FarChunks.force(helper, level, at.chunkX(), at.chunkZ()));
         TestCleanups.onFinish(helper, () -> crawlers(level, place).forEach(PodEntity::discard));
         FarChunks.Deadline deadline = FarChunks.deadline();
@@ -284,7 +280,7 @@ public class CrawlerWreckTest {
         /** Blocks from the wreck to the pod that tows it, to the shaft, and from the road to the shaft's top. */
         private static final int AHEAD = 6;
 
-        private static final int OUT = 29;
+        private static final int OUT = 19;
         private static final int UP = Checkpoint.HEIGHT + 14;
 
         private final PodEntity tower;

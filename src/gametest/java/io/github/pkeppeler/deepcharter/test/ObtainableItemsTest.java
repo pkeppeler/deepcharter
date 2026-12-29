@@ -560,8 +560,8 @@ public class ObtainableItemsTest {
         unknownSteps.removeAll(steps);
         expect(helper, unknownSteps.isEmpty(), "OPENS_LAYER names steps no chapter holds: %s", unknownSteps);
         // Where each chassis is first met: the hangar console issues a Mole in the colony, a Prospector lies wrecked
-        // at its site, the Badger at its shrine in the Quiet, a Hauler at the head of Convoy Nine and the Crawler at
-        // Checkpoint.
+        // at its site, the Badger at its shrine in the Quiet, a Hauler at the head of Convoy Nine and, in layer 6,
+        // the Crawler at Checkpoint.
         Map<String, Integer> met = Map.of(
                 Chassis.MOLE.id(),
                 colony,
