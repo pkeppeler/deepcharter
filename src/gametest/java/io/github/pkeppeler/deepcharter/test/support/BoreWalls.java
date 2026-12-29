@@ -39,7 +39,7 @@ public final class BoreWalls {
         }
     }
 
-    /** Notes the lava that stands in the wall of the bore, whose cells are {@code bored}, no lower than {@code stone}. */
+    /** Notes the lava that stands in the wall of the bore of the cells {@code bored}, no lower than {@code stone}. */
     public void findLeaks(BlockPos stone, Predicate<BlockPos> bored) {
         for (BlockPos at : BlockPos.betweenClosed(stone.offset(-7, 0, -7), stone.offset(7, 8, 7))) {
             if (bored.test(at)
