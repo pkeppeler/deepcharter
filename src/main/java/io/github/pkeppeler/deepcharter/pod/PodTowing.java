@@ -188,6 +188,8 @@ public final class PodTowing {
     private static final double DRAPE_CLEARANCE = 0.04;
     /** Blocks the tower moves between two points of the path it leaves. */
     private static final double PATH_STEP = 0.25;
+    /** Blocks that a line of sight reaches at most: past any cable and the path kept behind it. */
+    private static final double LOOK_REACH = 32.0;
     /** Blocks of path kept behind the line's length: where a tow that is stuck lies when its crew is told of it. */
     private static final double PATH_TAIL = 6.0;
     /** Blocks of the way before a stuck tow, past its own length, that are looked at for what holds it. */
@@ -1014,7 +1016,7 @@ public final class PodTowing {
         TowTuning tuning = TowTuning.DEFAULT;
         Line line = LINES.computeIfAbsent(towed, pod -> new Line());
         Vec3 anchor = tower.position();
-        Vec3 held = new Vec3(towed.xo, towed.yo, towed.zo);
+        Vec3 held = startOfTick(towed);
         double flown = line.towerStep(anchor, towed.level().getGameTime());
         double taut = tuning.trailDistance(tower, towed);
         if (flown > PATH_JUMP) {
@@ -1104,6 +1106,12 @@ public final class PodTowing {
         towed.resetFallDistance();
     }
 
+    /** Where the pod was as the tick began, or where it is if it was set down elsewhere since: no pod falls so far. */
+    private static Vec3 startOfTick(PodEntity towed) {
+        Vec3 began = new Vec3(towed.xo, towed.yo, towed.zo);
+        return began.distanceTo(towed.position()) > PATH_JUMP ? towed.position() : began;
+    }
+
     /**
      * Sets {@code towed} down in the sight of a tower that a teleporter took away. With no open place there the cable
      * parts and the pod stays where it was.
@@ -1112,7 +1120,7 @@ public final class PodTowing {
         Optional<Vec3> spot = trailSpot((ServerLevel) tower.level(), tower, towed);
         if (spot.isEmpty()) {
             // Where it was: with no collision of its own while towed, it has just fallen into its floor.
-            towed.setPos(towed.xo, towed.yo, towed.zo);
+            towed.setPos(startOfTick(towed));
             part(tower, towed);
             return;
         }
@@ -1274,7 +1282,7 @@ public final class PodTowing {
     /**
      * The open point of the {@code path} that a pod held by nothing but {@link #isFormedStone} goes to at once, through
      * that stone: the one exception to a tow that passes no block. In layer 4 lava and water close a fresh shaft behind
-     * every pod and keep closing it, so no crew could clear it. Goes with #2792, when a climbing pod pushes through.
+     * every pod and keep closing it, so no crew could clear it. Goes with #2799, when a climbing pod pushes through.
      */
     private static Optional<Vec3> beyondFormedStone(
             PodEntity tower, PodEntity towed, Line line, Vec3 held, List<Vec3> path) {
@@ -1285,6 +1293,11 @@ public final class PodTowing {
         Optional<Vec3> open = path.stream()
                 .filter(point -> openAt(towed.level(), towed, point))
                 .findFirst();
+        // The pod must still lie on the path, or what stands between the two would not all be looked at.
+        List<Vec3> flown = new ArrayList<>(line.path);
+        if (flown.get(nearest(flown, held)).distanceTo(held) > towed.getBbWidth()) {
+            return Optional.empty();
+        }
         return open.filter(point -> {
             Map<BlockPos, Block> met = inTheWay(tower, towed, line, point);
             return !met.isEmpty() && met.values().stream().allMatch(PodTowing::isFormedStone);
@@ -1753,9 +1766,14 @@ public final class PodTowing {
         return towed.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, towed));
     }
 
-    /** True when no block lies on the straight line from {@code from} to {@code to}. */
+    /**
+     * True when no block lies on the straight line from {@code from} to {@code to}. Never over more than {@link
+     * #LOOK_REACH}: a line of sight loads every chunk it crosses, and a tow left behind may be thousands of blocks from
+     * its tower.
+     */
     private static boolean clear(PodEntity towed, Vec3 from, Vec3 to) {
-        return clip(towed, from, to).getType() == HitResult.Type.MISS;
+        return from.distanceToSqr(to) <= LOOK_REACH * LOOK_REACH
+                && clip(towed, from, to).getType() == HitResult.Type.MISS;
     }
 
     /**

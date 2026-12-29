@@ -9,13 +9,13 @@ A towed pod that did not fit where its line swung it was set on the first open p
 ## Decision
 
 - **A tow moves only as a pod could:** into open space, less than a block or swept there, a block a tick at most, or as far as its tower falls. A tow that no such step helps stops, and its tower's crew reads what holds it.
-- **One exception, until #2792:** where nothing but vanilla stone, cobblestone or obsidian stands between the tow and an open point of the path, it goes to that point at once, as before (`PodTowing.beyondFormedStone`). In the campaign's bands these blocks are never natural: lava and water leave them. Such a block that a player placed counts too.
+- **One exception, until #2799:** where nothing but vanilla stone, cobblestone or obsidian stands between the tow and an open point of the path, it goes to that point at once, as before (`PodTowing.beyondFormedStone`). In the campaign's bands these blocks are never natural: lava and water leave them. Such a block that a player placed counts too.
 
 ## Why the exception
 
 In layer 4 lava and water meet in a fresh shaft and close it, on every pod: the pods that dug four shafts there were stopped in their own way up after 6 to 110 blocks. Breaking the stone feeds it, for the lava and water run in again: 61 blocks broken in 37 seconds left three standing, and a charge the same. Without the exception none of 12 tows measured there came home, against 6 with the old rule. With it the same 6 do.
 
-#2792 lets a climbing pod push through that stone with what hangs on its cable. It deletes the exception and its test.
+#2799 lets a climbing pod push through that stone with what hangs on its cable. It deletes the exception and its test.
 
 ## Consequences
 

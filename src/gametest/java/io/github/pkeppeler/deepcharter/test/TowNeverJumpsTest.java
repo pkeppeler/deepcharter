@@ -306,7 +306,7 @@ public class TowNeverJumpsTest {
 
     /**
      * A way that is wide enough but for one row of blocks at its roof, which the tug flies under: stone that lava and
-     * water leave lets the tow through to the path beyond, as nobody can keep it clear (#2792), and any other block
+     * water leave lets the tow through to the path beyond, as nobody can keep it clear (#2799), and any other block
      * stops it.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 200)
