@@ -307,7 +307,7 @@ public final class PodCoolant {
         if (spent > 0) {
             playQuench(pod);
         }
-        opened.ifPresent(top -> PodLining.tellCrewBelow(pod, true, top));
+        opened.ifPresent(feet -> PodLining.tellCrewBelow(pod, true, feet));
         return spent;
     }
 

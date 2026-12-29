@@ -6,6 +6,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.SPRINT;
 
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
+import io.github.pkeppeler.deepcharter.pod.CrewCellsProbe;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
@@ -27,6 +28,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -56,7 +58,7 @@ public class CrewBelowTest {
     private static final int RACK = 200;
     private static final int TICKS = 600;
     /** How far west of the upper pod a test stages anything. */
-    private static final int FAR = 36;
+    private static final int FAR = 40;
 
     private static final String LINE = "deepcharter.pod.lining.crew_below";
     private static final String BOILED = "deepcharter.pod.lining.crew_below_boiled";
@@ -626,8 +628,8 @@ public class CrewBelowTest {
 
     /**
      * A pod with a liner and coolant over a crew: the liner's line comes with its ring, and the coolant's, which says
-     * to move off, is not held back by it. Each names the 9 m down to the top of a pod 12 rows below. With {@code
-     * operatorOnly} the one aboard sits at the launcher.
+     * to move off, is not held back by it. Each names the 12 m from its own feet to those of a pod 12 rows below.
+     * With {@code operatorOnly} the one aboard sits at the launcher.
      */
     private static void bothLines(GameTestHelper helper, int x, boolean operatorOnly) {
         List<PodEntity> upper = new ArrayList<>();
@@ -673,10 +675,10 @@ public class CrewBelowTest {
                                     .toList()
                                     .equals(List.of(LINE, BOILED))
                             || !lines.stream()
-                                    .allMatch(line -> Integer.valueOf(9).equals(line.getArgs()[0]))) {
+                                    .allMatch(line -> Integer.valueOf(12).equals(line.getArgs()[0]))) {
                         throw failure(
                                 helper,
-                                "the liner's line, then the coolant's, 9 m in each: quenched at tick %s, told %s",
+                                "the liner's line, then the coolant's, 12 m in each: quenched at tick %s, told %s",
                                 quenched[0],
                                 lines);
                     }
@@ -763,6 +765,305 @@ public class CrewBelowTest {
                     }
                     if (toldTimes(site) != 0) {
                         throw failure(helper, "the liner's line should be held back after the coolant's");
+                    }
+                    return true;
+                });
+    }
+
+    /** A room for a pod west of the upper pod, with its feet {@code down} rows below, and the pod in it, crewed. */
+    private static PodEntity crewAside(GameTestHelper helper, Site site, int atX, int down) {
+        RoomCarver.carve(site.level, atX - 1, atX, FLOOR - down, FLOOR - down + 2, Z - 1, Z, Blocks.AIR);
+        PodEntity below = site.pod(atX, FLOOR - down);
+        site.board(helper, below);
+        return below;
+    }
+
+    /**
+     * A crew {@code down} rows down and 9 aside, so its roof is over the lava {@code row} rows under the upper pod:
+     * the lava is level with the crew's tunnel.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theLinerKeepsAShaftOpenLevelWithTheCrewsTunnel(GameTestHelper helper) {
+        int x = 7112;
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    crewAside(helper, site, x - 10, 5);
+                    site.open(x - 2, x - 1, FLOOR - 5, FLOOR - 1);
+                    site.lava(x - 1, FLOOR - 3);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    if (site.isBrick(x - 1, FLOOR - 3)) {
+                        throw failure(helper, "the liner closed the shaft level with the crew's tunnel");
+                    }
+                    return true;
+                });
+    }
+
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void coolantKeepsAShaftOpenLevelWithTheCrewsTunnel(GameTestHelper helper) {
+        int x = 7208;
+        List<PodEntity> upper = new ArrayList<>();
+        BlockPos floor = new BlockPos(x - 1, FLOOR - 1, Z - 1);
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(cooled(helper, site));
+                    crewAside(helper, site, x - 10, 2);
+                    site.open(x - 2, x - 1, FLOOR - 2, FLOOR - 1);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (PodCoolant.quenches(upper.getFirst()) == PodCoolant.capacityAt(2)) {
+                        return false;
+                    }
+                    var found = site.level.getBlockState(floor);
+                    if (!found.isAir()) {
+                        throw failure(helper, "level with the crew's tunnel the quenched lava left %s", found);
+                    }
+                    return true;
+                });
+    }
+
+    /**
+     * Each depth of a crew from 1 to 7 rows against each of the four floor rows the liner reaches: a cell no lower
+     * than the crew's feet stays open, and answers with that row.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void everyFloorRowNoLowerThanTheCrewsFeetStaysOpen(GameTestHelper helper) {
+        int x = 7304;
+        List<PodEntity> pods = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    pods.add(cooled(helper, site));
+                    RoomCarver.carve(site.level, x - 11, x - 10, FLOOR - 7, FLOOR + 1, Z - 1, Z, Blocks.AIR);
+                    PodEntity below = site.pod(x - 10, FLOOR - 7);
+                    site.board(helper, below);
+                    pods.add(below);
+                    site.open(x - 2, x - 1, FLOOR - 6, FLOOR - 1);
+                },
+                site -> {
+                    List<String> wrong = new ArrayList<>();
+                    for (int down = 1; down <= 7; down++) {
+                        pods.get(1).setPos(x - 10, FLOOR - down, Z);
+                        for (int row = 1; row <= 4; row++) {
+                            OptionalInt kept =
+                                    CrewCellsProbe.keptFor(pods.getFirst(), new BlockPos(x - 1, FLOOR - row, Z - 1));
+                            OptionalInt expected = row <= down ? OptionalInt.of(FLOOR - down) : OptionalInt.empty();
+                            if (!kept.equals(expected)) {
+                                wrong.add("crew " + down + " down, row " + row + ": " + kept);
+                            }
+                        }
+                    }
+                    if (!wrong.isEmpty()) {
+                        throw failure(helper, "floor cells answered wrongly: %s", wrong);
+                    }
+                    return true;
+                });
+    }
+
+    /** A pod's own lamps stand in its bore as light blocks, which do not make the shaft under a cell any less dug. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aLampInTheShaftStillReadsAsDug(GameTestHelper helper) {
+        int x = 7400;
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    crewAside(helper, site, x - 10, 9);
+                    site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
+                    site.level.setBlock(new BlockPos(x - 1, FLOOR - 2, Z - 1), Blocks.LIGHT.defaultBlockState(), 3);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    if (site.isBrick(x - 1, FLOOR - 1)) {
+                        throw failure(helper, "the liner took a lamp in the shaft for a floor");
+                    }
+                    return true;
+                });
+    }
+
+    /** A crew beside at the same level climbs past none of the floor, which is lower than its feet. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theFloorIsLinedOverACrewBesideAtTheSameLevel(GameTestHelper helper) {
+        int x = 7496;
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    crewAside(helper, site, x - 10, 0);
+                    site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    if (!site.isBrick(x - 1, FLOOR - 1)) {
+                        throw failure(helper, "a crew at the same level needs nothing of the floor left open");
+                    }
+                    return true;
+                });
+    }
+
+    /** Past 30 s the liner says it again. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1000)
+    public void theLinersLineComesBackAfterThirtySeconds(GameTestHelper helper) {
+        int x = 7592;
+        List<PodEntity> upper = new ArrayList<>();
+        int[] ticks = {0};
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    // Aside: the lava that runs down the shaft for those 30 s would burn a pod under it out.
+                    crewAside(helper, site, x - 10, 9);
+                    site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    // The lava left in the floor would burn the upper pod out before the second ring.
+                    upper.getFirst().setHull(upper.getFirst().maxHull());
+                    if (++ticks[0] == 620) {
+                        upper.getFirst()
+                                .setAttached(
+                                        PodLiner.STATE,
+                                        Versioned.of(new PodLiner.State(
+                                                Optional.of(new PodLiner.Anchor(FLOOR + 4, x - 1, Z - 1)))));
+                    }
+                    if (ticks[0] < 640) {
+                        return false;
+                    }
+                    if (toldTimes(site, LINE) != 2) {
+                        throw failure(helper, "a ring past 30 s should tell again: told %s times", toldTimes(site));
+                    }
+                    return true;
+                });
+    }
+
+    /** And so does the coolant. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1000)
+    public void theCoolantsLineComesBackAfterThirtySeconds(GameTestHelper helper) {
+        int x = 7688;
+        int[] ticks = {0};
+        staged(
+                helper,
+                x,
+                site -> {
+                    cooled(helper, site);
+                    crewBelow(helper, site, x - 1, 12);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (++ticks[0] == 620) {
+                        site.lava(x - 1, FLOOR - 1);
+                    }
+                    if (ticks[0] < 660) {
+                        return false;
+                    }
+                    if (toldTimes(site, BOILED) != 2) {
+                        throw failure(helper, "a quench past 30 s should tell again: told %s times", toldTimes(site));
+                    }
+                    return true;
+                });
+    }
+
+    /** Two crews keep one cell open: the line names the nearer one. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theNearestOfTwoCrewsIsNamed(GameTestHelper helper) {
+        int x = 7784;
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    crewAside(helper, site, x - 10, 6);
+                    crewBelow(helper, site, x - 1, 12);
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    List<TranslatableContents> lines = told(site.players.getFirst());
+                    if (lines.size() != 1
+                            || !Integer.valueOf(6).equals(lines.getFirst().getArgs()[0])) {
+                        throw failure(helper, "the crew 6 m down is the nearer of the two: told %s", lines);
+                    }
+                    return true;
+                });
+    }
+
+    /** The wreck is within 32 blocks and its crewed tug is not. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aWreckWithinReachCountsThoughItsTugStandsOutside(GameTestHelper helper) {
+        int x = 7880;
+        List<PodEntity> upper = new ArrayList<>();
+        staged(
+                helper,
+                x,
+                site -> {
+                    upper.add(liner(helper, site));
+                    site.open(x - 2, x - 1, FLOOR - 3, FLOOR - 1);
+                    RoomCarver.carve(site.level, x - 38, x - 31, FLOOR - 9, FLOOR - 7, Z - 1, Z, Blocks.AIR);
+                    PodEntity tug = TestEntities.create(PodRegistry.TUG, site.level);
+                    tug.setPos(x - 36.5, FLOOR - 9, Z - 0.5);
+                    site.level.addFreshEntity(tug);
+                    site.pods.add(tug);
+                    site.board(helper, tug);
+                    PodTowing.attach(tug, site.pod(x - 31, FLOOR - 9));
+                    site.lava(x - 1, FLOOR - 1);
+                },
+                site -> {
+                    if (!rungAt(upper.getFirst(), FLOOR)) {
+                        return false;
+                    }
+                    if (site.isBrick(x - 1, FLOOR - 1)) {
+                        throw failure(helper, "the liner missed a wreck whose tug stands just outside 32 blocks");
+                    }
+                    return true;
+                });
+    }
+
+    /** A crew beside at the same level keeps a cell open that the coolant reaches: it is told as 1 m, not as none. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void aCrewAtTheSameLevelIsNeverNamedNoMetresDown(GameTestHelper helper) {
+        int x = 7976;
+        staged(
+                helper,
+                x,
+                site -> {
+                    cooled(helper, site);
+                    // Two columns west: clear of the upper pod's hull, within the nozzles' reach of one.
+                    crewAside(helper, site, x - 2, 0);
+                    site.lava(x - 2, FLOOR);
+                    site.lava(x, FLOOR - 1);
+                },
+                site -> {
+                    List<TranslatableContents> lines = told(site.players.getFirst());
+                    if (lines.isEmpty()) {
+                        return false;
+                    }
+                    if (!Integer.valueOf(1).equals(lines.getFirst().getArgs()[0])) {
+                        throw failure(helper, "a crew at the same level should read as 1 m: told %s", lines);
                     }
                     return true;
                 });

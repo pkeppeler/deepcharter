@@ -751,31 +751,33 @@ public final class PodLining {
                 left = higher(left, crew);
             }
         }
-        left.ifPresent(top -> tellCrewBelow(pod, false, top));
+        left.ifPresent(feet -> tellCrewBelow(pod, false, feet));
         return cells;
     }
 
     /**
      * Whether a cell must stay open for a crew below: a pod with a player aboard, which never drills up, and what it
      * has on its cable. Everything that puts a block down by itself asks this; the lining key is the pilot's own
-     * choice. A cell stays open when it lies over such a box, however far up. It also stays open in the floor of
-     * {@code pod}, within {@link #CREW_BELOW} rows of the box's top and {@link #CREW_ASIDE} blocks across, where a
-     * shaft was dug beneath it: the crew may have gone down and then sideways. A lake of lava has a source beneath,
-     * and is lined as ever.
+     * choice. A cell stays open when it is no lower than the feet of such a box and lies over it, however far up. It
+     * also stays open in the floor of {@code pod}, within {@link #CREW_BELOW} rows of the box's top and {@link
+     * #CREW_ASIDE} blocks across, where a shaft was dug beneath it: the crew may have gone down and then sideways. A
+     * lake of lava has a source beneath, and is lined as ever.
      *
-     * <p>A cell that stays open answers with the row over the highest crew it is kept open for, and any other with
+     * <p>A cell that stays open answers with the feet row of the highest crew it is kept open for, and any other with
      * nothing. The answer is for the crews as they are now: ask anew for each job.
      */
     static Function<BlockPos, OptionalInt> overACrew(PodEntity pod) {
         PodFootprint foot = PodFootprint.of(pod);
         LoadedBlocks blocks = new LoadedBlocks(pod.level());
+        // A wreck within the reach may hang on a cable from a tug that stands outside it.
+        int cable = Mth.ceil(PodTowing.reach());
         AABB below = new AABB(
-                foot.lowX() - CREW_ASIDE,
+                foot.lowX() - CREW_ASIDE - cable,
                 pod.level().getMinY(),
-                foot.lowZ() - CREW_ASIDE,
-                foot.lowX() + foot.width() + CREW_ASIDE,
-                foot.feetY() + foot.height() + 1,
-                foot.lowZ() + foot.width() + CREW_ASIDE);
+                foot.lowZ() - CREW_ASIDE - cable,
+                foot.lowX() + foot.width() + CREW_ASIDE + cable,
+                foot.feetY() + foot.height() + 1 + cable,
+                foot.lowZ() + foot.width() + CREW_ASIDE + cable);
         // entity-query: a pod that is not loaded climbs nowhere
         List<PodEntity> near = pod.level().getEntitiesOfClass(PodEntity.class, below, other -> other != pod);
         Set<UUID> crewed = near.stream()
@@ -791,16 +793,16 @@ public final class PodLining {
             OptionalInt highest = OptionalInt.empty();
             boolean inFloor = cell.getY() < foot.feetY() && inside(foot, cell);
             for (AABB crew : crews) {
+                int feet = Mth.floor(crew.minY + PodFootprint.EPSILON);
                 int top = Mth.ceil(crew.maxY - PodFootprint.EPSILON);
-                boolean keeps = cell.getY() > crew.minY
+                boolean keeps = cell.getY() >= feet
                         && (within(crew, cell, 0)
                                 || (inFloor
-                                        && cell.getY() >= top
                                         && cell.getY() < top + CREW_BELOW
                                         && within(crew, cell, CREW_ASIDE)
                                         && isDug(blocks, cell.below())));
                 if (keeps) {
-                    highest = higher(highest, OptionalInt.of(top));
+                    highest = higher(highest, OptionalInt.of(feet));
                 }
             }
             return highest;
@@ -835,12 +837,12 @@ public final class PodLining {
     }
 
     /**
-     * Tells who minds {@code pod} what became of lava over a crew whose top is the row {@code crewTop}: left open by
-     * the liner, so that they do not line it by hand, or {@code boiled} off by the coolant, so that they move off.
-     * Each line comes at most once in a while. The boiled one is never held back for the other, which is held back
+     * Tells who minds {@code pod} what became of lava over a crew whose feet are in the row {@code crewFeet}: left
+     * open by the liner, so that they do not line it by hand, or {@code boiled} off by the coolant, so that they move
+     * off. Each line comes at most once in a while. The boiled one is never held back for the other, which is held back
      * after it: waiting costs the rack. Not over a creature's line of how to get free, which goes to chat past it.
      */
-    static void tellCrewBelow(PodEntity pod, boolean boiled, int crewTop) {
+    static void tellCrewBelow(PodEntity pod, boolean boiled, int crewFeet) {
         if (!(PodSeats.onWatch(pod) instanceof ServerPlayer pilot)
                 || toldLately(BOILED_TOLD, pod)
                 || (!boiled && toldLately(LEFT_TOLD, pod))) {
@@ -849,7 +851,7 @@ public final class PodLining {
         (boiled ? BOILED_TOLD : LEFT_TOLD).put(pod, pod.tickCount);
         Component line = Component.translatable(
                 boiled ? "deepcharter.pod.lining.crew_below_boiled" : "deepcharter.pod.lining.crew_below",
-                Math.max(0, PodFootprint.of(pod).feetY() - crewTop));
+                Math.max(1, PodFootprint.of(pod).feetY() - crewFeet));
         if (Hush.isHeld(pilot) || LamplessFigure.holds(pilot.level(), pilot)) {
             pilot.sendSystemMessage(line);
             return;
