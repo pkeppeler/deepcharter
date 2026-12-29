@@ -104,7 +104,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             for (EntityType<PodEntity> type : FittedPods.TYPES) {
                 problems.addAll(problemsOn(context, singleplayer, type));
             }
-            // No pod of the game has a fitter's seat yet, whose button is one more (#713).
+            // A fitter's seat has one button more (#713).
             problems.addAll(problemsOn(context, singleplayer, OddPods.CREWED_TYPE));
         }
         require(

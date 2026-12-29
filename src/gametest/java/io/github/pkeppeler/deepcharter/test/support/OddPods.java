@@ -47,8 +47,7 @@ public final class OddPods implements ModInitializer {
             List.of(new Vec3(0.5, 0.5, 0), new Vec3(-0.5, 0.5, 0)));
 
     /**
-     * Four seats (#713), the only chassis with a fitter's, in the odd frame and with its bore: what the fitter does is
-     * tested here until a pod of the game has one.
+     * Four seats (#713) in the odd frame and with its bore: what the fitter does is tested on it, not on the Crawler.
      */
     public static final Chassis CREWED = new Chassis("crewed", 4, 2, 3.9f, 2.9f);
 

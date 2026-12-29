@@ -40,8 +40,7 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Evidence scenario "fitter-seat" for #713: the pod screen with both seat buttons in either layout, the fitter's panel
  * idle, pressing and covering lava, the pilot's readout while a crewmate covers lava, and what a Badger's operator
- * reads as its pilot gets off. The four-seat pod is the test mod's, drawn as a Hauler: no pod of the game has the seat
- * yet.
+ * reads as its pilot gets off. The four-seat pod is the test mod's, drawn as a Hauler.
  */
 public class FitterSeatScenario extends EvidenceScenario {
     @Override

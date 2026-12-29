@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 
 /**
  * Draws {@link OddPods#CREWED}, the four-seat chassis (#713), as a Hauler, whose frame it has, so a client test can sit
- * in it. It goes when a pod of the game has a fitter's seat.
+ * in it.
  */
 public final class OddPodsClient implements ClientModInitializer {
     // Fabric deprecated EntityRendererRegistry; vanilla EntityRenderers.register is private
