@@ -6,23 +6,26 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
+import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
 import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
  * Evidence scenario "m2-transmission-story" (#2752): the story below layer 2 on the real overlay, each fired by the
  * server for the charter. T19's misfire, the empty T22, the convoy's relay T26, T29 with its echo, the Lattice's T31
- * and T32, and T33 in a pod on the smallest GUI (320 x 240).
+ * and T32, and T33; then all of them in a pod on the smallest GUI (320 x 240).
  */
 public class TransmissionStoryScenario extends EvidenceScenario {
     private static final String CHARTER_NAME = "Deep Charter Co.";
-    private static final List<String> ON_FOOT = List.of("t19", "t22", "t26", "t29", "t31", "t32");
+    private static final List<String> ON_FOOT = List.of("t19", "t22", "t25", "t26", "t29", "t31", "t32");
     private static final String LAST = "t33";
     private static final int NARROW_WIDTH = 640;
     private static final int NARROW_HEIGHT = 480;
@@ -50,7 +53,7 @@ public class TransmissionStoryScenario extends EvidenceScenario {
             ClientWait.until(context, "the welcome", client -> TransmissionOverlay.active());
             context.runOnClient(client -> TransmissionOverlay.reset());
             for (String name : ON_FOOT) {
-                show(context, singleplayer, name);
+                show(context, singleplayer, name, true);
                 screenshot(context, name);
                 recordTail(context);
                 context.runOnClient(client -> TransmissionOverlay.reset());
@@ -70,20 +73,44 @@ public class TransmissionStoryScenario extends EvidenceScenario {
                     client -> client.player != null && client.player.getVehicle() != null);
             context.getInput().resizeWindow(NARROW_WIDTH, NARROW_HEIGHT);
             context.runOnClient(client -> client.getWindow().setGuiScale(NARROW_SCALE));
-            show(context, singleplayer, LAST);
-            screenshot(context, LAST + "-in-a-pod-320x240");
+            show(context, singleplayer, LAST, false);
+            narrowStill(context, LAST);
+            // The others again, as from the comms log, in the pod on the smallest GUI.
+            for (String name : ON_FOOT) {
+                context.runOnClient(client -> {
+                    String reader =
+                            ClientSession.player(client).getGameProfile().name();
+                    TransmissionOverlay.reset();
+                    TransmissionOverlay.replay(
+                            new TransmissionPayload(id(name), CHARTER_NAME, reader, 0, 0, List.of(reader)));
+                });
+                ClientWait.until(context, name + " typed", client -> TransmissionOverlay.typed());
+                narrowStill(context, name);
+            }
             context.runOnClient(client -> TransmissionOverlay.reset());
         }
     }
 
+    /** A still at the window's own size, which {@link #screenshot} refuses: it is not a frame's. */
+    private void narrowStill(ClientGameTestContext context, String name) {
+        context.takeScreenshot(TestScreenshotOptions.of(name + "-in-a-pod-320x240")
+                .disableCounterPrefix()
+                .withDestinationDir(screenshotsDir()));
+    }
+
+    private static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name);
+    }
+
     /** Fires {@code name} for the charter and records it typing until it is whole. */
-    private void show(ClientGameTestContext context, TestSingleplayerContext singleplayer, String name) {
+    private void show(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, String name, boolean recorded) {
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             CharterId charter = Charters.charterOfOrThrow(server, player.getUUID())
                     .orElseThrow()
                     .id();
-            Transmissions.fire(server, charter, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name));
+            Transmissions.fire(server, charter, id(name));
         });
         ClientWait.until(
                 context,
@@ -92,7 +119,9 @@ public class TransmissionStoryScenario extends EvidenceScenario {
                         .filter(shown -> shown.id().getPath().equals(name))
                         .isPresent());
         ClientWait.until(context, name + " typed", client -> TransmissionOverlay.typed());
-        frame(context);
+        if (recorded) {
+            frame(context);
+        }
     }
 
     private void recordTail(ClientGameTestContext context) {
