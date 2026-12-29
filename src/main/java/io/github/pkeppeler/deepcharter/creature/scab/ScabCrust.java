@@ -207,7 +207,7 @@ public final class ScabCrust {
         return Math.sqrt(sum);
     }
 
-    private static AABB boxOf(FreshBores.Row row) {
+    static AABB boxOf(FreshBores.Row row) {
         return AABB.encapsulatingFullBlocks(row.cells().getFirst(), row.cells().getLast());
     }
 
@@ -241,8 +241,7 @@ public final class ScabCrust {
         if (held.isPresent()) {
             return held;
         }
-        AABB box =
-                AABB.encapsulatingFullBlocks(row.cells().getFirst(), row.cells().getLast());
+        AABB box = boxOf(row);
         // entity-query: the row's own chunks are loaded, and are asked for above
         if (!level.getEntities((Entity) null, box, one -> !one.isSpectator()).isEmpty()) {
             return Optional.of(Refusal.OCCUPIED);

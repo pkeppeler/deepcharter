@@ -593,20 +593,18 @@ public final class PodStatusHud {
         if (!lining.working()) {
             return Optional.empty();
         }
-        if (lining.part() == PodLining.Part.MOUTH) {
-            return Optional.of(Component.translatable(
-                    "hud.deepcharter.pod.lining_mouth",
-                    lining.used(),
-                    lining.used() + PodLining.mouth(pod).cells().size()));
-        }
-        String key = switch (lining.part()) {
-            case CRACK -> "hud.deepcharter.pod.lining_crack";
-            case LID -> "hud.deepcharter.pod.lining_lid";
-            case LAVA -> "hud.deepcharter.pod.lining_lava";
-            case RING -> "hud.deepcharter.pod.lining_ring";
-            case MOUTH -> "hud.deepcharter.pod.lining_mouth";
-        };
-        return Optional.of(Component.translatable(key, lining.used()));
+        return Optional.of(
+                switch (lining.part()) {
+                    case CRACK -> Component.translatable("hud.deepcharter.pod.lining_crack", lining.used());
+                    case LID -> Component.translatable("hud.deepcharter.pod.lining_lid", lining.used());
+                    case LAVA -> Component.translatable("hud.deepcharter.pod.lining_lava", lining.used());
+                    case RING -> Component.translatable("hud.deepcharter.pod.lining_ring", lining.used());
+                    case MOUTH ->
+                        Component.translatable(
+                                "hud.deepcharter.pod.lining_mouth",
+                                lining.used(),
+                                lining.used() + PodLining.mouth(pod).cells().size());
+                });
     }
 
     /**

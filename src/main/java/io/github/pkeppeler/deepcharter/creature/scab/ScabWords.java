@@ -79,8 +79,7 @@ public final class ScabWords {
      * that of any other pod with crust on its way, and who is on foot in the bore near it.
      */
     static void shut(ServerLevel level, FreshBores.Row row, PodEntity pod) {
-        AABB box =
-                AABB.encapsulatingFullBlocks(row.cells().getFirst(), row.cells().getLast());
+        AABB box = ScabCrust.boxOf(row);
         Set<ServerPlayer> under = new LinkedHashSet<>();
         crew(pod, under::add);
         ScabCrust.podsNear(level, box).stream()

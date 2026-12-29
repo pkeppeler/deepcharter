@@ -68,7 +68,7 @@ final class ScabStance {
      * there is a floor, and one at a wall stays at that wall while it goes by another. Over a lip it is still on the
      * floor, and where there is none of these it holds as it {@code did}.
      */
-    static Direction hold(BlockGetter blocks, BlockPos cell, Direction did, Vec3 step, Vec3 front) {
+    private static Direction hold(BlockGetter blocks, BlockPos cell, Direction did, Vec3 step, Vec3 front) {
         boolean climbs = Math.abs(step.y) > STILL && Math.abs(step.y) > step.horizontalDistance();
         if (!climbs && holds(blocks, cell, Direction.DOWN)) {
             return Direction.DOWN;

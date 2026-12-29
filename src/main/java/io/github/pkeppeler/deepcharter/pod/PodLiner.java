@@ -146,7 +146,7 @@ public final class PodLiner {
         Anchor here = Anchor.of(pod);
         State state = read.get().seen(here);
         if (state.slabsToRing(here, spec.ringEverySlabs()) == 0 && mayLine(pod, spec)) {
-            ring(pod, spec, PodLining.linerCells(pod, spec.ringEverySlabs()));
+            ring(pod, spec);
             state = state.ringedAt(here);
         }
         if (!state.equals(read.get())) {
@@ -170,10 +170,11 @@ public final class PodLiner {
     }
 
     /**
-     * Lines as many of {@code cells} as the bricks pay for, and marks the rack dry when they paid for fewer than all.
-     * The bricks are the rack's first, then the seated pilot's pack, as by hand ({@link PodLining.State}).
+     * Lines as many of the cells that lava can reach as the bricks pay for, and marks the rack dry when they paid for fewer than all. The
+     * bricks are the rack's first, then the seated pilot's pack, as by hand ({@link PodLining.State}).
      */
-    private static void ring(PodEntity pod, PodLinerTuning.Tier spec, List<BlockPos> cells) {
+    private static void ring(PodEntity pod, PodLinerTuning.Tier spec) {
+        List<BlockPos> cells = PodLining.linerCells(pod, spec.ringEverySlabs());
         if (cells.isEmpty()) {
             return;
         }
