@@ -12,8 +12,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Keeps a {@link GreatListenerBody} in each lair whose middle is loaded (#929): in the world's lair always, in any other
- * while it is awake there. One that is gone, by an unload or a command, is replaced and shows the same.
+ * Keeps a {@link GreatListenerBody} in each lair whose middle is loaded (#929): in the world's lair always, in any
+ * other while it is awake there. One that is gone, by an unload or a command, is replaced and shows the same.
  */
 public final class GreatListenerBodies {
     /** Ticks between two looks for one that sleeps. */

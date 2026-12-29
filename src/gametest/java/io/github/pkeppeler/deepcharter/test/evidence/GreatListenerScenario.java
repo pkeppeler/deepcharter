@@ -47,6 +47,8 @@ public class GreatListenerScenario extends EvidenceScenario {
     private static final Vec3 NOISE = new Vec3(4, 0, 13);
 
     private int frames;
+    /** What rings, over and over: it breaks a decoy in four strikes. */
+    private Vec3 noise = Vec3.ZERO;
 
     @Override
     protected String name() {
@@ -98,7 +100,7 @@ public class GreatListenerScenario extends EvidenceScenario {
         look(context, server, decoy.add(1.5, 0, 1.5), decoy.add(-6, 3, -5));
         until(context, server, lair, false);
         until(context, server, lair, true);
-        film(context, "a strike on foot", 20, 1);
+        film(context, "a strike on foot", 14, 1);
         screenshot(context, "4-hangs-over-a-person");
         look(context, server, decoy.add(-11, 0, 1), decoy.add(0, 4, 0));
         film(context, "a strike on foot", 60, 1);
@@ -125,9 +127,12 @@ public class GreatListenerScenario extends EvidenceScenario {
         aim(context, middle.add(0, 2.5, 0));
         until(context, server, lair, false);
         until(context, server, lair, true);
-        film(context, "a strike on a pod", 34, 1);
+        film(context, "a strike on a pod", 14, 1);
         screenshot(context, "5-hangs-over-a-pod");
-        film(context, "a strike on a pod", 50, 1);
+        film(context, "a strike on a pod", 40, 1);
+        // Back to where it was thrown from.
+        server.runOnServer(running ->
+                TestEntities.vehicle(player(running), PodEntity.class).setPos(at));
         smallHang(context, server, lair, "5-hangs-over-a-pod-320");
         server.runOnServer(running -> {
             PodEntity pod = TestEntities.vehicle(player(running), PodEntity.class);
@@ -195,7 +200,7 @@ public class GreatListenerScenario extends EvidenceScenario {
             player.getMainHandItem().use(player.level(), player, InteractionHand.MAIN_HAND);
             player.setPos(was);
         });
-        film(context, "it leaves", 90, 2);
+        film(context, "it leaves", 60, 2);
         screenshot(context, "10-gone");
     }
 
@@ -223,33 +228,43 @@ public class GreatListenerScenario extends EvidenceScenario {
     }
 
     /** Waits until a node is open, and answers the one that is farthest from the noise. */
-    private static Vec3 node(ClientGameTestContext context, TestServerContext server, LairData.Lair lair) {
-        Vec3 noise = Vec3.atBottomCenterOf(lair.middle().pos()).add(NOISE);
+    private Vec3 node(ClientGameTestContext context, TestServerContext server, LairData.Lair lair) {
         ClientWait.until(
                 context,
                 "a lit node",
-                () -> !server.computeOnServer(running -> GreatListener.openNodes(running.overworld(), lair))
-                        .isEmpty(),
+                () -> server.computeOnServer(running -> {
+                    ring(running);
+                    return !GreatListener.openNodes(running.overworld(), lair).isEmpty();
+                }),
                 () -> "none");
         return server.computeOnServer(running -> GreatListener.openNodes(running.overworld(), lair)).stream()
                 .max(Comparator.comparingDouble(noise::distanceToSqr))
                 .orElseThrow();
     }
 
-    private static void decoy(TestServerContext server, Vec3 at) {
-        server.runOnServer(running -> DrawSources.addDecoy(
-                running.overworld(), at, 40, running.overworld().getGameTime() + 12_000));
+    private void decoy(TestServerContext server, Vec3 at) {
+        noise = at;
+        server.runOnServer(this::ring);
+    }
+
+    private void ring(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        if (!DrawSources.isSounding(level, noise)) {
+            DrawSources.addDecoy(level, noise, 40, level.getGameTime() + 12_000);
+        }
     }
 
     /** Waits until a leg hangs over a place, or none does. */
-    private static void until(
-            ClientGameTestContext context, TestServerContext server, LairData.Lair lair, boolean hangs) {
+    private void until(ClientGameTestContext context, TestServerContext server, LairData.Lair lair, boolean hangs) {
         ClientWait.until(
                 context,
                 hangs ? "a leg that hangs over a place" : "no leg that hangs over a place",
-                () -> hangs
-                        != server.computeOnServer(running -> GreatListener.struckNext(running.overworld(), lair))
-                                .isEmpty(),
+                () -> server.computeOnServer(running -> {
+                    ring(running);
+                    return hangs
+                            != GreatListener.struckNext(running.overworld(), lair)
+                                    .isEmpty();
+                }),
                 () -> "still waiting");
     }
 

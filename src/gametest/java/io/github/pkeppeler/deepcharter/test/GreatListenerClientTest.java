@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import com.google.common.collect.Streams;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredViewScreen;
@@ -7,7 +8,9 @@ import io.github.pkeppeler.deepcharter.client.scanner.ScannerViewKeys;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerBody;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerPose;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerSigns;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.LairData;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -41,6 +44,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.resources.sounds.BiomeAmbientSoundsHandler;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -53,12 +57,14 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 /**
  * The Great Listener (#929) in a campaign world, from a crew's arrival to a restart: its lair is chosen and laid with
@@ -90,6 +96,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                         .id();
             });
             LairData.Lair lair = GreatListenerCampaign.arrive(context, server);
+            itHangsInTheRoof(context, server, lair, true);
             aHandOnTheNerviumWakesIt(context, server, lair);
             theLairIsOnTheMap(context, lair);
             aClickSetsACharge(context, server, lair);
@@ -123,6 +130,7 @@ public class GreatListenerClientTest implements FabricClientGameTest {
             theMapNames(context, lairOf(world.getServer()), "Great Listener");
             theHallsFallSilent(context, world.getServer(), charter);
             theMapNames(context, lairOf(world.getServer()), "Silent lair");
+            itSleepsAgain(context, world.getServer());
         }
     }
 
@@ -231,6 +239,54 @@ public class GreatListenerClientTest implements FabricClientGameTest {
                         && GreatListenerSigns.of(client.player).silent());
         int chimes = chimes(context);
         ClientChecks.require(chimes == 0, "the Halls should be silent, they chimed " + chimes + " times");
+    }
+
+    /** For a charter that has driven it off there is nothing in the roof once it sleeps. */
+    private static void itSleepsAgain(ClientGameTestContext context, TestServerContext server) {
+        LairData.Lair lair = lairOf(server);
+        server.runOnServer(running -> player(running).stopRiding());
+        itHangsInTheRoof(context, server, lair, true);
+        server.runOnServer(running -> GreatListener.forget(running.overworld(), lair));
+        ClientWait.until(
+                context,
+                "the client is told that it sleeps",
+                client -> body(client).pose().phase() == GreatListenerPose.Phase.SLEEPS);
+        itHangsInTheRoof(context, server, lair, false);
+    }
+
+    /** Whether it is drawn for one who stands at the edge of its floor and looks straight up, the middle out of view. */
+    private static void itHangsInTheRoof(
+            ClientGameTestContext context, TestServerContext server, LairData.Lair lair, boolean drawn) {
+        server.runOnServer(running -> GreatListenerCampaign.to(
+                running, Vec3.atBottomCenterOf(lair.middle().pos()).add(17, 1, 0), 0, 0));
+        ClientWait.arrived(context, server);
+        ClientWait.until(
+                context,
+                "its body on the client",
+                client -> client.level != null
+                        && Streams.stream(client.level.entitiesForRendering())
+                                .anyMatch(GreatListenerBody.class::isInstance));
+        context.waitTicks(2); // tick-wait: the body has taken its pose
+        context.runOnClient(client -> {
+            GreatListenerBody body = body(client);
+            Vec3 eye = ClientSession.player(client).getEyePosition();
+            Frustum up = new Frustum(
+                    new Matrix4f().rotationX(-Mth.HALF_PI),
+                    new Matrix4f().perspective(70 * Mth.DEG_TO_RAD, 1, 0.05f, 512));
+            up.prepare(eye.x, eye.y, eye.z);
+            ClientChecks.require(!up.isVisible(body.getBoundingBox()), "the middle of the hall is out of this view");
+            ClientChecks.require(
+                    drawn == client.getEntityRenderDispatcher().shouldRender(body, up, eye.x, eye.y, eye.z, 1f),
+                    "from the edge, looking up, it should be " + (drawn ? "drawn" : "gone"));
+        });
+    }
+
+    private static GreatListenerBody body(Minecraft client) {
+        return Streams.stream(Objects.requireNonNull(client.level, "in a world").entitiesForRendering())
+                .filter(GreatListenerBody.class::isInstance)
+                .map(GreatListenerBody.class::cast)
+                .findFirst()
+                .orElseThrow();
     }
 
     private static LairData.Lair lairOf(TestServerContext server) {
