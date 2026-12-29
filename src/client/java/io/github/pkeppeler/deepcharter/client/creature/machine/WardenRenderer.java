@@ -10,7 +10,6 @@ import net.minecraft.util.Mth;
 
 /** Draws a warden of Checkpoint (#930): its head bows to whom it watches, and its one arm refuses and waves. */
 public final class WardenRenderer extends MachineRenderer<Warden> {
-    private static final float SHADOW = 0.6f;
     private static final String HEAD = "head";
 
     private static final RawAnimation REST = MachineAssets.WARDEN.loop("rest");
@@ -18,7 +17,7 @@ public final class WardenRenderer extends MachineRenderer<Warden> {
     private static final RawAnimation WAVE = MachineAssets.WARDEN.loop("wave");
 
     public WardenRenderer(EntityRendererProvider.Context context) {
-        super(context, MachineAssets.WARDEN, SHADOW);
+        super(context, MachineAssets.WARDEN);
         withRenderLayer(new MachineGlowLayer<>(this, MachineAssets.WARDEN));
     }
 

@@ -21,7 +21,6 @@ import org.joml.Matrix4f;
  * lamps red, and its hose swallows; before a person it rears up; and with ore aboard it goes low, its hose full.
  */
 public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
-    private static final float SHADOW = 0.6f;
     /** Blocks it moves in a tick, squared, from which it walks. */
     private static final double WALKS = 1.0e-4;
     /** Degrees it reels under a blow, at first, and radians it swings through in a tick. */
@@ -57,7 +56,7 @@ public final class RecoveryUnitRenderer extends MachineRenderer<RecoveryUnit> {
     private static final RawAnimation CARRY = MachineAssets.RECOVERY_UNIT.loop("carry");
 
     public RecoveryUnitRenderer(EntityRendererProvider.Context context) {
-        super(context, MachineAssets.RECOVERY_UNIT, SHADOW);
+        super(context, MachineAssets.RECOVERY_UNIT);
         withRenderLayer(new MachineGlowLayer<>(this, MachineAssets.RECOVERY_UNIT));
     }
 

@@ -13,14 +13,15 @@ import net.minecraft.world.phys.AABB;
 /** Draws one of the Company's machines from its {@link MachineAssets}, each with a {@link MachineGlowLayer}. */
 public abstract class MachineRenderer<E extends Entity>
         extends GeoReplacedEntityRenderer<MachineAnimatable, E, MachineRenderState> {
+    private static final float SHADOW = 0.6f;
     /** The light of its own lamps on its hull: it is seen in the dark, and lights nothing else. */
     private static final int OWN_LIGHT = 9;
     /** Blocks beyond its box that a limb of it may reach, in any pose. */
     private static final double CULL_REACH = 2.5;
 
-    protected MachineRenderer(EntityRendererProvider.Context context, MachineAssets assets, float shadow) {
+    protected MachineRenderer(EntityRendererProvider.Context context, MachineAssets assets) {
         super(context, checkedModel(context, assets), new MachineAnimatable());
-        shadowRadius = shadow;
+        shadowRadius = SHADOW;
     }
 
     private static MachineModel checkedModel(EntityRendererProvider.Context context, MachineAssets assets) {

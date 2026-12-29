@@ -183,6 +183,7 @@ public final class RecoveryUnit extends PathfinderMob {
     /** The pod or the person it holds, as a client knows it; null for none, or one that is not there. */
     public @Nullable Entity held() {
         return switch (act()) {
+            // entity-query: what it is seen to sit on; one that is not there draws no hose
             case GRIPS, DRINKS, SHACKLES -> level().getEntity(entityData.get(HELD));
             case COMES, CARRIES, LEAVES -> null;
         };
