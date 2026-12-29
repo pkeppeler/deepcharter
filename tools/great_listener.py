@@ -111,10 +111,26 @@ MATERIALS = {
     "light": light_paint,
     "thread": thread_paint,
 }
-pc.MATERIALS.update(MATERIALS)
 
 
-class Look(pc.Model):
+class CrystalBone(pc.Bone):
+    """A bone whose paint is its own generator's: the pods' table of paint stays as it is."""
+
+    def box(self, x0, y0, z0, x1, y1, z1, material, rotation=None):
+        self.cubes.append(pc.Cube((x0, y0, z0), (x1 - x0, y1 - y0, z1 - z0), material, rotation))
+        return self
+
+
+class CrystalModel(pc.Model):
+    def bone(self, name, parent=None, pivot=(0, 0, 0), rotation=(0, 0, 0)):
+        if any(b.name == name for b in self.bones):
+            raise ValueError(f"{self.name}: two bones named {name}")
+        bone = CrystalBone(self, name, parent, pivot, rotation)
+        self.bones.append(bone)
+        return bone
+
+
+class Look(CrystalModel):
     def __init__(self, name):
         super().__init__(name, bore=1000, height=1000, texture=SIZE)
         self.bone("root")

@@ -75,14 +75,13 @@ def tip_paint(canvas, glow, face, rng):
 
 
 MATERIALS = {**looks.MATERIALS, "dark": dark_paint, "ember": ember_paint, "charge": charge_paint, "tip": tip_paint}
-pc.MATERIALS.update(MATERIALS)
 # What glows on the mask of the nodes; all other glow is on the nerve's.
 NODES = ("light", "ember")
 # Cubes of one size and material share their texels, but of the points of crystal this many differ.
 KINDS = 2
 
 
-class Body(pc.Model):
+class Body(looks.CrystalModel):
     def __init__(self):
         super().__init__(NAME, bore=1000, height=1000, texture=SIZE)
 
