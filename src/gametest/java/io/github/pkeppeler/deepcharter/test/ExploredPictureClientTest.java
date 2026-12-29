@@ -5,7 +5,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe.Framed;
 import io.github.pkeppeler.deepcharter.client.scanner.ExploredPictureProbe.Space;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.test.support.GridBlocks;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import java.util.Arrays;
@@ -142,19 +142,21 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
         }
     }
 
-    /** The hornfels of each zone of layer 5 is drawn as that zone's, scanned now and remembered (#2563). */
-    private static void theLatticeIsDrawnByItsZones(ClientGameTestContext context, int view) {
+    /** The rock of each zone of layers 5 and 6 is drawn as that zone's, scanned now and remembered (#2563). */
+    private static void theRockIsDrawnByItsZones(ClientGameTestContext context, int view) {
         ExploredPictureProbe probe = context.computeOnClient(client -> new ExploredPictureProbe(Level.END, view));
         try {
-            for (LatticeLook look : LatticeLook.values()) {
-                BlockPos at = TestLayers.inLook(look);
-                for (boolean live : new boolean[] {true, false}) {
-                    for (LatticeLook drawn : LatticeLook.values()) {
-                        require(
-                                context.computeOnClient(client -> probe.drawsHornfels(at, drawn, live))
-                                        == (drawn == look),
-                                "view %d, the rock of %s, %s: is it drawn as %s's?"
-                                        .formatted(view, look, live ? "scanned" : "remembered", drawn));
+            for (ZoneLook.Layer layer : ZoneLook.LAYERS) {
+                for (ZoneLook look : layer.zones()) {
+                    BlockPos at = TestLayers.inLook(look);
+                    for (boolean live : new boolean[] {true, false}) {
+                        for (ZoneLook drawn : layer.zones()) {
+                            require(
+                                    context.computeOnClient(client -> probe.drawsRock(layer.rock(), at, drawn, live))
+                                            == (drawn == look),
+                                    "view %d, the rock of %s, %s: is it drawn as %s's?"
+                                            .formatted(view, look, live ? "scanned" : "remembered", drawn));
+                        }
                     }
                 }
             }
@@ -231,8 +233,8 @@ public class ExploredPictureClientTest implements FabricClientGameTest {
             aShaftBesideTheScanShows(context, 1);
             aShaftBesideTheScanShows(context, 2);
             distancesAreFromTheScansPlane(context);
-            theLatticeIsDrawnByItsZones(context, 1);
-            theLatticeIsDrawnByItsZones(context, 2);
+            theRockIsDrawnByItsZones(context, 1);
+            theRockIsDrawnByItsZones(context, 2);
             ExploredPictureProbe side = context.computeOnClient(client -> new ExploredPictureProbe(Level.OVERWORLD, 1));
             try {
                 timed(context, "taking in the whole map", () -> {

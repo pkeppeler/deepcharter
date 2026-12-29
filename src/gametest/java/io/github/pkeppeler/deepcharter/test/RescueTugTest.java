@@ -464,15 +464,23 @@ public class RescueTugTest {
                 expectReach(helper, "a tier 2 tank", tierTwo, perMetre, search, 2, true);
                 expectReach(helper, "a tier 3 tank", tierThree, perMetre, search, CampaignBands.lastLayer(), true);
                 // What the write-off screen promises (#2267): a stock tug and a full fuel can bring a wreck home from
-                // any layer, and the can does not pin the tug that tows.
+                // layers 2 to 5, and with a second can from layer 6 (#2717), and the cans do not pin the tug that tows.
                 FuelTuning.Can can = FuelTuning.DEFAULT.can();
                 for (int layer = 2; layer <= CampaignBands.lastLayer(); layer++) {
+                    int cans = layer <= 5 ? 1 : 2;
                     expectReach(
-                            helper, "a stock tug with a full can", stock + can.litres(), perMetre, search, layer, true);
+                            helper,
+                            "a stock tug with %d full cans".formatted(cans),
+                            stock + cans * can.litres(),
+                            perMetre,
+                            search,
+                            layer,
+                            true);
                 }
-                float load = TugTuning.DEFAULT.towLoad() + can.fullMass();
+                expectReach(helper, "a stock tug with one full can", stock + can.litres(), perMetre, search, 6, false);
+                float load = TugTuning.DEFAULT.towLoad() + 2 * can.fullMass();
                 float limit = PodLoad.of(tug, stats).climbLimit();
-                expect(helper, load < limit, "a tow and a full can weigh %s, the tug climbs with %s", load, limit);
+                expect(helper, load < limit, "a tow and two full cans weigh %s, the tug climbs with %s", load, limit);
                 end(pods, pilot);
                 helper.succeed();
             } catch (RuntimeException failed) {

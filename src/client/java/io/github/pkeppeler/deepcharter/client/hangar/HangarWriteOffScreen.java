@@ -34,6 +34,9 @@ public final class HangarWriteOffScreen extends HangarAskScreen {
     /** The account the terms show: a sale by the crew changes it while the screen is open. */
     private Optional<CharterView> shownCharter = Optional.empty();
 
+    /** The deepest layer from which a stock tug and one full fuel can bring a wreck home. */
+    private static final int ONE_CAN_TO_LAYER = 5;
+
     public HangarWriteOffScreen(TerminalView view) {
         super(Component.translatable("screen.deepcharter.hangar.write_off"), view);
         readAsked();
@@ -188,9 +191,13 @@ public final class HangarWriteOffScreen extends HangarAskScreen {
         }
         MutableComponent tow =
                 Component.translatable("screen.deepcharter.hangar.write_off.tow", Money.format(towedCost(pod)));
-        return belowLayerOne(pod)
-                ? tow.append(" ").append(Component.translatable("screen.deepcharter.hangar.write_off.tow_fuel"))
-                : tow;
+        if (!below(pod, 1)) {
+            return tow;
+        }
+        // One can covers the trip to layer 5's floor and not to layer 6's (RescueTugTest).
+        return tow.append(" ")
+                .append(Component.translatable("screen.deepcharter.hangar.write_off.tow_fuel"
+                        + (below(pod, ONE_CAN_TO_LAYER) ? "_deep" : "")));
     }
 
     /** {@link #tow} as its price alone, for where the whole line has no room (#2439). */
@@ -206,10 +213,12 @@ public final class HangarWriteOffScreen extends HangarAskScreen {
         return HangarPrices.tug() + HangarPrices.restoringOwn(pod.depth());
     }
 
-    /** Whether the wreck lies, as far as is known, below layer 1's floor. */
-    private boolean belowLayerOne(HangarView.Lost pod) {
+    /** Whether the wreck lies, as far as is known, below the floor of {@code layer}. */
+    private boolean below(HangarView.Lost pod, int layer) {
         int lies = pod.lies().map(HangarView.Lies::depth).orElse(pod.depth());
-        return lies > LayerChain.topDepth(Objects.requireNonNull(minecraft.level, "a console is used in a world"), 2);
+        return lies
+                > LayerChain.topDepth(
+                        Objects.requireNonNull(minecraft.level, "a console is used in a world"), layer + 1);
     }
 
     /** Where the wreck lies now. */

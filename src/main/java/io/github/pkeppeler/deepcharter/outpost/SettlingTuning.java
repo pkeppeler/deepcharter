@@ -82,7 +82,8 @@ public record SettlingTuning(
                     new LayerRates(6.0, 0, 0),
                     new LayerRates(0, 3.0, 0),
                     LayerRates.NONE,
-                    new LayerRates(0, 3.0, 0)));
+                    new LayerRates(0, 3.0, 0),
+                    LayerRates.NONE));
 
     public SettlingTuning {
         if (windowTicks < 1 || sweepIntervalTicks < 1 || nearBlocks < 1) {

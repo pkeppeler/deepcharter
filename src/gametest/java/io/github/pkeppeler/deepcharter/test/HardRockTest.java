@@ -3,23 +3,31 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.handbook.HandbookProgress;
+import io.github.pkeppeler.deepcharter.handbook.HandbookTriggers;
+import io.github.pkeppeler.deepcharter.handbook.SpecSheets;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.HandRefusal;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.ChargeSite;
 import io.github.pkeppeler.deepcharter.pod.HardRock;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
+import io.github.pkeppeler.deepcharter.pod.HotRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.TestHotRock;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.repair.RepairTuning;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -28,13 +36,16 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
@@ -44,12 +55,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -77,7 +91,7 @@ public class HardRockTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void aSurvivorOnFootReadsWhatCutsHornfels(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos at = TestLayers.inLook(LatticeLook.SWITCHBOARD).offset(X, 0, Z);
+        BlockPos at = TestLayers.inLook(ZoneLook.SWITCHBOARD).offset(X, 0, Z);
         MockPlayer person = MockPlayers.join(helper, "hard-rock-foot");
         person.player().setGameMode(GameType.SURVIVAL);
         person.player().setPermanentlyInvulnerable(true);
@@ -124,13 +138,22 @@ public class HardRockTest {
 
     /** The rule itself: the rock, under the tier. */
     @GameTest
-    public void onlyHornfelsIsHardAndOnlyUnderTheTier(GameTestHelper helper) {
-        int tier = HardRockTuning.DEFAULT.drillTier();
+    public void onlyTheRockOfLayersFiveAndSixIsHardAndOnlyUnderItsTier(GameTestHelper helper) {
         int slower = HardRockTuning.DEFAULT.slower();
-        expect(helper, tier == 5 && slower == 7, "hornfels asks for tier %s and is %s times as slow", tier, slower);
+        Map<Block, Integer> asks = Map.of(LayerBlocks.HORNFELS, 5, LayerBlocks.SCORIA, 4);
+        expect(helper, slower == 7, "hard rock is %s times as slow", slower);
         for (int drill = 0; drill <= 6; drill++) {
-            int times = HardRock.slows(LayerBlocks.HORNFELS.defaultBlockState(), drill);
-            expect(helper, times == (drill < tier ? slower : 1), "a tier %s drill is slowed %s times", drill, times);
+            for (Map.Entry<Block, Integer> asked : asks.entrySet()) {
+                Block hard = asked.getKey();
+                int times = HardRock.slows(hard.defaultBlockState(), drill);
+                expect(
+                        helper,
+                        times == (drill < asked.getValue() ? slower : 1),
+                        "a tier %s drill is slowed %s times by %s",
+                        drill,
+                        times,
+                        hard);
+            }
             for (Block other : List.of(
                     LayerBlocks.SILTSTONE,
                     LayerBlocks.CHALCEDONY,
@@ -169,6 +192,206 @@ public class HardRockTest {
         bore(helper, 6, PodRegistry.HAULER, HardRockTuning.DEFAULT.drillTier(), LayerBlocks.HORNFELS, false);
     }
 
+    /** Scoria is hot: each slab of it costs the hull, and each of the crew reads why once (#2717, ADR 0311). */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void eachSlabOfScoriaCostsHullAndSaysSo(GameTestHelper helper) {
+        bore(helper, 8, PodRegistry.HAULER, HardRockTuning.DEFAULT.scoriaTier(), LayerBlocks.SCORIA, false);
+    }
+
+    /**
+     * Hot rock takes the last of a hull, as the breach crust does: a pod with two and a half slabs left is told at each
+     * of the next two how much is left and what to do, and the third makes a wreck of it.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void hotRockWarnsAndThenTakesTheLastOfAHull(GameTestHelper helper) {
+        boreToTheLast(helper, 9, 2.5f, 3);
+    }
+
+    /** A hull that does not outlast the first slab is warned while the drill is in it, before it has paid for any. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void hotRockWarnsBeforeTheFirstSlabThatWrecks(GameTestHelper helper) {
+        boreToTheLast(helper, 10, 0.9f, 1);
+    }
+
+    /** A pilot bores scoria from a hull of {@code slabs} slabs until the pod is a wreck, at slab {@code last}. */
+    private static void boreToTheLast(GameTestHelper helper, int room, float slabs, int last) {
+        ServerLevel level = TestLayers.level(helper, 1);
+        BlockPos feet = new BlockPos(X + room * STEP, FLOOR, Z);
+        MockPlayer pilot = MockPlayers.join(helper, "hot-rock-last-" + room);
+        pilot.teleportTo(level, Vec3.atBottomCenterOf(feet), 0f, 0f);
+        pilot.player().setPermanentlyInvulnerable(true);
+        PodEntity[] pod = {null};
+        FarChunks.awaitEntityTicking(helper, level, feet, () -> {
+            room(level, feet, LayerBlocks.SCORIA);
+            pod[0] = TestEntities.create(PodRegistry.HAULER, level);
+            pod[0].setPos(Vec3.atLowerCornerOf(feet));
+            fitDrill(level, pod[0], HardRockTuning.DEFAULT.scoriaTier());
+            pod[0].setHull(slabs * HotRock.hullPerSlab(pod[0], LayerBlocks.SCORIA.defaultBlockState()));
+            level.addFreshEntity(pod[0]);
+            expect(helper, pilot.player().startRiding(pod[0]), "the pilot could not board");
+        });
+        int[] done = {0};
+        TestTicks.each(helper, () -> {
+            if (pod[0] == null) {
+                return;
+            }
+            if (pod[0].hull() > 0f) {
+                pod[0].setFuel(100f);
+                pilot.setInput(Inputs.SPRINT);
+                return;
+            }
+            // A mock reads its lines a tick late.
+            if (done[0]++ < 3) {
+                return;
+            }
+            // After each slab but the last, and several times in the last, from its first tick on.
+            List<Component> warned = pilot.actionBarMessages().stream()
+                    .filter(line -> is(line, "deepcharter.pod.drill.hot_rock_low"))
+                    .toList();
+            expect(helper, warned.size() >= last + 1, "warned %s times: %s", warned, pilot.actionBarMessages());
+            expect(
+                    helper,
+                    warned.getLast().getContents() instanceof TranslatableContents text
+                            && (int) text.getArgs()[1] <= (int) text.getArgs()[0],
+                    "nobody was warned in the last slab: %s",
+                    warned);
+            expect(helper, Wrecks.isWreck(pod[0]), "a pod with no hull left is no wreck");
+            expect(helper, level.getBlockState(feet.below(last)).isAir(), "slab %s still stands", last);
+            pod[0].discard();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The line on what hot rock costs says what cuts it: a better radiator, now and then; the pod that takes one, for a
+     * pod whose chassis does not; and nothing for one that has the best. The last two read it once a dive. The first
+     * slab of all has the long line in chat, and the bar does not say it again.
+     */
+    @GameTest
+    public void theHotRockLineSaysOnlyWhatThePilotCanDo(GameTestHelper helper) {
+        record Case(EntityType<PodEntity> type, int radiator, String key, int times) {}
+        HotRockTuning tuning = HotRockTuning.DEFAULT;
+        BlockState scoria = LayerBlocks.SCORIA.defaultBlockState();
+        ServerLevel level = helper.getLevel();
+        for (Case each : List.of(
+                new Case(PodRegistry.HAULER, 0, "", 2),
+                new Case(PodRegistry.HAULER, 4, "", 2),
+                new Case(PodRegistry.HAULER, 5, ".best", 0),
+                new Case(PodRegistry.BADGER, 3, "", 2),
+                new Case(PodRegistry.BADGER, 4, ".never_fits", 0))) {
+            MockPlayer pilot = MockPlayers.join(
+                    helper, "hot-line-" + each.radiator() + each.key().length());
+            PodEntity pod = parked(helper, each.type());
+            if (each.radiator() > 0) {
+                ScannerPods.fit(level.getServer(), pilot.player(), pod, ComponentTrack.RADIATOR, each.radiator());
+            }
+            expect(helper, pilot.player().startRiding(pod, true, false), "the pilot could not board");
+            // Slabs over two whole spells of the line, and the first of a third.
+            for (int tick = 0; tick <= 2 * tuning.tellTicks(); tick += tuning.tellTicks() / 4) {
+                boreAt(pod, scoria, 10_000 + tick);
+            }
+            pilot.readSent();
+            String key = "deepcharter.pod.drill.hot_rock" + each.key();
+            long told = pilot.actionBarMessages().stream()
+                    .filter(line -> is(line, key))
+                    .count();
+            expect(helper, told == each.times(), "%s read %s times: %s", key, told, pilot.actionBarMessages());
+            expect(
+                    helper,
+                    pilot.chatMessages().stream()
+                            .anyMatch(line -> is(line, "deepcharter.pod.drill.hot_rock_first" + each.key())),
+                    "the first slab was told of as %s",
+                    pilot.chatMessages());
+            boreAt(pod, scoria, 10_000 + 2 * tuning.tellTicks() + tuning.diveTicks());
+            pilot.readSent();
+            long nextDive = pilot.actionBarMessages().stream()
+                    .filter(line -> is(line, key))
+                    .count();
+            expect(helper, nextDive == each.times() + 1, "the next dive read %s in all", nextDive);
+            pod.discard();
+        }
+        helper.succeed();
+    }
+
+    /** A slab of hot rock is a hazard met, which opens the handbook's pages on staying safe. */
+    @GameTest
+    public void aSlabOfHotRockIsAHazardMet(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MinecraftServer server = level.getServer();
+        MockPlayer rider = MockPlayers.join(helper, "hot-hazard");
+        HandbookChaptersOneToFiveTest.foundCharter(helper, server, rider);
+        PodEntity pod = parked(helper, PodRegistry.HAULER);
+        expect(helper, rider.player().startRiding(pod, true, false), "the rider could not board");
+        Identifier met = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "handbook/met/hazard");
+        HandbookTriggers.pollMet(server, rider.player());
+        expect(
+                helper,
+                !HandbookProgress.completedFor(server, rider.player().getUUID()).contains(met),
+                "met too soon");
+        TestHotRock.bored(pod, LayerBlocks.SCORIA.defaultBlockState());
+        HandbookTriggers.pollMet(server, rider.player());
+        expect(
+                helper,
+                HandbookProgress.completedFor(server, rider.player().getUUID()).contains(met),
+                "a slab of hot rock is no hazard to the handbook");
+        pod.discard();
+        helper.succeed();
+    }
+
+    /** Scoria's spec sheet types the drill tier it asks for: this holds it to the tuning. */
+    @GameTest
+    public void scoriasSheetNamesTheDrillItAsksFor(GameTestHelper helper) {
+        String blurb = SpecSheets.of(LayerBlocks.SCORIA.asItem()).blurb().getString();
+        expect(
+                helper,
+                blurb.endsWith("Drill tier " + HardRockTuning.DEFAULT.scoriaTier() + "."),
+                "scoria's sheet reads: %s",
+                blurb);
+        helper.succeed();
+    }
+
+    /** A pod of {@code type} in the test's own space. */
+    private static PodEntity parked(GameTestHelper helper, EntityType<PodEntity> type) {
+        PodEntity pod = TestEntities.create(type, helper.getLevel());
+        pod.setPos(helper.absoluteVec(new Vec3(3, 2, 3)));
+        helper.getLevel().addFreshEntity(pod);
+        return pod;
+    }
+
+    /** A drill of {@code tier} in {@code pod}; a part counts only on a pod of its own charter. */
+    private static void fitDrill(ServerLevel level, PodEntity pod, int tier) {
+        CharterId charter = new CharterId(new UUID(0, 2717));
+        PodComponents.register(pod, charter);
+        PodComponents.install(pod, ComponentItems.mint(level.getServer(), ComponentTrack.DRILL, tier, charter));
+    }
+
+    private static void boreAt(PodEntity pod, BlockState rock, int tick) {
+        pod.tickCount = tick;
+        pod.setHull(pod.maxHull());
+        TestHotRock.bored(pod, rock);
+    }
+
+    /** A pilot whose own pod takes the drill the rock asks for reads of that pod, and any other of the smallest. */
+    @GameTest
+    public void theHardRockLineNamesThePilotsOwnPodWhenItTakesTheDrill(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MockPlayer pilot = MockPlayers.join(helper, "hard-line");
+        BlockPos at = helper.absolutePos(new BlockPos(1, 1, 1));
+        for (EntityType<PodEntity> type : List.of(PodRegistry.HAULER, PodRegistry.BADGER, PodRegistry.PROSPECTOR)) {
+            PodEntity pod = parked(helper, type);
+            expect(helper, pilot.player().startRiding(pod, true, false), "the pilot could not board");
+            Component hint = BlockReadouts.SHARED
+                    .readout(LayerBlocks.SCORIA.defaultBlockState(), level, at, pilot.player())
+                    .orElseThrow()
+                    .hint()
+                    .orElseThrow();
+            String named = type == PodRegistry.HAULER ? "Hauler" : "Badger";
+            expect(helper, hint.getString().contains(named), "in a %s they read: %s", type, hint.getString());
+            pod.discard();
+        }
+        helper.succeed();
+    }
+
     /**
      * Two rows down in {@code type} with a drill of tier {@code drill} and a crew of two aboard: the time of the
      * second, and what each of them was told.
@@ -190,12 +413,9 @@ public class HardRockTest {
             boolean evenBore = pod[0].chassis().boreWidth() % 2 == 0;
             pod[0].setPos(evenBore ? Vec3.atLowerCornerOf(feet) : Vec3.atBottomCenterOf(feet));
             if (drill > 0) {
-                // A part counts only on a pod of its own charter.
-                CharterId charter = new CharterId(new UUID(0, 2563));
-                PodComponents.register(pod[0], charter);
-                PodComponents.install(
-                        pod[0], ComponentItems.mint(level.getServer(), ComponentTrack.DRILL, drill, charter));
+                fitDrill(level, pod[0], drill);
             }
+            pod[0].setHull(pod[0].maxHull());
             level.addFreshEntity(pod[0]);
             expect(
                     helper,
@@ -231,7 +451,25 @@ public class HardRockTest {
                     .filter(line -> is(line, BAR))
                     .count();
             expect(helper, bar == (hard ? 1 : 0), "two slabs, and the bar said %s", pilot.actionBarMessages());
+            boolean hot = HotRock.is(rock.defaultBlockState());
+            float lost = pod[0].maxHull() - pod[0].hull();
+            float due = 2 * HotRock.hullPerSlab(pod[0], rock.defaultBlockState());
+            expect(helper, Math.abs(lost - due) < 0.01f, "two slabs of %s cost %s hull, not %s", rock, lost, due);
+            // Each slab that took hull is seen on the gauge and heard, and no other is.
+            int cues = hot ? 2 : 0;
+            expect(helper, pod[0].hotSlabs() == cues, "the gauge jumped %s times in %s", pod[0].hotSlabs(), rock);
             for (MockPlayer player : List.of(pilot, mate)) {
+                Vec3 at = pod[0].position();
+                long seared = player.soundsHeardAtPlaces().stream()
+                        .filter(sound ->
+                                sound.id().equals(DeepSound.POD_HOT_ROCK.event().location())
+                                        && sound.at().distanceTo(at) < STEP / 2.0)
+                        .count();
+                expect(helper, seared == cues, "one of the crew heard %s of %s slabs of %s", seared, cues, rock);
+                long why = player.chatMessages().stream()
+                        .filter(line -> is(line, "deepcharter.pod.drill.hot_rock_first"))
+                        .count();
+                expect(helper, why == (hot ? 1 : 0), "one of the crew was told %s times that it is hot", why);
                 long told = player.chatMessages().stream()
                         .filter(line -> is(line, FIRST))
                         .count();

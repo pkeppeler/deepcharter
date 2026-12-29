@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
@@ -15,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
@@ -450,6 +453,24 @@ public class PodHeatShieldTest {
             scene.pod().discard();
             helper.succeed();
         });
+    }
+
+    /** What layer 6's lava leaves of a brick is a share of it, and soaks no more gas than any brick's does (#2717). */
+    @GameTest
+    public void aBrickThatDeepLavaBeganSoaksNoExtraGas(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        MockPlayer owner = MockPlayers.join(helper, "deep-brick");
+        PodEntity pod = TestEntities.create(PodRegistry.HAULER, level);
+        ScannerPods.fit(level.getServer(), owner.player(), pod, ComponentTrack.HEAT_SHIELD, 3);
+        PodLining.modify(pod, state -> LiningStocks.state(0, 20, 0, false, false));
+        PodHeatShieldTuning.Tier shield = PodHeatShieldTuning.DEFAULT.tier(3);
+        expect(helper, PodHeatShield.absorb(pod, 1f, 14f) == 0f, "the shield let lava through");
+        expect(helper, PodLining.of(pod).bricks() == 19, "the lava burned %s", PodLining.of(pod));
+        // One brick and a half of gas, at the shield's share: the rest of the first brick, and one more.
+        PodHeatShield.absorbGas(pod, 1.5f * shield.hullPerBrick() / shield.gasShare());
+        int left = PodLining.of(pod).bricks();
+        expect(helper, left == 18, "%s bricks are left, not 18", left);
+        helper.succeed();
     }
 
     @GameTest
