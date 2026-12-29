@@ -112,11 +112,6 @@
             "e": "claim_grey.5"
           },
           "rows": [
-            "bccddddcdeddcdda",
-            "bbcededcddddcdda",
-            "edcddddcddddcdda",
-            "bccddddeddddcdda",
-            "bdcddddabdddcdda",
             "ddcddddebcddcddd",
             "ddcdeddabdddcddd",
             "ddcdabdabcddcddd",
@@ -127,7 +122,12 @@
             "ddcdabdcddddcedd",
             "ddcdabccdddeeddd",
             "edcdabdcddddedde",
-            "bbcdeddcedddcdda"
+            "bbcdeddcedddcdda",
+            "bccddddcdeddcdda",
+            "bbcededcddddcdda",
+            "edcddddcddddcdda",
+            "bccddddeddddcdda",
+            "bdcddddabdddcdda"
           ]
         }
       ]
@@ -211,7 +211,6 @@
             "e": "claim_grey.5"
           },
           "rows": [
-            "ddeddeaeddcdddec",
             "ddddcbadddcddedc",
             "dddddbedddcdbadc",
             "dddddcedddccbedc",
@@ -226,7 +225,8 @@
             "ddddecbadecedddc",
             "dddbacddbacddddc",
             "ddcbacdcbacddddc",
-            "ddddecedbacddddc"
+            "ddddecedbacddddc",
+            "ddeddeaeddcdddec"
           ]
         }
       ]
@@ -442,8 +442,6 @@
             "e": "claim_grey.5"
           },
           "rows": [
-            "eeccccdddddccccb",
-            "ccccccdddddcccce",
             "cccccaaadddcaacc",
             "cccccaaaddccbbec",
             "cccccbbbedcceeec",
@@ -457,7 +455,9 @@
             "cccdaaaddddccccc",
             "ccccdbeddddccccc",
             "accccedddddcccca",
-            "aeccccdddddcccaa"
+            "aeccccdddddcccaa",
+            "eeccccdddddccccb",
+            "ccccccdddddcccce"
           ]
         }
       ]

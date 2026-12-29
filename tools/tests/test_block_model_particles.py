@@ -14,6 +14,7 @@ ASSETS = texgen.ROOT / "src/main/resources/assets/deepcharter"
 CONNECTED = "deepcharter:connected"
 COLUMN_FACES = "deepcharter:column_faces"
 ZONE_LOOK = "deepcharter:zone_look"
+WATCHING_EYE = "deepcharter:watching_eye"
 # The vanilla parents our models use, with the textures they define, from the 26.3 jar.
 VANILLA = {
     "minecraft:block/block": {},
@@ -98,7 +99,8 @@ def blockstate_models():
                 if variant.get("fabric:type") == COLUMN_FACES:
                     parts = [variant["plain"], variant["columns"]]
                 # A deepcharter:zone_look variant (layers 5 and 6, #2563) names a look for each zone, each one model or a list.
-                elif variant.get("fabric:type") == ZONE_LOOK:
+                # A deepcharter:watching_eye variant (layer 7, #2813) names one shut and one open.
+                elif variant.get("fabric:type") in (ZONE_LOOK, WATCHING_EYE):
                     parts = [part for key, part in variant.items() if key != "fabric:type"]
                 looks = [look for part in parts for look in (part if isinstance(part, list) else [part])]
                 for look in looks:

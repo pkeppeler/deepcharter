@@ -429,6 +429,7 @@ NAMED = {
     ("ConvoyNine", "NOISE"): "the noise of the Drowned Road, which the generator's own settings name, so the walk has it",
     ("StillRiversFeature", "NOISE"): "the codec of the noise each river of the feature's data names, and the settings name it too",
     ("StillRiversFeature", "BIOME"): "the tag of layer 6's own biomes, which the generator's biome source names",
+    ("Carving", "BIOME"): "the tag of layer 7's own biomes, which the generator's biome source names",
     ("AirFaceLiningFeature", "FEATURE"): "the codec of the later features that a lining's data names, which the walk follows",
     ("CrateCaveFeature", "FEATURE"): "the codec of the features whose ground the caves' data names, which the walk follows",
     ("DrawsAfterLining", "FEATURE"): "looks up the features that those two name in their data",

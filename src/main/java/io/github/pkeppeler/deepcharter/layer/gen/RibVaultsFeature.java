@@ -14,8 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The Rib Vaults (#2813): in each square of ground lies one vault with the shape of a chest, 100 blocks long and 43 high
- * in its middle, and ribs three blocks thick stand out of its walls every {@value #EVERY} blocks, lean back as they
+ * The Rib Vaults (#2813): in each square of ground lies one vault with the shape of a chest, 100 blocks long and 43
+ * high in its middle. Ribs three blocks thick stand out of its walls every {@value #EVERY} blocks, lean back as they
  * rise and meet in a spine under its roof.
  */
 public record RibVaultsFeature() implements Carving {
