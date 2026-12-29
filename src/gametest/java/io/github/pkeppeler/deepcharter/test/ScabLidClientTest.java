@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabLid;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
@@ -19,7 +20,9 @@ import io.github.pkeppeler.deepcharter.pod.PodLoad;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.PodReadout;
+import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -47,6 +50,8 @@ public class ScabLidClientTest implements FabricClientGameTest {
     private static final int CLEAR = 60;
     /** Blocks over the pod's feet to the crust. */
     private static final int UP = 9;
+    /** Ticks a message that waits is watched: far more than one takes to show. */
+    private static final int WATCHED_TICKS = 40;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -90,12 +95,26 @@ public class ScabLidClientTest implements FabricClientGameTest {
                     .getServer()
                     .runOnServer(server -> vehicle(server).cargo().takeAll(vehicle(server), HoldReason.DUMPED));
             awaitKeys(context, List.of("scab_shut"));
-            context.getInput().holdKey(options -> options.keyJump);
-            awaitKeys(context, List.of("scab_shut", "scab_pushing"));
-            context.getInput().releaseKey(options -> options.keyJump);
+            // A message that is due waits for the lid (#2752), whose line it would lie over.
+            try (var _ = QuietTransmissions.shown()) {
+                context.runOnClient(client -> {
+                    TransmissionOverlay.reset();
+                    TransmissionOverlay.enqueue(Payloads.transmission(
+                            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t24"), "Lid Crew", "Ann"));
+                });
+                context.waitTicks(WATCHED_TICKS); // tick-wait: that nothing shows
+                require(
+                        context.computeOnClient(client -> !TransmissionOverlay.active()),
+                        "a message shows under a lid");
+                context.getInput().holdKey(options -> options.keyJump);
+                awaitKeys(context, List.of("scab_shut", "scab_pushing"));
+                context.getInput().releaseKey(options -> options.keyJump);
 
-            singleplayer.getServer().runOnServer(server -> lid(server, false));
-            awaitKeys(context, List.of());
+                singleplayer.getServer().runOnServer(server -> lid(server, false));
+                awaitKeys(context, List.of());
+                ClientWait.until(context, "the message, with the lid gone", client -> TransmissionOverlay.drawn());
+                context.runOnClient(client -> TransmissionOverlay.reset());
+            }
             ClientWait.until(
                     context,
                     "the push to be forgotten",
