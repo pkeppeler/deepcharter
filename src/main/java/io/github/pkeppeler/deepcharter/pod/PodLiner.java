@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -29,7 +30,8 @@ import net.minecraft.sounds.SoundSource;
  * sidestep). The cells are hand lining's, but only those that lava can reach (#432: open cells joined to lava by open
  * cells), and the brick accounting is its too ({@link PodLining#plan}, the rack in {@link PodLining.State}). A tier
  * that does not line in a fall waits until the pod rests, then lines the ring that fell due. The liner works only in a
- * layer: above ground a ring would wall the sky.
+ * layer: above ground a ring would wall the sky. In the Magma Belt it also lays the bricks round the mouth of a bore as
+ * the drill starts on it ({@link PodLining#mouth}, #931).
  */
 public final class PodLiner {
     public static final int VERSION = 1;
@@ -145,8 +147,14 @@ public final class PodLiner {
         Anchor here = Anchor.of(pod);
         State state = read.get().seen(here);
         if (state.slabsToRing(here, spec.ringEverySlabs()) == 0 && mayLine(pod, spec)) {
-            ring(pod, spec);
+            ring(pod, spec, PodLining.linerCells(pod, spec.ringEverySlabs()));
             state = state.ringedAt(here);
+        }
+        if (pod.drilling() && pod.drillDirection() == Direction.DOWN && mayLine(pod, spec)) {
+            ring(
+                    pod,
+                    spec,
+                    PodLining.mouth(pod).stream().map(PodLining.Cell::pos).toList());
         }
         if (!state.equals(read.get())) {
             pod.setAttached(STATE, Versioned.of(state));
@@ -169,11 +177,10 @@ public final class PodLiner {
     }
 
     /**
-     * Lines as many of the cells that lava can reach as the bricks pay for, and marks the rack dry when they paid for fewer than all. The
-     * bricks are the rack's first, then the seated pilot's pack, as by hand ({@link PodLining.State}).
+     * Lines as many of {@code cells} as the bricks pay for, and marks the rack dry when they paid for fewer than all.
+     * The bricks are the rack's first, then the seated pilot's pack, as by hand ({@link PodLining.State}).
      */
-    private static void ring(PodEntity pod, PodLinerTuning.Tier spec) {
-        List<BlockPos> cells = PodLining.linerCells(pod, spec.ringEverySlabs());
+    private static void ring(PodEntity pod, PodLinerTuning.Tier spec, List<BlockPos> cells) {
         if (cells.isEmpty()) {
             return;
         }

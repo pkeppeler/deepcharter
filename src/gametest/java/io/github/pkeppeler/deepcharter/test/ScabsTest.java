@@ -15,10 +15,14 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLinerTuning;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.Inputs;
+import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
@@ -67,6 +71,8 @@ public class ScabsTest {
 
     private static final String HOME = "deepcharter-test:scabs_home";
     private static final String HOMEWARD = "deepcharter-test:scabs_homeward";
+
+    private static final String MOUTHS = "deepcharter-test:scabs_mouths";
 
     private static final String LEAKS = "deepcharter-test:scabs_leak";
 
@@ -629,6 +635,109 @@ public class ScabsTest {
                 return false;
             });
         }
+    }
+
+    /** One press of the lining key where a bore is to go lays four bricks, one a side, and nobody comes to it. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void theLiningKeyLinesTheMouth(GameTestHelper helper) {
+        int[] began = {0};
+        drill(helper, 25, true, (stage, ticks) -> {
+            PodEntity pod = stage.pod();
+            if (began[0] == 0) {
+                stage.pilot().setInput(Input.EMPTY);
+                if (ticks == 0) {
+                    PodLining.modify(pod, state -> LiningStocks.state(0, 10, 0, false, false));
+                }
+                if (ticks == 20) {
+                    expect(helper, PodLining.mouth(pod).size() == 4, "%s bricks are due", PodLining.mouth(pod));
+                    PodLining.toggle(stage.pilot().player());
+                    expect(helper, PodLining.working(pod), "the press started nothing");
+                }
+                if (ticks > 20 && !PodLining.working(pod)) {
+                    expectMouthLined(helper, stage, 6);
+                    expectTold(helper, stage, "deepcharter.pod.lining.mouth");
+                    stage.pilot().setInput(Inputs.SPRINT);
+                    began[0] = ticks;
+                }
+                expect(helper, ticks < 200, "the lining did not end");
+                return false;
+            }
+            expect(helper, stage.scabs().isEmpty(), "a pair came to a lined mouth");
+            return ticks - began[0] > 900;
+        });
+    }
+
+    /** A liner lays the same four by itself as the drill starts. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aLinerLinesTheMouth(GameTestHelper helper) {
+        drill(helper, 26, true, (stage, ticks) -> {
+            if (ticks == 0) {
+                ScannerPods.fit(
+                        stage.level().getServer(), stage.pilot().player(), stage.pod(), ComponentTrack.LINER, 1);
+                PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
+            }
+            if (ticks == 30) {
+                expectMouthLined(
+                        helper, stage, 10 - 4 / PodLinerTuning.DEFAULT.tier(1).cellsPerBrick());
+            }
+            expect(helper, stage.scabs().isEmpty(), "a pair came to a lined mouth");
+            return ticks > 900;
+        });
+    }
+
+    private static void expectMouthLined(GameTestHelper helper, Stage stage, int left) {
+        int bricks = 0;
+        for (BlockPos cell : BlockPos.betweenClosed(
+                stage.shaft().offset(-1, 0, -1), stage.shaft().offset(4, 3, 4))) {
+            bricks += stage.level().getBlockState(cell).is(SlagBrick.BLOCK) ? 1 : 0;
+        }
+        int rack = PodLining.of(stage.pod()).bricks();
+        expect(helper, bricks == 4 && rack == left, "%s bricks laid, %s left of 10", bricks, rack);
+    }
+
+    /** Four bricks round the mouth of an old shaft keep them out of it, corners and all. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void fourBricksCloseAnOldShaft(GameTestHelper helper) {
+        drill(helper, 27, true, (stage, ticks) -> {
+            if (ticks < 20) {
+                stage.pilot().setInput(Input.EMPTY);
+                return false;
+            }
+            if (ticks == 20) {
+                List<PodLining.Cell> mouth = PodLining.mouth(stage.pod());
+                expect(helper, mouth.size() == 4, "%s bricks are due", mouth);
+                mouth.forEach(cell -> stage.level().setBlockAndUpdate(cell.pos(), SlagBrick.BLOCK.defaultBlockState()));
+                oldShaft(stage);
+                stage.pilot().setInput(Inputs.SPRINT);
+            }
+            expect(helper, stage.scabs().isEmpty(), "a pair passed four bricks after %s ticks", ticks);
+            return ticks > 1000;
+        });
+    }
+
+    /** While a flare burns by the mouth they lay nothing, and once it is out they do. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aFlareKeepsThemFromTheirWork(GameTestHelper helper) {
+        int[] came = {0};
+        drill(helper, 28, true, (stage, ticks) -> {
+            BlockPos flare = stage.shaft().offset(-1, 1, 6);
+            if (came[0] == 0) {
+                expect(helper, ticks < 1000, "none came: %s", stage.state());
+                if (!stage.scabs().isEmpty()) {
+                    came[0] = ticks;
+                    stage.level().setBlockAndUpdate(flare, RepairRegistry.FLARE_LIGHT.defaultBlockState());
+                }
+                return false;
+            }
+            int since = ticks - came[0];
+            if (since < 500) {
+                expect(helper, stage.crust() == 0, "%s cells were laid by a flare", stage.crust());
+            } else if (since == 500) {
+                stage.level().removeBlock(flare, false);
+            }
+            expect(helper, since < 700, "no crust once the flare was out: %s", stage.state());
+            return stage.crust() > 0;
+        });
     }
 
     /** Takes a pod, its pilot and its pair away in one tick. */

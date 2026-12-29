@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
+import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.sound.SpacedSounds;
@@ -241,6 +242,20 @@ public final class Scabs {
                 .toList();
     }
 
+    /** Whether a flare burns by {@code mouth}: hotter than any drill, so while it does they tend it and lay nothing. */
+    private static boolean isLuredAt(ServerLevel level, FreshBores.Row mouth) {
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        int reach = ScabTuning.DEFAULT.draw().flareReach();
+        BlockPos middle = mouth.cells().get(mouth.cells().size() / 2);
+        for (BlockPos near :
+                BlockPos.betweenClosed(middle.offset(-reach, -reach, -reach), middle.offset(reach, reach, reach))) {
+            if (blocks.getBlockState(near).is(RepairRegistry.FLARE_LIGHT)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * One tick of {@code pair}, and the pair as it goes on; empty when it has nothing left to do, nothing that waiting
      * would let it do, or has waited long enough.
@@ -254,6 +269,9 @@ public final class Scabs {
         }
         long working = alive.stream().filter(Scab::arrived).count();
         if (working == 0 || now % Math.max(1, tuning.layTicks() / working) != 0) {
+            return Optional.of(pair);
+        }
+        if (isLuredAt(level, pair.mouth())) {
             return Optional.of(pair);
         }
         List<FreshBores.Row> rows = inward(FreshBores.of(level, pod.getUUID()), pair.mouth(), pod);

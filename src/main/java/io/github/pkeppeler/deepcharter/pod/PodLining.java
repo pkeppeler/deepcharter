@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
+import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
@@ -73,12 +74,14 @@ public final class PodLining {
 
     /**
      * The part of the slab a lining is laying, which the LINING readout names: the lid over the pod (lava above), the
-     * lava and the open cells beside it (a lining that stops once the lava is covered), or the rest of the ring.
+     * lava and the open cells beside it (a lining that stops once the lava is covered), the rest of the ring, or in the
+     * Magma Belt the four bricks round the mouth of a bore to be (#931).
      */
     public enum Part implements StringRepresentable {
         LID("lid"),
         LAVA("lava"),
-        RING("ring");
+        RING("ring"),
+        MOUTH("mouth");
 
         public static final Codec<Part> CODEC = StringRepresentable.fromEnum(Part::values);
         public static final StreamCodec<ByteBuf, Part> STREAM =
@@ -546,6 +549,11 @@ public final class PodLining {
             return;
         }
         Plan all = planned(pod, HAND_REACH, false);
+        List<Cell> mouth = all.lavaInReach() ? List.of() : mouth(pod);
+        if (!mouth.isEmpty() && available(pod, player, state) > 0) {
+            modify(pod, current -> current.begun(false, Part.MOUTH));
+            return;
+        }
         boolean whole = !all.lavaInReach();
         List<Cell> plan = whole ? all.cells() : covering(all.cells());
         if (plan.isEmpty()) {
@@ -617,9 +625,11 @@ public final class PodLining {
      * lava ends once no lava is left in its reach, and says the ring is a press away.
      */
     private static void placeNext(PodEntity pod, ServerPlayer pilot, State state) {
-        List<Cell> cells = plan(pod, state.whole());
+        boolean mouth = state.part() == Part.MOUTH;
+        List<Cell> cells = mouth ? mouth(pod) : plan(pod, state.whole());
         if (cells.isEmpty()) {
-            stop(pod, pilot, state, state.whole() ? "deepcharter.pod.lining.done" : "deepcharter.pod.lining.covered");
+            String covered = mouth ? "deepcharter.pod.lining.mouth" : "deepcharter.pod.lining.covered";
+            stop(pod, pilot, state, state.whole() ? "deepcharter.pod.lining.done" : covered);
             return;
         }
         boolean fromRack = mayUseStores(pod, pilot) && state.bricks() > 0;
@@ -649,6 +659,7 @@ public final class PodLining {
     private static void stop(PodEntity pod, ServerPlayer pilot, State state, String messageKey) {
         modify(pod, State::stopped);
         // action-bar: deepcharter.pod.lining.stopped deepcharter.pod.lining.done deepcharter.pod.lining.covered
+        // action-bar: deepcharter.pod.lining.mouth
         pilot.sendOverlayMessage(Component.translatable(messageKey, state.used(), available(pod, pilot, state)));
     }
 
@@ -681,6 +692,61 @@ public final class PodLining {
     public static List<Cell> plan(PodEntity pod, boolean whole) {
         List<Cell> cells = planned(pod, HAND_REACH, false).cells();
         return whole ? cells : covering(cells);
+    }
+
+    /**
+     * The bricks still due round the mouth of the bore that {@code pod} would drill where it rests (#931): one on the
+     * floor at each side of it that is open, in the Magma Belt, where the Scabs climb into a bore and no nearer than
+     * two blocks to slag brick. A side with a brick has had its own.
+     */
+    public static List<Cell> mouth(PodEntity pod) {
+        if (!pod.onGround()
+                || !(pod.level() instanceof ServerLevel level)
+                || !level.getNoiseBiome(pod.getBlockX() >> 2, pod.getBlockY() >> 2, pod.getBlockZ() >> 2)
+                        .is(FreshBores.MAGMA_BELT)) {
+            return List.of();
+        }
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        PodFootprint foot = PodFootprint.of(pod);
+        List<Cell> cells = new ArrayList<>();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            List<BlockPos> along = side(foot, side);
+            if (along.stream().anyMatch(pos -> blocks.getBlockState(pos).is(SlagBrick.BLOCK))) {
+                continue;
+            }
+            // The middle first, then outward: a boulder or a person at one spot leaves the next.
+            along.stream()
+                    .filter(pos -> blocks.canChange(pos)
+                            && needsBrick(blocks.getBlockState(pos), false)
+                            // entity-query: the cell is beside a ticking pod, and canChange refuses an unloaded one
+                            && level.getEntities(
+                                            (Entity) null,
+                                            new AABB(pos),
+                                            entity -> !entity.isSpectator() && !pod.hasPassenger(entity))
+                                    .isEmpty())
+                    .findFirst()
+                    .ifPresent(pos -> cells.add(new Cell(pos, Part.MOUTH)));
+        }
+        return cells;
+    }
+
+    /** The cells beside {@code foot} at its feet on {@code side}, from the middle of that side outward. */
+    private static List<BlockPos> side(PodFootprint foot, Direction side) {
+        int width = foot.width();
+        int middle = (width - 1) / 2;
+        List<BlockPos> cells = new ArrayList<>();
+        for (int n = 0; n < width; n++) {
+            BlockPos inside = side.getAxis() == Direction.Axis.X
+                    ? new BlockPos(foot.lowX() + (side.getStepX() > 0 ? width - 1 : 0), foot.feetY(), foot.lowZ() + n)
+                    : new BlockPos(foot.lowX() + n, foot.feetY(), foot.lowZ() + (side.getStepZ() > 0 ? width - 1 : 0));
+            cells.add(inside.relative(side));
+        }
+        cells.sort(Comparator.comparingInt((BlockPos pos) -> Math.abs(
+                        side.getAxis() == Direction.Axis.X
+                                ? pos.getZ() - foot.lowZ() - middle
+                                : pos.getX() - foot.lowX() - middle))
+                .thenComparingLong(BlockPos::asLong));
+        return cells;
     }
 
     /** A cell of a lining's plan and the part of the slab it belongs to. */

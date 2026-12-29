@@ -31,7 +31,7 @@
   "creature.deepcharter.scabs_come": "Scabs climb to your bore. Stop drilling %s s and they turn back.",
   "creature.deepcharter.scabs_go": "The drill rests: the Scabs turn back.",
   "creature.deepcharter.scab_burns": "Hot crust took %s hull, %s left. Let the next row cool.",
-  "creature.deepcharter.scabs_first": "Scabs come to a hot drill and shut the bore behind it with crust. Climb or back into it to push through, or dig it out by hand. Hot crust takes hull; it cools, and crumbles within %s minutes. They hold on to no slag brick.",
+  "creature.deepcharter.scabs_first": "Scabs come to a hot drill and shut the bore behind it with crust. Climb or back into it to push through, or dig it out by hand. Hot crust takes hull; it cools, and crumbles within %s minutes. Slag brick round the mouth keeps them off: %s before you bore.",
   "creature.deepcharter.approach": "Something walks toward the pod. Light the pod, or drill rock.",
   "creature.deepcharter.grab": "Something holds the hull. Drill rock, or get out and hit it.",
   "creature.deepcharter.bitten": "The cutter bites it.",

@@ -528,6 +528,7 @@ public final class PodStatusHud {
             case LID -> "hud.deepcharter.pod.lining_lid";
             case LAVA -> "hud.deepcharter.pod.lining_lava";
             case RING -> "hud.deepcharter.pod.lining_ring";
+            case MOUTH -> "hud.deepcharter.pod.lining_mouth";
         };
         return Optional.of(Component.translatable(key, lining.used()));
     }
@@ -694,6 +695,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_mouth", Kind.INFO),
             Map.entry("hud.deepcharter.pod.pressing", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),

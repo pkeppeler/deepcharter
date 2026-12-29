@@ -125,6 +125,7 @@ deepcharter.pod.fuse_box.no_room
 deepcharter.pod.fuse_box.uncovered
 deepcharter.pod.lining.covered  2300 | 2300
 deepcharter.pod.lining.done  2300 | 2300
+deepcharter.pod.lining.mouth  4 | 2300
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing
 deepcharter.pod.lining.out

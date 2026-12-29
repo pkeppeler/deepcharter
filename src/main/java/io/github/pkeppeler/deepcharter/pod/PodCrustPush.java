@@ -92,6 +92,7 @@ public final class PodCrustPush {
                                 <= ScabTuning.DEFAULT.push().restTicks()
                 ? lean.done()
                 : 0f;
+        PodCoolant.quenchCrust(pod, crust);
         boolean fresh =
                 crust.stream().anyMatch(cell -> level.getBlockState(cell).getValue(ScabCrustBlock.FRESH));
         float done = before + 1f / ticksPerRow(pod, fresh);

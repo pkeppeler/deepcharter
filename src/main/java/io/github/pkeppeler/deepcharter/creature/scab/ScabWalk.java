@@ -9,13 +9,17 @@ import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
@@ -106,16 +110,17 @@ final class ScabWalk {
     /**
      * The ground as one search reads it: each block once, since every cell asks after eighteen round it.
      *
-     * @param kinds what each block read so far is to a Scab, by its place
+     * @param kinds    what each block read so far is to a Scab, by its place
+     * @param sections whether each section of a chunk asked so far may hold lining
      */
-    private record Ground(LoadedBlocks blocks, Long2ByteOpenHashMap kinds) {
+    private record Ground(LoadedBlocks blocks, Long2ByteOpenHashMap kinds, Map<Long, Boolean> sections) {
         private static final byte FREE = 1;
         private static final byte HOLD = 2;
         private static final byte LINING = 4;
         private static final byte SOURCE = 8;
 
         private Ground(LoadedBlocks blocks) {
-            this(blocks, new Long2ByteOpenHashMap());
+            this(blocks, new Long2ByteOpenHashMap(), new HashMap<>());
         }
 
         private boolean is(BlockPos cell, byte kind) {
@@ -143,23 +148,59 @@ final class ScabWalk {
 
         /**
          * Whether one can be in {@code cell}: nothing in it, and rock at a side or an edge of it to hold on to, below,
-         * beside or above. They take no hold on lining, nor beside it, so a ring of it in a shaft stops them.
+         * beside or above. They keep as far off lining as their crust does, so four bricks round a mouth stop them.
          */
         private boolean walkable(BlockPos cell) {
             if (!is(cell, FREE)) {
                 return false;
             }
             boolean holds = false;
+            if (isLinedNear(cell)) {
+                return false;
+            }
             for (BlockPos near : BlockPos.betweenClosed(cell.offset(-1, -1, -1), cell.offset(1, 1, 1))) {
                 if (near.distManhattan(cell) > 2) {
                     continue;
                 }
-                if (is(near, LINING)) {
-                    return false;
-                }
                 holds |= is(near, HOLD);
             }
             return holds;
+        }
+
+        private boolean isLinedNear(BlockPos cell) {
+            int reach = ScabTuning.DEFAULT.place().holdReach();
+            BlockPos low = cell.offset(-reach, -reach, -reach);
+            BlockPos high = cell.offset(reach, reach, reach);
+            // Brick is rare: most sections of a chunk say at once that they hold none.
+            boolean any = false;
+            for (int x = low.getX() >> 4; x <= high.getX() >> 4; x++) {
+                for (int y = low.getY() >> 4; y <= high.getY() >> 4; y++) {
+                    for (int z = low.getZ() >> 4; z <= high.getZ() >> 4; z++) {
+                        any |= sections.computeIfAbsent(SectionPos.asLong(x, y, z), this::holdsLining);
+                    }
+                }
+            }
+            if (any) {
+                for (BlockPos near : BlockPos.betweenClosed(low, high)) {
+                    if (is(near, LINING)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private boolean holdsLining(long at) {
+            Level level = blocks.level();
+            int x = SectionPos.x(at);
+            int z = SectionPos.z(at);
+            int y = SectionPos.y(at);
+            return LoadedBlocks.isLoaded(level, x, z)
+                    && y >= level.getMinSectionY()
+                    && y <= level.getMaxSectionY()
+                    && level.getChunk(x, z)
+                            .getSection(level.getSectionIndexFromSectionY(y))
+                            .maybeHas(state -> state.is(Overgrowth.LINING));
         }
 
         /** Whether one can come out into {@code cell}: open lava lies at a side of it, or the wall of an artery. */

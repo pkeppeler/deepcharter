@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -276,7 +277,25 @@ public class PodCrustPushTest {
         oneFreshRow(helper, ComponentTrack.HEAT_SHIELD, 1, 10, 0.05f, 0f, 0);
     }
 
-    private static void oneFreshRow(
+    /** A coolant system sets the row cold first, a quench a cell, so it takes no hull. */
+    @GameTest(structure = BORE, maxTicks = 200)
+    public void coolantSetsAFreshRowCold(GameTestHelper helper) {
+        PodEntity pod = oneFreshRow(helper, ComponentTrack.COOLANT, 1, 0, 1f, 0f, 0);
+        int full = PodCoolant.capacity(pod);
+        int cells = pod.chassis().boreWidth() * pod.chassis().boreWidth();
+        PodCoolant.setQuenches(pod, full);
+        helper.runAfterDelay(
+                20,
+                () -> expect(
+                        helper,
+                        PodCoolant.quenches(pod) == full - cells,
+                        "a row of %s cells left %s of %s quenches",
+                        cells,
+                        PodCoolant.quenches(pod),
+                        full));
+    }
+
+    private static PodEntity oneFreshRow(
             GameTestHelper helper, ComponentTrack part, int tier, int rack, float hull, float share, int bricks) {
         Rig rig = Rig.build(helper, PodRegistry.POD, Direction.UP);
         PodEntity pod = rig.pod;
@@ -302,6 +321,7 @@ public class PodCrustPushTest {
             rig.finish();
             helper.succeed();
         });
+        return pod;
     }
 
     /** A pod with nobody at its controls breaks nothing. */

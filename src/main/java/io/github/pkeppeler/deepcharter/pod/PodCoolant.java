@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
@@ -288,6 +289,32 @@ public final class PodCoolant {
                     SoundSource.NEUTRAL);
         }
         return spent;
+    }
+
+    /** Sets the fresh crust among {@code cells} cold (#931), a quench a cell, for as many as the rack pays for. */
+    static void quenchCrust(PodEntity pod, List<BlockPos> cells) {
+        if (tier(pod) == 0 || !isReadable(pod)) {
+            return;
+        }
+        List<BlockPos> fresh = cells.stream()
+                .filter(cell -> pod.level().getBlockState(cell).getValue(ScabCrustBlock.FRESH))
+                .limit(Math.min(quenches(pod), capacity(pod)))
+                .toList();
+        if (fresh.isEmpty()) {
+            return;
+        }
+        for (BlockPos cell : fresh) {
+            pod.level().setBlockAndUpdate(cell, pod.level().getBlockState(cell).setValue(ScabCrustBlock.FRESH, false));
+        }
+        pod.level()
+                .playSound(
+                        null,
+                        pod.getX(),
+                        pod.getY(),
+                        pod.getZ(),
+                        DeepSound.POD_COOLANT_QUENCH.event(),
+                        SoundSource.NEUTRAL);
+        spend(pod, fresh.size());
     }
 
     private static void spend(PodEntity pod, int spent) {
