@@ -1,0 +1,27 @@
+---
+status: accepted
+---
+
+# No lining shuts the way its own pod came by
+
+[#2792](https://github.com/pkeppeler/deepcharter/issues/2792): pods drill down and sideways and never up. The lining key laid a lid over the pod whenever lava fell from above, also in the pod's own shaft, and rang every open side of a slab, also the tunnel behind the pod. And it left a still source in a tunnel's roof, which ran in later and shut the shaft with stone. [ADR 0321](0321-nothing-that-works-by-itself-closes-the-way-up-of-a-crew-below.md) covers the crew below another pod. This is about the pod's own way.
+
+## Decision
+
+- **Up.** In the row over the pod, no brick goes in a cell of a way up: a square as wide as the pod's bore, over any part of the pod, open for as many rows as its bore is tall. What runs in it does not matter. So the shaft stays open under falling lava, and from a tunnel a block beside its foot too. This holds for the key and for the liner.
+- **The rest of that row is roof.** Lava in it and the open cells beside lava take a brick, by hand and by the liner. By hand every open cell of it does while the lava watch reads lava from above. A chimney too narrow for the pod is closed as before.
+- **Sideways.** A side of the pod that is open over its whole face is a way out. The ring lays a brick there only in a cell that lava can reach. A pod with a drill cuts back through those, and they hold off lava that is really there.
+- **A press that can only lay a lid on the way up lays nothing** and says "A lid would shut you in: fly up past the lava".
+
+## Considered
+
+- **Remember which side the pod came by.** It needs a rule for a turn, for a pilot who boards again, and for two pods in one tunnel. What is open now needs none.
+- **Close the shaft when the pilot asks for it, with a warning.** The pilot presses because lava falls on them, and reads the warning when they want up.
+- **Take the lid down again when the pod climbs.** #2799 gives a climbing pod a push for stone. Slag brick is what a player built, so the push does not touch it.
+
+## Consequences
+
+- It narrows the cap that the user kept with the lava watch on 2026-11-28 (#1663): the cap is there, but not over a pod's own shaft. Lava that falls down that shaft burns the hull until the pilot flies out.
+- In a cave that is open on all four sides the key has nothing to ring, and says so. Lava there it covers as before.
+- A pocket of lava in the roof as wide and as tall as the bore reads as a way up and stays.
+- A pod looks at 9 squares of its roof row (a Mole) to 49 (a Badger or a Hauler), and only when that row has a cell to lay.
