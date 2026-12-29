@@ -611,7 +611,10 @@ public class TowThroughRealRockTest {
                     .deflate(1e-3));
         }
 
-        /** Clears what came into the bore since it was dug (growth, stone from lava and water): no tug flies through it. */
+        /**
+         * Clears what came into the bore since it was dug (growth, stone from lava and water): no tug flies through
+         * it.
+         */
         private void reopen() {
             for (Vec3 at : home) {
                 bore(at).filter(cell -> !level.getBlockState(cell)
@@ -644,8 +647,8 @@ public class TowThroughRealRockTest {
     }
 
     /**
-     * Every pod digs a shaft with two bends in the rock of the first layer, through whatever cave lies there, and is wrecked
-     * at its foot; a tug on a cable brings it up the way it dug, in the middle and in two corners of the bore.
+     * Every pod digs a shaft with two bends in the rock of the first layer, through whatever cave lies there, and is
+     * wrecked at its foot; a tug on a cable brings it up the way it dug, in the middle and in two corners of the bore.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 15000)
     public void aTugBringsEveryWreckHomeByTheWayItDug(GameTestHelper helper) {
@@ -697,8 +700,9 @@ public class TowThroughRealRockTest {
 
     /**
      * A Badger's drift is a row too low for a Hauler. Its pilot sinks one slab before the wreck and drives the drift
-     * again a row lower, in under a minute for 20 blocks of layer 4's rock with the drill a crew has there, comes back, hooks the wreck and brings it along the drift
-     * and up the shaft, with the keys of a pilot and the real drill.
+     * again a row lower, in under a minute for 20 blocks of layer 4's rock with the drill a crew has there, comes
+     * back, hooks the wreck and brings it along the drift and up the shaft, with the keys of a pilot and the real
+     * drill.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 4000)
     public void aBadgerDrivesItsDriftARowLowerAndBringsAHaulerHome(GameTestHelper helper) {
