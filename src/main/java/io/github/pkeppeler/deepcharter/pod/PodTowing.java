@@ -1280,9 +1280,10 @@ public final class PodTowing {
     }
 
     /**
-     * The open place on or beside the {@code path} that a pod held by nothing but {@link #isFormedStone} goes to at once, through
-     * that stone: the one exception to a tow that passes no block. In layer 4 lava and water close a fresh shaft behind
-     * every pod and keep closing it, so no crew could clear it. Goes with #2799, when a climbing pod pushes through.
+     * The open place on or beside the {@code path} that a pod held by nothing but {@link #isFormedStone} goes to at
+     * once, through that stone: the one exception to a tow that passes no block. In layer 4 lava and water close a
+     * fresh shaft behind every pod and keep closing it, so no crew could clear it. Goes with #2799, when a climbing
+     * pod pushes through.
      */
     private static Optional<Vec3> beyondFormedStone(
             PodEntity tower, PodEntity towed, Line line, Vec3 held, List<Vec3> path) {
