@@ -202,6 +202,24 @@ def layer_6_pulse_loop():
     return _furnace(25.0, 2718, beats=5)
 
 
+def layer_7_beat():
+    """One beat in the bone: a low breath that swells for two seconds, then two strokes, the first the hard one. It is dark throughout, and the
+    swell alone tells when the stroke will fall. Two seconds is BeatTuning's swell."""
+    swell = 2.0
+    mix = [0.0] * dsp.seconds(swell + 1.6)
+    rng = random.Random(2813)
+    count = dsp.seconds(swell)
+    rise = [math.pow(i / count, 2.2) for i in range(count)]
+    breath = dsp.filt(dsp.noise(rng, count), "lp", dsp.ramp(count, 90, 240), 0.8)
+    _put(mix, 0.0, dsp.times(breath, rise), 1.6)
+    _put(mix, 0.0, dsp.times(dsp.sine(count, 52.0), rise), 0.35)
+    for at, gain in ((swell, 1.0), (swell + 0.32, 0.55)):
+        _put(mix, at, _sub(dsp.seconds(1.2), 74, 38, 0.22, 0.008), gain)
+        _put(mix, at, _hit(dsp.filt(dsp.noise(rng, dsp.seconds(0.4)), "lp", 260, 0.7), 0.06, 0.004), 2.2 * gain)
+    roomed = dsp.reverb(dsp.filt(mix, "lp", 1400, 0.7), 1.2, 0.3)
+    return dsp.normalize(dsp.widen(dsp.fade(roomed, 0.0, 0.5), 23), 0.8)
+
+
 def _creak(seed, length, freqs, rates, q, mono=False):
     """A creak: sparse stick-slip pulses, rung by a narrow band that slides, swelling and fading. A `mono` one is also played at a place
     (MONO below)."""
@@ -2301,6 +2319,7 @@ RECIPES = {
     "ambient/layer_5_chime": layer_5_chime,
     "ambient/layer_6_loop": layer_6_loop,
     "ambient/layer_6_pulse_loop": layer_6_pulse_loop,
+    "ambient/layer_7_beat": layer_7_beat,
     "hymn/colony": hymn_colony,
     "hymn/layer_1": hymn_layer_1,
     "hymn/layer_2": hymn_layer_2,

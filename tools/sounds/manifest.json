@@ -55,6 +55,10 @@
     "ogg_sha256": "7ae3593adf55041d83c2526cb62540b5b4d2f0e4498e6e01a9f2db7f672b9862",
     "pcm_sha256": "8f1a1128e984ba6ad36d58ff33f6458c08de056e4159d910be64f9abb4fd5c3f"
   },
+  "ambient/layer_7_beat": {
+    "ogg_sha256": "c2dad5a245e71ed1126f426f84a2f7069aa643de2c7444f14598dfb06892efb8",
+    "pcm_sha256": "9c339b7e3718de80ecf4169e6fd43ce194e757697dcedaeec7d45e827b987ddf"
+  },
   "ambient/surface_groan": {
     "ogg_sha256": "458b376f16a80098252bb985c0a49ad5fa2d160e5b5ad7c9cde43806dceb7bb7",
     "pcm_sha256": "881d28f710b0faa18b9949c72fa7388d8076590802924ca0d85482aaace27b2b"

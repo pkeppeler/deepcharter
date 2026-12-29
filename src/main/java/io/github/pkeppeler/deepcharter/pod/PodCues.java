@@ -112,6 +112,7 @@ public final class PodCues {
         for (Entity rider : riders) {
             if (rider instanceof ServerPlayer player) {
                 // action-bar: deepcharter.pod.hard_landing deepcharter.ore.gas_blast deepcharter.pod.collision
+                // action-bar: deepcharter.pod.beat
                 player.sendOverlayMessage(line);
             }
         }

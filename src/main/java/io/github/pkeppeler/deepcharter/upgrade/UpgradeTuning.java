@@ -191,7 +191,9 @@ public record UpgradeTuning(
         tracks.put(ComponentTrack.SOUNDER, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 800L, 2000L)));
         // Invented (#378): the breach brace has no stock part. One tier, 1 for "fitted"; what it does is in
         // PodBraceTuning. The crust it answers ends layer 1, so it is a layer 1 buy.
-        tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f), List.of(0L, 400L)));
+        // (A) Tiers 2 and 3 are what the beat of layer 7 asks for (#2813): first figures, until the balance model has
+        // them.
+        tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 400L, 450_000L, 850_000L)));
         // Invented (#482, #712): the heat shield has no stock part. Its value is the tier number; what each tier does
         // is in PodHeatShieldTuning. Tier 2 is the best a Mole takes; tier 3 is a Prospector's.
         tracks.put(ComponentTrack.HEAT_SHIELD, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 1500L, 3000L, 6000L)));

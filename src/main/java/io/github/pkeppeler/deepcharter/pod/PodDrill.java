@@ -4,6 +4,8 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.Beat;
+import io.github.pkeppeler.deepcharter.layer.BeatTuning;
 import io.github.pkeppeler.deepcharter.layer.BreachService;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.GrainedCrust;
@@ -74,8 +76,12 @@ public final class PodDrill {
 
     private static final double ALIGNED = 1e-6;
 
-    /** Ticks spent on one slab; a different slab or direction starts over, as soon as the pod faces it. */
-    record Progress(Direction direction, BlockPos slabOrigin, int ticks) {
+    /**
+     * Ticks spent on one slab; a different slab or direction starts over, as soon as the pod faces it. A slab with
+     * {@code bone} in it keeps them for a while after {@code at}, the pod's tick of the last one, so a pilot can let go
+     * for a beat ({@link BeatJar}).
+     */
+    record Progress(Direction direction, BlockPos slabOrigin, int ticks, boolean bone, int at) {
         boolean continues(Direction direction, BlockPos slabOrigin) {
             return this.direction == direction && this.slabOrigin.equals(slabOrigin);
         }
@@ -97,7 +103,7 @@ public final class PodDrill {
     static void tick(PodEntity pod, PodStats stats) {
         Direction wanted = PodEvents.isPowered(pod) && !PodLining.working(pod) ? wantedDirection(pod) : null;
         if (wanted == null) {
-            stop(pod);
+            rest(pod);
             return;
         }
         if (EngineSoot.launchRefused(pod)) {
@@ -167,6 +173,14 @@ public final class PodDrill {
             // extra fuel.
             PodFuel.burnForBite(pod, stats, OvergrowthTuning.DEFAULT.drillFuelMultiplier());
         }
+        boolean bone = slab.hasBone();
+        if (bone) {
+            BeatJar.cutting(pod);
+            if (pod.hull() <= 0f) {
+                stop(pod);
+                return;
+            }
+        }
         int ticks = progress != null ? progress.ticks() + 1 : 1;
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
@@ -177,7 +191,7 @@ public final class PodDrill {
         if (ticks
                 < damped * slab.drillTicks(stats, drillTier)
                         + (slab.hasGasPocket() ? PodSounder.bleedPauseTicks(pod) : 0)) {
-            pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks));
+            pod.setDrillProgress(new Progress(wanted, slab.origin(), ticks, bone, pod.tickCount));
             return;
         }
         pod.setDrillProgress(null);
@@ -192,6 +206,18 @@ public final class PodDrill {
     /** The ore in the hold, 0 for a hold this build cannot read, which takes none. */
     private static int oreHeld(PodEntity pod) {
         return pod.cargo().isReadable() ? pod.cargo().entries().size() : 0;
+    }
+
+    /** The pilot asks for no drill: it stops, and a slab of bone keeps its cut for the grace of a beat. */
+    private static void rest(PodEntity pod) {
+        Progress progress = pod.drillProgress();
+        stop(pod);
+        if (progress != null
+                && progress.bone()
+                && pod.tickCount - progress.at() <= BeatTuning.DEFAULT.grace()
+                && PodEvents.isPowered(pod)) {
+            pod.setDrillProgress(progress);
+        }
     }
 
     private static void stop(PodEntity pod) {
@@ -288,6 +314,10 @@ public final class PodDrill {
 
         boolean hasCrystal() {
             return cells.stream().anyMatch(pos -> state(pos).is(RINGING));
+        }
+
+        boolean hasBone() {
+            return cells.stream().anyMatch(pos -> Beat.isBone(state(pos)));
         }
 
         boolean hasOvergrowth() {

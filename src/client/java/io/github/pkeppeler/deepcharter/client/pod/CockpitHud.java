@@ -17,6 +17,7 @@ import io.github.pkeppeler.deepcharter.client.ui.PixelDigits;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.fuel.ReturnGauge;
+import io.github.pkeppeler.deepcharter.layer.Beat;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -331,6 +332,9 @@ public final class CockpitHud {
                             .rect("cockpit " + gauge.name().toLowerCase(Locale.ROOT) + " title"));
                 }
             }
+            if (beat(pod).isPresent()) {
+                into.add(beatBox(client.font, layout, look, guiWidth, guiHeight).rect("cockpit beat"));
+            }
             if (sinkShown(pod)) {
                 into.add(sinkBox(client.font, layout, look, guiWidth, guiHeight).rect("cockpit sink"));
             }
@@ -453,6 +457,8 @@ public final class CockpitHud {
         bar(graphics, decay, layout, Meter.DEPTH, reading.depth(), false, look);
         bar(graphics, decay, layout, Meter.HEAT, reading.heat(), false, look);
         titles(graphics, client.font, layout, look, pod, reading, decay);
+        // The beat takes hull, so the signal's decay never hides it, as it never hides the hull's lamp.
+        beat(pod).ifPresent(beat -> beatReadout(graphics, client.font, layout, look, beat));
         if (sinkShown(pod) && decay.fault(Part.DEPTH) != Fault.DROP) {
             double bar = Math.min(
                     1.0, reading.sink() * look.sink().limit() / look.sink().segments());
@@ -870,6 +876,46 @@ public final class CockpitHud {
         return sinkHold > 0 && !pod.onGround();
     }
 
+    /**
+     * The beat of layer 7 (#2813) for a pod that stands in it: its plate is the SINK plate's place, which a pod needs
+     * only in the air.
+     */
+    public static Optional<Beat> beat(PodEntity pod) {
+        return pod.onGround() ? Beat.at(pod.level(), pod.getBlockY()) : Optional.empty();
+    }
+
+    private static Component beatTitleText() {
+        return Component.translatable("hud.deepcharter.cockpit.beat");
+    }
+
+    /** Where the BEAT plate is: as {@link #sinkBox}, for its own title. */
+    public static Box beatBox(Font font, Layout layout, CockpitLook look, int guiWidth, int guiHeight) {
+        return tabBox(font, layout, look, beatTitleText(), guiWidth, guiHeight);
+    }
+
+    /** The ticks to the next beat in seconds, to a tenth: {@code 3.4s}. */
+    public static String beatValue(Beat beat) {
+        return beat.strikes() ? "0.0s" : String.format(Locale.ROOT, "%.1fs", beat.until() / (double) TICKS_PER_SECOND);
+    }
+
+    /** The BEAT plate: its bar fills as the beat swells, and all of it is in the warning colour while it is on. */
+    private static void beatReadout(
+            GuiGraphicsExtractor graphics, Font font, Layout layout, CockpitLook look, Beat beat) {
+        int color = beat.strikes()
+                ? look.lowColor()
+                : beat.swell() > 0 ? look.sink().warnColor() : look.hullColor();
+        tab(
+                graphics,
+                font,
+                layout,
+                look,
+                beatBox(font, layout, look, graphics.guiWidth(), graphics.guiHeight()),
+                beatTitleText(),
+                beat.swell(),
+                beatValue(beat),
+                color);
+    }
+
     private static Component sinkTitleText() {
         return Component.translatable("hud.deepcharter.cockpit.sink");
     }
@@ -881,10 +927,15 @@ public final class CockpitHud {
      * edge.
      */
     public static Box sinkBox(Font font, Layout layout, CockpitLook look, int guiWidth, int guiHeight) {
+        return tabBox(font, layout, look, sinkTitleText(), guiWidth, guiHeight);
+    }
+
+    private static Box tabBox(
+            Font font, Layout layout, CockpitLook look, Component title, int guiWidth, int guiHeight) {
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
         CockpitLook.SinkLook sink = look.sink();
         int width = Math.max(
-                        font.width(sinkTitleText()) + sink.barGap() + sink.barWidth(),
+                        font.width(title) + sink.barGap() + sink.barWidth(),
                         PixelDigits.width(SINK_WIDEST, look.digits()))
                 + border.left()
                 + border.right()
@@ -916,26 +967,51 @@ public final class CockpitHud {
      */
     private static void sinkReadout(
             GuiGraphicsExtractor graphics, Font font, Layout layout, CockpitLook look, double bar, String value) {
+        CockpitLook.SinkLook sink = look.sink();
         Box box = sinkBox(font, layout, look, graphics.guiWidth(), graphics.guiHeight());
+        int color = sinkColor(bar * sink.segments() / sink.limit(), look);
+        int left = tab(graphics, font, layout, look, box, sinkTitleText(), bar, value, color);
+        int top = tabBarTop(layout, look, box);
+        int mark = left + sink.limit() * sink.barWidth() / sink.segments() - 1;
+        graphics.fill(mark, top - 1, mark + 1, top + sink.barHeight() + 1, look.lowColor());
+    }
+
+    private static int tabBarTop(Layout layout, CockpitLook look, Box box) {
+        int barHeight = look.sink().barHeight();
+        return box.top()
+                + spriteBorder(layout.sprite("tab")).top()
+                + look.titleGap()
+                + (Math.max(look.titleTextHeight(), barHeight) - barHeight) / 2;
+    }
+
+    /** A plate under the band: {@code title}, a bar lit to {@code bar}, and {@code value} under both. The bar's left. */
+    private static int tab(
+            GuiGraphicsExtractor graphics,
+            Font font,
+            Layout layout,
+            CockpitLook look,
+            Box box,
+            Component title,
+            double bar,
+            String value,
+            int color) {
         CrtDraw.sprite(graphics, layout.sprite("tab"), box.left(), box.top(), box.width(), box.height());
         GuiSpriteScaling.NineSlice.Border border = spriteBorder(layout.sprite("tab"));
         CockpitLook.SinkLook sink = look.sink();
-        int color = sinkColor(bar * sink.segments() / sink.limit(), look);
         int x = box.left() + border.left() + look.titleGap();
         int y = box.top() + border.top() + look.titleGap();
         int content = Math.max(look.titleTextHeight(), sink.barHeight());
-        graphics.text(font, sinkTitleText(), x, y + (content - look.titleTextHeight()) / 2, color);
-        int left = x + font.width(sinkTitleText()) + sink.barGap();
-        int top = y + (content - sink.barHeight()) / 2;
+        graphics.text(font, title, x, y + (content - look.titleTextHeight()) / 2, color);
+        int left = x + font.width(title) + sink.barGap();
+        int top = tabBarTop(layout, look, box);
         int lit = (int) Math.ceil(bar * sink.segments() - 1e-9);
         for (int i = 0; i < sink.segments(); i++) {
             int from = left + i * sink.barWidth() / sink.segments();
             int to = left + (i + 1) * sink.barWidth() / sink.segments() - 1;
             graphics.fill(from, top, to, top + sink.barHeight(), i < lit ? color : look.offColor());
         }
-        int mark = left + sink.limit() * sink.barWidth() / sink.segments() - 1;
-        graphics.fill(mark, top - 1, mark + 1, top + sink.barHeight() + 1, look.lowColor());
         valueDigits(graphics, look, box, border, value, y + content + look.titleGap(), color);
+        return left;
     }
 
     /** {@code value} in the pixel digits at {@code y}, centred between {@code box}'s borders. */
