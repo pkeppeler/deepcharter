@@ -14,6 +14,8 @@ set -euo pipefail
 
 TRIES=7
 WAIT_SECONDS=10
+# Short, so that a fetch that hangs at every try still ends with our message inside the job's five minutes.
+FETCH_SECONDS=15
 
 repo=${GITHUB_REPOSITORY:-pkeppeler/deepcharter}
 
@@ -32,7 +34,7 @@ fail() {
 export GIT_HTTP_LOW_SPEED_LIMIT=${GIT_HTTP_LOW_SPEED_LIMIT:-200000}
 export GIT_HTTP_LOW_SPEED_TIME=${GIT_HTTP_LOW_SPEED_TIME:-15}
 limited() {
-  if command -v timeout >/dev/null; then timeout -k 5 "${CI_FETCH_TRY_SECONDS:-30}" "$@"; else "$@"; fi
+  if command -v timeout >/dev/null; then timeout -k 5 "${CI_FETCH_TRY_SECONDS:-$FETCH_SECONDS}" "$@"; else "$@"; fi
 }
 
 # Sets sha, head, base and behind and returns 0 when the ref is current. Returns 1 with `late` saying why it is not yet,
