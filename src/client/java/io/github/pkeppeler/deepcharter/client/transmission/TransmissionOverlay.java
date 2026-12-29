@@ -392,6 +392,11 @@ public final class TransmissionOverlay {
         return current != null;
     }
 
+    /** True while a transmission or a radio line is on screen or waits for it. */
+    public static boolean isBusy() {
+        return current != null || !PENDING.isEmpty() || !RADIO.isEmpty();
+    }
+
     /** True while a transmission or a radio line is drawn: one that waits is not. */
     public static boolean drawn() {
         return current != null && !waits;

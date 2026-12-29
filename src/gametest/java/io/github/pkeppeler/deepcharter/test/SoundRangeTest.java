@@ -137,7 +137,6 @@ public class SoundRangeTest {
         LOUDER.put(DeepSound.CREATURE_LISTENER_LEAVE, 3.5f); // as far as its steps
         LOUDER.put(DeepSound.CREATURE_LISTENER_CUT, 2f); // Listener.CUT_VOLUME
         LOUDER.put(DeepSound.CREATURE_LISTENER_BREAK, 2f); // Listener.BREAK_VOLUME: a charge is thrown from afar
-        LOUDER.put(DeepSound.POD_SIGNAL_CRACKLE, 2f); // NotePlacer.RADIO_VOLUME: MOLE-0117's radio, in the dark
         LOUDER.put(DeepSound.POD_SONAR_BURST, 3f); // PodSonarBurst.VOLUME: a very loud ping
         LOUDER.put(DeepSound.DRILL_PLASTIC, 4f); // PodCharge.BLAST_VOLUME: heard as far as a launcher fires
         LOUDER.put(DeepSound.TOOL_WINCH, 1.2f); // PodTether: a winch that hauls is loud
@@ -157,6 +156,8 @@ public class SoundRangeTest {
                 DeepSound.POD_ENGINE_DRILL_SIDE,
                 DeepSound.POD_ENGINE_DRILL_DOWN,
                 DeepSound.POD_ROTOR));
+        // MoleRadio: MOLE-0117's, at volume 2 (32 blocks), started by the client at 24 blocks.
+        NOT_BROADCAST.add(DeepSound.POD_SIGNAL_CRACKLE);
         // AmbienceTicker and the phonographs.
         for (DeepSound sound : DeepSound.values()) {
             String path = sound.event().location().getPath();
@@ -217,8 +218,6 @@ public class SoundRangeTest {
         FADES.put(DeepSound.CREATURE_UNDERTOW_DRAW, 48f);
         FADES.put(DeepSound.CREATURE_UNDERTOW_HURT, 48f);
         FADES.put(DeepSound.CREATURE_UNDERTOW_THROW, 48f);
-        // MOLE-0117's radio (#2760) starts at 24 blocks.
-        FADES.put(DeepSound.POD_SIGNAL_CRACKLE, 32f);
         // As the bell it was: a thrower 40 blocks off, as far as it draws a creature, hears it plainly.
         FADES.put(DeepSound.TOOL_DECOY, 576f);
     }

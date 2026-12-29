@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.handbook.Notes;
+import io.github.pkeppeler.deepcharter.handbook.placed.MoleRadioPayload;
 import io.github.pkeppeler.deepcharter.handbook.placed.NotePlacer;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesData;
@@ -17,7 +18,6 @@ import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -483,7 +483,23 @@ public class PlacedNotesTest {
                 expect(helper, state.getLightEmission() == 0, "it is dark: %s", state);
                 expect(helper, state.getDestroySpeed(there.level(), at) < 0, "nothing breaks it: %s", state);
             }
+            // A way round it on every side, for a pod too.
+            for (BlockPos at : BlockPos.betweenClosed(corner.offset(-2, 1, -2), corner.offset(3, 3, 3))) {
+                expect(
+                        helper,
+                        cells.contains(at) || there.level().getBlockState(at).is(Blocks.WATER),
+                        "nobody is shut in beside it: %s at %s",
+                        there.level().getBlockState(at),
+                        at);
+            }
+            // Dug away from the side and from below, it hangs there and closes nothing.
+            BlockPos.betweenClosed(corner.offset(-4, -4, -1), corner.offset(4, -1, 2))
+                    .forEach(at -> there.level().setBlock(at, air(), Block.UPDATE_CLIENTS));
+            for (BlockPos at : cells) {
+                expect(helper, there.level().getBlockState(at).is(LayerBlocks.MOLE_0117), "%s has come down", at);
+            }
             MockPlayer mock = there.mock();
+            mock.announceChannel(MoleRadioPayload.TYPE);
             // arrived-ok: as in inHall
             mock.teleportTo(there.level(), Vec3.atBottomCenterOf(corner.offset(-3, 0, 0)), 0f, 0f);
             for (int look = 0; look < 20; look++) {
@@ -495,9 +511,7 @@ public class PlacedNotesTest {
                         expect(
                                 helper,
                                 crackles(mock) == 1,
-                                "it is heard once, not %s times: %s",
-                                crackles(mock),
-                                mock.soundsHeardAtPlaces());
+                                "it is heard once, not %s times", crackles(mock));
                         BlockPos side = cells.getLast();
                         there.level()
                                 .getBlockState(side)
@@ -517,10 +531,8 @@ public class PlacedNotesTest {
         });
     }
 
-    private static long crackles(MockPlayer mock) {
-        return mock.soundsInTheWorld().stream()
-                .filter(DeepSound.POD_SIGNAL_CRACKLE.event().location()::equals)
-                .count();
+    private static int crackles(MockPlayer mock) {
+        return mock.payloadsOf(MoleRadioPayload.class).size();
     }
 
     /** Shafts four blocks apart under the whole hall, each deeper than the rock that is asked for: nowhere is left. */

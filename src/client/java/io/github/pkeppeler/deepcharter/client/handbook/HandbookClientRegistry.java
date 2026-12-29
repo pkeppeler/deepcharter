@@ -42,6 +42,7 @@ public final class HandbookClientRegistry {
             ClientPencil.set(List.of());
             RecipeUnlocks.forget();
         });
+        MoleRadio.register();
         HandbookKeys.register();
         CatalogueScreens.register();
     }

@@ -8,6 +8,9 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
+import io.github.pkeppeler.deepcharter.handbook.placed.NotePlacer;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNote;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesData;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.DrownedPodBlock;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -438,6 +441,56 @@ public class ConvoyNineTest {
         } finally {
             hauler.discard();
         }
+    }
+
+    /** The hymn sheet (#2760) comes in the water beside a drowned pod, in its lamps, once a crew is by the line. */
+    @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
+    public void theHymnSheetLiesBesideAPodOfTheLine(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+        Zones.Span road = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.ROAD_ZONE);
+        List<ConvoyNine.Stop> stops = ConvoyNine.line(level).stops();
+        Set<FarChunks.At> chunks = stops.stream()
+                .flatMap(stop -> FarChunks.overBlocks(level, stop.x() - 8, stop.z() - 8, stop.x() + 8, stop.z() + 8)
+                        .stream())
+                .collect(Collectors.toSet());
+        MockPlayer crew = MockPlayers.join(helper, "ConvoySinger");
+        CharterId charter = TestCharters.found(helper, level.getServer(), crew.player());
+        NotePlacer placer = new NotePlacer(level);
+        boolean[] there = {false};
+        FarChunks.whenBlocksLoaded(helper, List.copyOf(chunks), () -> {
+            ConvoyNine.Stop over = stops.get(6);
+            crew.player().setGameMode(GameType.SURVIVAL);
+            crew.player().setPermanentlyInvulnerable(true);
+            // arrived-ok: a server GameTest's mock, sent into chunks the test holds
+            crew.teleportTo(level, new Vec3(over.x() + 0.5, road.high() - 1, over.z() + 0.5), 0f, 0f);
+            there[0] = true;
+        });
+        TestTicks.each(helper, () -> {
+            if (!there[0]) {
+                return;
+            }
+            placer.look(List.of(crew.player()));
+            PlacedNotesData.placeOf(level.getServer(), charter, PlacedNote.HYMN).ifPresent(place -> {
+                BlockPos at = place.sheet().at().pos();
+                TestCleanups.onFinish(
+                        helper, () -> level.setBlock(at, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS));
+                expect(
+                        helper,
+                        level.getBlockState(at)
+                                .equals(NoteBlock.stateOf(17).setValue(NoteBlock.WATERLOGGED, true)),
+                        "the sheet lies in the water at %s: %s",
+                        at,
+                        level.getBlockState(at));
+                expect(helper, place.sheet().lamp().isEmpty(), "the pod's lamps are enough");
+                expect(
+                        helper,
+                        BlockPos.betweenClosedStream(at.offset(-1, -2, -1), at.offset(1, 2, 1))
+                                .anyMatch(by -> level.getBlockState(by).is(LayerBlocks.DROWNED_POD)),
+                        "a pod stands beside %s",
+                        at);
+                helper.succeed();
+            });
+        });
     }
 
     /** The drill stops on what it may not take, and says why each time the pilot holds it there (#2550). */

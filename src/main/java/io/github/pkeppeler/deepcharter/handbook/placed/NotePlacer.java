@@ -19,7 +19,6 @@ import io.github.pkeppeler.deepcharter.layer.MinersLampBlock;
 import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
-import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -41,7 +40,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -94,9 +92,6 @@ public final class NotePlacer {
     /** Pods are looked for when a crew is this near the line. */
     private static final int CONVOY_NEAR = 128;
 
-    /** Over 1 a sound carries farther: so it is heard, faint, from as far off as it plays for. */
-    private static final float RADIO_VOLUME = 2f;
-
     private static final int LAID = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     /** The placer of each level, server thread only. */
@@ -141,6 +136,7 @@ public final class NotePlacer {
     }
 
     public static void init() {
+        MoleRadioPayload.register();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> PLACERS.clear());
         ServerPlayerEvents.LEAVE.register(
                 player -> PLACERS.values().forEach(placer -> placer.explorers.left(player.getUUID())));
@@ -366,15 +362,9 @@ public final class NotePlacer {
         Long last = heard.get(charter);
         if (came && (last == null || now - last >= tuning.hearAgain())) {
             heard.put(charter, now);
-            level.playSound(
-                    null,
-                    at.x,
-                    at.y,
-                    at.z,
-                    DeepSound.POD_SIGNAL_CRACKLE.event(),
-                    SoundSource.NEUTRAL,
-                    RADIO_VOLUME,
-                    1f);
+            crew.stream()
+                    .filter(player -> player.position().closerThan(at, tuning.hearBlocks()))
+                    .forEach(player -> MoleRadioPayload.send(player, at));
         }
     }
 
