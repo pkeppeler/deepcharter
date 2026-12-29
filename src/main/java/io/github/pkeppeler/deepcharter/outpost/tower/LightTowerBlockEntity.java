@@ -45,11 +45,6 @@ import org.jspecify.annotations.Nullable;
 public final class LightTowerBlockEntity extends BlockEntity {
     /** A lattice point with no glow. */
     private static final long NONE = Long.MIN_VALUE;
-    /**
-     * The low-fuel warning's volume. Over 1 it plays no louder: it is sent to 16 blocks times this and fades to nothing
-     * there, past the light's edge.
-     */
-    private static final float LOW_VOLUME = 3f;
     /** A game time never reached. */
     private static final long NEVER = Long.MIN_VALUE;
 
@@ -92,8 +87,22 @@ public final class LightTowerBlockEntity extends BlockEntity {
         return litres > 0;
     }
 
+    /** Whether the fuel left is within the time it warns at. */
+    boolean low() {
+        return litres * tuning.secondsPerLitre() <= tuning.lowWarningSeconds();
+    }
+
+    int minutesLeft() {
+        return tuning.minutesOf(litres);
+    }
+
+    /** Blocks from the lamp within which a person is told it runs low or goes dark. */
+    int tellBlocks() {
+        return tuning.tellBlocks();
+    }
+
     /** The cell of the lamp, over the footing: the centre of the light. */
-    private BlockPos lamp() {
+    BlockPos lamp() {
         return getBlockPos().above();
     }
 
@@ -270,29 +279,15 @@ public final class LightTowerBlockEntity extends BlockEntity {
         DrawSources.darkTower(level, getBlockPos());
         showLit(level, false);
         warned = false;
-        level.playSound(null, lamp(), DeepSound.LIGHT_OUT.event(), SoundSource.BLOCKS, 0.8f, 0.6f);
-        tellNear(level, Component.translatable("message.deepcharter.light_tower.out"));
+        LightTowerNotices.warn(level, this);
     }
 
     private void warnIfLow(ServerLevel level) {
-        if (warned || litres * tuning.secondsPerLitre() > tuning.lowWarningSeconds()) {
+        if (warned || !low()) {
             return;
         }
         warned = true;
-        level.playSound(null, lamp(), DeepSound.LIGHT_LOW.event(), SoundSource.BLOCKS, LOW_VOLUME, 1f);
-        tellNear(level, Component.translatable("message.deepcharter.light_tower.low", tuning.minutesOf(litres)));
-    }
-
-    /** Tells everyone within {@link LightTowerTuning#tellBlocks} of the lamp, inside its light or just outside it. */
-    private void tellNear(ServerLevel level, Component line) {
-        Vec3 centre = Vec3.atCenterOf(lamp());
-        double reach = tuning.tellBlocks();
-        for (ServerPlayer player : level.players()) {
-            if (player.position().distanceToSqr(centre) <= reach * reach) {
-                // action-bar: message.deepcharter.light_tower.out message.deepcharter.light_tower.low
-                player.sendOverlayMessage(line);
-            }
-        }
+        LightTowerNotices.warn(level, this);
     }
 
     /** {@code player} puts one fuel item of {@code stack} in the tank, or is told the tank is full. */
@@ -316,7 +311,7 @@ public final class LightTowerBlockEntity extends BlockEntity {
             burnedTo = server.getGameTime();
         }
         litres += added;
-        if (litres * tuning.secondsPerLitre() > tuning.lowWarningSeconds()) {
+        if (!low()) {
             warned = false;
         }
         stack.consume(1, player);

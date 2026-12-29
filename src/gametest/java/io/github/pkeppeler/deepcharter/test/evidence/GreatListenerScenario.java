@@ -133,7 +133,6 @@ public class GreatListenerScenario extends EvidenceScenario {
         // Back to where it was thrown from.
         server.runOnServer(running ->
                 TestEntities.vehicle(player(running), PodEntity.class).setPos(at));
-        smallHang(context, server, lair, "5-hangs-over-a-pod-320");
         server.runOnServer(running -> {
             PodEntity pod = TestEntities.vehicle(player(running), PodEntity.class);
             player(running).stopRiding();
