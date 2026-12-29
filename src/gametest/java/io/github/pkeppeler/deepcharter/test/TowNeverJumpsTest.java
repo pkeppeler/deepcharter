@@ -178,15 +178,7 @@ public class TowNeverJumpsTest {
         Vec3 start = lies.add(7, 0, 0);
         Watch watch = (tower, towed, age) -> {
             if (age == 1) {
-                RoomCarver.carve(
-                        (ServerLevel) towed.level(),
-                        row,
-                        row,
-                        FLOOR,
-                        FLOOR + 6,
-                        Z + 5 * STEP + 1,
-                        Z + 5 * STEP + WIDTH - 1,
-                        LayerBlocks.PACKED_SHALE);
+                wall((ServerLevel) towed.level(), Z + 5 * STEP, row, row, LayerBlocks.PACKED_SHALE);
             }
             expect(
                     helper,
@@ -200,7 +192,7 @@ public class TowNeverJumpsTest {
             }
             return age > 82;
         };
-        stage(helper, 5, hall(), start, lies, age -> start.add(Math.min(20, age * SPEED), 0, 0), watch, true);
+        stage(helper, 5, hall(), start, lies, east(start, 20), watch, true);
     }
 
     /**
@@ -212,7 +204,7 @@ public class TowNeverJumpsTest {
         // The tower arrives 3 from the wall of a closed room, which lies on the side that its tow was on.
         Dig dig = (level, at) -> {
             hall().in(level, at);
-            RoomCarver.carve(level, X + 22, X + 22, FLOOR, FLOOR + 6, at + 1, at + WIDTH - 1, LayerBlocks.PACKED_SHALE);
+            wall(level, at, X + 22, X + 22, LayerBlocks.PACKED_SHALE);
         };
         Vec3 lies = new Vec3(X + 4, FLOOR, z + 10);
         Vec3 start = lies.add(7, 0, 0);
@@ -279,15 +271,8 @@ public class TowNeverJumpsTest {
                         age < dug ? Math.min(1.5, age * SPEED) : 1.5 + Math.min(16, (age - dug) * SPEED), 0, 0),
                 (tower, towed, age) -> {
                     if (age == 1 || age == dug) {
-                        RoomCarver.carve(
-                                (ServerLevel) towed.level(),
-                                row,
-                                row,
-                                FLOOR,
-                                FLOOR + 6,
-                                z + 1,
-                                z + WIDTH - 1,
-                                age == 1 ? LayerBlocks.PACKED_SHALE : Blocks.AIR);
+                        Block block = age == 1 ? LayerBlocks.PACKED_SHALE : Blocks.AIR;
+                        wall((ServerLevel) towed.level(), z, row, row, block);
                     }
                     if (age < dug) {
                         expect(helper, towed.getX() < row, "the tow came through the wall to %s", towed.position());
@@ -324,8 +309,7 @@ public class TowNeverJumpsTest {
     private static void rowAtTheRoof(GameTestHelper helper, int hall, Block row, boolean passes) {
         int z = Z + hall * STEP;
         Dig dig = (level, at) -> {
-            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 5, at, at + 9, LayerBlocks.PACKED_SHALE);
-            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
+            drift().in(level, at);
             RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 3, at + 6, row);
         };
         Vec3 lies = new Vec3(X + 4, FLOOR, z + 5);
@@ -336,7 +320,7 @@ public class TowNeverJumpsTest {
                 dig,
                 start,
                 lies,
-                age -> start.add(Math.min(24, age * SPEED), 0, 0),
+                east(start, 24),
                 (tower, towed, age) -> {
                     if (!passes) {
                         expect(
@@ -378,8 +362,7 @@ public class TowNeverJumpsTest {
     private static void wallBesideStone(GameTestHelper helper, int hall, int thick) {
         Dig dig = (level, at) -> {
             hall().in(level, at);
-            RoomCarver.carve(
-                    level, X + 9, X + 8 + thick, FLOOR, FLOOR + 6, at + 1, at + WIDTH - 1, LayerBlocks.PACKED_SHALE);
+            wall(level, at, X + 9, X + 8 + thick, LayerBlocks.PACKED_SHALE);
             // One under the tow, and one in the way its hull would take on the tower's side.
             RoomCarver.carve(level, X + 5, X + 5, FLOOR - 1, FLOOR - 1, at + 10, at + 10, Blocks.COBBLESTONE);
             RoomCarver.carve(level, X + 14, X + 14, FLOOR, FLOOR, at + 10, at + 10, Blocks.COBBLESTONE);
@@ -392,7 +375,7 @@ public class TowNeverJumpsTest {
                 dig,
                 start,
                 lies,
-                age -> start.add(Math.min(20, age * SPEED), 0, 0),
+                east(start, 20),
                 (tower, towed, age) -> {
                     expect(
                             helper,
@@ -419,8 +402,7 @@ public class TowNeverJumpsTest {
 
     private static void plug(GameTestHelper helper, int hall, Block one, boolean passes) {
         Dig dig = (level, at) -> {
-            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 5, at, at + 9, LayerBlocks.PACKED_SHALE);
-            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
+            drift().in(level, at);
             RoomCarver.carve(level, X + 12, X + 13, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.COBBLESTONE);
             RoomCarver.carve(level, X + 13, X + 13, FLOOR + 1, FLOOR + 1, at + 4, at + 4, one);
         };
@@ -432,7 +414,7 @@ public class TowNeverJumpsTest {
                 dig,
                 start,
                 lies,
-                age -> start.add(Math.min(24, age * SPEED), 0, 0),
+                east(start, 24),
                 (tower, towed, age) -> {
                     if (age < 120) {
                         return false;
@@ -491,14 +473,8 @@ public class TowNeverJumpsTest {
         int far = near + 1000;
         Vec3 lies = new Vec3(near + 5, FLOOR, Z + 10);
         Vec3 landing = new Vec3(far + 20, FLOOR, Z + 10);
-        List<BlockPos> chunks = new ArrayList<>();
-        for (int room : new int[] {near, far}) {
-            for (int x = room; x <= room + LENGTH + 8; x += 16) {
-                for (int dz : new int[] {0, WIDTH}) {
-                    chunks.add(new BlockPos(Math.min(x, room + LENGTH), FLOOR, Z + dz));
-                }
-            }
-        }
+        List<BlockPos> chunks = new ArrayList<>(columns(near, Z));
+        chunks.addAll(columns(far, Z));
         PodEntity[] pods = {null, null};
         int[] ready = {0};
         FarChunks.awaitEntityTicking(helper, level, chunks, index -> {
@@ -560,8 +536,7 @@ public class TowNeverJumpsTest {
         int hall = 16;
         int z = Z + hall * STEP;
         Dig dig = (level, at) -> {
-            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 5, at, at + 9, LayerBlocks.PACKED_SHALE);
-            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, at + 3, at + 6, Blocks.AIR);
+            drift().in(level, at);
             RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 3, at + 4, LayerBlocks.GREEN_SHALE);
             RoomCarver.carve(level, X + 12, X + 12, FLOOR + 3, FLOOR + 3, at + 5, at + 6, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 12, X + 12, FLOOR + 4, FLOOR + 4, at + 5, at + 5, Blocks.LAVA);
@@ -571,37 +546,28 @@ public class TowNeverJumpsTest {
         MockPlayer pilot = MockPlayers.join(helper, "names-the-block");
         int broken = 60;
         int again = TowTuning.DEFAULT.stuckRepeatTicks() + 10;
-        stage(
-                helper,
-                hall,
-                dig,
-                start,
-                lies,
-                age -> start.add(Math.min(9.2, age * SPEED), 0, 0),
-                (tower, towed, age) -> {
-                    if (age == 1) {
-                        pilot.teleportTo((ServerLevel) tower.level(), start, 0f, 0f);
-                        expect(helper, pilot.player().startRiding(tower, true, false), "the pilot could not board");
-                    }
-                    ServerLevel level = (ServerLevel) tower.level();
-                    if (age == broken) {
-                        expectLastStuck(helper, pilot, "stuck_on_lava", "message.deepcharter.towing.rubble");
-                        // Not with the carver, which seals what runs in beside the cells it cuts.
-                        level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 3), false);
-                        level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 4), false);
-                    }
-                    if (age == broken + again) {
-                        expectLastStuck(helper, pilot, "stuck_on_lava", LayerBlocks.PACKED_SHALE.getDescriptionId());
-                        RoomCarver.carve(
-                                level, X + 12, X + 12, FLOOR + 4, FLOOR + 4, z + 5, z + 5, LayerBlocks.PACKED_SHALE);
-                    }
-                    if (age < broken + 2 * again) {
-                        return false;
-                    }
-                    expectLastStuck(helper, pilot, "stuck_on", LayerBlocks.PACKED_SHALE.getDescriptionId());
-                    pilot.leave();
-                    return true;
-                });
+        stage(helper, hall, dig, start, lies, east(start, 9.2), (tower, towed, age) -> {
+            if (age == 1) {
+                board(helper, pilot, tower, start);
+            }
+            ServerLevel level = (ServerLevel) tower.level();
+            if (age == broken) {
+                expectLastStuck(helper, pilot, "stuck_on_lava", "message.deepcharter.towing.rubble");
+                // Not with the carver, which seals what runs in beside the cells it cuts.
+                level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 3), false);
+                level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 4), false);
+            }
+            if (age == broken + again) {
+                expectLastStuck(helper, pilot, "stuck_on_lava", LayerBlocks.PACKED_SHALE.getDescriptionId());
+                RoomCarver.carve(level, X + 12, X + 12, FLOOR + 4, FLOOR + 4, z + 5, z + 5, LayerBlocks.PACKED_SHALE);
+            }
+            if (age < broken + 2 * again) {
+                return false;
+            }
+            expectLastStuck(helper, pilot, "stuck_on", LayerBlocks.PACKED_SHALE.getDescriptionId());
+            pilot.leave();
+            return true;
+        });
     }
 
     /**
@@ -648,10 +614,8 @@ public class TowNeverJumpsTest {
         MockPlayer aboard = MockPlayers.join(helper, "no-room-aboard");
         stage(helper, 12, dig, start, lies, age -> age < 10 ? start : there, (tower, towed, age) -> {
             if (age == 1) {
-                pilot.teleportTo((ServerLevel) tower.level(), start, 0f, 0f);
-                expect(helper, pilot.player().startRiding(tower, true, false), "the pilot could not board");
-                aboard.teleportTo((ServerLevel) towed.level(), lies, 0f, 0f);
-                expect(helper, aboard.player().startRiding(towed, true, false), "nobody could board the tow");
+                board(helper, pilot, tower, start);
+                board(helper, aboard, towed, lies);
             }
             expect(
                     helper,
@@ -693,7 +657,7 @@ public class TowNeverJumpsTest {
 
     /**
      * A tug flies low over a cave floor strewn with rocks up to 3 high, its Hauler behind it on the ground: the
-     * Hauler is drawn over and round them, in every one of eight caves. It used to leap over them to the tug.
+     * Hauler is drawn over and round them, in every one of eight caves.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1200)
     public void aTowComesOverTheRocksOfACaveFloor(GameTestHelper helper) {
@@ -893,6 +857,27 @@ public class TowNeverJumpsTest {
                 true);
     }
 
+    /** The places whose chunks a hall from {@code x}, {@code z} lies in. */
+    private static List<BlockPos> columns(int x, int z) {
+        List<BlockPos> columns = new ArrayList<>();
+        for (int at = x; at <= x + LENGTH + 8; at += 16) {
+            for (int dz : new int[] {0, WIDTH}) {
+                columns.add(new BlockPos(Math.min(at, x + LENGTH), FLOOR, z + dz));
+            }
+        }
+        return columns;
+    }
+
+    /** A tower that flies east from {@code start} for {@code blocks}, and waits there. */
+    private static Pilot east(Vec3 start, double blocks) {
+        return age -> start.add(Math.min(blocks, age * SPEED), 0, 0);
+    }
+
+    private static void board(GameTestHelper helper, MockPlayer player, PodEntity pod, Vec3 at) {
+        player.teleportTo((ServerLevel) pod.level(), at, 0f, 0f);
+        expect(helper, player.player().startRiding(pod, true, false), "a player could not board at %s", at);
+    }
+
     private static double middle(int hall) {
         return Z + hall * STEP + WIDTH / 2.0;
     }
@@ -905,11 +890,24 @@ public class TowNeverJumpsTest {
         };
     }
 
+    /** A drift 4 wide and 4 high along x, closed at both ends. */
+    private static Dig drift() {
+        return (level, z) -> {
+            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + 5, z, z + 9, LayerBlocks.PACKED_SHALE);
+            RoomCarver.carve(level, X + 1, X + LENGTH - 1, FLOOR, FLOOR + 3, z + 3, z + 6, Blocks.AIR);
+        };
+    }
+
+    /** Fills the hall at {@code z} with {@code block} from side to side, from {@code fromX} to {@code toX}. */
+    private static void wall(ServerLevel level, int z, int fromX, int toX, Block block) {
+        RoomCarver.carve(level, fromX, toX, FLOOR, FLOOR + 6, z + 1, z + WIDTH - 1, block);
+    }
+
     /** The hall with a wall one block thick right across it, 9 blocks in. */
     private static Dig walled() {
         return (level, z) -> {
             hall().in(level, z);
-            RoomCarver.carve(level, X + 9, X + 9, FLOOR, FLOOR + 6, z + 1, z + WIDTH - 1, LayerBlocks.PACKED_SHALE);
+            wall(level, z, X + 9, X + 9, LayerBlocks.PACKED_SHALE);
         };
     }
 
@@ -962,12 +960,7 @@ public class TowNeverJumpsTest {
         int z = Z + hall * STEP;
         PodEntity[] pods = {null, null};
         Vec3[] was = {lies};
-        List<BlockPos> chunks = new ArrayList<>();
-        for (int x = X; x <= X + LENGTH + 8; x += 16) {
-            for (int dz : new int[] {0, WIDTH}) {
-                chunks.add(new BlockPos(Math.min(x, X + LENGTH), FLOOR, z + dz));
-            }
-        }
+        List<BlockPos> chunks = columns(X, z);
         int[] ready = {0};
         FarChunks.awaitEntityTicking(helper, level, chunks, index -> {
             if (++ready[0] < chunks.size()) {

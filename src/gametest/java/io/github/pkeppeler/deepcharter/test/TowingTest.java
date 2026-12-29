@@ -472,8 +472,7 @@ public class TowingTest {
                     double gap = tower.position().distanceTo(towed.position());
                     double step = towed.position().distanceTo(was[0]);
                     was[0] = towed.position();
-                    // The pod goes aside from under the ledge and up past it, for some ticks behind the line. It used
-                    // to be set on the ledge at once, a leap of 3 blocks (#2781).
+                    // The pod goes aside from under the ledge and up past it, for some ticks behind the line.
                     over[0] += gap > trail + 0.25 ? 1 : 0;
                     if (over[0] > LEDGE_TICKS
                             || gap > PodTowing.reach()
@@ -774,8 +773,7 @@ public class TowingTest {
 
     /**
      * A Badger's drift is 4 wide and 3 high, a row too low for a Hauler's wreck (#2550). The wreck waits at its mouth
-     * and the pilot is told what way it needs, whatever the Badger flies to: it used to jump to the Badger through the
-     * rock (#2781). With the drift's floor sunk by a row, from where the wreck lies on, the Badger brings it
+     * and the pilot is told what way it needs, whatever the Badger flies to. With the drift's floor sunk by a row, from where the wreck lies on, the Badger brings it
      * along the drift, up the shaft and into the open.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 1200)
