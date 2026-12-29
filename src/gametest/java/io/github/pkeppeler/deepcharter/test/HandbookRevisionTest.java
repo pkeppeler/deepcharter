@@ -161,6 +161,35 @@ public class HandbookRevisionTest {
         helper.succeed();
     }
 
+    /** A sign-on is recorded before the handbook is sent: else the step reaches the client later, and pops up as new. */
+    @GameTest
+    public void theSyncAtADeliveryCarriesTheStepsItRecords(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        MockPlayer director = MockPlayers.join(helper, "Director");
+        director.announceChannel(HandbookSyncPayload.TYPE);
+        UUID id = director.player().getUUID();
+        // A charter saved without its steps: nothing but the delivery records them.
+        CharterId charter = CharterId.random();
+        Failures.expect(
+                helper,
+                CharterData.get(server)
+                        .found(id, "Rev " + id.toString().substring(0, 8), charter)
+                        .isEmpty(),
+                "founding");
+        TransmissionData data = TransmissionData.get(server);
+        data.fire(charter, TransmissionCatalog.require(id("surface_arrival")));
+        Transmissions.onJoined(server, data, charter, id);
+        helper.runAfterDelay(2, () -> {
+            List<HandbookSyncPayload> sent = director.payloadsOf(HandbookSyncPayload.class);
+            Failures.expect(
+                    helper,
+                    !sent.isEmpty() && sent.getFirst().completed().contains(HandbookProgress.JOIN_CHARTER),
+                    "the delivery's sync should carry the sign-on: %s",
+                    sent);
+            helper.succeed();
+        });
+    }
+
     @GameTest
     public void unreadableTransmissionsLeaveTheBookAtRevisionOne(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();

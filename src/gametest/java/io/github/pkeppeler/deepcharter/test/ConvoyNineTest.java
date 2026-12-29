@@ -7,6 +7,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.Limpet;
+import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
+import io.github.pkeppeler.deepcharter.creature.Limpets;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.DrownedPodBlock;
@@ -21,16 +25,20 @@ import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HullSpot;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.pod.SonarEvents;
 import io.github.pkeppeler.deepcharter.pod.SonarPing;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
+import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
@@ -45,15 +53,19 @@ import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -65,7 +77,9 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
@@ -819,6 +833,183 @@ public class ConvoyNineTest {
             expect(helper, written.equals(newer), "the record is written back as it was, not as %s", written);
             helper.succeed();
         });
+    }
+
+    /** How far past {@link LimpetTuning#convoyBlocks} a test stands where limpets come as they always do. */
+    private static final int CLEAR = 24;
+
+    /**
+     * None is set out within reach of a wreck (#2785): not beside a drill among the wrecks, and not on the rock within
+     * reach of them that a drill just outside could draw one from. Far from them the same room sends one.
+     */
+    @GameTest(environment = GROUND, maxTicks = MAX_TICKS)
+    public void noLimpetIsSetOutByTheConvoy(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+        double kept = LimpetTuning.DEFAULT.convoyBlocks();
+        Water water = Water.beside(level, (int) Math.ceil(kept) + CLEAR, 12);
+        FarChunks.awaitAllEntityTicking(helper, level, water.chunks(), () -> {
+            water.fill(helper);
+            PodEntity among = water.pod(level, 0);
+            PodEntity outside = water.pod(level, kept + 4);
+            PodEntity far = water.pod(level, kept + CLEAR);
+            List<Limpet> among0 = sent(level, among, 40);
+            List<Limpet> edge = sent(level, outside, 40);
+            List<Limpet> beyond = sent(level, far, 1);
+            Stream.of(among, outside, far).forEach(PodEntity::discard);
+            expect(helper, !beyond.isEmpty(), "none comes far from the wrecks: the room sends nothing at all");
+            expect(helper, among0.isEmpty(), "one was set out among the wrecks: %s", among0);
+            expect(helper, !edge.isEmpty(), "none comes outside the wrecks' reach");
+            List<Limpet> near = edge.stream()
+                    .filter(limpet -> water.fromWrecks(limpet.position()) <= kept)
+                    .toList();
+            expect(
+                    helper,
+                    near.isEmpty(),
+                    "%s of %s were set out within %s of a wreck",
+                    near.size(),
+                    edge.size(),
+                    kept);
+            helper.succeed();
+        });
+    }
+
+    /** What {@code times} sends to {@code pod} set out, each taken away again. */
+    private static List<Limpet> sent(ServerLevel level, PodEntity pod, int times) {
+        List<Limpet> all = new ArrayList<>();
+        RandomSource random = RandomSource.create(2785);
+        AABB about = pod.getBoundingBox().inflate(LimpetTuning.DEFAULT.areaBlocks());
+        for (int n = 0; n < times; n++) {
+            Limpets.send(level, pod, random);
+            // entity-query: in the chunks this test forced and waited for
+            level.getEntities(CreatureRegistry.LIMPET, about, limpet -> true).forEach(limpet -> {
+                all.add(limpet);
+                limpet.discard();
+            });
+        }
+        return all;
+    }
+
+    /**
+     * One on its way takes hold of nobody within reach of a wreck (#2785), and one already on a hull keeps its hold
+     * when the pod drives up to them.
+     */
+    @GameTest(environment = GROUND, maxTicks = MAX_TICKS)
+    public void noLimpetSealsOnByTheConvoy(GameTestHelper helper) {
+        ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+        double kept = LimpetTuning.DEFAULT.convoyBlocks();
+        Water water = Water.beside(level, (int) Math.ceil(kept) + CLEAR, 30);
+        Crew among = crew(helper, "LimpetAmong");
+        Crew far = crew(helper, "LimpetFar");
+        List<PodEntity> pods = new ArrayList<>();
+        int[] ticks = {-1};
+        FarChunks.awaitAllEntityTicking(helper, level, water.chunks(), () -> {
+            water.fill(helper);
+            swimFor(level, among, water.at(4));
+            swimFor(level, far, water.at(kept + CLEAR));
+            PodEntity pod = water.pod(level, kept + CLEAR - 8);
+            pods.add(pod);
+            PodLimpets.settle(pod, HullSpot.LEFT);
+            ticks[0] = 0;
+        });
+        TestTicks.each(helper, () -> {
+            if (ticks[0] < 0) {
+                return;
+            }
+            int tick = ticks[0]++;
+            if (tick == 2) {
+                Vec3 up = water.at(8);
+                pods.getFirst().setPos(up.x, up.y, up.z);
+            }
+            if (tick < 60) {
+                return;
+            }
+            ticks[0] = -1;
+            PodEntity pod = pods.getFirst();
+            boolean held = SuitLimpet.on(far.player());
+            boolean taken = SuitLimpet.on(among.player());
+            int grips = PodLimpets.of(pod).grips().size();
+            pod.discard();
+            expect(helper, held, "one far from the wrecks should seal on");
+            expect(helper, !taken, "one sealed on among the wrecks");
+            expect(helper, grips == 1, "the hull that drove up to the wrecks should keep its one, has %s", grips);
+            helper.succeed();
+        });
+    }
+
+    /** Puts {@code crew} in the water at {@code at}, with a limpet beside them that has seen them. */
+    private static void swimFor(ServerLevel level, Crew crew, Vec3 at) {
+        move(crew, level, at);
+        crew.player().setGameMode(GameType.SURVIVAL);
+        Limpet limpet = Objects.requireNonNull(CreatureRegistry.LIMPET.create(level, EntitySpawnReason.EVENT));
+        limpet.setPos(at.add(0, 2.5, 0));
+        limpet.stir(Direction.UP, crew.player());
+        limpet.swim();
+        level.addFreshEntity(limpet);
+    }
+
+    /**
+     * A gallery of still water in the Drowned Road, over the pods, from over the last wreck of the line out along
+     * the way that leaves the others behind.
+     */
+    private record Water(ConvoyNine.Line line, BlockPos over, Direction out, int length) {
+        static Water beside(ServerLevel level, int length, int belowTheRoof) {
+            ConvoyNine.Line line = ConvoyNine.line(level);
+            Zones.Span road = Zones.span(TestLayers.band(level, ConvoyNine.LAYER), ConvoyNine.ROAD_ZONE);
+            ConvoyNine.Stop last = line.stops().getLast();
+            BlockPos over = new BlockPos(last.x(), road.high() - belowTheRoof, last.z());
+            Direction out = Direction.Plane.HORIZONTAL.stream()
+                    .max(Comparator.comparingDouble(way -> nearest(line, Vec3.atCenterOf(over.relative(way, length)))))
+                    .orElseThrow();
+            return new Water(line, over, out, length);
+        }
+
+        private static double nearest(ConvoyNine.Line line, Vec3 at) {
+            return line.stops().stream()
+                    .mapToDouble(stop -> Math.hypot(stop.x() - at.x, stop.z() - at.z))
+                    .min()
+                    .orElseThrow();
+        }
+
+        double fromWrecks(Vec3 at) {
+            return nearest(line, at);
+        }
+
+        /** The point {@code along} blocks out from the wreck, a block over the gallery's floor. */
+        Vec3 at(double along) {
+            return Vec3.atBottomCenterOf(over).add(out.getStepX() * along, 0, out.getStepZ() * along);
+        }
+
+        private BlockPos corner(int along, int across, int up) {
+            Direction side = out.getClockWise();
+            return over.relative(out, along).relative(side, across).above(up);
+        }
+
+        List<BlockPos> chunks() {
+            return IntStream.rangeClosed(-20, length + 20)
+                    .boxed()
+                    .flatMap(along -> Stream.of(corner(along, -6, 0), corner(along, 6, 0)))
+                    .map(at -> new BlockPos(at.getX() >> 4 << 4, at.getY(), at.getZ() >> 4 << 4))
+                    .distinct()
+                    .toList();
+        }
+
+        void fill(GameTestHelper helper) {
+            ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
+            BlockPos one = corner(-18, -4, -2);
+            BlockPos other = corner(length + 18, 4, 5);
+            keepGround(helper, level, BlockPos.min(one, other), BlockPos.max(one, other));
+            RoomCarver.carve(level, one, other, Blocks.STONE.defaultBlockState(), QUIETLY);
+            RoomCarver.carve(
+                    level, corner(-17, -3, -1), corner(length + 17, 3, 4), Blocks.WATER.defaultBlockState(), QUIETLY);
+        }
+
+        PodEntity pod(ServerLevel level, double along) {
+            PodEntity pod = TestEntities.create(PodRegistry.PROSPECTOR, level);
+            pod.setPos(at(along));
+            pod.setNoGravity(true);
+            level.addFreshEntity(pod);
+            return pod;
+        }
     }
 
     private static boolean said(Crew crew, String key) {
