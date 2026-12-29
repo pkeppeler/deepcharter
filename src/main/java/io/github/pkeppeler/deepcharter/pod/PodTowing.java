@@ -1321,8 +1321,8 @@ public final class PodTowing {
 
     /**
      * Whether {@code block} is stone that lava and water make where they meet. The layers' own rock is
-     * never such a block. The floor and rubble of a collapsed gallery (StructureKind.GALLERY) are cobblestone, and count
-     * too, as does a block that a player placed.
+     * never such a block. The floor and rubble of a collapsed gallery (StructureKind.GALLERY) are cobblestone, and
+     * count too, as does a block that a player placed.
      */
     private static boolean isFormedStone(Block block) {
         return block == Blocks.STONE || block == Blocks.COBBLESTONE || block == Blocks.OBSIDIAN;
