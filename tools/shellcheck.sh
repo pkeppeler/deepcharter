@@ -20,7 +20,10 @@ scripts() {
     git ls-files --cached --others --exclude-standard -- '*.sh'
     # git grep answers 1 for no match.
     { git grep --untracked -I -n -E '^#!.*[/ ](ba)?sh( |$)' || [[ $? -eq 1 ]]; } | awk -F: '$2 == 1 { print $1 }'
-  } | grep -vE '^(tooling/|gradlew$)' | sort -u
+  } | grep -vE '^(tooling/|gradlew$)' | sort -u | while IFS= read -r file; do
+    # git still lists a tracked file that was deleted and not staged.
+    if [[ -f $file ]]; then printf '%s\n' "$file"; fi
+  done
 }
 
 if [[ ${1:-} == --list ]]; then
