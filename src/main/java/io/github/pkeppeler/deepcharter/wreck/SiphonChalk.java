@@ -176,6 +176,7 @@ public final class SiphonChalk {
     }
 
     /** Makes the last pipe {@code player} read {@code ticks} older. */
+    // test-seam: ages what was read so a test need not wait out ChalkTuning.keeps (10 minutes)
     static void age(ServerPlayer player, int ticks) {
         READ.computeIfPresent(player.getUUID(), (id, read) -> new Read(read.pipe(), read.beside(), read.at() - ticks));
     }
