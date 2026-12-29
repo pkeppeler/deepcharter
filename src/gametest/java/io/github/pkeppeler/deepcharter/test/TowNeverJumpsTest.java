@@ -552,8 +552,8 @@ public class TowNeverJumpsTest {
     }
 
     /**
-     * Two kinds of block hold a tow, with lava over one, and the pilot reads that it is rubble with lava at it. Once one
-     * kind is broken the pilot reads the name of the other, and once the lava is plugged no more of lava.
+     * Two kinds of block hold a tow, with lava over one, and the pilot reads that it is rubble with lava at it. Once
+     * one kind is broken the pilot reads the name of the other, and once the lava is plugged no more of lava.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 500)
     public void aStuckTowNamesWhatStillHoldsIt(GameTestHelper helper) {
@@ -587,8 +587,8 @@ public class TowNeverJumpsTest {
                     if (age == broken) {
                         expectLastStuck(helper, pilot, "stuck_on_lava", "message.deepcharter.towing.rubble");
                         // Not with the carver, which seals what runs in beside the cells it cuts.
-                level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 3), false);
-                level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 4), false);
+                        level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 3), false);
+                        level.removeBlock(new BlockPos(X + 12, FLOOR + 3, z + 4), false);
                     }
                     if (age == broken + again) {
                         expectLastStuck(helper, pilot, "stuck_on_lava", LayerBlocks.PACKED_SHALE.getDescriptionId());
@@ -604,7 +604,9 @@ public class TowNeverJumpsTest {
                 });
     }
 
-    /** The last line on a stuck tow that {@code pilot} read is {@code line} and names {@code block}, by its lang key. */
+    /**
+     * The last line on a stuck tow that {@code pilot} read is {@code line} and names {@code block}, by its lang key.
+     */
     private static void expectLastStuck(GameTestHelper helper, MockPlayer pilot, String line, String block) {
         pilot.readSent();
         TranslatableContents last = pilot.actionBarMessages().stream()

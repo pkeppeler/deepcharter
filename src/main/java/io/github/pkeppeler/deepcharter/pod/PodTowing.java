@@ -1468,7 +1468,9 @@ public final class PodTowing {
         return at;
     }
 
-    /** Whether lava stands at one of {@code blocks}: it runs in as soon as that is broken, or makes it anew with water. */
+    /**
+     * Whether lava stands at one of {@code blocks}: it runs in as soon as that is broken, or makes it anew with water.
+     */
     private static boolean lavaAt(Level level, Set<BlockPos> blocks) {
         return blocks.stream()
                 .flatMap(at -> Direction.stream().map(at::relative))
