@@ -88,6 +88,7 @@ public class SiphonChalkTest {
         MockPlayer rider = player(helper, "ChalkRider");
         MockPlayer had = player(helper, "ChalkHad");
         CharterId charter = TestCharters.found(helper, server, pilot.player());
+        TestCharters.join(helper, server, charter, pilot.player(), rider.player());
         PodEntity own = TestEntities.create(PodRegistry.CRAWLER, level);
         PodComponents.register(own, TestCharters.found(helper, server, had.player()));
         for (BlockPos pipe : List.of(first, soon, next)) {
@@ -141,12 +142,6 @@ public class SiphonChalkTest {
                     expectRead(helper, had, 0, "by a crew that has had its Crawler");
                     expect(helper, objective(had).isEmpty(), "a crew that has had its Crawler is sent to one");
                     expectObjective(helper, pilot, ObjectiveState.CRAWLER_BELOW, wreck);
-                    pilot.player().stopRiding();
-                    pilot.teleportTo(level, Vec3.atBottomCenterOf(soon.west(8)), 0f, 0f);
-                }
-                case 3 -> {
-                    expectRead(helper, pilot, 1, "at a pipe near the last");
-                    expectObjective(helper, pilot, ObjectiveState.CRAWLER_BELOW, wreck);
                     // Out of the layer, to fetch a pod that tows, with nothing else to do.
                     HandbookChapters.all(server).stream()
                             .flatMap(chapter -> chapter.value().directives().stream())
@@ -154,6 +149,12 @@ public class SiphonChalkTest {
                     Vec3 here = pilot.player().position();
                     pilot.player().setPos(here.x, TestLayers.worldY(Checkpoint.LAYER - 1, 60), here.z);
                     expectObjective(helper, pilot, ObjectiveState.NEXT_CRAWLER, wreck);
+                    pilot.player().stopRiding();
+                    pilot.teleportTo(level, Vec3.atBottomCenterOf(soon.west(8)), 0f, 0f);
+                }
+                case 3 -> {
+                    expectRead(helper, pilot, 1, "at a pipe near the last");
+                    expectObjective(helper, pilot, ObjectiveState.CRAWLER_BELOW, wreck);
                     pilot.teleportTo(level, Vec3.atBottomCenterOf(next.west(8)), 0f, 0f);
                 }
                 case 4 -> {
