@@ -1590,7 +1590,7 @@ public final class HandbookScreen extends Screen {
                     end + tuning().paragraphGap(),
                     textWidth,
                     tuning().inkColor());
-            PaperDraw.centered(graphics, font, tr("contents.new"), centerX(), titleEnd, 1, tuning().stampColor());
+            PaperDraw.wrapped(graphics, font, tr("contents.new"), textLeft, titleEnd, textWidth, tuning().stampColor());
         }
         margin(graphics, "deepcharter.handbook.appendix.margin");
         PaperDraw.stamp(graphics, font, tr("appendix.stamp"), centerX(), bottom() - 28, -9, tuning().stampColor());

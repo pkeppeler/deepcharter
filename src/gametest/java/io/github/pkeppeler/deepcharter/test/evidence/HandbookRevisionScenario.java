@@ -1,0 +1,128 @@
+package io.github.pkeppeler.deepcharter.test.evidence;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
+import io.github.pkeppeler.deepcharter.client.handbook.ClientReadMarks;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookMemory;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
+import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
+import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
+import java.util.List;
+import java.util.function.Predicate;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.resources.Identifier;
+
+/**
+ * Evidence scenario "handbook-rev-2" for #2753: the cover, the contents, chapter 1's first page, the page before
+ * Appendix A and its contract pages, before and after T18 fires, at the 427 x 240 and 320 x 240 GUIs.
+ */
+public class HandbookRevisionScenario extends EvidenceScenario {
+    private static final int HOLD_FRAMES = 3;
+
+    /** A window and GUI scale, named by the GUI size they give. */
+    private record Size(String name, int width, int height, int scale) {}
+
+    private static final List<Size> SIZES = List.of(new Size("427x240", 854, 480, 2), new Size("320x240", 640, 480, 2));
+
+    @Override
+    protected String name() {
+        return "handbook-rev-2";
+    }
+
+    @Override
+    protected void run(ClientGameTestContext context) {
+        try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
+            CharterId charter = singleplayer.getServer().computeOnServer(server -> {
+                Charters.found(
+                                server,
+                                server.getPlayerList().getPlayers().getFirst().getUUID(),
+                                "Deep Seven")
+                        .ifPresent(refusal -> {
+                            throw new IllegalStateException("founding was refused: " + refusal);
+                        });
+                return Charters.findByName(server, "Deep Seven").orElseThrow().id();
+            });
+            context.waitTicks(100);
+            book(context, "before");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> Transmissions.fire(
+                            server, charter, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "t18")));
+            ClientWait.until(context, "the client hears of Rev. 2", client -> ClientHandbook.revision() == 2);
+            context.waitTicks(20);
+            screenshot(context, "world-when-the-revision-arrives");
+            book(context, "after");
+        }
+    }
+
+    private void book(ClientGameTestContext context, String when) {
+        for (Size size : SIZES) {
+            context.getInput().resizeWindow(size.width(), size.height());
+            context.runOnClient(client -> client.options.guiScale().set(size.scale()));
+            context.waitTicks(5);
+            List<HandbookPage> pages = context.computeOnClient(ShippedHandbook::everyChapterFull);
+            // Nothing is reported, so each shot shows the book as it is before a changed page is opened.
+            context.setScreen(() ->
+                    new HandbookScreen(pages, ClientReadMarks::isRead, id -> {}, List.of(), new HandbookMemory()));
+            ClientWait.screen(context, HandbookScreen.class);
+            HandbookScreen screen =
+                    context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
+            String shot = when + "-" + size.name() + "-";
+            shoot(context, screen, 0, shot + "1-cover");
+            shoot(context, screen, index(pages, HandbookPage.Contents.class::isInstance), shot + "2-contents");
+            shoot(context, screen, index(pages, HandbookPage.ChapterText.class::isInstance), shot + "3-chapter-1");
+            shoot(context, screen, index(pages, HandbookPage.Appendix.class::isInstance), shot + "4-end-of-chapters");
+            int contract = index(pages, HandbookPage.Contract.class::isInstance);
+            shoot(context, screen, contract, shot + "5-contract-sheet-1");
+            for (int sheet = 2; sheet <= sheetsFrom(pages, size); sheet++) {
+                context.runOnClient(client -> screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0)));
+                snap(context, shot + "5-contract-sheet-" + sheet);
+            }
+            context.setScreen(() -> null);
+        }
+        // Frames are taken at the default window only.
+        context.getInput()
+                .resizeWindow(SIZES.getFirst().width(), SIZES.getFirst().height());
+        context.waitTicks(5);
+    }
+
+    /** How many sheets to turn through from Appendix A's first: more than it has, so the last shots repeat. */
+    private static int sheetsFrom(List<HandbookPage> pages, Size size) {
+        int contractPages = (int)
+                pages.stream().filter(HandbookPage.Contract.class::isInstance).count();
+        return size.name().startsWith("320") ? contractPages + 3 : contractPages + 1;
+    }
+
+    private static int index(List<HandbookPage> pages, Predicate<HandbookPage> wanted) {
+        return pages.indexOf(pages.stream().filter(wanted).findFirst().orElseThrow());
+    }
+
+    private void shoot(ClientGameTestContext context, HandbookScreen screen, int page, String shot) {
+        context.runOnClient(client -> screen.goTo(page));
+        snap(context, shot);
+    }
+
+    /** Lets the flip finish and takes a still; in the default window it is recorded too. */
+    private void snap(ClientGameTestContext context, String shot) {
+        context.waitTicks(HandbookScreenTuning.current().flipTicks() + 1);
+        boolean recorded = context.computeOnClient(
+                client -> client.getWindow().getWidth() == SIZES.getFirst().width());
+        if (!recorded) {
+            resizedStill(context, shot);
+            return;
+        }
+        for (int i = 0; i < HOLD_FRAMES; i++) {
+            frame(context);
+        }
+        screenshot(context, shot);
+    }
+}
