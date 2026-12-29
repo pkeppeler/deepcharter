@@ -100,7 +100,7 @@ jobs:
       - &merge-main
         id: merge
         env:
-          MERGE_MAIN_PIN: 9c2b25eeefcb96e3a19e7e8eade746b7680bb396 # main@2026-12-27
+          MERGE_MAIN_PIN: 6f0fc8510a9ad3b65e64cbad98713923cbc3c1fd # main@2026-12-29
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MAIN_SHA: ${{ needs.changes.outputs.main-sha }}
         run: |
