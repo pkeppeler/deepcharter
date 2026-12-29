@@ -907,10 +907,11 @@ public final class PodLining {
     }
 
     /**
-     * Tells who minds {@code pod}, and a fitter on lava watch of what was left open, what became of lava over a crew whose feet are in the row {@code crewFeet}: left
-     * open by the liner or the fitter's watch, so that they do not line it by hand, or {@code boiled} off by the coolant, so that they move
-     * off. Each line comes at most once in a while. The boiled one is never held back for the other, which is held back
-     * after it: waiting costs the rack. Not over a creature's line of how to get free, which goes to chat past it.
+     * Tells who minds {@code pod} what became of lava over a crew whose feet are in the row {@code crewFeet}: left
+     * open by the liner or by the fitter's watch, whose fitter is told too, so that nobody lines it by hand; or {@code
+     * boiled} off by the coolant, so that they move off. Each line comes at most once in a while. The boiled one is
+     * never held back for the other, which is held back after it: waiting costs the rack. Not over a creature's line of
+     * how to get free, which goes to chat past it.
      */
     static void tellCrewBelow(PodEntity pod, boolean boiled, int crewFeet) {
         List<ServerPlayer> told = pod.getPassengers().stream()
