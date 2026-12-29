@@ -4854,7 +4854,7 @@ For the 10 s that it warns, all of it beats, bright and dark, once a second. Asl
 
 The pod goes straight down, so it is as far across from the floor as from where it came in. One with none went through both zones by wells and its own shaft.
 
-A clearing within 144 blocks across goes first, the 192 of a ping's answer less 48 for where the crew lands: one that nobody has explored, then one that somebody has only seen. Only then comes a farther one, which takes a layer that others have explored ([ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md)).
+A clearing within 144 blocks across goes first, the 192 of a ping's answer less 48 for where the crew lands: one that nobody has explored, then one that somebody has only seen. A near one that is only in somebody's sight, or on its way in, is waited for 30 looks before one that was seen or a farther one is taken. Nothing less is asked of a clearing during that wait, and the wait starts anew when none of the clearings it was for is among those waited for (#2804). Only then comes a farther one, which takes a layer that others have explored ([ADR 0312](../adr/0312-the-great-listeners-lair-is-chosen-as-a-crew-comes-and-laid-where-nobody-has-been.md)).
 
 **What it leaves.** For a charter that has driven it off the Halls' chime stops for good, and no Listener in the Halls wakes to their pods, people, blasts or outposts. The Geode Fields and the wells are as they were. Where another charter's crew is as near a blast or a decoy, one wakes as ever. Everybody in the charter is told once, at the end or at their next login.
 

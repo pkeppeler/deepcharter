@@ -246,6 +246,10 @@ public final class Lairs {
         private int idle;
         /** Looks in a row in which one within a ping's answer was only in sight, or on its way in. */
         private int waited;
+        /** Those that were, at the last look. */
+        private Set<ChunkPos> waitedFor = Set.of();
+        /** What barred each clearing that this look has asked of: it is not asked twice in one. */
+        private final Map<ChunkPos, Optional<Bar>> bars = new HashMap<>();
 
         private boolean gaveUp;
 
@@ -265,18 +269,25 @@ public final class Lairs {
             if (!knowsTheMaps()) {
                 return Optional.empty();
             }
+            bars.clear();
             List<ChunkPos> all = nearest(crew);
             List<ChunkPos> near =
                     all.stream().filter(corner -> isAnswered(corner, crew)).toList();
             Optional<ChunkPos> next = free(near, Known.UNSEEN);
-            waited = next.isEmpty() && isSoon(near, Known.SEEN, crew) ? waited + 1 : 0;
-            if (next.isEmpty()
-                    && (waited == 0
-                            || waited > GreatListenerTuning.DEFAULT.lair().patientLooks())) {
+            Set<ChunkPos> soon = next.isEmpty() ? soon(near, Known.SEEN, crew) : Set.of();
+            // For others than at the last look the wait starts anew.
+            waited = soon.isEmpty() ? 0 : Collections.disjoint(soon, waitedFor) ? 1 : waited + 1;
+            waitedFor = soon;
+            boolean waiting =
+                    waited > 0 && waited <= GreatListenerTuning.DEFAULT.lair().patientLooks();
+            if (next.isEmpty() && !waiting) {
                 next = free(near, Known.SEEN).or(() -> free(all, most));
             }
             if (next.isEmpty()) {
-                askLess(all, crew);
+                // Or what is waited for could be passed over for less before the wait is over.
+                if (!waiting) {
+                    askLess(all, crew);
+                }
                 return Optional.empty();
             }
             idle = 0;
@@ -301,17 +312,20 @@ public final class Lairs {
 
         /** The first of {@code corners} that may be looked at now, of those that nobody knows better than that. */
         private Optional<ChunkPos> free(List<ChunkPos> corners, Known atMost) {
-            return left(corners, atMost)
-                    .filter(corner -> barred(level, corner).isEmpty())
-                    .findFirst();
+            return left(corners, atMost).filter(corner -> bar(corner).isEmpty()).findFirst();
         }
 
-        /** Whether one of those is only in somebody's sight, or on its way in. */
-        private boolean isSoon(List<ChunkPos> corners, Known atMost, List<ServerPlayer> crew) {
+        /** Those of {@code corners} that are only in somebody's sight, or on their way in. */
+        private Set<ChunkPos> soon(List<ChunkPos> corners, Known atMost, List<ServerPlayer> crew) {
             return left(corners, atMost)
-                    .anyMatch(corner -> barred(level, corner)
+                    .filter(corner -> bar(corner)
                             .filter(bar -> bar.by() == By.WITNESS || (bar.by() == By.UNREAD && isInView(corner, crew)))
-                            .isPresent());
+                            .isPresent())
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+
+        private Optional<Bar> bar(ChunkPos corner) {
+            return bars.computeIfAbsent(corner, asked -> barred(level, asked));
         }
 
         private Stream<ChunkPos> left(List<ChunkPos> corners, Known atMost) {
@@ -416,7 +430,7 @@ public final class Lairs {
             boolean some = all.stream()
                     .anyMatch(corner -> passed.containsKey(corner.pack()) || known.containsKey(corner.pack()));
             if (!some
-                    || isSoon(all, most, crew)
+                    || !soon(all, most, crew).isEmpty()
                     || ++idle < GreatListenerTuning.DEFAULT.lair().patientLooks()) {
                 return;
             }

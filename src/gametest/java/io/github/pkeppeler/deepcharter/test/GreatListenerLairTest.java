@@ -669,6 +669,20 @@ public class GreatListenerLairTest {
             watcher.teleportTo(from, home, 0f, 0f);
             chooses(helper, choice, all, first, "out of sight, the near one is taken again");
 
+            // The wait is for those clearings: when they are others than before it starts anew (#2804).
+            int patient = GreatListenerTuning.DEFAULT.lair().patientLooks();
+            watcher.teleportTo(level, middle, 0f, 0f);
+            for (int look = 0; look < patient - 5; look++) {
+                expect(helper, choice.look(all).isEmpty(), "look %s takes the far one, with one near in sight", look);
+            }
+            // arrived-ok: as above
+            watcher.teleportTo(level, middle.add(way), 0f, 0f);
+            crew.teleportTo(
+                    level, middle.add(way).add(way.normalize().scale(60)).add(0, 300, 0), 0f, 0f);
+            waitsFor(helper, choice, all, first);
+            watcher.teleportTo(from, home, 0f, 0f);
+            crew.teleportTo(level, beyond, 0f, 0f);
+
             BlockPos in = BlockPos.containing(middle);
             List<BlockPos> hall = IntStream.rangeClosed(
                             halls(level).low(), halls(level).high())
@@ -680,7 +694,10 @@ public class GreatListenerLairTest {
             crew.teleportTo(level, beyond, 0f, 0f);
             chooses(helper, choice, all, first, "a near one that was only seen goes before a far one that was not");
             watcher.teleportTo(level, middle, 0f, 0f);
+            // Nothing is asked less of a clearing while one is waited for. All in one tick, so no other test logs here.
+            LogCapture less = LogCapture.start("the lair may be in one that is");
             waitsFor(helper, choice, all, other);
+            expect(helper, less.infos().isEmpty(), "less is asked during the wait: %s", less.infos());
             watcher.teleportTo(from, home, 0f, 0f);
             chooses(helper, choice, all, first, "and that one too is taken again");
 
