@@ -29,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * What each seat of a pod sees with all aboard, in first person with the HUD on: driving, drilling and, where {@code
- * chased}, from the chase camera. For the scenarios that show a pod's seats.
+ * chased}, looking down too and from the chase camera. For the scenarios that show a pod's seats.
  *
  * @param frame      records a frame, as the scenario does
  * @param screenshot takes a still by its name, as the scenario does
@@ -41,6 +41,9 @@ record SeatTakes(
     private static final Input DRILL = new Input(false, false, false, false, false, false, true);
     private static final int LINE_TICKS = 80;
     /** Blocks along the pad between two seats' takes, so that each drives on whole ground. */
+    /** How far down a rider looks for the ground ahead, in degrees. */
+    private static final float DOWN = 30f;
+
     static final int APART = 20;
 
     static List<MockPlayer> crew(MinecraftServer server, String... names) {
@@ -133,6 +136,12 @@ record SeatTakes(
         context.runOnClient(client -> TransmissionOverlay.reset());
         context.waitTick();
         screenshot.accept(context, still);
+        if (chased && drives) {
+            context.runOnClient(client -> ClientSession.player(client).setXRot(DOWN));
+            context.waitTicks(3); // tick-wait: the view turns
+            screenshot.accept(context, still + "-down");
+            context.runOnClient(client -> ClientSession.player(client).setXRot(0f));
+        }
         if (seat == 0) {
             context.getInput().releaseKey(options -> drives ? options.keyUp : options.keySprint);
         } else {

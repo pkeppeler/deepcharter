@@ -15,6 +15,8 @@ import pod_sight as ps  # noqa: E402
 MOST_COVERED = 0.55
 # The least of the same picture that each part of the bore has to fill, for a pilot to see where the pod goes.
 LEAST_SEEN = 0.01
+# How much of where a rider aims the heads before them may cover, for a seat in a second row.
+MOST_CROWDED = 0.10
 
 
 @functools.cache
@@ -96,6 +98,24 @@ class Sight(unittest.TestCase):
                 for part in ("floor", "left", "right"):
                     with self.subTest(pod=name, cutter=cutter, part=part):
                         self.assertGreaterEqual(min(sight[part] for sight in seen), LEAST_SEEN)
+
+    def test_a_second_row_aims_past_the_heads_of_the_first(self):
+        """#713: from each seat behind another, straight ahead and down at the ground before the pod."""
+        rows = {name: [bone.name.removeprefix("seat_") for bone in pod(name).bones
+                       if bone.name.startswith("seat_") and ps.riders(pod(name), bone.name.removeprefix("seat_"))] for name in pc.PODS}
+        self.assertEqual({"crawler": ["operator", "fitter"]}, {name: seats for name, seats in rows.items() if seats})
+        for name, seats in rows.items():
+            for seat in seats:
+                for down in (0, 30):
+                    with self.subTest(pod=name, seat=seat, down=down):
+                        self.assertLessEqual(ps.crowd(pod(name), seat, down), MOST_CROWDED)
+
+    def test_a_head_straight_before_the_eye_fills_the_aim(self):
+        model = self.seat()
+        model.bone("seat_operator", "body", (0, 0, 15))
+        self.assertGreater(ps.crowd(model, "operator"), 0.9)
+        model.bone("seat_fitter", "body", (60, 0, 15))
+        self.assertEqual(0, ps.crowd(model, "fitter"))
 
     def test_the_cover_is_the_most_at_any_angle_of_the_cutter(self):
         model = self.seat()

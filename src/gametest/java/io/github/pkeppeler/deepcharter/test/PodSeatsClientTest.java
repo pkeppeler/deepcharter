@@ -81,8 +81,9 @@ public class PodSeatsClientTest implements FabricClientGameTest {
      * floor. The Mole's pilot sits 9 pixels back of its middle; the Prospector's two sit 10 back, the pilot 7.5 pixels
      * to the left and the navigator 7.5 to the right; the Badger's three sit 14 back, the pilot 16 to the left, the
      * navigator 16 to the right and the operator between them; the Hauler's three sit
-     * 8 back, as far apart as the Badger's; the Crawler's four sit in two rows, 5 and 20 back and 8.5 to each side, the
-     * first 2 pixels higher than in another pod and the second 6 more.
+     * 8 back, as far apart as the Badger's; the Crawler's four sit in two rows, the
+     * first 5 back, 8.5 to each side and 2 pixels higher than in another pod, the second 20 back, 21 to each side and
+     * 6 higher again.
      */
     private static final Map<Chassis, List<Vec3>> SEATS = Map.of(
             Chassis.MOLE, List.of(new Vec3(0, 0.75625, -0.5625)),
@@ -95,8 +96,8 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                     List.of(
                             new Vec3(0.53125, 0.88125, -0.3125),
                             new Vec3(-0.53125, 0.88125, -0.3125),
-                            new Vec3(0.53125, 1.25625, -1.25),
-                            new Vec3(-0.53125, 1.25625, -1.25)),
+                            new Vec3(1.3125, 1.25625, -1.25),
+                            new Vec3(-1.3125, 1.25625, -1.25)),
             Chassis.TUG, List.of(new Vec3(0, 0.75625, -0.375)));
 
     @Override

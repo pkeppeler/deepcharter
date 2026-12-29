@@ -59,15 +59,15 @@ public final class PodRegistry {
     private static final List<Vec3> HAULER_SEATS = List.of(seat(16, 8), seat(-16, 8), seat(0, 8));
 
     /**
-     * Two rows of two (#713): the pilot on the left and the navigator on the right, the operator behind the pilot and
-     * the fitter behind the navigator. The first row sits 2 pixels higher than in another pod, to see over the drill,
-     * and the second 6 more, to see over the heads of the first.
+     * Two rows of two (#713): the pilot on the left and the navigator on the right, then the operator on the left and
+     * the fitter on the right, further out, so that each looks past the outer side of the head before them. The first
+     * row sits 2 pixels higher than in another pod, to see over the drill, and the second 6 more, over the rear tracks.
      */
     private static final List<Vec3> CRAWLER_SEATS = List.of(
             seat(8.5, 5).add(0, 2 / 16.0, 0),
             seat(-8.5, 5).add(0, 2 / 16.0, 0),
-            seat(8.5, 20).add(0, 8 / 16.0, 0),
-            seat(-8.5, 20).add(0, 8 / 16.0, 0));
+            seat(21, 20).add(0, 8 / 16.0, 0),
+            seat(-21, 20).add(0, 8 / 16.0, 0));
 
     /** The tug's one pilot sits on its middle line, six pixels back, in an open tub (#1627). */
     private static final List<Vec3> TUG_SEATS = List.of(seat(0, 6));
