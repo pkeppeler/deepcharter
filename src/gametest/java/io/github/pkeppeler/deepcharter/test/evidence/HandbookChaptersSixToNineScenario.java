@@ -90,7 +90,7 @@ public class HandbookChaptersSixToNineScenario extends EvidenceScenario {
     private static String label(HandbookPage page) {
         return switch (page) {
             case HandbookPage.ChapterText text
-            when text.number() >= FIRST_SHOWN_CHAPTER -> "chapter-" + text.number() + "-text-" + text.part();
+            when text.number() >= FIRST_SHOWN_CHAPTER -> "chapter-" + text.number() + "-text";
             case HandbookPage.Chapter chapter
             when chapter.number() >= FIRST_SHOWN_CHAPTER -> "chapter-" + chapter.number() + "-directives";
             case HandbookPage.Appendix appendix -> "end-of-chapters";
