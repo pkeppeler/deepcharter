@@ -74,8 +74,8 @@ public final class TransmissionOverlay {
             @Nullable Queued queued) {}
 
     /**
-     * A transmission waiting for the screen. {@code asked} is set for one the player asked for from the comms log, which
-     * no hazard holds.
+     * A transmission waiting for the screen. {@code asked} is set for one the player asked for from the comms log,
+     * which no hazard holds.
      */
     private record Queued(TransmissionPayload payload, boolean asked) {}
 
@@ -331,6 +331,7 @@ public final class TransmissionOverlay {
     }
 
     /** True while a transmission or a radio line is on screen. */
+    // test-seam: a client test tells a message that waits from one that is gone, which drawn() alone does not
     public static boolean active() {
         return current != null;
     }

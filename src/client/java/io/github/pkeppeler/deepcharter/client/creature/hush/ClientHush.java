@@ -85,8 +85,8 @@ public final class ClientHush {
         if (!HushShape.inQuiet(level, feet)) {
             return false;
         }
-        double rest = HushShape.restHeight(
-                LayerChain.layerAt(level, feet).orElseThrow(() -> new IllegalStateException("the Quiet is in a layer")));
+        double rest = HushShape.restHeight(LayerChain.layerAt(level, feet)
+                .orElseThrow(() -> new IllegalStateException("the Quiet is in a layer")));
         double x = body.getCenter().x;
         double z = body.getCenter().z;
         double skin = rest + HushShape.sag(x, z);

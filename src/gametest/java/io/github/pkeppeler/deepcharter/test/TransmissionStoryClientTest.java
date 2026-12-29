@@ -1,6 +1,5 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
@@ -8,8 +7,8 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.sound.VoiceDuck;
-import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.theme.TransmissionLook;
+import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
@@ -20,6 +19,7 @@ import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionPayload;
@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.wreck.WreckRegistry;
 import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
+import java.util.Objects;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -185,9 +186,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
      */
     private static void theSuitAndACreatureHoldOnFoot(Minecraft client) {
         LocalPlayer player = ClientSession.player(client);
-        player.setAttached(
-                SuitRegistry.SUIT,
-                Versioned.of(new SuitState(2f, true, SuitState.Mode.EXPOSED, 1f, 1)));
+        player.setAttached(SuitRegistry.SUIT, Versioned.of(new SuitState(2f, true, SuitState.Mode.EXPOSED, 1f, 1)));
         require(waits(), "a suit nearly out of air holds a message");
         player.setAttached(SuitRegistry.SUIT, new Versioned.Unreadable<>(new CompoundTag()));
         require(!waits(), "a suit that cannot be read warns of nothing");
@@ -201,9 +200,10 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     private static void aWreckHoldsAndAnEmptyTankDoesNot(
             ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         int pod = riddenPod(context);
-        singleplayer.getServer().runOnServer(server -> TestEntities.require(
-                        server.overworld(), pod, PodEntity.class)
-                .setFuel(0f));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> TestEntities.require(server.overworld(), pod, PodEntity.class)
+                        .setFuel(0f));
         ClientWait.until(
                 context,
                 "the stranded warning",
@@ -212,9 +212,10 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                         && PodStatusHud.readout(client.player, ridden).stream()
                                 .anyMatch(line -> line.kind() == PodStatusHud.Kind.ALERT));
         require(!context.computeOnClient(client -> waits()), "a dry tank may stand for long: it holds nothing back");
-        singleplayer.getServer().runOnServer(server -> TestEntities.require(
-                        server.overworld(), pod, PodEntity.class)
-                .setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED)));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> TestEntities.require(server.overworld(), pod, PodEntity.class)
+                        .setAttached(WreckRegistry.STATE, Versioned.of(WreckState.WRECKED)));
         ClientWait.until(
                 context,
                 "the wreck",
@@ -242,9 +243,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the drone turned down", client -> VoiceDuck.level() > 0.5f);
         setHull(singleplayer, pod, 0.05f);
         ClientWait.until(
-                context,
-                "the message held",
-                client -> TransmissionOverlay.active() && !TransmissionOverlay.drawn());
+                context, "the message held", client -> TransmissionOverlay.active() && !TransmissionOverlay.drawn());
         ClientWait.until(context, "the drone back up", client -> VoiceDuck.level() == 0f);
 
         StepToast popup = context.computeOnClient(client -> {
@@ -252,16 +251,17 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
             client.gui.toastManager().addToast(added);
             return added;
         });
-        ClientWait.until(context, "the popup over the waiting message", client -> popup.placement().isPresent());
-        context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
         ClientWait.until(
                 context,
-                "the key clears the popup",
-                client -> popup.getWantedVisibility() == Toast.Visibility.HIDE);
+                "the popup over the waiting message",
+                client -> popup.placement().isPresent());
+        context.getInput().pressKey(TransmissionDismissKeys.DISMISS);
+        ClientWait.until(
+                context, "the key clears the popup", client -> popup.getWantedVisibility() == Toast.Visibility.HIDE);
         require(context.computeOnClient(client -> TransmissionOverlay.active()), "and leaves the waiting message");
 
-        context.runOnClient(client -> TransmissionOverlay.replay(
-                Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        context.runOnClient(
+                client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
         ClientWait.until(
                 context,
                 "the replay, over the warning",
@@ -286,9 +286,9 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
     }
 
     private static int riddenPod(ClientGameTestContext context) {
-        return context.computeOnClient(client -> ClientSession.player(client).getVehicle() == null
-                ? -1
-                : ClientSession.player(client).getVehicle().getId());
+        return context.computeOnClient(
+                client -> Objects.requireNonNull(ClientSession.player(client).getVehicle(), "the player is in the pod")
+                        .getId());
     }
 
     private static Identifier id(String name) {

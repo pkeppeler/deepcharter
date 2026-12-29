@@ -86,7 +86,9 @@ public class TransmissionStoryScenario extends EvidenceScenario {
             Transmissions.fire(server, charter, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, name));
         });
         ClientWait.until(
-                context, name + " on screen", client -> TransmissionOverlay.transmission()
+                context,
+                name + " on screen",
+                client -> TransmissionOverlay.transmission()
                         .filter(shown -> shown.id().getPath().equals(name))
                         .isPresent());
         ClientWait.until(context, name + " typed", client -> TransmissionOverlay.typed());

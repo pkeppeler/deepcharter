@@ -61,7 +61,10 @@ public final class VoiceDuck {
         // A screen holds the line still and unread, the death screen too. One that waits (#2752) is not shown: its
         // sound stays the voice, so that the drone ducks again once it is.
         return TransmissionOverlay.drawn()
-                && heardBy != null && heardBy == client.player && client.gui.screen() == null && audible(client, now);
+                && heardBy != null
+                && heardBy == client.player
+                && client.gui.screen() == null
+                && audible(client, now);
     }
 
     private static void forget(@Nullable SoundInstance next) {

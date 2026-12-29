@@ -435,6 +435,9 @@ public class TransmissionsTest {
                     MockPlayer back = MockPlayers.join(helper, "tx-catch-away", awayId);
                     expectDelivered(helper, back, ids("t33"), "a member who was away hears only the deepest");
                     expectLog(helper, server, back, log, "and reads the rest in the log");
+                    // The charter outlives the swap, and the world's own zone poll would catch it up again.
+                    expectDone(helper, Charters.leave(server, director), "the director leaving");
+                    expectDone(helper, Charters.leave(server, awayId), "the other leaving");
                 }))
                 .thenIdle(2)
                 .thenExecute(() -> {
