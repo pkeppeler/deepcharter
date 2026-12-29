@@ -229,7 +229,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             require(
                     context.computeOnClient(client -> says(client, "HOT ROCK: " + Mth.ceil(bored) + " HULL"))
                             // A Badger takes no better radiator than it has, so nothing is said of the next.
-                            && context.computeOnClient(client -> says(client, slab(hull, share) + " AT TIER 5"))
+                            && context.computeOnClient(client -> says(client, "T5: " + slab(hull, share) + "."))
                                     == (cap == 5)
                             && context.computeOnClient(client -> says(client, "14X AS FAST")),
                     "the radiator page of a pod with cap " + cap + " does not say what hot rock costs it, " + width
@@ -249,9 +249,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 .toList();
     }
 
-    private static boolean says(Minecraft client, String word) {
-        return DrawnText.of(ClientSession.screen(client, UpgradeScreen.class)).stream()
-                .anyMatch(line -> line.text().contains(word));
+    /** Whether the page says {@code words}, which may run on over a line: the smallest GUI wraps the longer notes. */
+    private static boolean says(Minecraft client, String words) {
+        return String.join(" ", drawn(client)).contains(words);
     }
 
     /** The locator's range and its unit stay on one line of the narrow window (#2736): "128 / M" reads as nothing. */
