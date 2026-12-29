@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.handbook.OpenNotePayload;
 import io.github.pkeppeler.deepcharter.pod.DrillProof;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,11 +24,12 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * A cell of MOLE-0117 (#2760, ADR 0326), made as Convoy Nine's pods are ({@link DrownedPodBlock}): two cells by two and
  * three high, one of which draws all of it. It is blocks and no pod, so nobody tows, restores, scraps or breaks it, and
- * nothing that looks for wrecks finds it. Its log, Note N18, is in it: using any cell opens and files that.
+ * nothing that looks for wrecks finds it but the wreck locator, by its name. Its log, Note N18, is in it: using any cell opens and files that.
  */
 public final class Mole0117Block extends HorizontalDirectionalBlock implements UnscoopableWater, DrillProof {
     /** Hal's Mole log. */
@@ -41,6 +43,12 @@ public final class Mole0117Block extends HorizontalDirectionalBlock implements U
 
     /** Cells high. */
     public static final int HEIGHT = 3;
+
+    /** The light of the one lamp that Hal left burning: it shows the hull and leaves the hall dark. */
+    static final int LIGHT = 5;
+
+    /** The middle of that lamp's glass from the drawing cell's middle, of one that faces north (convoy_models.py). */
+    private static final Vec3 LAMP = new Vec3(-0.25, 0.156, 0.369);
 
     Mole0117Block(Properties properties) {
         super(properties);
@@ -76,6 +84,19 @@ public final class Mole0117Block extends HorizontalDirectionalBlock implements U
                             .setValue(WATERLOGGED, inWater));
         }
         return cells;
+    }
+
+    /** Where the lamp of the Mole burns that {@code state} at {@code pos} draws; empty for a cell that draws nothing. */
+    public static Optional<Vec3> lamp(BlockPos pos, BlockState state) {
+        if (!state.is(LayerBlocks.MOLE_0117) || state.getValue(PART) != DrownedPodBlock.Part.HULL) {
+            return Optional.empty();
+        }
+        double turn = Math.toRadians(180 - state.getValue(FACING).toYRot());
+        return Optional.of(Vec3.atCenterOf(pos).add(LAMP.yRot((float) turn)));
+    }
+
+    static int light(BlockState state) {
+        return state.getValue(PART) == DrownedPodBlock.Part.HULL ? LIGHT : 0;
     }
 
     @Override

@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesData;
 import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesTuning;
 import io.github.pkeppeler.deepcharter.layer.Mole0117Block;
 import io.github.pkeppeler.deepcharter.layer.Zones;
+import io.github.pkeppeler.deepcharter.wreck.WreckTuning;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -42,6 +43,10 @@ public final class NoteCrewBot {
     private static final int HALL = 6;
     /** Blocks from which a lamp is made out: inside the fog of all these zones but the Spore Fields, which is 20. */
     private static final int LAMP_SEEN = 20;
+    /** And the one on MOLE-0117, which is drawn past the fog. */
+    private static final int MOLE_SEEN = 30;
+    /** Blocks that a tier 1 wreck locator reaches. */
+    private static final int LOCATOR = WreckTuning.DEFAULT.locatorRange(1);
 
     private static final double HEARD = PlacedNotesTuning.DEFAULT.hearBlocks();
     /** Ticks for which the radio crackles each time: five times, three seconds apart. */
@@ -66,6 +71,7 @@ public final class NoteCrewBot {
     private int slow;
     private int heardAt;
     private boolean turnedToTheMole;
+    private boolean inLocatorsReach;
     private int open;
     private int waits;
     private int walks;
@@ -102,6 +108,9 @@ public final class NoteCrewBot {
                 if (isBy(note, at, PlacedNotesTuning.DEFAULT.metBlocks())) {
                     met.add(note);
                 }
+                inLocatorsReach |= note == PlacedNote.MOLE
+                        && zone().equals(Optional.of(note))
+                        && player.blockPosition().closerThan(at, LOCATOR);
             });
         }
         if (walks > 0) {
@@ -180,6 +189,11 @@ public final class NoteCrewBot {
         return crackles;
     }
 
+    /** Whether MOLE-0117 lay in a tier 1 locator's reach while they were in its zone. They have none themselves. */
+    public boolean wasInLocatorsReach() {
+        return inLocatorsReach;
+    }
+
     /** Whether they heard the Mole's radio and turned toward it, whether they came to it or not. */
     public boolean turnedToTheMole() {
         return turnedToTheMole;
@@ -194,7 +208,9 @@ public final class NoteCrewBot {
             Optional<BlockPos> at = place(note);
             if (at.isPresent()
                     && !met.contains(note)
-                    && (note == PlacedNote.MOLE ? isHeard(at.get()) : isBy(note, at.get(), LAMP_SEEN))) {
+                    && (note == PlacedNote.MOLE
+                            ? isBy(note, at.get(), MOLE_SEEN) || isHeard(at.get())
+                            : isBy(note, at.get(), LAMP_SEEN))) {
                 heading = Math.atan2(
                         at.get().getZ() + 0.5 - player.getZ(), at.get().getX() + 0.5 - player.getX());
             }

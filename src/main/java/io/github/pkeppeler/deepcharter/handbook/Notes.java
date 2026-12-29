@@ -179,6 +179,13 @@ public final class Notes {
         return ALL.stream().filter(found::contains).toList();
     }
 
+    /** Whether {@code charter} has found {@code note}. True while that cannot be read, so that nothing leads to it. */
+    public static boolean hasFound(MinecraftServer server, CharterId charter, Identifier note) {
+        return readableData(server)
+                .map(data -> data.found(charter).contains(note))
+                .orElse(true);
+    }
+
     /** The Notes data, or empty (logged once for each saved-data object) when the saved charters or the saved Notes are unreadable. */
     private static Optional<NotesData> readableData(MinecraftServer server) {
         if (!Charters.isReadable(server)) {

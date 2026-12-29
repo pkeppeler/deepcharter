@@ -18,6 +18,9 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.layer.gen.CrystalSpireFeature;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredProbe;
 import io.github.pkeppeler.deepcharter.scanner.explored.Reading;
@@ -26,11 +29,16 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
+import io.github.pkeppeler.deepcharter.transmission.Transmissions;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -50,6 +58,8 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -82,6 +92,8 @@ public class PlacedNotesTest {
     private static final int OVER = 22;
 
     private static final int LOOKS = 400;
+
+    private static final Identifier T27 = Identifier.fromNamespaceAndPath("deepcharter", "t27");
 
     /** A hall and the one who is over it. */
     private record Scene(ServerLevel level, BlockPos middle, MockPlayer mock, CharterId charter, NotePlacer placer) {
@@ -541,7 +553,7 @@ public class PlacedNotesTest {
         neverSet(helper, scene, PlacedNote.HALLS, "it is the Great Listener's");
     }
 
-    /** MOLE-0117 whole on the floor, dark; its log opens from any side. */
+    /** MOLE-0117 whole on the floor, one lamp lit; its log opens from any side. */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void halsMoleLiesInTheDarkWithItsLogInIt(GameTestHelper helper) {
         Scene[] scene = {null};
@@ -558,9 +570,13 @@ public class PlacedNotesTest {
             for (BlockPos at : cells) {
                 BlockState state = there.level().getBlockState(at);
                 expect(helper, state.getFluidState().isSource(), "water stands in it: %s", state);
-                expect(helper, state.getLightEmission() == 0, "it is dark: %s", state);
                 expect(helper, state.getDestroySpeed(there.level(), at) < 0, "nothing breaks it: %s", state);
             }
+            List<Integer> lit = cells.stream()
+                    .map(at -> there.level().getBlockState(at).getLightEmission())
+                    .filter(light -> light > 0)
+                    .toList();
+            expect(helper, lit.size() == 1 && lit.getFirst() <= 6, "one small lamp burns on it, not %s", lit);
             // A way round it on every side, for a pod too.
             for (BlockPos at : BlockPos.betweenClosed(corner.offset(-2, 1, -2), corner.offset(3, 3, 3))) {
                 expect(
@@ -664,6 +680,106 @@ public class PlacedNotesTest {
 
     private static int crackles(MockPlayer mock) {
         return mock.payloadsOf(MoleRadioPayload.class).size();
+    }
+
+    /**
+     * The wreck locator names MOLE-0117 from Hal's last message until his log is filed, each crew for itself, also one
+     * that is served by the Mole of another. It is called neither unowned nor anybody's, and a nearer wreck comes first.
+     */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void aWreckLocatorNamesHalsMoleWhileItsCrewLooksForIt(GameTestHelper helper) {
+        Scene[] scene = {null};
+        inHall(helper, 19, PlacedNote.MOLE, water(), made -> scene[0] = made);
+        lookUntil(helper, scene, PlacedNote.MOLE, there -> {
+            ServerLevel level = there.level();
+            MinecraftServer server = level.getServer();
+            BlockPos mole = there.at(PlacedNote.MOLE);
+            Vec3 by = Vec3.atBottomCenterOf(mole.offset(-3, 1, 0));
+            MockPlayer second = MockPlayers.join(helper, "Second");
+            // arrived-ok: as in inHall
+            second.teleportTo(level, by, 0f, 0f);
+            second.player().setGameMode(GameType.SURVIVAL);
+            second.player().setPermanentlyInvulnerable(true);
+            CharterId other = TestCharters.found(helper, server, second.player());
+            for (int look = 0; look < 4; look++) {
+                there.placer().look(List.of(second.player()), level.getGameTime());
+            }
+            expect(
+                    helper,
+                    PlacedNotesData.placeOf(server, other, PlacedNote.MOLE)
+                            .map(place -> place.sheet().at().pos())
+                            .equals(Optional.of(mole)),
+                    "one Mole serves both crews");
+
+            PodEntity ours = locating(helper, there, there.mock(), mole.offset(-6, 2, 0), 1);
+            PodEntity theirs = locating(helper, there, second, mole.offset(0, 2, -6), 2);
+            expectNoMole(helper, ours, "before Hal's last message");
+            Transmissions.fire(server, there.charter(), T27);
+            expectMole(helper, ours, mole);
+            expectNoMole(helper, theirs, "the other crew has not had the message");
+            Transmissions.fire(server, other, T27);
+            expectMole(helper, theirs, mole);
+
+            PodEntity wreck = wreck(helper, there, mole.offset(-9, 2, 0));
+            WreckLocator.Reading nearer = WreckLocator.locate(level, ours);
+            expect(
+                    helper,
+                    nearer.whose() == WreckLocator.Whose.OWN && nearer.dx() == -3,
+                    "their own wreck, nearer, comes first: %s",
+                    nearer);
+            wreck.setPos(Vec3.atBottomCenterOf(mole.offset(-14, 2, 0)));
+            expectMole(helper, ours, mole);
+
+            Notes.fileFor(server, there.charter(), Notes.id(18));
+            WreckLocator.Reading after = WreckLocator.locate(level, ours);
+            expect(
+                    helper,
+                    after.whose() == WreckLocator.Whose.OWN,
+                    "with his log filed only the wreck is left: %s",
+                    after);
+            expectMole(helper, theirs, mole);
+            helper.succeed();
+        });
+    }
+
+    private static PodEntity locating(GameTestHelper helper, Scene scene, MockPlayer owner, BlockPos at, int tier) {
+        PodEntity pod = TestEntities.create(PodRegistry.POD, scene.level());
+        pod.setPos(Vec3.atBottomCenterOf(at));
+        pod.setNoGravity(true);
+        scene.level().addFreshEntity(pod);
+        TestCleanups.onFinish(helper, pod::discard);
+        ScannerPods.fit(scene.level().getServer(), owner.player(), pod, ComponentTrack.LOCATOR, tier);
+        return pod;
+    }
+
+    /** A wreck of the first crew's. */
+    private static PodEntity wreck(GameTestHelper helper, Scene scene, BlockPos at) {
+        PodEntity pod = TestEntities.create(PodRegistry.POD, scene.level());
+        pod.setPos(Vec3.atBottomCenterOf(at));
+        pod.setNoGravity(true);
+        PodComponents.register(pod, scene.charter());
+        pod.setHull(0f);
+        scene.level().addFreshEntity(pod);
+        TestCleanups.onFinish(helper, pod::discard);
+        return pod;
+    }
+
+    private static void expectMole(GameTestHelper helper, PodEntity pod, BlockPos mole) {
+        WreckLocator.Reading reading = WreckLocator.locate((ServerLevel) pod.level(), pod);
+        BlockPos to = mole.subtract(pod.blockPosition());
+        expect(
+                helper,
+                reading.whose() == WreckLocator.Whose.MOLE_0117
+                        && new BlockPos(reading.dx(), reading.dy(), reading.dz()).equals(to),
+                "it names MOLE-0117 at %s: %s",
+                to,
+                reading);
+        expect(helper, reading.chassis().isEmpty() && reading.hold().isEmpty(), "and says no more of it: %s", reading);
+    }
+
+    private static void expectNoMole(GameTestHelper helper, PodEntity pod, String when) {
+        WreckLocator.Reading reading = WreckLocator.locate((ServerLevel) pod.level(), pod);
+        expect(helper, reading.whose() != WreckLocator.Whose.MOLE_0117, "%s: %s", when, reading);
     }
 
     /** Shafts four blocks apart under the whole hall, each deeper than the rock that is asked for: nowhere is left. */

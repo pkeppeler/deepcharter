@@ -305,6 +305,7 @@ public final class LayerBlocks {
                     .setId(key)
                     .strength(-1.0F, Blocks.BEDROCK.getExplosionResistance())
                     .sound(SoundType.METAL)
+                    .lightLevel(Mole0117Block::light)
                     .noOcclusion()
                     .noLootTable()));
     /**

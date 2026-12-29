@@ -42,6 +42,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
@@ -249,6 +250,16 @@ public final class ExploredMaps {
                 map -> map.visited(level.dimension(), from, to, cubes)
                         .longStream()
                         .anyMatch(at::contains));
+    }
+
+    /** Whether a player in play has been anywhere in {@code box} of {@code level}, or dug there. */
+    public static boolean anyoneHasBeenWithin(ServerLevel level, BoundingBox box) {
+        Set<Long> cubes = cubes(AABB.of(box));
+        return anyMap(
+                level,
+                map -> map.visited(level.dimension(), box.minY(), box.maxY(), cubes)
+                        .longStream()
+                        .anyMatch(at -> box.isInside(BlockPos.getX(at), BlockPos.getY(at), BlockPos.getZ(at))));
     }
 
     /** Whether the map of a player in play is still being read: what they have explored is not known yet. */

@@ -3661,7 +3661,7 @@ The hazards step up zone by zone from just over the Quiet's (13%, 6% and 6%); a 
 | N20, Roz's page | the Singing Halls | a lamp |
 | N21, Template printout | the Switchboard | a lamp |
 
-**MOLE-0117.** A Mole on the floor of the hall, worn by still water, every lamp out, nobody in it. It has no light, so its radio crackles as a crew comes within 40 blocks: five times, three seconds apart, faint at first and louder the nearer they are. While they stay the five come again each minute, up to three rounds, so that somebody who turns, drills and listens again still has something to go by; then it is silent for five minutes. Once N18 is filed it is silent for good. Using it opens the log. It is a grave: nothing takes or breaks it, and no gauge, marker or line speaks of it.
+**MOLE-0117.** A Mole on the floor of the hall, worn by still water, nobody in it, one oil lamp still burning on its brow: the lamp he misses in T27. Its light is made out from some 30 blocks, past the fog. From T27 on a wreck locator points to it and calls it MOLE-0117, until the crew has his log. Its radio crackles as a crew comes within 40 blocks: five times, three seconds apart, faint at first and louder the nearer they are. While they stay the five come again each minute, up to three rounds, so that somebody who turns, drills and listens again still has something to go by; then it is silent for five minutes. Once N18 is filed it is silent for good. Using it opens the log. It is a grave: nothing takes or breaks it, and no other gauge, marker or line speaks of it.
 
 **How many a crew meets** (measured by `PlacedNotesCrewTest`, `DEEPCHARTER_NOTE_CREWS=5`, the sample world, places 2,000 blocks apart; met is within 16 blocks and in view; the hymn sheet is out of the count, as no crew there comes by the convoy):
 
@@ -4737,6 +4737,7 @@ To a dive that is 1 to 3 seconds of quiet, under 2% of what it pays. The balance
 - Loaded wrecks are read live.
 - A wreck that is not loaded is read where it was last seen, with its hold as it was then (`WreckSightings`, saved). A restore, a scrap or a write-off forgets it.
 - A wreck site nobody has generated is placed from the world's seed (`UnvisitedWrecks`). It counts only while the site's chunk has never been finished: a finished chunk in memory has, and for another the saved chunk's status is read off the server thread, once. So a Prospector that was towed, restored or given up is not found where the seed put it. No new saved state, and it holds for worlds made before. A reading costs up to about 0.2 ms, once a second per locator.
+- MOLE-0117 (#2760) is blocks and no pod. The locator points to where it lies for the pod's charter from T27 until that charter has filed N18, at either tier, and calls it by its name. It is nobody's to take, so it is never called unowned.
 - The Badger's shrine is placed from the seed too, and shown while the pod's charter is due a Badger and none that belongs there lies anywhere, visited or not (`ShrineWreck`, #2551), as the head of Convoy Nine is for a Hauler. Its column is exact, and its height is read off the generator's noise, a few rows from where the shrine's floor is laid. So a crew with tier 2 can find it before anyone has been there. The panel says NO SIGNAL, never that there is no wreck.
 
 **What it says, and to whom (review, cycle 1).**

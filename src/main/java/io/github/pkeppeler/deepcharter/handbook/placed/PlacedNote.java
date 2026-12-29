@@ -21,7 +21,7 @@ public enum PlacedNote {
     /** The hymn sheet, beside a pod of Convoy Nine. */
     HYMN(17, ConvoyNine.LAYER, ConvoyNine.ROAD_ZONE, 40, By.CONVOY),
     /** Hal's log, in MOLE-0117. */
-    MOLE(Mole0117Block.LOG, ConvoyNine.LAYER, 2, 28, By.MOLE),
+    MOLE(Mole0117Block.LOG, ConvoyNine.LAYER, 2, 32, By.MOLE),
     /** Roz's page in the Basin. */
     BASIN(19, ConvoyNine.LAYER, ConvoyNine.BASIN_ZONE, 36, By.LAMP),
     /** Roz's page in the Singing Halls. */

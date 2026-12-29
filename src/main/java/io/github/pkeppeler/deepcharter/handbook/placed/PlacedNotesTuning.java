@@ -8,8 +8,7 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param columns      columns of ground one look reads
  * @param nearest      blocks from a crew's way to a Note, at least: clear of the bore
  * @param farthest     and at most: inside a lamp's reach
- * @param aheadLeast   blocks ahead of a crew that goes sideways, at least
- * @param aheadMost    and at most, while a place there is hidden from them
+ * @param ahead        blocks ahead of a crew that goes sideways
  * @param hallRows     rows of open space that make a hall: a crate cave or a drift has fewer
  * @param wayRows      rows over or under a crew that goes sideways in which its way ahead is
  * @param untouched    blocks round a Note in which all is the world's own
@@ -21,6 +20,10 @@ package io.github.pkeppeler.deepcharter.handbook.placed;
  * @param mostMoves    how often, at most
  * @param moleShared   blocks within which one MOLE-0117 serves two charters
  * @param moleSolid    rows of whole rock under it
+ * @param moleFarthest blocks from a crew's way to it, at most: its lamp is made out from farther than a Note's
+ * @param moleColumns  columns of ground one look reads for it
+ * @param moleLooks    looks in vain beside the way after which it may lie anywhere round the crew
+ * @param moleRing     and then this far from them across the ground, at most: in a wreck locator's reach
  * @param hearBlocks   its radio is heard from this far
  * @param hearRound    ticks from one round of its crackles to the next, while somebody stays in reach
  * @param hearRounds   rounds in one visit, at most
@@ -33,8 +36,7 @@ public record PlacedNotesTuning(
         int columns,
         int nearest,
         int farthest,
-        int aheadLeast,
-        int aheadMost,
+        int ahead,
         int hallRows,
         int wayRows,
         int untouched,
@@ -45,12 +47,16 @@ public record PlacedNotesTuning(
         int mostMoves,
         double moleShared,
         int moleSolid,
+        int moleFarthest,
+        int moleColumns,
+        int moleLooks,
+        int moleRing,
         double hearBlocks,
         int hearRound,
         int hearRounds,
         int hearAgain) {
-    public static final PlacedNotesTuning DEFAULT =
-            new PlacedNotesTuning(5, 40, 48, 5, 13, 16, 24, 6, 6, 5, 16, 40, 16, 96, 3, 192, 6, 40, 1200, 3, 6000);
+    public static final PlacedNotesTuning DEFAULT = new PlacedNotesTuning(
+            5, 40, 48, 5, 13, 28, 6, 6, 5, 16, 40, 16, 96, 3, 192, 4, 20, 160, 16, 100, 40, 1200, 3, 6000);
 
     public PlacedNotesTuning {
         if (!(farthest < metBlocks) || !(metBlocks < awayBlocks)) {

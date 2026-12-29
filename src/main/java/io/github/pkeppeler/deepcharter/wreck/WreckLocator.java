@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.handbook.placed.HalsMole;
 import io.github.pkeppeler.deepcharter.layer.UnvisitedWrecks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
@@ -38,14 +39,15 @@ import net.minecraft.world.phys.AABB;
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
  * were last seen, the Prospectors' sites in ground nobody has visited, which the world's seed places ({@link
  * UnvisitedWrecks}), and the Badger's shrine and the head of Convoy Nine while one is due there to the pod's charter
- * ({@link ShrineWreck}, {@link ConvoyWreck}). A reading of nothing ({@link Reading#NONE}) claims only that no signal is
+ * ({@link ShrineWreck}, {@link ConvoyWreck}), and MOLE-0117 while that charter looks for it ({@link HalsMole}). A
+ * reading of nothing ({@link Reading#NONE}) claims only that no signal is
  * in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
  */
 public final class WreckLocator {
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     private static final float FOUND_VOLUME = 0.5f;
     /** Above the sonar's ping (1), so the two are told apart. */
     private static final float FOUND_PITCH = 1.6f;
@@ -56,7 +58,9 @@ public final class WreckLocator {
     public enum Whose {
         OWN,
         NOBODY,
-        OTHER;
+        OTHER,
+        /** MOLE-0117 (#2760), which goes by its name: it is nobody's to take, and says so nowhere. */
+        MOLE_0117;
 
         static final StreamCodec<ByteBuf, Whose> STREAM =
                 ByteBufCodecs.idMapper(index -> values()[index], Whose::ordinal);
@@ -263,6 +267,7 @@ public final class WreckLocator {
         UnvisitedWrecks.prospectors(level, from, range).forEach(at -> nearest.considerUnseen(at, Chassis.PROSPECTOR));
         ConvoyWreck.awaited(level, own, from, range).ifPresent(at -> nearest.considerUnseen(at, Chassis.HAULER));
         ShrineWreck.awaited(level, own, from, range).ifPresent(at -> nearest.considerUnseen(at, Chassis.BADGER));
+        own.flatMap(charter -> HalsMole.soughtBy(level, charter)).ifPresent(nearest::considerHalsMole);
         return nearest.reading();
     }
 
@@ -318,6 +323,15 @@ public final class WreckLocator {
 
         /** {@code hold} is asked only for a wreck that becomes the nearest of a tier that reads holds. */
         void consider(BlockPos pos, Whose whose, Optional<String> chassis, Supplier<WreckHold> hold) {
+            take(pos, whose, chassis, () -> any ? Optional.of(hold.get()) : Optional.empty());
+        }
+
+        /** MOLE-0117 is there for every tier, and of its hold there is nothing to say. */
+        void considerHalsMole(BlockPos pos) {
+            take(pos, Whose.MOLE_0117, Optional.empty(), Optional::empty);
+        }
+
+        private void take(BlockPos pos, Whose whose, Optional<String> chassis, Supplier<Optional<WreckHold>> hold) {
             long d = (long) from.distSqr(pos);
             boolean tieWon =
                     d == best && at.map(held -> pos.compareTo(held) < 0).orElse(true);
@@ -332,7 +346,7 @@ public final class WreckLocator {
                         pos.getZ() - from.getZ(),
                         false,
                         whose,
-                        any ? Optional.of(hold.get()) : Optional.empty(),
+                        hold.get(),
                         chassis);
             }
         }

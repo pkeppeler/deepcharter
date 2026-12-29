@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the drowned pods of Convoy Nine (#2550) as block models: the Prospector of tools/pod_concepts.py, worn by still water, every
-lamp lit, with its two crew at rest in their seats. And MOLE-0117 (#2760): the Mole, worn by the same water, dark and with nobody in it.
+lamp lit, with its two crew at rest in their seats. And MOLE-0117 (#2760): the Mole, worn by the same water, with one lamp left burning and nobody in it.
 
 Usage:
   tools/py tools/convoy_models.py           write models/block/drowned_pod_{hull,shell}.json and textures/convoy/drowned_pod.png, which
@@ -37,6 +37,8 @@ MOUTH = (158, 100, 84)
 HAIR = ((44, 30, 24), (72, 46, 30))
 COAT = ((58, 74, 92), (112, 66, 44))
 COLLAR = (206, 196, 168)
+# The light of the lamp Hal left on his pod, as MoleLamp draws it from afar (theme/mole_lamp.json).
+OIL = (255, 170, 72)
 # The cab's own lamp still burns, so the two in it are a little lighter than the water round the pod.
 CAB_LIGHT = {"crew_face": 8, "crew_coat": 5}
 
@@ -106,7 +108,7 @@ def mole_0117():
 
 
 def paint(model, lamps):
-    """The pod's texture, worn by still water. lamps is a kind of pod_concepts.wreck_glow: which of them burn."""
+    """The pod's texture, worn by still water. lamps is which of them burn: "drowned", every one, or "oil", the first, on oil."""
     pc.pack(model)
     worn, glow = pc.paint_model(model, "drowned")
     lit = pc.wreck_glow(model, glow, lamps)
@@ -116,6 +118,8 @@ def paint(model, lamps):
                 for i in range(face.w):
                     r, g, b, a = lit.get(face.x + i, face.y + j)
                     if a:
+                        if lamps == "oil":
+                            r, g, b = pc.mix((r, g, b), OIL, 0.6)
                         worn.set(face.x + i, face.y + j, (r, g, b))
     for bone, cube in model.cubes():
         if cube.material in CREW:
@@ -151,7 +155,7 @@ def element(cube, shift, size, lit):
             # Bedrock's angles about x and z run the other way round (pod_concepts.rotate).
             angle = angle if axis == "y" else -angle
             made["rotation"] = {"origin": [number(p + d) for p, d in zip(cube.pivot, shift)], "axis": axis, "angle": number((angle + 180) % 360 - 180)}
-    if cube.material == "lens" and lit:
+    if lit:
         made["light_emission"] = 15
         made["shade"] = False
     if cube.material in CAB_LIGHT:
@@ -176,7 +180,9 @@ def model_file(elements, sprite):
 
 def pod_files(name, model, lamps, shift):
     texture = paint(model, lamps)
-    hull = [element(cube, shift, model.texture, lamps == "drowned") for _, cube in model.cubes()]
+    lenses = [cube for _, cube in model.cubes() if cube.material == "lens"]
+    burning = {id(cube) for cube in (lenses if lamps == "drowned" else lenses[:1])}
+    hull = [element(cube, shift, model.texture, id(cube) in burning) for _, cube in model.cubes()]
     shell = {"textures": {"particle": "deepcharter:block/siltstone_0"}}
     return {
         MODELS / f"{name}_hull.json": model_file(hull, f"deepcharter:convoy/{name}").encode(),
@@ -188,7 +194,7 @@ def pod_files(name, model, lamps, shift):
 def files():
     # The middle cell's floor is the pod's 16. A Mole is two cells wide, so its middle is the drawing cell's south-east edge.
     return (pod_files("drowned_pod", drowned(), "drowned", (8, -16, 8))
-            | pod_files("mole_0117", mole_0117(), "derelict", (16, -16, 16)))
+            | pod_files("mole_0117", mole_0117(), "oil", (16, -16, 16)))
 
 
 def under_the_wear(_canvas, _glow, _face, _rng):

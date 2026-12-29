@@ -19,6 +19,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
@@ -120,16 +121,11 @@ final class Explorers {
 
     /** Whether anybody has been within {@code blocks} of {@code at}, or dug there. */
     boolean haveBeenNear(BlockPos at, int blocks) {
-        if (!Collections.disjoint(been, ExploredMaps.cubes(new AABB(at).inflate(blocks)))) {
-            return true;
-        }
-        Set<Long> near = new HashSet<>();
         int rows = blocks / 2;
-        for (BlockPos one :
-                BlockPos.betweenClosed(at.offset(-blocks, -rows, -blocks), at.offset(blocks, rows, blocks))) {
-            near.add(one.asLong());
-        }
-        return ExploredMaps.anyoneHasBeenAt(level, near);
+        return !Collections.disjoint(been, ExploredMaps.cubes(new AABB(at).inflate(blocks)))
+                || ExploredMaps.anyoneHasBeenWithin(
+                        level,
+                        BoundingBox.fromCorners(at.offset(-blocks, -rows, -blocks), at.offset(blocks, rows, blocks)));
     }
 
     /** Whether anybody has been in, or dug, one of {@code cells}, all of them under MOLE-0117. */

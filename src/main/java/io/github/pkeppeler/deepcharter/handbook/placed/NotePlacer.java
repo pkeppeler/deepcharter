@@ -30,6 +30,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -41,6 +43,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -86,6 +89,12 @@ public final class NotePlacer {
     /** Places on the ground that one look judges in full. */
     private static final int JUDGED = 6;
 
+    /** And for MOLE-0117, of the few that hold it. */
+    private static final int MOLES_JUDGED = 24;
+
+    /** Blocks by which the ring round a crew widens with each look in vain. */
+    private static final int RING_STEP = 4;
+
     /** Blocks from a convoy pod's middle to a sheet beside it: one clear of its side. */
     private static final int BESIDE_POD = 2;
 
@@ -113,7 +122,10 @@ public final class NotePlacer {
     private final NoteGround ground;
     private final Explorers explorers;
     private final RandomSource random = RandomSource.create();
-    private final List<BlockPos> ring = new ArrayList<>();
+    /** The columns beside a way in which a Note may lie, and those in which MOLE-0117 may, in no order. */
+    private final List<BlockPos> ring;
+
+    private final List<BlockPos> moleRing;
     private final Map<UUID, Deque<Vec3>> trails = new HashMap<>();
     /** Looks in vain, by what they were for. */
     private final Map<Key, Integer> looks = new HashMap<>();
@@ -127,14 +139,22 @@ public final class NotePlacer {
         this.level = level;
         this.ground = new NoteGround(level);
         this.explorers = new Explorers(level);
-        for (int dx = -tuning.farthest(); dx <= tuning.farthest(); dx++) {
-            for (int dz = -tuning.farthest(); dz <= tuning.farthest(); dz++) {
+        this.ring = ring(tuning.nearest(), tuning.farthest());
+        this.moleRing = ring(tuning.nearest(), tuning.moleFarthest());
+        Util.shuffle(moleRing, random);
+    }
+
+    private static List<BlockPos> ring(int nearest, int farthest) {
+        List<BlockPos> ring = new ArrayList<>();
+        for (int dx = -farthest; dx <= farthest; dx++) {
+            for (int dz = -farthest; dz <= farthest; dz++) {
                 double off = Math.hypot(dx, dz);
-                if (off >= tuning.nearest() && off <= tuning.farthest()) {
+                if (off >= nearest && off <= farthest) {
                     ring.add(new BlockPos(dx, 0, dz));
                 }
             }
         }
+        return ring;
     }
 
     public static void init() {
@@ -386,7 +406,7 @@ public final class NotePlacer {
         }
         ServerPlayer member = due.crew().get(random.nextInt(due.crew().size()));
         Optional<Sheet> sheet = switch (note.by()) {
-            case MOLE -> shared(data, member).or(() -> mole(note, due, look(due, member)));
+            case MOLE -> shared(data, member).or(() -> mole(note, due, member));
             case CONVOY -> besideConvoy(note, due, member);
             case LAMP -> sheet(note, due, look(due, member));
         };
@@ -429,8 +449,7 @@ public final class NotePlacer {
                 ? Math.atan2(gone.z, gone.x) + Math.toRadians(TURNS[tried % TURNS.length])
                 : random.nextDouble() * 2 * Math.PI;
         // Nearer first; past what can be seen where nothing hides a place that is near.
-        int near = tuning.aheadLeast() + random.nextInt(tuning.aheadMost() - tuning.aheadLeast() + 1);
-        int out = tried / TURNS.length % 2 == 0 ? near : due.note().sight() + tuning.farthest();
+        int out = tried / TURNS.length % 2 == 0 ? tuning.ahead() : due.note().sight() + tuning.farthest();
         BlockPos column = BlockPos.containing(from.add(out * Math.cos(angle), 0, out * Math.sin(angle)));
         Optional<Integer> floor = hallFloor(column.above(tuning.wayRows()), top + tuning.wayRows(), rows.low())
                 .filter(y -> Math.abs(y - member.getBlockY()) <= tuning.wayRows());
@@ -462,29 +481,45 @@ public final class NotePlacer {
     }
 
     /** The floors beside {@code way} from which it is seen, those nearest its own floor first. */
-    private List<BlockPos> beside(PlacedNote note, Way way) {
-        if (!ground.canRead(way.column(), tuning.farthest() + tuning.untouched())) {
+    private List<BlockPos> beside(PlacedNote note, Way way, int tried) {
+        boolean mole = note.by() == By.MOLE;
+        int farthest = mole ? tuning.moleFarthest() : tuning.farthest();
+        if (!ground.canRead(way.column(), farthest + tuning.untouched())) {
             return List.of();
         }
         Zones.Span rows = rows(note);
         int low = way.down() ? rows.low() : Math.max(rows.low(), way.top() - 2 * tuning.wayRows());
+        // All of them for the Mole, some each look: it needs more ground than a sheet, and has to lie somewhere.
+        List<BlockPos> columns = IntStream.range(0, mole ? tuning.moleColumns() : tuning.columns())
+                .mapToObj(one -> mole
+                        ? moleRing.get((tried * tuning.moleColumns() + one) % moleRing.size())
+                        : ring.get(random.nextInt(ring.size())))
+                .map(way.column()::offset)
+                .toList();
+        return floors(
+                columns,
+                Math.min(way.top(), rows.high()),
+                low,
+                way.down() ? tuning.hallRows() : 3,
+                way.floor().orElse(way.top()));
+    }
+
+    /** The floors in {@code columns} under {@code open} open rows or more, those nearest the row {@code wanted} first. */
+    private List<BlockPos> floors(List<BlockPos> columns, int top, int low, int open, int wanted) {
         List<BlockPos> floors = new ArrayList<>();
-        for (int column = 0; column < tuning.columns(); column++) {
-            BlockPos off = ring.get(random.nextInt(ring.size()));
-            BlockPos at = way.column().offset(off.getX(), 0, off.getZ());
-            int open = 0;
-            for (int y = Math.min(way.top(), rows.high()); y >= low; y--) {
+        for (BlockPos at : columns) {
+            int free = 0;
+            for (int y = top; y >= low; y--) {
                 if (ground.isOpen(at.atY(y))) {
-                    open++;
+                    free++;
                     continue;
                 }
-                if (open >= tuning.hallRows() || (!way.down() && open >= 3)) {
+                if (free >= open) {
                     floors.add(at.atY(y + 1));
                 }
-                open = 0;
+                free = 0;
             }
         }
-        int wanted = way.floor().orElse(way.top());
         floors.sort(Comparator.comparingInt(at -> Math.abs(at.getY() - wanted)));
         return floors;
     }
@@ -499,7 +534,7 @@ public final class NotePlacer {
     private Optional<Sheet> sheet(PlacedNote note, Due due, Optional<Way> way) {
         boolean seenWillDo = tried(due) >= tuning.patientLooks();
         return way.stream()
-                .flatMap(one -> beside(note, one).stream()
+                .flatMap(one -> beside(note, one, tried(due)).stream()
                         .filter(ground::holdsSheet)
                         .limit(JUDGED)
                         .filter(at -> eyeOn(one, at)
@@ -625,19 +660,42 @@ public final class NotePlacer {
                 .findFirst();
     }
 
-    /** MOLE-0117 beside {@code way}, set. */
-    private Optional<Sheet> mole(PlacedNote note, Due due, Optional<Way> way) {
-        boolean seenWillDo = tried(due) >= tuning.patientLooks();
-        return way.stream()
-                .flatMap(one -> beside(note, one).stream()
+    /** MOLE-0117 beside the way of {@code member}, or, once no place there will do, anywhere round them, set. */
+    private Optional<Sheet> mole(PlacedNote note, Due due, ServerPlayer member) {
+        int tried = tried(due);
+        Stream<BlockPos> beside = look(due, member).stream()
+                .flatMap(one -> beside(note, one, tried).stream()
                         .filter(ground::holdsMole)
-                        .limit(JUDGED)
+                        .limit(MOLES_JUDGED)
                         .filter(at -> eyeOn(one, at)
                                 .filter(eye -> ground.isClear(eye, middle(note, at)))
-                                .isPresent()))
-                .filter(at -> isFree(note, at, seenWillDo) && !explorers.haveBeenIn(under(at)))
+                                .isPresent()));
+        return Stream.concat(beside, tried < tuning.moleLooks() ? Stream.of() : round(note, member, tried))
+                .filter(at -> isFree(note, at, tried >= tuning.patientLooks()) && !explorers.haveBeenIn(under(at)))
                 .findFirst()
                 .map(this::layMole);
+    }
+
+    /**
+     * Places for MOLE-0117 round {@code member}, farther out the longer it is looked for: they need not come by it, for
+     * a wreck locator leads there. Ahead of them on their way down, and in all of the zone after a while.
+     */
+    private Stream<BlockPos> round(PlacedNote note, ServerPlayer member, int tried) {
+        Zones.Span rows = rows(note);
+        int reach = Math.min(tuning.moleRing(), tuning.moleFarthest() + RING_STEP * (tried - tuning.moleLooks()));
+        BlockPos from = member.blockPosition();
+        List<BlockPos> columns = Stream.generate(() -> from.offset(
+                        random.nextIntBetweenInclusive(-reach, reach),
+                        0,
+                        random.nextIntBetweenInclusive(-reach, reach)))
+                .limit(tuning.moleColumns())
+                .filter(at -> Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ()) <= reach)
+                .filter(at -> ground.canRead(at, tuning.untouched()))
+                .toList();
+        int top = tried >= tuning.patientLooks() ? rows.high() : Math.min(rows.high(), from.getY() + tuning.wayRows());
+        return floors(columns, top, rows.low(), tuning.hallRows(), from.getY()).stream()
+                .filter(ground::holdsMole)
+                .limit(JUDGED);
     }
 
     /** The cells under a Mole at {@code corner} and one block round it, down to the layer's floor. */

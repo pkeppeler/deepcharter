@@ -43,7 +43,7 @@ public class PlacedNotesCrewTest {
 
     private static final int APART = 2_000;
     /** Blocks past a crew's way in which a Note may come or a place is judged. */
-    private static final int REACH = 56;
+    private static final int REACH = 112;
 
     @GameTest(
             environment = CampaignEnvironments.C,
@@ -64,14 +64,13 @@ public class PlacedNotesCrewTest {
     private static void send(GameTestHelper helper, boolean explores, int least) {
         ServerLevel level = helper.getLevel();
         int top = TestLayers.band(level, 3).maxY() + 44;
-        int reach = REACH + (explores ? NoteCrewBot.WALK_REACH : 0);
         List<BlockPos> columns = new ArrayList<>();
         List<FarChunks.At> chunks = new ArrayList<>();
         for (int crew = 0; crew < CREWS; crew++) {
             BlockPos column = new BlockPos(AT + (FIRST + crew) * APART, top, explores ? AT + APART : AT);
             columns.add(column);
             chunks.addAll(FarChunks.overBlocks(
-                    level, column.getX() - reach, column.getZ() - reach, column.getX() + reach, column.getZ() + reach));
+                    level, column.getX() - REACH, column.getZ() - REACH, column.getX() + REACH, column.getZ() + REACH));
         }
         List<NoteCrewBot> going = new ArrayList<>();
         List<NoteCrewBot> down = new ArrayList<>();
@@ -117,12 +116,20 @@ public class PlacedNotesCrewTest {
         }
         double mean =
                 crews.stream().mapToInt(crew -> crew.met().size()).average().orElseThrow();
+        long set = crews.stream()
+                .filter(crew -> crew.lay().containsKey(PlacedNote.MOLE))
+                .count();
+        long near = crews.stream().filter(NoteCrewBot::wasInLocatorsReach).count();
         LOGGER.info(
-                "[note-crews] {}: {} of {} crews turned to the Mole's radio",
+                "[note-crews] {}: of {} crews, the Mole is set for {}, in a locator's reach in its zone of {}, and {} turned to"
+                        + " its radio",
                 explores,
-                crews.stream().filter(NoteCrewBot::turnedToTheMole).count(),
-                crews.size());
+                crews.size(),
+                set,
+                near,
+                crews.stream().filter(NoteCrewBot::turnedToTheMole).count());
         LOGGER.info("[note-crews] {}: {} crews met {} of 6 on average, {}", explores, crews.size(), mean, met);
+        expect(helper, near == crews.size(), "every crew has MOLE-0117 in a locator's reach, not %s", near);
         expect(helper, mean >= least, "crews met %s of 6 Notes on average, %s", mean, met);
         helper.succeed();
     }
