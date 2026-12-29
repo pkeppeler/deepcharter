@@ -38,6 +38,7 @@ final class PlacedNotesScenes {
     private static final double EYE = 1.62;
     private static final double SEAT_EYE = 2.2;
     private static final int SETTLE_TICKS = 30;
+    private static final int POPUP_TICKS = 60;
 
     private final EvidenceScenario scenario;
 
@@ -74,13 +75,21 @@ final class PlacedNotesScenes {
             standBy(singleplayer, note, seen, 25, 30);
             still(context, singleplayer, seen, name + "-lamp-from-afar");
             fromTheSeat(context, singleplayer, note, seen, name);
-            seen = beforeTheLamp(singleplayer, at);
+            // On foot, by the light of its lamp alone.
+            Direction front = front(singleplayer, at);
+            Vec3 middle = Vec3.atLowerCornerWithOffset(at, 1, 1.8, 1);
+            standBy(singleplayer, note, middle, front.getOpposite(), 9, 11);
+            still(context, singleplayer, middle, name + "-from-behind");
+            standBy(singleplayer, note, middle, front, 4.5, 6);
+            still(context, singleplayer, middle, name + "-cab");
+            standBy(singleplayer, note, middle, front, 3, 3.9);
+            still(context, singleplayer, middle, name + "-readout");
         } else {
             standBy(singleplayer, note, seen, 9, 14);
             still(context, singleplayer, seen, name + "-from-afar");
+            standBy(singleplayer, note, seen, 2, 3.6);
+            still(context, singleplayer, Vec3.atCenterOf(at).add(0, -0.45, 0), name + "-close");
         }
-        standBy(singleplayer, note, seen, 3, 6);
-        still(context, singleplayer, seen, name + "-close");
         BlockHitResult hit = new BlockHitResult(seen, Direction.UP, at, false);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -94,18 +103,12 @@ final class PlacedNotesScenes {
         context.setScreen(() -> null);
     }
 
-    /** A step before the lamp of MOLE-0117, whose corner is at {@code corner}: whoever sees this sees its glass. */
-    private static Vec3 beforeTheLamp(TestSingleplayerContext singleplayer, BlockPos corner) {
-        return singleplayer.getServer().computeOnServer(server -> {
-            ServerLevel level = TestLayers.level(server, PlacedNote.MOLE.layer());
-            Vec3 front = Vec3.atLowerCornerOf(
-                    level.getBlockState(corner).getValue(Mole0117Block.FACING).getUnitVec3i());
-            return BlockPos.betweenClosedStream(corner, corner.offset(1, Mole0117Block.HEIGHT - 1, 1))
-                    .flatMap(at -> Mole0117Block.lamp(at, level.getBlockState(at)).stream())
-                    .findFirst()
-                    .orElseThrow()
-                    .add(front.scale(1.4));
-        });
+    private static Direction front(TestSingleplayerContext singleplayer, BlockPos corner) {
+        return singleplayer
+                .getServer()
+                .computeOnServer(server -> TestLayers.level(server, PlacedNote.MOLE.layer())
+                        .getBlockState(corner)
+                        .getValue(Mole0117Block.FACING));
     }
 
     /** From a Prospector with a wreck locator, which names the Mole. */
@@ -155,6 +158,18 @@ final class PlacedNotesScenes {
         });
     }
 
+    /** On the side {@code side} of {@code middle}, which is in the Mole: nothing but the Mole is between. */
+    private static void standBy(
+            TestSingleplayerContext singleplayer,
+            PlacedNote note,
+            Vec3 middle,
+            Direction side,
+            double least,
+            double most) {
+        // Just out of the hull.
+        standBy(singleplayer, note, middle.add(side.getUnitVec3().scale(1.6)), least - 1.6, most - 1.6);
+    }
+
     private static void look(ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 at) {
         ClientWait.arrived(context, singleplayer.getServer());
         context.runOnClient(client -> {
@@ -174,9 +189,12 @@ final class PlacedNotesScenes {
         context.runOnClient(client -> {
             client.gui.hud.getChat().clearMessages(false);
             TransmissionOverlay.reset();
-            while (StepToast.dismissShown()) {}
         });
-        context.waitTicks(2); // tick-wait: the look is drawn
+        // A popup slides out in its own time, and another may wait behind it.
+        for (int tick = 0; tick < POPUP_TICKS; tick++) {
+            context.runOnClient(client -> StepToast.dismissShown());
+            context.waitTick();
+        }
         scenario.screenshot(context, name);
         scenario.frame(context);
     }

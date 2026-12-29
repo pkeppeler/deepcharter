@@ -87,7 +87,9 @@ public class SoundRangeTest {
         for (DeepSound sound : List.of(DeepSound.UI_PURCHASE, DeepSound.UI_SALE, DeepSound.UI_ERROR)) {
             AT_EARS.put(sound, "TerminalSounds, SoundPackets.playTo the player at the terminal, bound to them");
         }
-        AT_EARS.put(DeepSound.POD_SIGNAL_LOST, "SignalDecayCue, forUI in the cab");
+        for (DeepSound sound : List.of(DeepSound.POD_SIGNAL_CRACKLE, DeepSound.POD_SIGNAL_LOST)) {
+            AT_EARS.put(sound, "SignalDecayCue, forUI in the cab");
+        }
         for (DeepSound sound : List.of(DeepSound.FUEL_LOW, DeepSound.ALARM_FUEL_CRITICAL)) {
             AT_EARS.put(sound, "LowFuelBeep, forUI in the cab");
         }

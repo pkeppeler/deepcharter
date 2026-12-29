@@ -505,7 +505,9 @@ public class ConvoyNineTest {
         crew.player().snapTo(helper.absoluteVec(Vec3.ZERO));
     }
 
-    /** Roz's page in the Basin keeps clear of the Lymphium, which the Undertow is woken at: a crew near it gets none. */
+    /**
+     * Roz's page in the Basin keeps clear of the Lymphium, which the Undertow is woken at: a crew near it gets none.
+     */
     @GameTest(environment = GROUND, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 2_000)
     public void noNoteComesByTheLymphium(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, ConvoyNine.LAYER);
