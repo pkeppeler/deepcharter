@@ -17,6 +17,16 @@ public final class LayerItems {
     public static final Item LYMPHIUM = Registry.register(
             BuiltInRegistries.ITEM, LYMPHIUM_KEY, new Item(new Item.Properties().setId(LYMPHIUM_KEY)));
 
+    private static final ResourceKey<Item> NERVIUM_KEY =
+            ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "nervium"));
+
+    /**
+     * What a Crawler will take (#929, #713). It comes from the {@link NerviumNodeBlock} alone and no terminal
+     * buys it.
+     */
+    public static final Item NERVIUM =
+            Registry.register(BuiltInRegistries.ITEM, NERVIUM_KEY, new Item(new Item.Properties().setId(NERVIUM_KEY)));
+
     private LayerItems() {}
 
     /** Loads the class, which registers the items. */

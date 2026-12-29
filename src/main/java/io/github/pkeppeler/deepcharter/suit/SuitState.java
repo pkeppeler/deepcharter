@@ -32,6 +32,12 @@ public record SuitState(float reserve, boolean explained, Mode mode, float rate,
 
     static final int SHORT_MAX = (1 << SHORT_BITS) - 1;
 
+    /** Whether the air runs out so soon that the suit warns of it, or has run out. */
+    public boolean isLow() {
+        return mode == Mode.BREACHED
+                || (mode.drains() && rate > 0f && reserve / rate <= SuitTuning.DEFAULT.warnSeconds());
+    }
+
     /** What the suit is doing. The order is on the wire: add at the end only. */
     public enum Mode {
         /** The depth asks nothing here, or the person is not on foot: nothing changes. */
