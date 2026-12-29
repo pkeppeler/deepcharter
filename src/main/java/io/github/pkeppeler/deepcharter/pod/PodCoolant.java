@@ -288,12 +288,12 @@ public final class PodCoolant {
             }
             // The cheap read first: canChange looks up five chunks, and most cells hold no lava.
             if (loaded.getBlockState(pos).is(Blocks.LAVA) && loaded.canChange(pos)) {
-                // Rock over a crew would plug their way up (#2743).
-                if (overACrew == null) {
-                    overACrew = PodLining.overACrew(pod);
-                }
                 Block left = into;
+                // Rock over a crew would plug their way up (#2743).
                 if (into != Blocks.AIR) {
+                    if (overACrew == null) {
+                        overACrew = PodLining.overACrew(pod);
+                    }
                     OptionalInt crew = overACrew.apply(pos);
                     if (crew.isPresent()) {
                         left = Blocks.AIR;

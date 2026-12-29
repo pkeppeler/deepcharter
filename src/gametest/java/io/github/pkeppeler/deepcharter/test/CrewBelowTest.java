@@ -34,8 +34,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
@@ -99,8 +99,12 @@ public class CrewBelowTest {
         }
 
         private PodEntity pod(int atX, int feetY) {
-            PodEntity pod = TestEntities.create(PodRegistry.POD, level);
-            pod.setPos(atX, feetY, Z);
+            return pod(PodRegistry.POD, atX, feetY, Z);
+        }
+
+        private PodEntity pod(EntityType<PodEntity> type, double atX, double feetY, double atZ) {
+            PodEntity pod = TestEntities.create(type, level);
+            pod.setPos(atX, feetY, atZ);
             level.addFreshEntity(pod);
             pods.add(pod);
             return pod;
@@ -127,13 +131,22 @@ public class CrewBelowTest {
     /** A pod with a liner of tier 1 and its pilot, with the next ring due. */
     private static PodEntity liner(GameTestHelper helper, Site site) {
         PodEntity pod = site.pod(site.x, FLOOR);
-        MockPlayer pilot = site.board(helper, pod);
+        fitLiner(helper, site.board(helper, pod), pod);
+        ringDue(pod);
+        return pod;
+    }
+
+    private static void fitLiner(GameTestHelper helper, MockPlayer pilot, PodEntity pod) {
         ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.LINER, 1);
         PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
+    }
+
+    private static void ringDue(PodEntity pod) {
+        PodFootprint foot = PodFootprint.of(pod);
         pod.setAttached(
                 PodLiner.STATE,
-                Versioned.of(new PodLiner.State(Optional.of(new PodLiner.Anchor(FLOOR + 4, site.x - 1, Z - 1)))));
-        return pod;
+                Versioned.of(
+                        new PodLiner.State(Optional.of(new PodLiner.Anchor(FLOOR + 4, foot.lowX(), foot.lowZ())))));
     }
 
     private static boolean rungAt(PodEntity pod, int feetY) {
@@ -211,6 +224,7 @@ public class CrewBelowTest {
     public void theShaftBesideStaysOpenForTheNextRingToo(GameTestHelper helper) {
         int x = 5000;
         List<PodEntity> upper = new ArrayList<>();
+        boolean[] sunk = {false};
         staged(
                 helper,
                 x,
@@ -220,7 +234,7 @@ public class CrewBelowTest {
                     site.lava(x - 1, FLOOR - 1);
                 },
                 site -> {
-                    if (upper.size() == 1 && rungAt(upper.getFirst(), FLOOR)) {
+                    if (!sunk[0] && rungAt(upper.getFirst(), FLOOR)) {
                         if (!site.isBrick(x + 1, FLOOR)) {
                             throw failure(helper, "the first ring was not laid east of the pod");
                         }
@@ -228,10 +242,10 @@ public class CrewBelowTest {
                         site.open(x, x, FLOOR - 4, FLOOR - 1);
                         // That carve sealed the lava in its shell (RoomSeal).
                         site.lava(x - 1, FLOOR - 1);
-                        upper.add(upper.getFirst());
+                        sunk[0] = true;
                         return false;
                     }
-                    if (upper.size() < 2 || !rungAt(upper.getFirst(), FLOOR - 4)) {
+                    if (!sunk[0] || !rungAt(upper.getFirst(), FLOOR - 4)) {
                         return false;
                     }
                     long shaft = site.bricks(x - 2, x - 1, FLOOR - 12, FLOOR - 1);
@@ -422,10 +436,7 @@ public class CrewBelowTest {
                     upper.add(liner(helper, site));
                     // Rock under the floor, so the floor clause does not apply.
                     site.open(x - 5, x - 1, FLOOR - 9, FLOOR - 7);
-                    PodEntity tug = TestEntities.create(PodRegistry.TUG, site.level);
-                    tug.setPos(x - 4.5, FLOOR - 9, Z - 0.5);
-                    site.level.addFreshEntity(tug);
-                    site.pods.add(tug);
+                    PodEntity tug = site.pod(PodRegistry.TUG, x - 4.5, FLOOR - 9, Z - 0.5);
                     site.board(helper, tug);
                     PodTowing.attach(tug, site.pod(x - 1, FLOOR - 9));
                     site.lava(x - 1, FLOOR - 1);
@@ -472,10 +483,28 @@ public class CrewBelowTest {
 
     private static PodEntity cooled(GameTestHelper helper, Site site) {
         PodEntity pod = site.pod(site.x, FLOOR);
-        MockPlayer pilot = site.board(helper, pod);
+        fitCoolant(helper, site.board(helper, pod), pod);
+        return pod;
+    }
+
+    private static void fitCoolant(GameTestHelper helper, MockPlayer pilot, PodEntity pod) {
         ScannerPods.fit(helper.getLevel().getServer(), pilot.player(), pod, ComponentTrack.COOLANT, 2);
         PodCoolant.setQuenches(pod, PodCoolant.capacityAt(2));
-        return pod;
+    }
+
+    /** Waits for a quench, which leaves {@code cell} as air over a crew and as the layer's rock with nobody below. */
+    private static Check quenched(GameTestHelper helper, List<PodEntity> upper, BlockPos cell, boolean crewed) {
+        return site -> {
+            PodEntity pod = upper.getFirst();
+            if (PodCoolant.quenches(pod) == PodCoolant.capacityAt(2)) {
+                return false;
+            }
+            var found = site.level.getBlockState(cell);
+            if (crewed ? !found.isAir() : !found.is(PodCoolant.rockAt(pod))) {
+                throw failure(helper, "crewed %s below, the quenched lava left %s", crewed, found);
+            }
+            return true;
+        };
     }
 
     /** The lava at the hull is quenched: to the layer's rock, but to air where rock would plug a crew's way up. */
@@ -492,17 +521,7 @@ public class CrewBelowTest {
                     }
                     site.lava(x - 1, FLOOR - 1);
                 },
-                site -> {
-                    PodEntity pod = upper.getFirst();
-                    if (PodCoolant.quenches(pod) == PodCoolant.capacityAt(2)) {
-                        return false;
-                    }
-                    var found = site.level.getBlockState(floor);
-                    if (crewed ? !found.isAir() : !found.is(PodCoolant.rockAt(pod))) {
-                        throw failure(helper, "crewed %s below, the quenched lava left %s", crewed, found);
-                    }
-                    return true;
-                });
+                quenched(helper, upper, floor, crewed));
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
@@ -535,17 +554,7 @@ public class CrewBelowTest {
                     upper.add(pod);
                     site.lava(x - 2, FLOOR - 1);
                 },
-                site -> {
-                    PodEntity pod = upper.getFirst();
-                    if (PodCoolant.quenches(pod) == PodCoolant.capacityAt(2)) {
-                        return false;
-                    }
-                    var found = site.level.getBlockState(beside);
-                    if (crewed ? !found.isAir() : !found.is(PodCoolant.rockAt(pod))) {
-                        throw failure(helper, "crewed %s below, the lava ahead was left as %s", crewed, found);
-                    }
-                    return true;
-                });
+                quenched(helper, upper, beside, crewed));
     }
 
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
@@ -632,22 +641,11 @@ public class CrewBelowTest {
                     if (operatorOnly) {
                         RoomCarver.carve(site.level, x - 2, x + 1, FLOOR, FLOOR + 3, Z - 2, Z + 1, Blocks.AIR);
                     }
-                    PodEntity pod =
-                            TestEntities.create(operatorOnly ? PodRegistry.BADGER : PodRegistry.POD, site.level);
-                    pod.setPos(x, FLOOR, Z);
-                    site.level.addFreshEntity(pod);
-                    site.pods.add(pod);
+                    PodEntity pod = site.pod(operatorOnly ? PodRegistry.BADGER : PodRegistry.POD, x, FLOOR, Z);
                     MockPlayer pilot = site.board(helper, pod);
-                    MinecraftServer server = helper.getLevel().getServer();
-                    ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.LINER, 1);
-                    ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.COOLANT, 2);
-                    PodCoolant.setQuenches(pod, PodCoolant.capacityAt(2));
-                    PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
-                    PodFootprint foot = PodFootprint.of(pod);
-                    pod.setAttached(
-                            PodLiner.STATE,
-                            Versioned.of(new PodLiner.State(
-                                    Optional.of(new PodLiner.Anchor(FLOOR + 4, foot.lowX(), foot.lowZ())))));
+                    fitLiner(helper, pilot, pod);
+                    fitCoolant(helper, pilot, pod);
+                    ringDue(pod);
                     if (operatorOnly) {
                         // A pod just spawned has not landed yet, and no pilot leaves the controls in the air.
                         pod.setOnGround(true);
@@ -745,13 +743,7 @@ public class CrewBelowTest {
                 x,
                 site -> {
                     PodEntity pod = cooled(helper, site);
-                    ScannerPods.fit(
-                            helper.getLevel().getServer(),
-                            site.players.getFirst().player(),
-                            pod,
-                            ComponentTrack.LINER,
-                            1);
-                    PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
+                    fitLiner(helper, site.players.getFirst(), pod);
                     upper.add(pod);
                     crewBelow(helper, site, x - 1, 12);
                     site.lava(x - 1, FLOOR - 1);
@@ -761,10 +753,7 @@ public class CrewBelowTest {
                     if (!due[0]) {
                         if (toldTimes(site, BOILED) == 1) {
                             site.lava(x - 1, FLOOR - 1);
-                            pod.setAttached(
-                                    PodLiner.STATE,
-                                    Versioned.of(new PodLiner.State(
-                                            Optional.of(new PodLiner.Anchor(FLOOR + 4, x - 1, Z - 1)))));
+                            ringDue(pod);
                             due[0] = true;
                         }
                         return false;

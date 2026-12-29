@@ -779,7 +779,7 @@ public final class PodLining {
         // entity-query: a pod that is not loaded climbs nowhere
         List<PodEntity> near = pod.level().getEntitiesOfClass(PodEntity.class, below, other -> other != pod);
         Set<UUID> crewed = near.stream()
-                .filter(other -> other.getPassengers().stream().anyMatch(Player.class::isInstance))
+                .filter(other -> other.hasPassenger(Player.class::isInstance))
                 .map(Entity::getUUID)
                 .collect(Collectors.toSet());
         List<AABB> crews = near.stream()
@@ -789,14 +789,14 @@ public final class PodLining {
                 .toList();
         return cell -> {
             OptionalInt highest = OptionalInt.empty();
+            boolean inFloor = cell.getY() < foot.feetY() && inside(foot, cell);
             for (AABB crew : crews) {
                 int top = Mth.ceil(crew.maxY - PodFootprint.EPSILON);
                 boolean keeps = cell.getY() > crew.minY
                         && (within(crew, cell, 0)
-                                || (cell.getY() >= top
+                                || (inFloor
+                                        && cell.getY() >= top
                                         && cell.getY() < top + CREW_BELOW
-                                        && cell.getY() < foot.feetY()
-                                        && inside(foot, cell)
                                         && within(crew, cell, CREW_ASIDE)
                                         && isDug(blocks, cell.below())));
                 if (keeps) {
