@@ -136,7 +136,7 @@ public final class SiphonChalk {
         return state.is(pipe.getBlock()) && state.getValue(RotatedPillarBlock.AXIS) == Direction.Axis.Y;
     }
 
-    /** Whether {@code pipe} has something to say to {@code player}. Notes that they are beside the last one they read. */
+    /** Whether {@code pipe} has something to say to {@code player}. Notes that they are beside the last they read. */
     private static boolean isNews(ServerLevel level, ServerPlayer player, BlockPos pipe) {
         Read read = READ.get(player.getUUID());
         if (read == null) {
