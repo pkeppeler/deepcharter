@@ -166,8 +166,15 @@ public class MagmaCrewScenario extends EvidenceScenario {
                 "the Hauler ten slabs down",
                 client -> ClientSession.player(client).getVehicle() instanceof PodEntity pod && pod.getY() < row);
         screenshot(context, "hull-after-hot-rock");
+        // Hull enough to bore on until the line, said every ten seconds, comes again.
+        world.getServer().runOnServer(server -> {
+            PodEntity hauler = TestEntities.vehicle(player(server), PodEntity.class);
+            hauler.setHull(hauler.maxHull());
+        });
         context.getInput().resizeWindow(320, 240);
-        context.waitTicks(20); // tick-wait: the readouts are laid out for the new window
+        context.waitTicks(100); // tick-wait: the line of before the still is gone
+        ClientWait.until(context, "the line on hot rock again", client -> isSaid(client.gui.hud, "Hot rock"));
+        context.waitTicks(6); // tick-wait: the line fades in
         resizedStill(context, "hot-rock-at-320x240");
         context.getInput().resizeWindow(854, 480);
         context.getInput().releaseKey(options -> options.keySprint);
@@ -185,8 +192,12 @@ public class MagmaCrewScenario extends EvidenceScenario {
     }
 
     private static boolean isSaid(Object hud, String start) {
-        Component line = ((HudOverlayAccess) hud).deepcharter$overlayMessage();
-        return line != null && line.getString().startsWith(start);
+        HudOverlayAccess bar = (HudOverlayAccess) hud;
+        Component line = bar.deepcharter$overlayMessage();
+        // The bar keeps the text of a line that is gone: the time left tells one that still shows.
+        return line != null
+                && bar.deepcharter$overlayMessageTime() > 20
+                && line.getString().startsWith(start);
     }
 
     /** The widest open river near the column: from its bank, and from over it. */
