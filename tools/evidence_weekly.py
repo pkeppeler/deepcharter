@@ -353,17 +353,16 @@ def merged(results_dir: Path) -> dict[str, dict]:
     return found
 
 
-def leftovers(expected: list[str], results: dict[str, dict]) -> list[str]:
-    """What the first run left unsettled: no result, not run, or failed after others in one client."""
-    unsettled = [
-        n for n in expected if results.get(n, {}).get("status") not in ("pass", "fail", "timeout") or results[n].get("after_others")
-    ]
-    return unsettled[:AGAIN_LIMIT]
-
-
 def did_not_run(expected: list[str], results: dict[str, dict]) -> list[str]:
     """The scenarios no job ran to an end: they fail the run, which its shard jobs do not."""
     return [n for n in expected if results.get(n, {}).get("status") not in ("pass", "fail", "timeout")]
+
+
+def leftovers(expected: list[str], results: dict[str, dict]) -> list[str]:
+    """What the first run left unsettled: no result, not run, or failed after others in one client."""
+    unran = did_not_run(expected, results)
+    unsettled = [n for n in expected if n in unran or results[n].get("after_others")]
+    return unsettled[:AGAIN_LIMIT]
 
 
 def summary(expected: list[str], results: dict[str, dict], run_url: str) -> tuple[str, bool]:

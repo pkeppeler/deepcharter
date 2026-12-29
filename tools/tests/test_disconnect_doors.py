@@ -17,7 +17,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from java_scan import skip_quoted
+from java_scan import balanced, skip_quoted
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -76,9 +76,10 @@ def direct_uses(root: Path, pattern: re.Pattern[str]) -> list[str]:
 LEAVE_EVENT = re.compile(r"\bServerPlayerEvents\s*\.\s*LEAVE\s*\.\s*register\s*\(")
 STOPPED_EVENT = re.compile(r"\bServerLifecycleEvents\s*\.\s*SERVER_STOPPED\s*\.\s*register\s*\(")
 METHOD = re.compile(r"\b(\w+)\s*\((?:[^()]|\([^()]*\))*\)\s*(?:throws\s+[\w.,\s]+)?\{")
-CALL = re.compile(r"(?:::|\b)(\w+)\s*(?=\()|::\s*(\w+)")
-FIELD = re.compile(
-    r"^[ \t]*((?:(?:private|protected|public|static|final|volatile)\s+)+)"
+CALL = re.compile(r"\b(\w+)\s*(?=\()|::\s*(\w+)")
+# A brace, or the declaration of a field or of a `final` local.
+BRACE_OR_FIELD = re.compile(
+    r"[{}]|^[ \t]*((?:(?:private|protected|public|static|final|volatile)\s+)+)"
     r"(?:@\w+\s+)?([\w.]+(?:\s*<[^;=()]*>)?(?:\s*\[\])?)\s+(\w+)\s*[=;]",
     re.M,
 )
@@ -92,22 +93,12 @@ STOP_MESSAGE = (
 )
 
 
-def closing(code: str, start: int, opener: str, closer: str) -> int:
-    """The index after the `closer` that matches the `opener` just before `start`."""
-    depth = 1
-    index = start
-    while index < len(code) and depth:
-        depth += {opener: 1, closer: -1}.get(code[index], 0)
-        index += 1
-    return index
-
-
 def reached(
     code: str, event_call: re.Pattern[str], methods: dict[str, list[str]], qualifiers: set[str] | None = None
 ) -> str:
     """The arguments of each registration `event_call` finds, and the bodies of the file's methods that they reach. With
     `qualifiers`, a name after a `.` or `::` is followed only when one of them stands before it."""
-    pending = [code[m.end() : closing(code, m.end(), "(", ")")] for m in event_call.finditer(code)]
+    pending = [code[m.end() : balanced(code, m.end() - 1)] for m in event_call.finditer(code)]
     text: list[str] = []
     seen: set[str] = set()
     while pending:
@@ -115,7 +106,7 @@ def reached(
         text.append(part)
         for match in CALL.finditer(part):
             name = match[1] or match[2]
-            before = QUALIFIER.search(part[: match.start(1 if match[1] else 2)])
+            before = QUALIFIER.search(part[: match.start(match.lastindex or 0)])
             if qualifiers is not None and before and before[1] not in qualifiers:
                 continue
             if name in methods and name not in seen:
@@ -128,17 +119,13 @@ def fields_of(code: str) -> dict[str, tuple[bool, str, str]]:
     """Each field as name: whether it is static, its type and its class. A local variable is not one."""
     bodies = {code.find("{", match.end()): match[1] for match in CLASS.finditer(code)}
     opened: list[int] = []
-    braces = iter(re.finditer(r"[{}]", code))
-    brace = next(braces, None)
     fields: dict[str, tuple[bool, str, str]] = {}
-    for match in FIELD.finditer(code):
-        while brace and brace.start() < match.start():
-            if brace[0] == "{":
-                opened.append(brace.start())
-            elif opened:
-                opened.pop()
-            brace = next(braces, None)
-        if opened and opened[-1] in bodies:
+    for match in BRACE_OR_FIELD.finditer(code):
+        if match[0] == "{":
+            opened.append(match.start())
+        elif match[0] == "}":
+            opened.pop()
+        elif opened and opened[-1] in bodies:
             fields[match[3]] = ("static" in match[1].split(), match[2], bodies[opened[-1]])
     return fields
 
@@ -155,7 +142,7 @@ def left_at_stop(source: str) -> tuple[set[str], set[str]]:
     methods: dict[str, list[str]] = {}
     for match in METHOD.finditer(code):
         if match[1] not in KEYWORDS:
-            methods.setdefault(match[1], []).append(code[match.end() : closing(code, match.end(), "{", "}")])
+            methods.setdefault(match[1], []).append(code[match.end() : balanced(code, match.end() - 1)])
     fields = fields_of(code)
     own = {"this", *CLASS.findall(code)}
     holders = own | {name for name, (static, _, _) in fields.items() if static}
@@ -191,9 +178,9 @@ class DisconnectDoorsTest(unittest.TestCase):
         self.assertEqual(found, [], STOP_MESSAGE)
         # A lambda's own, a static method's and an instance's behind an accessor: the three ways the tree writes a leave.
         self.assertLessEqual(
-            {"BandCrossing.SEEN", "HymnMoments.PLAYING"},
+            {"BandCrossing.SEEN", "HymnMoments.PLAYING", "ExploredMaps.viewers"},
             set(checked),
-            "the gate no longer checks a field it should; if BandCrossing or HymnMoments renamed one, update the names here",
+            "the gate no longer checks a field it should; if one of these fields was renamed, update its name here",
         )
 
     def test_a_field_a_stop_leaves_is_found_however_the_leave_is_written(self) -> None:
