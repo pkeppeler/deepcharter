@@ -45,7 +45,6 @@ public final class CrawlerWreck {
                         .ifPresent(by -> CrawlerData.readable(level.getServer()).ifPresent(data -> {
                             data.see(by.owner(), towed.getUUID());
                             data.bring(by.owner(), towed.getUUID());
-                            SiphonChalk.forget(level.getServer(), by.owner());
                         }));
             }
         });

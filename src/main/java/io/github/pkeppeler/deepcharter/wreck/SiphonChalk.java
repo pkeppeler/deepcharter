@@ -1,8 +1,6 @@
 package io.github.pkeppeler.deepcharter.wreck;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.charter.CharterId;
-import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
@@ -24,7 +22,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -156,17 +153,10 @@ public final class SiphonChalk {
         return false;
     }
 
-    /** {@code charter} has the wreck on its cable: nobody of it is on the way there any more. */
-    static void forget(MinecraftServer server, CharterId charter) {
-        READ.keySet()
-                .removeIf(reader -> Charters.readableCharterOf(server, reader)
-                        .filter(found -> found.id().equals(charter))
-                        .isPresent());
-    }
-
     /**
      * The way from where {@code player} is to Roz's Crawler, for a while after they have read a pipe and for as long as
-     * it is there for them and nobody of their crew has found it; roughly, as the chalk has it. Never throws and loads nothing.
+     * it is there for them and nobody of their crew has found it; roughly, as the chalk has it. Never throws
+     * and loads nothing.
      */
     public static Optional<ProspectorTrail.Way> way(ServerPlayer player) {
         ServerLevel level = player.level();

@@ -119,7 +119,7 @@ public class HotHullClientTest implements FabricClientGameTest {
         }
     }
 
-    /** In the dark, the Crawler's wreck that nobody owns is lit by the lamp Roz left on it, and a crew's lost one not. */
+    /** In the dark, the Crawler's wreck that nobody owns is lit by the lamp Roz left on it; a crew's own is not. */
     private static void rozsLampLightsHerHull(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
         UUID[] wrecks = singleplayer.getServer().computeOnServer(server -> {
             ServerLevel one = TestLayers.level(server, 1);
