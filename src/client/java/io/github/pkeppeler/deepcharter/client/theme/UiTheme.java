@@ -65,6 +65,7 @@ public record UiTheme(
         WaypointLook waypoint,
         PlinthLook plinth,
         HushLook hush,
+        GreatListenerLook greatListener,
         XrayLook xray) {
     /** The areas, each one a file {@code theme/<name>.json}. */
     static final Set<String> AREAS = Set.of(
@@ -91,6 +92,7 @@ public record UiTheme(
             "waypoint",
             "plinth",
             "hush",
+            "great_listener",
             "xray");
 
     private static volatile @Nullable UiTheme current;
@@ -147,6 +149,7 @@ public record UiTheme(
                 WaypointLook.of(area(areas, "waypoint")),
                 PlinthLook.of(area(areas, "plinth")),
                 HushLook.of(area(areas, "hush")),
+                GreatListenerLook.of(area(areas, "great_listener")),
                 XrayLook.of(area(areas, "xray")));
         if (theme.transmission().maxWidth() <= 2 * theme.crt().padding()) {
             throw new IllegalArgumentException(area(areas, "transmission")

@@ -331,6 +331,16 @@ public final class LayerBlocks {
                     .lightLevel(state -> 11)
                     .noOcclusion()
                     .noLootTable()));
+    /** The Nervium node in the Great Listener's lair (#929), which gives the item. It has no item of its own. */
+    public static final Block NERVIUM_NODE = registerBlockOnly(
+            id("nervium_node"),
+            key -> new NerviumNodeBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(-1.0F, Blocks.BEDROCK.getExplosionResistance())
+                    .sound(SoundType.AMETHYST)
+                    .lightLevel(state -> 11)
+                    .noOcclusion()
+                    .noLootTable()));
     /** Broken rock of layer 1, for the rubble heaps of its formation. */
     public static final Block PACKED_SHALE_RUBBLE = registerBlock(id("packed_shale_rubble"), LayerBlocks::rubble);
     /** Broken rock of layer 2, for the rubble heaps of its formation. */

@@ -1530,7 +1530,8 @@ public class PodSonarTest {
                         new SonarEcho(SonarKind.ORE, new BlockPos(1, 2, 3)),
                         new SonarEcho(SonarKind.GAS, new BlockPos(4, 5, 6)),
                         new SonarEcho(SonarKind.CAVE, new BlockPos(7, 8, 9)),
-                        new SonarEcho(SonarKind.MOVED, new BlockPos(10, 11, 12))),
+                        new SonarEcho(SonarKind.MOVED, new BlockPos(10, 11, 12)),
+                        new SonarEcho(SonarKind.NODE, new BlockPos(13, 14, 15))),
                 List.of(new SonarMark(SonarKind.CAVE, new BlockPos(7, 8, 9), 4L)),
                 9L);
         Tag saved = codec.encodeStart(NbtOps.INSTANCE, Versioned.of(state)).getOrThrow();
@@ -1539,8 +1540,8 @@ public class PodSonarTest {
         expected.putLong("readyAt", 5L);
         expected.putLong("pingedAt", 3L);
         net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        String[] kinds = {"ore", "gas", "cave", "moved"};
-        int[][] positions = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}};
+        String[] kinds = {"ore", "gas", "cave", "moved", "node"};
+        int[][] positions = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}, {10, 11, 12}, {13, 14, 15}};
         for (int i = 0; i < kinds.length; i++) {
             CompoundTag echo = new CompoundTag();
             echo.putString("kind", kinds[i]);

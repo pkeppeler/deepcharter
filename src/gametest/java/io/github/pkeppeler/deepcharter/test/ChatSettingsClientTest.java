@@ -24,9 +24,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Chat beside the sonar scope (#2731) under what {@link ChatClearsHudClientTest} leaves at its default: the player's
- * own narrow, wide and half size chat, where the Listeners' hint still fits the closed page, and a pod that runs out of
- * power, where chat stays where it was.
+ * Chat beside the sonar scope (#2731) under what {@link ChatClearsHudFirstPersonClientTest} leaves at its default:
+ * the player's own narrow, wide and half size chat, where the Listeners' hint still fits the closed page, and a pod
+ * that runs out of power, where chat stays where it was.
  */
 public class ChatSettingsClientTest implements FabricClientGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger(ChatSettingsClientTest.class);
@@ -38,7 +38,7 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
         ClientTestLog.start(this);
         List<String> problems = new ArrayList<>();
         try (TwoPlayerServer two = TwoPlayerServer.start(context)) {
-            ChatClearsHudClientTest.board(context, two);
+            ChatClearsHudFirstPersonClientTest.board(context, two);
             problems.addAll(chatSettings(context));
             problems.addAll(movesOnlyOnceOpened(context));
             keepsItsPlaceWithoutPower(context, two);
@@ -56,14 +56,14 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
             client.options.chatWidth().get(), client.options.chatScale().get()
         });
         try {
-            for (int[] window : ChatClearsHudClientTest.WINDOWS) {
+            for (int[] window : ChatClearsHudFirstPersonClientTest.WINDOWS) {
                 context.getInput().resizeWindow(window[0], window[1]);
                 for (double[] setting : CHAT_SETTINGS) {
                     context.runOnClient(client -> {
                         client.options.chatScale().set(setting[1]);
                         // Half a pixel over, so that vanilla's floor gives the width asked for.
                         client.options.chatWidth().set((setting[0] + 0.5 - 40) / 280.0);
-                        ChatClearsHudClientTest.showHint(client, false);
+                        ChatClearsHudFirstPersonClientTest.showHint(client, false);
                     });
                     context.waitTicks(3); // tick-wait: as in check()
                     String where = "chat " + (int) setting[0] + " wide at scale " + setting[1] + ", " + window[0] / 2
@@ -91,7 +91,8 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
                 ((ChatComponentTestAccess) chat).deepcharter$trimmedMessages().size();
         int page = chat.getLinesPerPage();
         int rowsOnMain = client.font
-                .split(Component.translatable(ChatClearsHudClientTest.LISTENERS), (int) Math.floor(width / scale))
+                .split(Component.translatable(ChatClearsHudFirstPersonClientTest.LISTENERS), (int)
+                        Math.floor(width / scale))
                 .size();
         LOGGER.info(
                 "[chat-beside] {}: moved {}, wraps to {} of {}, hint {} rows of {} (vanilla's place: {})",
@@ -102,11 +103,11 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
                 rows,
                 page,
                 rowsOnMain);
-        List<String> found = new ArrayList<>(ChatClearsHudClientTest.covered(
-                client, ChatClearsHudClientTest.parts(client), ChatComponent.DisplayMode.BACKGROUND, where));
-        if (ChatKeepsClear.width(width) < ChatClearsHudClientTest.needed(client)) {
+        List<String> found = new ArrayList<>(ChatClearsHudFirstPersonClientTest.covered(
+                client, ChatClearsHudFirstPersonClientTest.parts(client), ChatComponent.DisplayMode.BACKGROUND, where));
+        if (ChatKeepsClear.width(width) < ChatClearsHudFirstPersonClientTest.needed(client)) {
             found.add(where + ": chat wraps to " + ChatKeepsClear.width(width) + ", under "
-                    + ChatClearsHudClientTest.needed(client));
+                    + ChatClearsHudFirstPersonClientTest.needed(client));
         }
         if (rows > page && rowsOnMain <= page) {
             found.add(where + ": the hint takes " + rows + " rows of a page of " + page);
@@ -116,12 +117,15 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
 
     /** A pod that runs out of power turns the scope's title into its widest; chat stays where it was. */
     private static void keepsItsPlaceWithoutPower(ClientGameTestContext context, TwoPlayerServer two) {
-        context.getInput().resizeWindow(ChatClearsHudClientTest.WINDOWS[1][0], ChatClearsHudClientTest.WINDOWS[1][1]);
+        context.getInput()
+                .resizeWindow(
+                        ChatClearsHudFirstPersonClientTest.WINDOWS[1][0],
+                        ChatClearsHudFirstPersonClientTest.WINDOWS[1][1]);
         context.waitTicks(3); // tick-wait: as in check()
         int powered = context.computeOnClient(client -> ChatKeepsClear.shift());
         require(powered > 0, "chat is not moved beside the scope");
         two.server()
-                .runOnServer(server -> ChatClearsHudClientTest.pod(two, ListenerScene.level(server))
+                .runOnServer(server -> ChatClearsHudFirstPersonClientTest.pod(two, ListenerScene.level(server))
                         .setFuel(0f));
         ClientWait.until(
                 context,
@@ -132,7 +136,7 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
         ScreenInk.shot(context, "chat-without-power");
         require(unpowered == powered, "chat moved from " + powered + " to " + unpowered + " as the power went");
         two.server().runOnServer(server -> {
-            PodEntity pod = ChatClearsHudClientTest.pod(two, ListenerScene.level(server));
+            PodEntity pod = ChatClearsHudFirstPersonClientTest.pod(two, ListenerScene.level(server));
             pod.setFuel(100f);
             pod.setStranded(false);
         });
@@ -153,19 +157,19 @@ public class ChatSettingsClientTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 client.options.guiScale().set(1);
                 client.gui.hud.getChat().clearMessages(false);
-                ChatClearsHudClientTest.fill(client.gui.hud.getChat());
+                ChatClearsHudFirstPersonClientTest.fill(client.gui.hud.getChat());
             });
             ClientWait.until(
                     context, "GUI scale 1", client -> client.getWindow().getGuiScale() == 1);
             context.waitTicks(3); // tick-wait: chat takes its place on the client tick
             int closed = context.computeOnClient(client -> ChatKeepsClear.shift());
             require(closed == 0, "closed chat under the scope's rows moved by " + closed);
-            List<HudKeepClear.Rect> parts = context.computeOnClient(ChatClearsHudClientTest::parts);
-            ChatClearsHudClientTest.openChat(context);
+            List<HudKeepClear.Rect> parts = context.computeOnClient(ChatClearsHudFirstPersonClientTest::parts);
+            ChatClearsHudFirstPersonClientTest.openChat(context);
             int opened = context.computeOnClient(client -> ChatKeepsClear.shift());
             require(opened > 0, "the opened chat reaches the scope and did not move");
             ScreenInk.shot(context, "chat-opened-moves");
-            List<String> found = context.computeOnClient(client -> ChatClearsHudClientTest.covered(
+            List<String> found = context.computeOnClient(client -> ChatClearsHudFirstPersonClientTest.covered(
                     client, parts, ChatComponent.DisplayMode.FOREGROUND, "GUI scale 1, chat opened"));
             context.setScreen(() -> null);
             return found;

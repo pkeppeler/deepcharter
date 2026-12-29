@@ -845,6 +845,16 @@ public class PlacedNotesTest {
      */
     @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
     public void rozsPageInTheHallsIsNeverInAClearing(GameTestHelper helper) {
+        neverInAClearing(helper, PlacedNote.HALLS);
+    }
+
+    /** Nor is the printout under one: a lair is not laid where a block lies that is none of the layer's own. */
+    @GameTest(environment = CampaignEnvironments.C, dimension = SAMPLE, maxTicks = MAX_TICKS)
+    public void thePrintoutIsNeverUnderAClearing(GameTestHelper helper) {
+        neverInAClearing(helper, PlacedNote.PRINTOUT);
+    }
+
+    private static void neverInAClearing(GameTestHelper helper, PlacedNote note) {
         ServerLevel level = helper.getLevel();
         ChunkPos clearing = ChunkPos.rangeClosed(ChunkPos.containing(new BlockPos(AT_X + 9 * APART + 48, 0, AT_Z)), 5)
                 .filter(chunk -> CrystalSpireFeature.clearing(level.getSeed(), chunk)
@@ -855,10 +865,10 @@ public class PlacedNotesTest {
         inHall(
                 helper,
                 new BlockPos(clearing.getMinBlockX() + 16, 0, clearing.getMinBlockZ() + 16),
-                PlacedNote.HALLS,
+                note,
                 air(),
                 made -> scene[0] = made);
-        neverSet(helper, scene, PlacedNote.HALLS, "it is the Great Listener's");
+        neverSet(helper, scene, note, "it is the Great Listener's");
     }
 
     /** MOLE-0117 whole on the floor, one lamp lit; its log opens from any side. */

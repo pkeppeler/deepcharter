@@ -43,7 +43,7 @@ The handbook is a reference ([ADR 0208](../adr/0208-one-objective-line-says-what
 
 ## The chapters
 
-Each chapter's text and margin notes are in `src/lang/en_us/handbook.json`, and its chapter file says what binds each page. The controls sheets, behind the chapters, are in the lang file too.
+Each chapter's text and margin notes are in `src/lang/en_us/handbook.json`, and its chapter file says what binds each page. The controls, behind the chapters, are in the lang file too.
 
 ### 1. Welcome to Prosperity
 

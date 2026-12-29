@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerTuning;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowTuning;
 import io.github.pkeppeler.deepcharter.handbook.HandbookRegistry;
 import io.github.pkeppeler.deepcharter.handbook.NoteBlock;
@@ -62,7 +63,7 @@ public final class NotePlacer {
     /**
      * Blocks from the middle of a clearing of the Halls that are the Great Listener's: its floor is 20, and a stride.
      */
-    private static final int LISTENER_REACH = 28;
+    private static final int LISTENER_REACH = GreatListenerTuning.DEFAULT.lair().radius() + 3;
 
     /** Where a crew has been lately: a place every second, for ten of them. */
     private static final int TRAIL_TICKS = 20;
@@ -610,17 +611,18 @@ public final class NotePlacer {
      */
     private boolean isInLair(PlacedNote note, BlockPos at) {
         return switch (note) {
-            case HALLS ->
+            // The floor of its lair shuts off the wells below it, so the zone under the Halls counts too.
+            case HALLS, PRINTOUT ->
                 ChunkPos.rangeClosed(ChunkPos.containing(at), 3)
                         .filter(chunk -> isClearing(chunk) && isClearing(new ChunkPos(chunk.x() + 1, chunk.z() + 1)))
                         .map(corner -> new BlockPos(corner.getMinBlockX() + 16, at.getY(), corner.getMinBlockZ() + 16))
-                        .anyMatch(middle -> middle.closerThan(at, LISTENER_REACH));
+                        .anyMatch(middle -> middle.distChessboard(at) <= LISTENER_REACH);
             case BASIN -> {
                 BlockPos node = ConvoyNine.head(level, at.getY());
                 double clear = UndertowTuning.DEFAULT.lairBlocks() + LAIR_MARGIN;
                 yield node.closerThan(at, clear);
             }
-            case MEMO, SPORES, HYMN, MOLE, PRINTOUT -> false;
+            case MEMO, SPORES, HYMN, MOLE -> false;
         };
     }
 

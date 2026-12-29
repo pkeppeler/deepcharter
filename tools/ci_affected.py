@@ -454,16 +454,18 @@ def plan(
     root: Path = REPO,
     texts: Texts | None = None,
     log: Callable[[str], None] = lambda _line: None,
+    read_weights: Callable[[Path], dict[str, int]] = shards.parse_weights,
 ) -> dict[str, str]:
     """The output lines for a pull request with these changed paths. `texts` gives a path's (old, new) contents; None reads the tree
-    with no old side, which reads every changed file whole. `log` gets a line for each selected class and why."""
+    with no old side, which reads every changed file whole. `log` gets a line for each selected class and why. A push is planned with
+    every measured line; a test that bounds the plan of the real tree passes ci_shards.settled_weights."""
     base_known = texts is not None
     texts = texts or working_tree_texts(root, None)
     server, client, environments = scanned(root)
     client = [c for c in client if not c.endswith("Scenario")]
     suites = {
-        "server": (server, shards.parse_weights(root / "gradle/server-test-weights.txt"), shards.DEFAULT_SERVER_WEIGHT, server_shards),
-        "client": (client, shards.parse_weights(root / "gradle/client-test-weights.txt"), shards.DEFAULT_CLIENT_WEIGHT, client_shards),
+        "server": (server, read_weights(root / shards.SERVER.weights_file), shards.DEFAULT_SERVER_WEIGHT, server_shards),
+        "client": (client, read_weights(root / shards.CLIENT.weights_file), shards.DEFAULT_CLIENT_WEIGHT, client_shards),
     }
     budget = shards.budgets(root)
     everything = (
