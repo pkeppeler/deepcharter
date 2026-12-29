@@ -229,6 +229,11 @@ public class TowTightBoreTest {
             if (Math.abs(at.z - (z + LANE / 2.0)) > LANE / 2.0) {
                 return "in another bore at " + at;
             }
+            double step = at.distanceTo(new Vec3(hanging.xo, hanging.yo, hanging.zo));
+            // A wreck lower than the tunnel is pulled into it at the shaft's foot, and comes round its corner.
+            if (now.route == Route.SHAFT && wreck.boreHeight() == height && step > 2 * SPEED) {
+                return String.format(Locale.ROOT, "leapt %.2f in a tick to %s", step, at);
+            }
             double gap = towing.position().distanceTo(at);
             if (!PodTowing.towed(towing).contains(hanging)) {
                 return String.format(Locale.ROOT, "out of the line's reach, %.2f away at %s", gap, at);
@@ -319,7 +324,7 @@ public class TowTightBoreTest {
 
     /**
      * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
-     * flies. A tug's pilot with a Hauler behind them is at no time told that it is stuck.
+     * flies, and none leaps up a straight shaft. A tug's pilot with a Hauler behind them is at no time told that it is stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
     public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
@@ -401,7 +406,10 @@ public class TowTightBoreTest {
     public void aTowThatDoesNotFitStaysOutOfTheNextShaftAndThePilotIsToldWhileTheCableHolds(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         double middle = NARROW_Z + 4;
-        Vec3 foot = new Vec3(X + 3.5, FLOOR, middle);
+        // Off the floor, where the Hauler has no room: at a place on the path that is open the pod is put at once,
+        // however far it is, and whether this one is on it hangs on which of the two pods ticks first.
+        Vec3 foot = new Vec3(X + 3.5, FLOOR + 0.5, middle);
+        Vec3 lies = new Vec3(foot.x + 7.5, FLOOR, middle);
         double strained = TowTuning.DEFAULT.trailDistance(Chassis.TUG, Chassis.HAULER) + 1;
         MockPlayer pilot = MockPlayers.join(helper, "narrow-shaft-pilot");
         PodEntity[] pods = {null, null};
@@ -421,7 +429,7 @@ public class TowTightBoreTest {
             RoomCarver.carve(level, X + 5, X + 9, FLOOR + 5, FLOOR + 18, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
             RoomCarver.carve(level, X + 3, X + 19, FLOOR + 21, FLOOR + 31, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
             pods[0] = spawn(level, Chassis.TUG, foot);
-            pods[1] = spawn(level, Chassis.HAULER, foot.add(7.5, 0, 0));
+            pods[1] = spawn(level, Chassis.HAULER, lies);
             TestCleanups.onFinish(helper, pods[0]::discard);
             TestCleanups.onFinish(helper, pods[1]::discard);
             pods[1].damageHull(pods[1].maxHull());
@@ -439,7 +447,7 @@ public class TowTightBoreTest {
             int tick = ++age[0];
             // Up until the line is strained, a wait there, on into the hall and along it, and back the same way.
             Vec3 held = foot;
-            while (held.distanceTo(foot.add(7.5, 0, 0)) < strained) {
+            while (held.distanceTo(lies) < strained) {
                 held = held.add(0, SPEED, 0);
             }
             Vec3 top = foot.add(0, 22, 0);
