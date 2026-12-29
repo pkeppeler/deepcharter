@@ -383,8 +383,8 @@ public final class PodDrill {
 
         /**
          * How hard a block is to this drill. What lava and water left in a layer ({@link LayerBlocks#LAVA_STONE}) is
-         * never harder than the layer's own rock: a flooded bore turns each source of lava it reaches to obsidian, and
-         * one held a drill for a minute (#2792).
+         * never harder than the layer's own rock: a flooded bore turns each source of lava it reaches to obsidian,
+         * which would hold a drill for a minute (#2792).
          */
         private float hardness(BlockPos pos, BlockState state, int drillTier) {
             float hardness = state.getDestroySpeed(level, pos) * HardRock.slows(state, drillTier);
