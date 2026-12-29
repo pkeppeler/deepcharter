@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.pod.CockpitHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
@@ -153,9 +154,15 @@ public class MagmaCrewScenario extends EvidenceScenario {
             ClientSession.player(client).setXRot(25f);
         });
         context.getInput().holdKey(options -> options.keySprint);
+        boolean seared = false;
         for (int filmed = 0; filmed < MOST_FILMED && !said(context, "Hot rock"); filmed += 2) {
             frame(context);
             context.waitTicks(2); // tick-wait: two ticks to a frame of the film
+            if (!seared && context.computeOnClient(client -> CockpitHud.heat() > 0)) {
+                // The first slab: the gauge has jumped, and the chat says why.
+                screenshot(context, "first-hot-slab");
+                seared = true;
+            }
         }
         ClientWait.until(context, "the line on hot rock", client -> isSaid(client.gui.hud, "Hot rock"));
         tickFrames(context, 6);

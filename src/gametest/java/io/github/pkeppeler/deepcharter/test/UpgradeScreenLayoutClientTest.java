@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HotRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -31,6 +32,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 
 /**
@@ -178,8 +180,13 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             PodComponents.register(next, charter);
             PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.DRILL, 4, charter));
             PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.RADIATOR, 4, charter));
+            PodComponents.install(next, ComponentItems.mint(server, ComponentTrack.HULL, 4, charter));
             return next.getId();
         });
+        float hull = singleplayer
+                .getServer()
+                .computeOnServer(server -> TestEntities.require(server.overworld(), id, PodEntity.class)
+                        .maxHull());
         for (int width : new int[] {WIDTH, NARROW}) {
             context.setScreen(() -> null);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
@@ -208,14 +215,20 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context, "the radiator track", client -> UpgradeShown.isChosen(screen, ComponentTrack.RADIATOR));
             context.runOnClient(client -> checkLayout(screen, ComponentTrack.RADIATOR));
             require(
-                    context.computeOnClient(client -> says(client, "HOT ROCK: 80 HULL"))
+                    context.computeOnClient(client -> says(client, "HOT ROCK: " + slab(hull, 4) + " HULL"))
                             // A Badger takes no better radiator than it has, so nothing is said of the next.
-                            && context.computeOnClient(client -> says(client, "20 AT TIER 5")) == (cap == 5)
+                            && context.computeOnClient(client -> says(client, slab(hull, 5) + " AT TIER 5"))
+                                    == (cap == 5)
                             && context.computeOnClient(client -> says(client, "14X AS FAST")),
                     "the radiator page of a pod with cap " + cap + " does not say what hot rock costs it, " + width
                             + " wide: " + context.computeOnClient(client -> drawn(client)));
         }
         return id;
+    }
+
+    /** What a slab of hot rock costs a hull of {@code hull} with a radiator of {@code tier}, as the page writes it. */
+    private static int slab(float hull, int tier) {
+        return Mth.ceil(HotRockTuning.DEFAULT.cost(tier, hull));
     }
 
     private static List<String> drawn(Minecraft client) {
