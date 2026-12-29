@@ -4812,6 +4812,21 @@ Each block across the floor from the tip takes 0.4 off. It goes to the loudest t
 
 **What it takes.** 4 blows, 2 more for each pod past the first and 1 for each person on foot past the first, 12 at most, saved for each charter as a share. A crew that makes no mistake takes 102 s alone and 142 s as four, with 4 to 7 charges and 4 or 5 decoys.
 
+**What its body shows.** A cluster of crystal grown down out of the roof, on four legs. Each leg says what the fight does with it:
+
+| Leg | What is seen |
+|---|---|
+| Quiet | Drawn up under the cluster, node behind its lids |
+| Noise | Comes down in 3 s and stands |
+| Before a strike | It swings over the place in 0.8 s. Six claws stand on the ground round it, on the very edge of what the strike reaches, and the foot hangs in the middle, over a pod too. At 3 s it falls |
+| Node open | Lids off, lit |
+| Node shut | Lids closed, dark |
+| Charge set | The charge round the node, which blinks hot, twice as fast in the last 1.2 s |
+| Broken | Thrown up, claws limp, for 75 s; the last 3 s on its way down |
+| Held by a burst | The cluster shivers and its nerve goes dark, while the nodes stay lit |
+
+Asleep it hangs 3 blocks further up, closed and dark. Driven off, it draws up into the roof in 5 s, and is not there any more for that charter. It never has a hit box.
+
 **How a crew finds it.**
 - A ping in the Geode Fields or the Halls within 192 blocks of its lair is answered by a deep hum from that side, and a line gives the metres and the way. The first time it stands in the chat and says that what hums is far larger than a Listener.
 - Within 64 blocks it is heard with no sonar every 20 s, louder the nearer, so a lone pilot is led too.
