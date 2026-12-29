@@ -463,7 +463,7 @@ public final class RecoveryUnits {
     static void tell(RecoveryMark mark, Component line) {
         for (ServerPlayer rider : mark.people()) {
             // action-bar: creature.deepcharter.recovery_gives_up creature.deepcharter.recovery_less
-            // action-bar: creature.deepcharter.recovery_takes
+            // action-bar: creature.deepcharter.recovery_takes creature.deepcharter.recovery_foot_off
             // action-bar: creature.deepcharter.recovery_off creature.deepcharter.recovery_broken
             // action-bar: creature.deepcharter.recovery_won_back creature.deepcharter.recovery_spilled
             rider.sendOverlayMessage(line);

@@ -5,8 +5,10 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.network.chat.Component;
@@ -364,13 +366,15 @@ public final class RecoveryUnit extends PathfinderMob {
     void breakApart(ServerLevel level, Optional<ServerPlayer> by) {
         cry(level, DeepSound.CREATURE_TALLY_BREAK);
         level.sendParticles(BODY, getX(), getY() + 0.4, getZ(), 24, 0.35, 0.3, 0.35, 0);
-        // action-bar: creature.deepcharter.recovery_broken
-        // action-bar: creature.deepcharter.recovery_won_back creature.deepcharter.recovery_spilled
         Component line =
                 carried.isEmpty() ? Component.translatable("creature.deepcharter.recovery_broken") : giveBack(level);
-        List<ServerPlayer> told = mark == null ? List.of() : mark.people();
-        told.forEach(person -> person.sendOverlayMessage(line));
-        by.filter(hand -> !told.contains(hand)).ifPresent(hand -> hand.sendOverlayMessage(line));
+        Set<ServerPlayer> told = new LinkedHashSet<>(mark == null ? List.of() : mark.people());
+        by.ifPresent(told::add);
+        for (ServerPlayer person : told) {
+            // action-bar: creature.deepcharter.recovery_broken
+            // action-bar: creature.deepcharter.recovery_won_back creature.deepcharter.recovery_spilled
+            person.sendOverlayMessage(line);
+        }
         discard();
     }
 

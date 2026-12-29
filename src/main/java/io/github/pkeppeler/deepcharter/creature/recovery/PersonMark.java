@@ -210,7 +210,6 @@ final class PersonMark implements RecoveryMark {
 
     @Override
     public Component off() {
-        // action-bar: creature.deepcharter.recovery_foot_off
         return Component.translatable("creature.deepcharter.recovery_foot_off");
     }
 
