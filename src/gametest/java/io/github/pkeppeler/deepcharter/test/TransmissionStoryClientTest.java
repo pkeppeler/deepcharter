@@ -4,6 +4,7 @@ import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.client.creature.hush.ClientHush;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.sound.VoiceDuck;
@@ -12,13 +13,22 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKe
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
+import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
+import io.github.pkeppeler.deepcharter.creature.hush.HushShape;
+import io.github.pkeppeler.deepcharter.creature.hush.HushStatePayload;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.suit.SuitLimpet;
 import io.github.pkeppeler.deepcharter.suit.SuitRegistry;
 import io.github.pkeppeler.deepcharter.suit.SuitState;
+import io.github.pkeppeler.deepcharter.test.mixin.LamplessFigureDataAccess;
+import io.github.pkeppeler.deepcharter.test.mixin.TallyDataAccess;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
+import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -28,17 +38,22 @@ import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.Toast;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 /**
  * Client GameTest for #2752: what the overlay makes of the script's fields, empty message and echoing headers, and that
@@ -47,10 +62,12 @@ import net.minecraft.world.level.block.Blocks;
  */
 public class TransmissionStoryClientTest implements FabricClientGameTest {
     private static final List<String> CREW = List.of("Ann", "Bo");
+    /** Ticks over the look's {@code calmTicks}. */
+    private static final int CALM_TICKS = 80;
     /** Ticks a waiting message is watched, far longer than a letter takes to type. */
     private static final int WATCHED_TICKS = 40;
     /** Ticks of calm well under the look's {@code calmTicks}. */
-    private static final int CALM_NOT_YET_TICKS = 20;
+    private static final int CALM_NOT_YET_TICKS = 10;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -64,6 +81,10 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
             aMessageWaitsForAWarningToPass(context, singleplayer);
             aWreckHoldsAndAnEmptyTankDoesNot(context, singleplayer);
             aWaitingMessageCountsAsNotThere(context, singleplayer);
+            aReplayDoesNotPlayTwice(context, singleplayer);
+            aReplayIsNotHeldByTheOneBeforeIt(context, singleplayer);
+            aTallyAndAFigureHold(context, singleplayer);
+            theHushHoldsBesideATendon(context, singleplayer);
         }
     }
 
@@ -130,12 +151,14 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                 context,
                 "the player in the pod",
                 client -> client.player != null && client.player.getVehicle() != null);
+        HeardSounds arrivals = arrivals(context);
         context.runOnClient(client -> show("t33", CREW, 0));
         ClientWait.until(
                 context,
                 "the message typing",
                 client -> !TransmissionOverlay.bodyShown().isEmpty());
         require(context.computeOnClient(client -> TransmissionOverlay.drawn()), "a healthy pod shows the message");
+        ClientWait.until(context, "the drone turned down", client -> VoiceDuck.level() > 0.5f);
 
         setHull(singleplayer, pod, 0.05f);
         ClientWait.until(
@@ -170,6 +193,9 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
                 context,
                 "the message going on",
                 client -> TransmissionOverlay.bodyShown().length() > typed);
+        ClientWait.until(context, "the drone turned down again", client -> VoiceDuck.level() > 0.5f);
+        require(arrivals.started().size() == 1, "coming and going plays no second sound: " + arrivals.started());
+        arrivals.close();
         context.runOnClient(client -> TransmissionOverlay.reset());
 
         // One that arrives while the warning is up does not start.
@@ -182,6 +208,142 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         setHull(singleplayer, pod, 1f);
         ClientWait.until(context, "the queued message", client -> TransmissionOverlay.drawn());
         context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    /** Every arrival sound of a transmission from here on. */
+    private static HeardSounds arrivals(ClientGameTestContext context) {
+        Identifier incoming = DeepSound.TRANSMISSION_INCOMING.event().location();
+        return HeardSounds.listen(context, sound -> sound.getIdentifier().equals(incoming));
+    }
+
+    private static boolean onScreen(String name) {
+        return TransmissionOverlay.drawn()
+                && TransmissionOverlay.transmission()
+                        .filter(shown -> shown.id().equals(id(name)))
+                        .isPresent();
+    }
+
+    /** Replaying the very message that waits, on screen or still queued, shows it once, with one sound. */
+    private static void aReplayDoesNotPlayTwice(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int pod = riddenPod(context);
+        for (boolean started : new boolean[] {true, false}) {
+            setHull(singleplayer, pod, started ? 1f : 0.05f);
+            context.waitTicks(started ? CALM_TICKS : WATCHED_TICKS);
+            try (HeardSounds arrivals = arrivals(context)) {
+                context.runOnClient(client -> {
+                    TransmissionOverlay.reset();
+                    TransmissionOverlay.enqueue(Payloads.transmission(id("t24"), "Story Crew", "Ann", 3));
+                });
+                if (started) {
+                    ClientWait.until(context, "t24 on screen", client -> onScreen("t24"));
+                    setHull(singleplayer, pod, 0.05f);
+                    ClientWait.until(context, "t24 held", client -> !TransmissionOverlay.drawn());
+                } else {
+                    context.waitTicks(WATCHED_TICKS);
+                }
+                context.runOnClient(
+                        client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+                ClientWait.until(context, "the replay of what waits", client -> onScreen("t24"));
+                require(
+                        context.computeOnClient(client -> TransmissionOverlay.filed() == 3),
+                        "it keeps its count of filed messages");
+                context.runOnClient(client -> TransmissionOverlay.dismiss());
+                setHull(singleplayer, pod, 1f);
+                context.waitTicks(CALM_TICKS);
+                require(
+                        context.computeOnClient(client -> !TransmissionOverlay.active()),
+                        "it does not come a second time");
+                require(arrivals.started().size() == 1, "one sound for it: " + arrivals.started());
+            }
+        }
+    }
+
+    /** A replay asked for while a message plays is not caught behind it when a warning starts. */
+    private static void aReplayIsNotHeldByTheOneBeforeIt(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int pod = riddenPod(context);
+        context.runOnClient(client -> show("t33", CREW, 0));
+        ClientWait.until(context, "t33 on screen", client -> onScreen("t33"));
+        context.runOnClient(
+                client -> TransmissionOverlay.replay(Payloads.transmission(id("t24"), "Story Crew", "Ann")));
+        setHull(singleplayer, pod, 0.05f);
+        ClientWait.until(context, "the replay over the warning", client -> onScreen("t24"));
+        context.runOnClient(client -> TransmissionOverlay.dismiss());
+        setHull(singleplayer, pod, 1f);
+        ClientWait.until(context, "the one before it, after", client -> onScreen("t33"));
+        context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    /** A Tally clamped beside the player and a figure that holds their pod each hold a message. */
+    private static void aTallyAndAFigureHold(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int pod = riddenPod(context);
+        ClientWait.until(context, "nothing to wait for", client -> !waits());
+        for (boolean tally : new boolean[] {true, false}) {
+            int creature = singleplayer.getServer().computeOnServer(server -> {
+                ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                Mob mob = tally
+                        ? TestEntities.create(CreatureRegistry.TALLY, player.level())
+                        : TestEntities.create(CreatureRegistry.LAMPLESS_FIGURE, player.level());
+                mob.setNoAi(true);
+                mob.setNoGravity(true);
+                mob.setPos(player.getX(), player.getY(), player.getZ());
+                player.level().addFreshEntity(mob);
+                if (tally) {
+                    mob.getEntityData().set(TallyDataAccess.clamped(), true);
+                } else {
+                    mob.getEntityData().set(LamplessFigureDataAccess.holding(), pod);
+                }
+                return mob.getId();
+            });
+            ClientWait.until(context, tally ? "a clamped Tally holds" : "a figure holds", client -> waits());
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> TestEntities.require(server.overworld(), creature, Mob.class)
+                            .discard());
+            ClientWait.until(context, "nothing to wait for again", client -> !waits());
+        }
+    }
+
+    /**
+     * The Hush's lobe is measured from the skin's resting height, as the server measures a grip, also beside a tendon
+     * where the skin itself rides high.
+     */
+    private static void theHushHoldsBesideATendon(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        int[] column = context.computeOnClient(client -> {
+            for (int x = 0; x < 200; x++) {
+                for (int z = 0; z < 200; z++) {
+                    if (HushShape.sag(x, z) > 9) {
+                        return new int[] {x, z};
+                    }
+                }
+            }
+            throw new AssertionError("no tendon in 200 blocks");
+        });
+        double x = column[0];
+        double z = column[1];
+        double rest = context.computeOnClient(client -> {
+            ClientLevel level = Objects.requireNonNull(client.level, "a world is loaded");
+            CampaignBands.Band band = CampaignBands.layer(HushShape.LAYER);
+            return HushShape.restHeight(
+                    LayerChain.layerAt(level, band.maxY() - band.height() + 4).orElseThrow());
+        });
+        double depth = 30;
+        singleplayer
+                .getServer()
+                .runOnServer(server -> ServerPlayNetworking.send(
+                        server.getPlayerList().getPlayers().getFirst(),
+                        new HushStatePayload(UUID.randomUUID(), x, z, (float) depth)));
+        ClientWait.until(context, "a lobe down to the body", client -> reaches(client, x, rest - depth - 1, z));
+        context.runOnClient(client -> {
+            require(!reaches(client, x, rest - depth - 20, z), "a body far under the tip is free");
+            require(!reaches(client, x, rest + 20, z), "a body far over the skin is free");
+        });
+    }
+
+    /** Whether the client's Hush is on a body a block high whose feet are at (x, y, z). */
+    private static boolean reaches(Minecraft client, double x, double y, double z) {
+        ClientLevel level = Objects.requireNonNull(client.level, "a world is loaded");
+        return ClientHush.reachesNear(level, new AABB(x - 0.3, y, z - 0.3, x + 0.3, y + 1, z + 0.3));
     }
 
     /** Queues a message and ticks once: whether it stays off the screen. */

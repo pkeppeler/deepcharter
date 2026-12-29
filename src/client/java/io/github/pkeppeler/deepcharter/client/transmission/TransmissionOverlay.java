@@ -71,7 +71,12 @@ public final class TransmissionOverlay {
             Typewriter header,
             Typewriter body,
             int filed,
-            @Nullable Queued queued) {}
+            @Nullable Queued queued) {
+        /** The same, as far typed, now one the player asked for. */
+        Current asked(Queued now) {
+            return new Current(transmission, radio, framing, header, body, filed, now);
+        }
+    }
 
     /**
      * A transmission waiting for the screen. {@code asked} is set for one the player asked for from the comms log,
@@ -159,23 +164,41 @@ public final class TransmissionOverlay {
     /**
      * Replays a transmission from the comms log (#1615): it types out with its sounds as it did when it came, next
      * after the one on screen, ahead of any still waiting. One that cannot be shown is dropped as {@link #enqueue}
-     * drops it. The player asked for it, so nothing holds it: one on screen that waits goes back behind it.
+     * drops it. The player asked for it, so nothing holds it (#2752). One that is still on its way to the screen, or
+     * on it, is not queued twice: it becomes the one asked for, with its own count of filed messages.
      */
     public static void replay(TransmissionPayload payload) {
         if (!showable(payload)) {
             return;
         }
+        Identifier id = payload.transmission();
         Current shown = current;
-        // Only a message that no one asked for ever waits, through the calm after a hazard too.
-        if (shown != null && waits) {
-            if (shown.queued() != null) {
-                PENDING.addFirst(shown.queued());
-            } else {
-                RADIO.addFirst(new Waiting(Objects.requireNonNull(shown.radio(), "a radio line has no payload")));
-            }
-            drop();
+        Queued onScreen = shown == null ? null : shown.queued();
+        if (shown != null
+                && onScreen != null
+                && !onScreen.asked()
+                && onScreen.payload().transmission().equals(id)) {
+            current = shown.asked(new Queued(onScreen.payload(), true));
+            waits = false;
+            return;
         }
-        PENDING.addFirst(new Queued(payload, true));
+        Optional<Queued> same = PENDING.stream()
+                .filter(queued ->
+                        !queued.asked() && queued.payload().transmission().equals(id))
+                .findFirst();
+        same.ifPresent(PENDING::remove);
+        PENDING.addFirst(new Queued(same.map(Queued::payload).orElse(payload), true));
+    }
+
+    /** Puts what is on screen back first in its queue, to start again when it comes to it. */
+    private static void putBack(Current shown) {
+        Queued queued = shown.queued();
+        if (queued != null) {
+            PENDING.addFirst(queued);
+        } else {
+            RADIO.addFirst(new Waiting(Objects.requireNonNull(shown.radio(), "a radio line has no payload")));
+        }
+        drop();
     }
 
     /** Whether the player asked for what is on screen, or next to be. */
@@ -282,6 +305,14 @@ public final class TransmissionOverlay {
                 && !shownRadio.waitsOut()
                 && ++radioAge > TransmissionLook.current().radioWaitTicks();
         waits = stillWaits(client);
+        Queued next = PENDING.peek();
+        // One the player asked for does not stand behind one that waits.
+        if (waits && current != null && next != null && next.asked()) {
+            PENDING.remove();
+            putBack(current);
+            PENDING.addFirst(next);
+            waits = false;
+        }
         if (client.gui.screen() != null || waits) {
             if (stale) {
                 drop();

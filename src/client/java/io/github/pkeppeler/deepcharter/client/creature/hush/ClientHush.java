@@ -89,12 +89,12 @@ public final class ClientHush {
                 .orElseThrow(() -> new IllegalStateException("the Quiet is in a layer")));
         double x = body.getCenter().x;
         double z = body.getCenter().z;
-        double skin = rest + HushShape.sag(x, z);
+        // As the server measures a grip: from the resting height, whatever the skin sags or rises to here.
         return LOBES.values().stream()
                 .anyMatch(lobe -> lobe.now.depth() > 0.5
                         && Math.hypot(lobe.now.x() - x, lobe.now.z() - z) <= REACH
-                        && body.maxY >= skin - lobe.now.depth() - REACH
-                        && body.minY <= skin + REACH);
+                        && body.maxY >= rest - lobe.now.depth() - REACH
+                        && body.minY <= rest + REACH);
     }
 
     static void init() {

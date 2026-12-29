@@ -15,7 +15,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.start.Stage;
-import io.github.pkeppeler.deepcharter.start.StageShaft;
+import io.github.pkeppeler.deepcharter.start.TestLaterStart;
 import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -481,7 +481,7 @@ public class TransmissionsTest {
                         server, charter, stage.layer(), stage.zone(), stage.bottom(), List.of(id("t17")));
                 // The depth the game records for the stage (LaterStart): the foot of its shaft.
                 Charters.recordDeepestPoint(
-                        server, charter, Depth.of(server.overworld(), StageShaft.foot(server.overworld(), stage)));
+                        server, charter, Depth.of(server.overworld(), TestLaterStart.foot(server.overworld(), stage)));
                 List<Identifier> passed = data.progress(charter).fired();
                 TransmissionTriggers.catchUp(server, data, charter);
                 if (!data.progress(charter).fired().equals(passed) || account(helper, charter) != 0) {
