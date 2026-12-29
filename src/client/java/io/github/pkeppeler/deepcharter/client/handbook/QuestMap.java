@@ -55,7 +55,7 @@ final class QuestMap {
     record Model(HandbookPage.Chapter main, boolean bars) {}
 
     /** Where everything of a {@link Model} sits, in map pixels: the stamp by its centre, if there are bars for it. */
-    record Layout(int columns, int boxWidth, List<Rect> main, List<Rect> bars, int stampX, int stampY, int height) {
+    record Layout(int boxWidth, List<Rect> main, List<Rect> bars, int stampX, int stampY, int height) {
         /** The index of the main step under map point ({@code x}, {@code y}), or -1. */
         int stepAt(double x, double y) {
             for (int i = 0; i < main.size(); i++) {
@@ -117,7 +117,7 @@ final class QuestMap {
         for (int columns = most; columns > 0 && leastCut > 0; columns--) {
             Layout layout = layout(font, mapWidth, model, columns);
             int cut = model.main().chapter().directives().stream()
-                    .mapToInt(step -> cutHeight(font, step.text(), layout.boxWidth()))
+                    .mapToInt(step -> Math.max(0, stepOverflow(font, step.text(), layout.boxWidth())))
                     .sum();
             if (layout.main().getLast().bottom() + barsRoom <= availableHeight && cut < leastCut) {
                 best = layout;
@@ -133,7 +133,7 @@ final class QuestMap {
         List<Rect> main = grid(model.main().chapter().directives().size(), columns, boxWidth);
         Rect last = main.getLast();
         if (!model.bars()) {
-            return new Layout(columns, boxWidth, main, List.of(), 0, 0, last.bottom());
+            return new Layout(boxWidth, main, List.of(), 0, 0, last.bottom());
         }
         int taken = main.size() % columns;
         int left = taken * (boxWidth + q.stepGap());
@@ -147,7 +147,6 @@ final class QuestMap {
         int stampX = taken > 0 ? (left + mapWidth) / 2 : boxWidth * q.stampXPercent() / 100;
         int stampY = bars.getFirst().centerY() + (taken > 0 ? 0 : q.stampYOffset());
         return new Layout(
-                columns,
                 boxWidth,
                 main,
                 List.copyOf(bars),
@@ -166,15 +165,6 @@ final class QuestMap {
     private static int mostColumns(int mapWidth) {
         QuestMapTuning q = QuestMapTuning.current();
         return Math.max(1, Math.min(q.stepColumns(), (mapWidth + q.stepGap()) / (q.stepMinWidth() + q.stepGap())));
-    }
-
-    /** How many pixels of {@code directive} a clickable box {@code boxWidth} wide cuts, open or done. */
-    private static int cutHeight(Font font, Component directive, int boxWidth) {
-        return Math.max(
-                0,
-                Math.max(
-                        stepOverflow(font, stepText(directive, false), boxWidth),
-                        stepOverflow(font, stepText(directive, true), boxWidth)));
     }
 
     /** How wide a line of step text is in a box {@code boxWidth} wide; a {@code clickable} box leaves the cue room. */
@@ -223,7 +213,7 @@ final class QuestMap {
                     : step.text().getString();
             stepBox(graphics, font, layout.main().get(i), text, ink, clickable, i == hovered);
         }
-        connect(graphics, layout.main(), layout.columns(), ink);
+        connect(graphics, layout.main(), ink);
         HandbookChapter.Entry current = full ? current(model.main()) : null;
         if (current != null) {
             Rect box = layout.main().get(steps.indexOf(current));
@@ -313,7 +303,7 @@ final class QuestMap {
     }
 
     /** A step's text on a chart a player can read: the directive after its done or open box. */
-    static String stepText(Component directive, boolean done) {
+    private static String stepText(Component directive, boolean done) {
         return Component.translatable(
                         done
                                 ? "deepcharter.handbook.chapter.directive.done"
@@ -322,9 +312,16 @@ final class QuestMap {
                 .getString();
     }
 
-    /** How many pixels {@code text} runs past the lines a clickable step box {@code boxWidth} wide shows of it. */
-    static int stepOverflow(Font font, String text, int boxWidth) {
-        int lines = wrap(font, text, stepTextWidth(boxWidth, true)).size();
+    /**
+     * How many pixels {@code directive}, open or done, runs past the lines a clickable step box {@code boxWidth} wide
+     * shows of it; negative when it has lines to spare.
+     */
+    static int stepOverflow(Font font, Component directive, int boxWidth) {
+        int lines = Math.max(
+                wrap(font, stepText(directive, false), stepTextWidth(boxWidth, true))
+                        .size(),
+                wrap(font, stepText(directive, true), stepTextWidth(boxWidth, true))
+                        .size());
         return (lines - QuestMapTuning.current().stepMaxLines()) * linePitch(font);
     }
 
@@ -356,35 +353,27 @@ final class QuestMap {
      * An arrow from each step to the one after it: along a row, and from the last box of a row, by an elbow between the
      * rows, to the first box of the next.
      */
-    private static void connect(GuiGraphicsExtractor graphics, List<Rect> boxes, int columns, int color) {
+    private static void connect(GuiGraphicsExtractor graphics, List<Rect> boxes, int color) {
         QuestMapTuning q = QuestMapTuning.current();
         int ink = Colors.opaque(color);
         for (int i = 0; i + 1 < boxes.size(); i++) {
             Rect from = boxes.get(i);
             Rect to = boxes.get(i + 1);
+            int[][] path;
             if (from.y() == to.y()) {
-                PaperDraw.arrow(
-                        graphics,
-                        new int[][] {{from.right(), from.centerY()}, {to.x() - 1, from.centerY()}},
-                        ink,
-                        q.arrowHeadSize(),
-                        0,
-                        0);
+                path = new int[][] {{from.right(), from.centerY()}, {to.x() - 1, from.centerY()}};
+            } else {
+                // High enough that the head stands clear below the level line, with a pixel of shaft between them.
+                int level = Math.max(from.bottom(), to.y() - q.arrowHeadSize() - 3);
+                path = from.centerX() == to.centerX()
+                        ? new int[][] {{from.centerX(), from.bottom()}, {to.centerX(), to.y() - 1}}
+                        : new int[][] {
+                            {from.centerX(), from.bottom()},
+                            {from.centerX(), level},
+                            {to.centerX(), level},
+                            {to.centerX(), to.y() - 1}
+                        };
             }
-        }
-        for (int rowEnd = columns - 1; rowEnd + 1 < boxes.size(); rowEnd += columns) {
-            Rect from = boxes.get(rowEnd);
-            Rect to = boxes.get(rowEnd + 1);
-            // High enough that the head stands clear below the level line, with a pixel of shaft between them.
-            int level = Math.max(from.bottom(), to.y() - q.arrowHeadSize() - 3);
-            int[][] path = from.centerX() == to.centerX()
-                    ? new int[][] {{from.centerX(), from.bottom()}, {to.centerX(), to.y() - 1}}
-                    : new int[][] {
-                        {from.centerX(), from.bottom()},
-                        {from.centerX(), level},
-                        {to.centerX(), level},
-                        {to.centerX(), to.y() - 1}
-                    };
             PaperDraw.arrow(graphics, path, ink, q.arrowHeadSize(), 0, 0);
         }
     }
@@ -406,10 +395,13 @@ final class QuestMap {
         }
     }
 
+    /** The link on a card: what it reads, and the box a click on it answers to. */
+    record Link(String label, Rect box) {}
+
     /**
      * The index card of a step, in screen pixels: its box, the link to its text, if it has one, and each target item.
      */
-    record Card(Rect box, int stepNumber, @Nullable Rect link, List<CardItem> items) {
+    record Card(Rect box, int stepNumber, @Nullable Link link, List<CardItem> items) {
         /** The item whose hit box holds screen point ({@code x}, {@code y}), or null. */
         @Nullable
         CardItem itemAt(double x, double y) {
@@ -480,13 +472,18 @@ final class QuestMap {
             itemX += hitWidth + q.cardItemGap();
         }
         int h = q.cardTextTop() + lines * (font.lineHeight + 1) + rows * q.cardItemRow() + q.cardBottomPad();
-        Rect linkBox = null;
+        Link placed = null;
         if (link != null) {
             int linkWidth = font.width(PaperDraw.ink(Component.literal(link), 0));
-            linkBox = new Rect(
-                    x + w - q.cardInset() - 2 - linkWidth, y + q.cardHeadTop(), linkWidth, font.lineHeight + 2);
+            placed = new Link(
+                    link,
+                    new Rect(
+                            x + w - q.cardInset() - 2 - linkWidth,
+                            y + q.cardHeadTop(),
+                            linkWidth,
+                            font.lineHeight + 2));
         }
-        return new Card(new Rect(x, y, w, h), number, linkBox, List.copyOf(items));
+        return new Card(new Rect(x, y, w, h), number, placed, List.copyOf(items));
     }
 
     /** An item's count on a card, what the player has of what the step needs, in {@code color}. */
@@ -509,7 +506,6 @@ final class QuestMap {
             Card card,
             HandbookChapter.Entry step,
             Component stepLabel,
-            @Nullable String link,
             int ticks,
             boolean opens,
             @Nullable CardItem hovered) {
@@ -529,11 +525,12 @@ final class QuestMap {
                 box.y() + q.cardHeadTop(),
                 Colors.opaque(t.faintInkColor()),
                 false);
-        Rect linkBox = card.link();
-        if (link != null && linkBox != null) {
+        Link link = card.link();
+        if (link != null) {
+            Rect linkBox = link.box();
             graphics.text(
                     font,
-                    PaperDraw.ink(Component.literal(link), t.inkColor()),
+                    PaperDraw.ink(Component.literal(link.label()), t.inkColor()),
                     linkBox.x(),
                     linkBox.y(),
                     Colors.opaque(t.inkColor()),

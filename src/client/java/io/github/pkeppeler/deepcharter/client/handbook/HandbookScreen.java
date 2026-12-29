@@ -845,7 +845,8 @@ public final class HandbookScreen extends Screen {
         MapFrame frame = mapFrame(chapter);
         if (chapter.visibility() == HandbookVisibility.FULL) {
             QuestMap.Card card = indexCard(chapter);
-            if (card.link() != null && card.link().contains(event.x(), event.y())) {
+            QuestMap.Link link = card.link();
+            if (link != null && link.box().contains(event.x(), event.y())) {
                 flipTo(
                         page,
                         Objects.requireNonNull(links.get(shownStep(chapter).id()))
@@ -1279,12 +1280,8 @@ public final class HandbookScreen extends Screen {
         HandbookPage.Chapter chapter = chapterPage(number);
         Component text = entry(chapter, step).text();
         int boxWidth = mapLayout(chapter).boxWidth();
-        int over = Stream.of(false, true)
-                .mapToInt(done -> QuestMap.stepOverflow(font, QuestMap.stepText(text, done), boxWidth))
-                .max()
-                .orElseThrow();
         return new TextFit(
-                over,
+                QuestMap.stepOverflow(font, text, boxWidth),
                 "a step box " + boxWidth + " px wide that shows "
                         + QuestMapTuning.current().stepMaxLines() + " lines");
     }
@@ -1304,7 +1301,7 @@ public final class HandbookScreen extends Screen {
         return new TextFit(
                 Math.max(
                         card.box().bottom() - stepsTop,
-                        labelRight - Objects.requireNonNull(card.link()).x()),
+                        labelRight - Objects.requireNonNull(card.link()).box().x()),
                 "a card " + card.box().w() + " px wide whose foot ends above the steps at " + stepsTop
                         + ", its Step label clear of its page link");
     }
@@ -1482,22 +1479,13 @@ public final class HandbookScreen extends Screen {
         }
         SheetFlow.draw(graphics, shown.continued(), bodyTop(heading));
         shown.lines().forEach(line -> line.line().draw().at(graphics, line.y()));
-        shown.notes()
-                .forEach(note -> drawMargin(
-                        graphics,
-                        note.lines(),
-                        note.y(),
-                        note.y() + note.lines().size() * (font.lineHeight + 1)));
+        shown.notes().forEach(note -> drawPlacedMargin(graphics, note.lines(), note.y()));
         Closing closing = laid.closing();
         if (closing == null || onSheet < laid.sheets().size() - 1) {
             return;
         }
         if (closing.inMargin()) {
-            drawMargin(
-                    graphics,
-                    closing.lines(),
-                    closing.y(),
-                    closing.y() + closing.lines().size() * (font.lineHeight + 1));
+            drawPlacedMargin(graphics, closing.lines(), closing.y());
         } else {
             int y = closing.y();
             for (FormattedCharSequence line : closing.lines()) {
@@ -1518,13 +1506,18 @@ public final class HandbookScreen extends Screen {
      * {@code label} in faint ink, then {@code title} in ink if there is one, then a rule {@code width} wide.
      */
     private List<SheetFlow.Line> heading(Component label, @Nullable Component title, int width) {
+        List<SheetFlow.Line> lines = titled(label, title, width);
+        lines.add(new SheetFlow.Line(ruleHeight(), (graphics, y) -> inkRule(graphics, y + 1, width)));
+        return lines;
+    }
+
+    /** {@code label} in faint ink, then {@code title} in ink if there is one, as lines {@code width} wide. */
+    private List<SheetFlow.Line> titled(Component label, @Nullable Component title, int width) {
         List<SheetFlow.Line> lines = new ArrayList<>(inked(label, tuning().faintInkColor(), width, null));
         if (title != null) {
-            SheetFlow.Line last = lines.removeLast();
-            lines.add(new SheetFlow.Line(last.pitch() + QuestMapTuning.current().headingGap(), last.draw()));
+            lines = spaced(lines, QuestMapTuning.current().headingGap());
             lines.addAll(inked(title, tuning().inkColor(), width, null));
         }
-        lines.add(new SheetFlow.Line(ruleHeight(), (graphics, y) -> inkRule(graphics, y + 1, width)));
         return lines;
     }
 
@@ -1566,7 +1559,7 @@ public final class HandbookScreen extends Screen {
             int hoveredStep,
             QuestMap.@Nullable CardItem hoveredItem) {
         if (chapter.visibility() == HandbookVisibility.CLASSIFIED) {
-            drawClassified(graphics, chapter, stepsOf(chapter));
+            drawClassified(graphics, chapter);
         } else {
             drawMap(graphics, chapter, hoveredStep, hoveredItem);
         }
@@ -1576,7 +1569,8 @@ public final class HandbookScreen extends Screen {
      * What stands in a classified chapter's place: its label, over a text of it its title too, redaction bars for its
      * steps, and why.
      */
-    private void drawClassified(GuiGraphicsExtractor graphics, HandbookPage.Chapter chapter, Steps steps) {
+    private void drawClassified(GuiGraphicsExtractor graphics, HandbookPage.Chapter chapter) {
+        Steps steps = stepsOf(chapter);
         SheetFlow.draw(graphics, classifiedHeading(chapter), paperTop + tuning().topMargin());
         int barsTop = steps.headingBottom() + 4;
         for (int bar = 0; bar < steps.bars(); bar++) {
@@ -1614,13 +1608,10 @@ public final class HandbookScreen extends Screen {
     }
 
     private List<SheetFlow.Line> classifiedHeading(HandbookPage.Chapter chapter) {
-        List<SheetFlow.Line> lines = new ArrayList<>(
-                inked(tr("chapter.label", chapter.number()), tuning().faintInkColor(), textWidth, null));
-        if (!chapter.parts().isEmpty()) {
-            lines = spaced(lines, QuestMapTuning.current().headingGap());
-            lines.addAll(inked(chapter.chapter().title(), tuning().inkColor(), textWidth, null));
-        }
-        return lines;
+        return titled(
+                tr("chapter.label", chapter.number()),
+                chapter.parts().isEmpty() ? null : chapter.chapter().title(),
+                textWidth);
     }
 
     private int classifiedNoteTop(int headingBottom, int bars) {
@@ -1638,7 +1629,7 @@ public final class HandbookScreen extends Screen {
     private Steps layOutSteps(HandbookPage.Chapter chapter) {
         if (chapter.visibility() == HandbookVisibility.CLASSIFIED) {
             int headingBottom = bodyTop(classifiedHeading(chapter));
-            int noteHeight = font.split(tr("chapter.classified"), textWidth).size() * (font.lineHeight + 1);
+            int noteHeight = PaperDraw.wrappedHeight(font, tr("chapter.classified"), textWidth);
             // A short sheet gives up redaction bars before the note runs under Back and Next.
             int bars = Mth.clamp((bottom() - headingBottom - 10 - noteHeight) / (font.lineHeight + 4), 0, 3);
             int bottom = classifiedNoteTop(headingBottom, bars) + noteHeight + ruleHeight();
@@ -1674,7 +1665,7 @@ public final class HandbookScreen extends Screen {
         int bottom = chapter.chapter().directives().stream()
                 .mapToInt(step -> indexCard(chapter, step, null, true).box().bottom())
                 .max()
-                .orElse(0);
+                .orElseThrow();
         return bottom + tuning().shadowOffset();
     }
 
@@ -1765,8 +1756,8 @@ public final class HandbookScreen extends Screen {
     private Map<Identifier, TextLink> textLinks() {
         Map<Identifier, TextLink> found = new HashMap<>();
         for (HandbookPage.Chapter chapter : chapters.values()) {
+            int page = firstPageOf(chapter);
             for (HandbookChapter.Entry step : chapter.chapter().directives()) {
-                int page = firstPageOf(chapter);
                 int onSheet = ownTextSheet(chapter, step);
                 if (onSheet > 0) {
                     found.put(step.id(), new TextLink(onSheet, pageLink(sheetNumber(page, onSheet))));
@@ -1968,8 +1959,7 @@ public final class HandbookScreen extends Screen {
         }
         if (full) {
             HandbookChapter.Entry step = shownStep(chapter);
-            String link = seePageLink(step);
-            QuestMap.Card card = indexCard(chapter, step, link, isDone(chapter, step));
+            QuestMap.Card card = indexCard(chapter);
             // lang-fit: index_card
             QuestMap.drawCard(
                     graphics,
@@ -1977,7 +1967,6 @@ public final class HandbookScreen extends Screen {
                     card,
                     step,
                     tr("quest.step", card.stepNumber()),
-                    link,
                     cycleTicks,
                     CatalogueScreens.canOpen(),
                     hoveredItem);
@@ -2216,6 +2205,11 @@ public final class HandbookScreen extends Screen {
     private List<FormattedCharSequence> marginLines(String key) {
         Component note = Component.translatable(RevisedText.key(key, revision));
         return font.split(PaperDraw.ink(note, tuning().marginInkColor()), marginLineWidth());
+    }
+
+    /** A margin note that stands at {@code y}, its rule as long as its lines. */
+    private void drawPlacedMargin(GuiGraphicsExtractor graphics, List<FormattedCharSequence> lines, int y) {
+        drawMargin(graphics, lines, y, y + lines.size() * (font.lineHeight + 1));
     }
 
     /** The lines of a margin note from {@code y} down, beside a pencil rule that ends at {@code ruleEnd}. */
