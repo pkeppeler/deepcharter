@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:block/cube_column",
+  "parent": "deepcharter:block/glow_faint",
   "textures": {
     "side": "deepcharter:block/vault_bone_1",
     "end": "deepcharter:block/vault_bone_end"

@@ -1,6 +1,7 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "deepcharter:block/glow_faint",
   "textures": {
-    "all": "deepcharter:block/cold_bronze_3"
+    "side": "deepcharter:block/cold_bronze_3",
+    "end": "deepcharter:block/cold_bronze_3"
   }
 }

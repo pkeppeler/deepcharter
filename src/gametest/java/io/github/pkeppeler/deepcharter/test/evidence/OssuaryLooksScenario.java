@@ -127,7 +127,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     private void look(ClientGameTestContext context, TestSingleplayerContext world, CharterId charter, int look) {
         long seed =
                 world.getServer().computeOnServer(server -> server.overworld().getSeed());
-        shoot(context, world, charter, vault(seed), "a-rib-vaults-look-" + look, true, false);
+        shoot(context, world, charter, vault(seed), "a-rib-vaults-look-" + look, true, true);
         shoot(context, world, charter, rib(seed), "a-rib-vaults-near-look-" + look, true, true);
         shoot(context, world, charter, furnace(seed), "b-old-furnaces-look-" + look, true, true);
         shoot(context, world, charter, hearth(seed), "b-old-furnaces-hearth-look-" + look, true, false);
@@ -156,48 +156,31 @@ public class OssuaryLooksScenario extends EvidenceScenario {
         return charter;
     }
 
-    /** Down the length of a vault, a lamp at the ribs of each side. */
+    /** Down the length of a vault, by the pod's own lamp alone. */
     private static Shot vault(long seed) {
         CarvedPlace place = RibVaultsFeature.at(seed, COLUMN, COLUMN);
         return new Shot(
-                at(place, -27, 8, 2),
-                at(place, 4, 17, -1),
-                at(place, -11, 7, -13),
-                at(place, 20, 8, -14),
-                List.of(at(place, -14, 9, 17)));
+                at(place, -27, 8, 2), at(place, 4, 17, -1), at(place, -11, 7, -13), at(place, 20, 8, -14), List.of());
     }
 
     /** One rib from near by. */
     private static Shot rib(long seed) {
         CarvedPlace place = RibVaultsFeature.at(seed, COLUMN, COLUMN);
         return new Shot(
-                at(place, -14, 8, 11),
-                at(place, -5, 11, 20),
-                at(place, 2, 7, 13),
-                at(place, 20, 9, 16),
-                List.of(at(place, -9, 7, 15)));
+                at(place, -14, 8, 11), at(place, -5, 11, 20), at(place, 2, 7, 13), at(place, 20, 9, 16), List.of());
     }
 
     /** The great figure from before it, between its hands. */
     private static Shot furnace(long seed) {
         CarvedPlace place = new CarvedPlace(OldFurnacesFeature.great(seed), Direction.EAST);
         return new Shot(
-                at(place, 19, 11, 0),
-                at(place, -12, 8, 0),
-                at(place, 5, 2, -7),
-                at(place, -16, 7, -2),
-                List.of(at(place, -5, 11, 0), at(place, 7, 9, 12), at(place, 7, 9, -12)));
+                at(place, 19, 11, 0), at(place, -12, 8, 0), at(place, 5, 2, -7), at(place, -16, 7, -2), List.of());
     }
 
     /** A small hearth as a pod sees it from its flue, another by the hands' heels. */
     private static Shot hearth(long seed) {
         CarvedPlace place = OldFurnacesFeature.hearth(seed, COLUMN, COLUMN);
-        return new Shot(
-                at(place, 2, 15, 0),
-                at(place, 0, 1, 0),
-                at(place, -7, 3, 0),
-                at(place, 9, 1, 0),
-                List.of(at(place, 3, 5, 0)));
+        return new Shot(at(place, 2, 15, 0), at(place, 0, 1, 0), at(place, -7, 3, 0), at(place, 9, 1, 0), List.of());
     }
 
     /** The flat wall of the cleft aslant, the pod before it. */
