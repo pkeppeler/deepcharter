@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -67,6 +68,7 @@ import net.minecraft.util.Util;
  * evidence scenario).
  */
 public class TerminalAboutClientTest implements FabricClientGameTest {
+    private static final Pattern OFFERED_ROW = Pattern.compile("^(BUY |T\\d |TIER \\d )");
     private static final int[][] SIZES = {{427, 240}, {320, 240}};
 
     /** The wares a pod's soot adds to the repair station's list: no pod is parked in this test. */
@@ -284,7 +286,10 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
         List<String> plain =
                 DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
         int tooltips = 0;
-        List<CrtButton> tiers = tierRows(screen);
+        List<CrtButton> tiers = offeredRows(screen);
+        if (tiers.isEmpty()) {
+            return Optional.of("no tier row");
+        }
         for (CrtButton row : tiers) {
             AboutTip.Box tip = AboutTip.boxFor(
                     client.font, screen.tipBounds(), screen, row, screen.tipReadouts(), Optional.empty());
@@ -312,7 +317,7 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                 }
             }
         }
-        return tooltips == 0 && !tiers.isEmpty() ? Optional.of("no tier row showed a tooltip") : Optional.empty();
+        return tooltips == 0 ? Optional.of("no tier row showed a tooltip") : Optional.empty();
     }
 
     private static Optional<String> needsPowerProblem(UpgradeScreen screen) {
@@ -478,6 +483,18 @@ public class TerminalAboutClientTest implements FabricClientGameTest {
                     "the upgrade terminal's tooltips, " + track.id() + " at " + size[0] + " by " + size[1],
                     context.computeOnClient(client -> tooltipOnTip(screen)));
         }
+    }
+
+    /**
+     * Every row of the tier column, however it is worded: "BUY TIER 1 ...", or over a tier held "T2 $... " and
+     * "TIER 3 ...". A track's row starts with its name.
+     */
+    private static List<CrtButton> offeredRows(UpgradeScreen screen) {
+        return ClientChecks.buttons(screen).stream()
+                .filter(button ->
+                        OFFERED_ROW.matcher(button.getMessage().getString()).find())
+                .map(CrtButton.class::cast)
+                .toList();
     }
 
     private static List<CrtButton> tierRows(UpgradeScreen screen) {
