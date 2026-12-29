@@ -3699,7 +3699,7 @@ The drone is the layer's own (`ambient.layer_5_loop`, a recipe in `tools/sounds/
 | the Singing Halls | plain | pale ice-blue | `#d6e8ff` |
 | the Switchboard | dark and chipped | threads only | `#8fc6ff` |
 
-The client picks the look from a block's place (`LatticeLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
+The client picks the look from a block's place (`ZoneLook`): there is no block or block state for it, so it costs the world nothing and an older chunk needs no update. The price is that hornfels or crystal carried up to the town has the halls' look, as the item does. Rock changes look over the same rows as its colour, along a line that winds a few blocks at a time, because single blocks of the other rock would read as ore. An ore, a find or scrap wears the rock it sits in. Crystal changes at the zone's edge, so a geode or a spire has one look from end to end. The scanner, the map, and the bits that fly off a broken block show the same.
 
 The light of a zone is its block light, so a lamp or a torch placed there takes the colour too. The ores beside a torch and a floodlight in the Switchboard still tell apart (evidence scenario `lattice-crew`).
 

@@ -1,36 +1,103 @@
 {
   "variants": {
-    "": [
-      {
-        "model": "deepcharter:block/scoria_0"
-      },
-      {
-        "model": "deepcharter:block/scoria_1"
-      },
-      {
-        "model": "deepcharter:block/scoria_2"
-      },
-      {
-        "model": "deepcharter:block/scoria_3"
-      },
-      {
-        "model": "deepcharter:block/scoria_4"
-      },
-      {
-        "model": "deepcharter:block/scoria_5"
-      },
-      {
-        "model": "deepcharter:block/scoria_6"
-      },
-      {
-        "model": "deepcharter:block/scoria_7"
-      },
-      {
-        "model": "deepcharter:block/scoria_8"
-      },
-      {
-        "model": "deepcharter:block/scoria_9"
-      }
-    ]
+    "": {
+      "fabric:type": "deepcharter:zone_look",
+      "home": [
+        {
+          "model": "deepcharter:block/scoria_0"
+        },
+        {
+          "model": "deepcharter:block/scoria_1"
+        },
+        {
+          "model": "deepcharter:block/scoria_2"
+        },
+        {
+          "model": "deepcharter:block/scoria_3"
+        },
+        {
+          "model": "deepcharter:block/scoria_4"
+        },
+        {
+          "model": "deepcharter:block/scoria_5"
+        },
+        {
+          "model": "deepcharter:block/scoria_6"
+        },
+        {
+          "model": "deepcharter:block/scoria_7"
+        },
+        {
+          "model": "deepcharter:block/scoria_8"
+        },
+        {
+          "model": "deepcharter:block/scoria_9"
+        }
+      ],
+      "cinder_crust": [
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_0"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_1"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_2"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_3"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_4"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_5"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_6"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_7"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_8"
+        },
+        {
+          "model": "deepcharter:block/scoria_cinder_crust_9"
+        }
+      ],
+      "checkpoint": [
+        {
+          "model": "deepcharter:block/scoria_checkpoint_0"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_1"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_2"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_3"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_4"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_5"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_6"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_7"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_8"
+        },
+        {
+          "model": "deepcharter:block/scoria_checkpoint_9"
+        }
+      ]
+    }
   }
 }

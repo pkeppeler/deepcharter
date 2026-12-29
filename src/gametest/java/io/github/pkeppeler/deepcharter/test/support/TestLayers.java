@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import java.util.Optional;
@@ -169,9 +169,14 @@ public final class TestLayers {
         return Zones.span(Zones.count(layerOf(band)), band.minY(), band.height(), index);
     }
 
-    /** A place in the zone of layer 5 that looks as {@code look}, clear of its contacts. */
-    public static BlockPos inLook(LatticeLook look) {
-        return new BlockPos(0, zoneSpan(CampaignBands.LAYER_5, look.ordinal()).low() + 40, 0);
+    /** A place in the zone of layer 5 or 6 that looks as {@code look}, clear of its contacts. */
+    public static BlockPos inLook(ZoneLook look) {
+        ZoneLook.Layer layer = ZoneLook.LAYERS.stream()
+                .filter(of -> of.zones().contains(look))
+                .findFirst()
+                .orElseThrow();
+        return new BlockPos(
+                0, zoneSpan(layer.band(), layer.zones().indexOf(look)).low() + 40, 0);
     }
 
     /** The layer number of {@code band}, counted from 1; the band must be one of {@link CampaignBands#LAYERS}. */

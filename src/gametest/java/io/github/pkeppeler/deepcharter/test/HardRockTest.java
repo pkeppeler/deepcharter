@@ -7,7 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.layer.BlockReadouts;
 import io.github.pkeppeler.deepcharter.layer.HandBreak;
 import io.github.pkeppeler.deepcharter.layer.HandRefusal;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.ore.HazardBlocks;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -84,7 +84,7 @@ public class HardRockTest {
     @GameTest(environment = CampaignEnvironments.D, dimension = SAMPLE, maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void aSurvivorOnFootReadsWhatCutsHornfels(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos at = TestLayers.inLook(LatticeLook.SWITCHBOARD).offset(X, 0, Z);
+        BlockPos at = TestLayers.inLook(ZoneLook.SWITCHBOARD).offset(X, 0, Z);
         MockPlayer person = MockPlayers.join(helper, "hard-rock-foot");
         person.player().setGameMode(GameType.SURVIVAL);
         person.player().setPermanentlyInvulnerable(true);

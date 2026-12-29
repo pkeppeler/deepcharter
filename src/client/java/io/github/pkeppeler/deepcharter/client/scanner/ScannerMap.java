@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.layer.RockTint;
 import io.github.pkeppeler.deepcharter.ore.FindRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
@@ -227,7 +227,7 @@ final class ScannerMap {
      * block's texture at the tint of the height {@code y} and with the look {@code zone} of layer 5, or a flat mark
      * where a cell is too small for a texture.
      */
-    static int[] drawn(ScannerLook look, Cell found, BlockState state, LatticeLook zone, int y, int pixels) {
+    static int[] drawn(ScannerLook look, Cell found, BlockState state, ZoneLook zone, int y, int pixels) {
         readTilesFrom(Minecraft.getInstance().getModelManager().getBlockStateModelSet());
         boolean small = pixels < look.oreMarkBelowPixels();
         int[] cell = new int[pixels * pixels];

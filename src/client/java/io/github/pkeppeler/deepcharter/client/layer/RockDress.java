@@ -1,7 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.layer;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,18 +16,19 @@ import net.minecraft.client.resources.model.ModelBaker;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A model of something in layer 5's rock, drawn with the rock of one zone (#2563): each face that shows a texture of
- * the home rock, {@code block/hornfels_<n>} or {@code block/hornfels_end_<n>}, shows the same part of that zone's,
- * {@code block/hornfels_<zone>_<n>}, and the rest is as it was. So the blocks that can sit in the rock need no models
+ * A model of something in the rock of layer 5 or 6, drawn with the rock of one zone (#2563): each face that shows a
+ * texture of the home rock, {@code block/<rock>_<n>} or {@code block/<rock>_end_<n>}, shows the same part of that
+ * zone's, {@code block/<rock>_<zone>_<n>}, and the rest is as it was. So the blocks that can sit in the rock need no models
  * of their own for each zone, and a pack that draws a zone's rock again draws it under every ore.
  */
 final class RockDress implements BlockStateModel {
-    private static final String ROCK = "block/hornfels_";
     /** The rock's sides, and its tops and bottoms. */
     private static final int SIDES = 10;
 
@@ -38,12 +39,13 @@ final class RockDress implements BlockStateModel {
     /** Each part of {@link #worn} dressed; sections are built on many threads. */
     private final Map<BlockStateModelPart, BlockStateModelPart> dressed = new ConcurrentHashMap<>();
 
-    RockDress(BlockStateModel worn, LatticeLook look, ModelBaker baker) {
+    RockDress(BlockStateModel worn, Block of, ZoneLook look, ModelBaker baker) {
         this.worn = worn;
-        String zone = ROCK + look.name().toLowerCase(Locale.ROOT) + "_";
+        String home = "block/" + BuiltInRegistries.BLOCK.getKey(of).getPath() + "_";
+        String zone = home + look.name().toLowerCase(Locale.ROOT) + "_";
         for (int i = 0; i < SIDES + ENDS; i++) {
             String name = i < SIDES ? String.valueOf(i) : "end_" + (i - SIDES);
-            rock.put(id(ROCK + name), baker.materials().get(new Material(id(zone + name)), () -> zone + name));
+            rock.put(id(home + name), baker.materials().get(new Material(id(zone + name)), () -> zone + name));
         }
     }
 

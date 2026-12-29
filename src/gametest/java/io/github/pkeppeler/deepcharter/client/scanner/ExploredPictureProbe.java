@@ -1,8 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.scanner;
 
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
-import io.github.pkeppeler.deepcharter.layer.LatticeLook;
-import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.layer.ZoneLook;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.scanner.ScanSlice;
 import io.github.pkeppeler.deepcharter.scanner.explored.ExploredCubesPayload;
@@ -27,6 +26,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -262,11 +262,11 @@ public final class ExploredPictureProbe {
     }
 
     /**
-     * Whether the map draws the hornfels at {@code at} with the rock of {@code look}: from a scan that shows it now
+     * Whether the map draws {@code of} at {@code at} as the rock of {@code look}: from a scan that shows it now
      * when {@code live}, or else as the map remembers it.
      */
-    public boolean drawsHornfels(BlockPos at, LatticeLook look, boolean live) {
-        BlockState rock = LayerBlocks.HORNFELS.defaultBlockState();
+    public boolean drawsRock(Block of, BlockPos at, ZoneLook look, boolean live) {
+        BlockState rock = of.defaultBlockState();
         ClientExplored.show(Level.NETHER);
         short[] cube = new short[ExploredSection.BLOCKS];
         cube[ExploredSection.index(at.getX(), at.getY(), at.getZ())] = (short) ClientExplored.readings();
