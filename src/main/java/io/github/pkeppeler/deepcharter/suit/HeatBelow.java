@@ -46,7 +46,7 @@ public final class HeatBelow {
                 ReadMarks.mark(player, TOLD_MARK);
                 player.sendSystemMessage(Component.translatable(
                         "deepcharter.suit.heat_below.pod",
-                        Math.round(LayerTuning.DEFAULT.lavaTimes(HotRock.LAYER, Float.MAX_VALUE)),
+                        lavaTimes(),
                         podLine(player.getVehicle() instanceof PodEntity pod ? Optional.of(pod) : Optional.empty())));
                 player.sendSystemMessage(suitLine(player));
             }
@@ -63,7 +63,7 @@ public final class HeatBelow {
         if (pod.isEmpty()) {
             return line("no_pod", radiator, drill);
         }
-        int cap = pod.get().chassis().tierCap();
+        int cap = pod.get().chassis().cap(ComponentTrack.RADIATOR);
         boolean cool = PodComponents.effectiveTier(pod.get(), ComponentTrack.RADIATOR) >= radiator;
         boolean sharp = PodComponents.effectiveTier(pod.get(), ComponentTrack.DRILL) >= drill;
         if (cap < radiator) {
@@ -87,20 +87,22 @@ public final class HeatBelow {
         int asked = heat();
         return held >= asked
                 ? line("suit_fitted", asked)
-                : line(
-                        "suit",
-                        asked,
-                        held,
-                        Component.translatable("hud.deepcharter.suit.track.heat"),
-                        SuitTrack.HEAT.maxTier());
+                : line("suit", asked, held, Component.translatable("hud.deepcharter.suit.track.heat"));
     }
 
     private static Component line(String name, Object... with) {
         return Component.translatable("deepcharter.suit.heat_below." + name, with);
     }
 
+    /** How many times as fast as here lava burns a hull below, as the line says it. */
+    // test-seam: the client test lays out the lines with the figures a player reads
+    public static int lavaTimes() {
+        return Math.round(LayerTuning.DEFAULT.lavaTimes(HotRock.LAYER, Float.MAX_VALUE));
+    }
+
     /** What the ground of the hot layer asks of a suit. */
-    private static int heat() {
+    // test-seam: the client test lays out the suit's line with the heat a player is told
+    public static int heat() {
         return DepthRatings.forLayer(HotRock.LAYER)
                 .map(row -> row.of(RatingAxis.HEAT))
                 .orElseThrow(() -> new IllegalStateException("layer " + HotRock.LAYER + " is built and asks nothing"));

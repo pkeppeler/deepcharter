@@ -27,5 +27,6 @@ public final class CreatureInit {
         Undertow.init();
         GreatListener.init();
         HeldFlag.init();
+        BossFightFlag.init();
     }
 }

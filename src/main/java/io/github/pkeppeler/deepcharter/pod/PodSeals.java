@@ -113,7 +113,7 @@ public final class PodSeals {
     public static OptionalInt fittableTierSealing(PodEntity pod, int pressure) {
         int tier = PodWaterTuning.DEFAULT.tierSealing(pressure);
         Chassis chassis = pod.chassis();
-        return chassis.takes(ComponentTrack.HULL) && tier <= chassis.tierCap()
+        return chassis.takes(ComponentTrack.HULL) && tier <= chassis.cap(ComponentTrack.HULL)
                 ? OptionalInt.of(tier)
                 : OptionalInt.empty();
     }

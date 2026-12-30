@@ -4,7 +4,9 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.BossFightFlag;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
+import io.github.pkeppeler.deepcharter.creature.HeldFlag;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListenerData;
@@ -49,6 +51,7 @@ import io.github.pkeppeler.deepcharter.test.support.WorldData;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -62,6 +65,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -734,8 +738,16 @@ public class GreatListenerFightTest {
                         hall.decoy(15, 15);
                     }
                     if (hall.ticks == WARNED + 5) {
+                        expect(
+                                helper,
+                                BossFightFlag.on(person.player()) && BossFightFlag.on(stray.player()),
+                                "both are in the fight");
                         // arrived-ok: out of the lair, in chunks the test holds
                         stray.teleportTo(hall.level, hall.at(25.5, 0), 0f, 0f);
+                    }
+                    if (hall.ticks == WARNED + 10) {
+                        expect(helper, BossFightFlag.on(person.player()), "the one inside still is");
+                        expect(helper, !BossFightFlag.on(stray.player()), "the one past the ring is not");
                     }
                     if (hall.ticks == down) {
                         hall.before(person, hall.node(-9, -9));
@@ -763,7 +775,79 @@ public class GreatListenerFightTest {
                     if (over[0] > 0 && hall.ticks == over[0] + 3) {
                         expect(helper, read(stray, "over_no_charter"), "whoever has no charter is told to sign on");
                         expect(helper, read(person, "over"), "and whose blow it was, 25 blocks off");
+                        expect(helper, !BossFightFlag.on(person.player()), "nobody is in a fight that is over");
                         hall.succeed();
+                    }
+                });
+    }
+
+    /**
+     * The flag a story message waits by (#2804) is on from the waking for those in the lair, and goes off when they
+     * leave the fight, change the level, die or log off. It is not the flag of a hold.
+     */
+    @GameTest(maxTicks = GreatListenerHall.MAX_TICKS)
+    public void theFightFlagGoesOffOnEveryWayOut(GameTestHelper helper) {
+        ServerLevel nether =
+                Objects.requireNonNull(helper.getLevel().getServer().getLevel(Level.NETHER), "a nether");
+        MockPlayer[] logger = {null};
+        GreatListenerHall.start(
+                helper,
+                2,
+                hall -> {
+                    hall.found(hall.person("ListenerFlag", 0, 0));
+                    logger[0] = hall.person("ListenerLogsOff", 0, 3);
+                    expect(helper, !BossFightFlag.on(logger[0].player()), "off before the waking");
+                    GreatListener.wake(hall.level, hall.lair);
+                },
+                hall -> {
+                    MockPlayer walker = hall.people.getFirst();
+                    switch (hall.ticks) {
+                        case 5 -> {
+                            expect(helper, BossFightFlag.on(walker.player()), "on once it has woken");
+                            expect(helper, !HeldFlag.on(walker.player()), "nothing has hold of them");
+                            // arrived-ok: out of the ring, in chunks the test holds
+                            walker.teleportTo(hall.level, hall.at(27, 0), 0f, 0f);
+                        }
+                        case 10 -> {
+                            expect(helper, !BossFightFlag.on(walker.player()), "off for one who left the fight");
+                            // arrived-ok: as above
+                            walker.teleportTo(hall.level, hall.at(0, 0), 0f, 0f);
+                        }
+                        case 15 -> {
+                            expect(helper, BossFightFlag.on(walker.player()), "on again for one who is back");
+                            walker.teleportTo(nether, new Vec3(0.5, 64, 0.5), 0, 0);
+                            expect(helper, !BossFightFlag.on(walker.player()), "off at the change of level");
+                        }
+                        case 20 -> {
+                            expect(helper, !BossFightFlag.on(walker.player()), "and stays off down there");
+                            // arrived-ok: as above
+                            walker.teleportTo(hall.level, hall.at(0, 0), 0f, 0f);
+                        }
+                        case 25 -> {
+                            expect(helper, BossFightFlag.on(walker.player()), "on again");
+                            walker.player()
+                                    .hurtServer(
+                                            hall.level,
+                                            walker.player().damageSources().genericKill(),
+                                            Float.MAX_VALUE);
+                        }
+                        case 30 -> {
+                            expect(helper, !BossFightFlag.on(walker.player()), "off for the dead");
+                            walker.respawn();
+                        }
+                        case 35 -> {
+                            expect(helper, !BossFightFlag.on(walker.player()), "off for one who has come back to life");
+                            expect(helper, BossFightFlag.on(logger[0].player()), "the other is still in it");
+                            UUID id = logger[0].player().getUUID();
+                            logger[0].leave();
+                            logger[0] = MockPlayers.join(helper, "ListenerLogsOff", id);
+                            expect(helper, !BossFightFlag.on(logger[0].player()), "off for one who logs in again");
+                        }
+                        case 40 -> {
+                            expect(helper, !BossFightFlag.on(logger[0].player()), "and it stays off");
+                            hall.succeed();
+                        }
+                        default -> {}
                     }
                 });
     }

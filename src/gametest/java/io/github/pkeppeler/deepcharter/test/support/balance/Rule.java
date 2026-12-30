@@ -12,13 +12,15 @@ public sealed interface Rule {
     /** The climb pays it or is paid it. {@link Probe} holds this to be true. */
     record Counted() implements Rule {}
 
-    /** No pod that works a built layer takes it, so nobody buys it yet. Worked out from the pods, never stated. */
+    /**
+     * No pod that works a built layer takes it, or it lies in a layer that is not built (the Crawler's wreck, #713), so
+     * nobody buys it yet. Worked out from the pods, never stated.
+     */
     final class OutOfReach implements Rule {
         private OutOfReach() {}
 
         /** Throws for a thing that a pod of a built layer takes. */
         static OutOfReach of(Buy buy) {
-            requireBuilt(buy.fromLayer());
             if (buy.reachable()) {
                 throw new IllegalArgumentException(buy.id() + " is in reach of a pod that works a built layer");
             }

@@ -148,6 +148,13 @@ final class HushFight {
         return held.containsKey(body.getUUID()) && body.level().dimension().equals(level) && isGripping(body.level());
     }
 
+    /** Whether the fight is with {@code player}: they are one of its {@link #crowd}, and it goes on. */
+    boolean isWith(ServerPlayer player) {
+        return player.level().dimension().equals(level)
+                && isGripping(player.level())
+                && isUnder(player.level(), badgerAt, player);
+    }
+
     /** Whether the Badger, whose tick is all that lets anything go, ticked in this tick or the last. */
     private boolean isGripping(Level in) {
         return in.getGameTime() - gripped <= 1;

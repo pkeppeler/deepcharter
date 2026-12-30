@@ -7,6 +7,8 @@ A run also fails when a fixture case is never read by an assertion (gate_batch.u
 Usage: tools/py tools/tests/gate_checks.py [--except] [room_carver] [world_data] [world_clock] [tick_wait] [drawn_wait] [light_wait] [reads_light] [await_budget] [await_expect] [light_settled] [arrived] [client_filter] [hud_toggle] [testonly] [enum_switch] [entity_query] [each_tick] [fixed_pos] [record_holder] [keep_clear] [orphan_comment] [keybind] [vanilla_sound] [null_marked] [force] [one_shot] [failure_copy] [campaign_environment] [constant_param] [sync_load] [server_shard] [site_table] [mirror_allow_list] [pod_door] [build_jobs] [log]   (no argument runs all; --except runs every check but the ones named, which CI uses to split the run in two)
 """
 import importlib
+import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -15,6 +17,16 @@ if sys.version_info < (3, 10):
     sys.exit(f"gate_checks: {sys.executable} is Python {sys.version.split()[0]}; the tools need 3.10 or newer. Run it through tools/py.")
 
 CHECKS = ("room_carver", "world_data", "world_clock", "tick_wait", "drawn_wait", "light_wait", "reads_light", "await_budget", "await_expect", "light_settled", "arrived", "client_filter", "hud_toggle", "testonly", "enum_switch", "entity_query", "each_tick", "fixed_pos", "record_holder", "keep_clear", "orphan_comment", "keybind", "vanilla_sound", "null_marked", "force", "one_shot", "failure_copy", "campaign_environment", "constant_param", "sync_load", "server_shard", "site_table", "mirror_allow_list", "pod_door", "build_jobs", "log")
+# The checks that call the `java` and `javac` found on PATH; the others go through Gradle, which finds its own JDK.
+PATH_JDK_CHECKS = frozenset({"testonly", "enum_switch", "constant_param", "pod_door"})
+
+
+def java_on_path() -> str:
+    """What `java -version` prints; nothing when there is no `java` on PATH."""
+    try:
+        return subprocess.run(["java", "-version"], capture_output=True, text=True, check=False).stderr
+    except FileNotFoundError:
+        return ""
 
 
 def main(selected: list[str]) -> int:
@@ -29,6 +41,12 @@ def main(selected: list[str]) -> int:
             print("gate_checks: --except needs at least one check to leave out", file=sys.stderr)
             return 2
         selected = [name for name in CHECKS if name not in named]
+    if PATH_JDK_CHECKS & set(selected or CHECKS):
+        found = re.search(r'version "(\d+)', java_on_path())
+        if found is None or int(found.group(1)) < 25:
+            print(f"gate_checks: {sorted(PATH_JDK_CHECKS)} call `java` and `javac` from PATH, so this needs JDK 25 first on PATH "
+                  f"(found version {found.group(1) if found else 'unknown'}). Gradle's own copy is under ~/.gradle/jdks.", file=sys.stderr)
+            return 2
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     gate_batch = importlib.import_module("gate_batch")
     modules = [importlib.import_module(f"{name}_gate_check") for name in (selected or CHECKS)]

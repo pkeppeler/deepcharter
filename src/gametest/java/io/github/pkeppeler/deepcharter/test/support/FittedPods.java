@@ -16,8 +16,13 @@ import net.minecraft.world.entity.EntityType;
 /** Pods with every part their chassis takes, for what the pod screen looks like at its fullest (#2361). */
 public final class FittedPods {
     /** Each pod a player opens the pod screen of. */
-    public static final List<EntityType<PodEntity>> TYPES =
-            List.of(PodRegistry.POD, PodRegistry.PROSPECTOR, PodRegistry.BADGER, PodRegistry.HAULER, PodRegistry.TUG);
+    public static final List<EntityType<PodEntity>> TYPES = List.of(
+            PodRegistry.POD,
+            PodRegistry.PROSPECTOR,
+            PodRegistry.BADGER,
+            PodRegistry.HAULER,
+            PodRegistry.CRAWLER,
+            PodRegistry.TUG);
 
     private static final int SPOIL = 30;
     private static final int BRICKS = 13;
@@ -76,12 +81,7 @@ public final class FittedPods {
         player.level().addFreshEntity(pod);
         for (ComponentTrack track : ComponentTrack.values()) {
             if (pod.chassis().takes(track)) {
-                ScannerPods.fit(
-                        server,
-                        player,
-                        pod,
-                        track,
-                        Math.min(track.maxTier(), pod.chassis().tierCap()));
+                ScannerPods.fit(server, player, pod, track, pod.chassis().cap(track));
             }
         }
         pod.setFuel(100f);

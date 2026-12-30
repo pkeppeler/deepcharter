@@ -737,6 +737,9 @@ public class ConvoyNineTest {
                     deadline.await(helper, level, ready, () -> "the head at " + head + " does not tick");
                     if (ready) {
                         keepGround(helper, level, low, high);
+                        // A crew of another test, or of one before it, may have had a wreck set here already. None
+                        // comes after this tick: the head is built on by its end.
+                        haulers(level, head).forEach(PodEntity::discard);
                         natural.addAll(naturalRock(helper, level, road, head));
                         fillWith(level, low, high, natural);
                         for (int y = low.getY(); y <= high.getY(); y++) {

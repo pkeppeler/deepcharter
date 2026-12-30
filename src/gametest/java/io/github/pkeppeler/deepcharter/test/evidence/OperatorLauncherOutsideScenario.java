@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.test.support.ChargeUse;
@@ -58,7 +59,7 @@ public class OperatorLauncherOutsideScenario extends EvidenceScenario {
             two.server().runOnServer(server -> {
                 ServerPlayer operator = two.mock().player();
                 if (!(operator.getVehicle() instanceof PodEntity pod)
-                        || PodSeats.swap(pod, operator) != PodSeats.Swap.TO_LAUNCHER) {
+                        || PodSeats.swap(pod, operator, PodSeat.OPERATOR) != PodSeats.Swap.TO_LAUNCHER) {
                     throw new AssertionError("the mock should take the launcher");
                 }
             });

@@ -81,9 +81,16 @@ public enum ObjectiveState {
     BUILDING_FUSE,
     /** Their own Mole has no scanner though the crew has fitted one: earn, sell, buy (#2284). */
     BARE_MOLE,
+    /**
+     * In layer 6 and has lately read Roz's chalk: the way to her Crawler (#713), which nobody of their crew has found
+     * yet. After all that is about their own pod and their crew's, before the open steps.
+     */
+    CRAWLER_BELOW,
     OPEN_STEP,
     /** With no step open, and the crew's last Prospector scrapped: the way to another (#2648). */
     NEXT_PROSPECTOR,
+    /** Out of layer 6, with no step open, having read Roz's chalk there: the way to her Crawler (#713). */
+    NEXT_CRAWLER,
     /** With no step open, in a world started late: what its stage was started for (#2345). */
     LATE_START,
     NOTHING

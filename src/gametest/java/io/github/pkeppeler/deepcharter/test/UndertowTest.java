@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import io.github.pkeppeler.deepcharter.creature.BossFightFlag;
 import io.github.pkeppeler.deepcharter.creature.CreatureRegistry;
 import io.github.pkeppeler.deepcharter.creature.LimpetTuning;
 import io.github.pkeppeler.deepcharter.creature.Limpets;
@@ -405,6 +406,7 @@ public class UndertowTest {
     /** Two charters in one lair: a blow counts for each that is not done with it, and one that is done stays so. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aBlowCountsForEachCrewThatIsNotDoneWithIt(GameTestHelper helper) {
+        MockPlayer[] far = {null};
         MockPlayer[] crew = {null, null};
         CharterId[] charter = {null, null};
         int[] step = {0, 0};
@@ -429,6 +431,25 @@ public class UndertowTest {
                 },
                 pool -> {
                     expect(helper, pool.ticks() < LONGEST, "it should be over by now");
+                    if (pool.ticks() == 1) {
+                        // In the Basin, past its waters.
+                        far[0] = pool.person("UndertowFar", UndertowTuning.DEFAULT.lairBlocks() + 28, 0);
+                        far[0].player().setNoGravity(true);
+                        far[0].player().setPermanentlyInvulnerable(true);
+                    }
+                    if (pool.ticks() == 5) {
+                        expect(
+                                helper,
+                                BossFightFlag.on(crew[0].player()) && BossFightFlag.on(crew[1].player()),
+                                "everyone in its waters is in the fight (#2804)");
+                        expect(helper, !BossFightFlag.on(far[0].player()), "who is out of its waters is not");
+                    }
+                    if (step[1] > 0 && pool.ticks() == step[1] + 5) {
+                        expect(
+                                helper,
+                                !BossFightFlag.on(crew[0].player()) && !BossFightFlag.on(crew[1].player()),
+                                "nobody is in a fight that is over, while it sinks");
+                    }
                     if (step[0] == 0 && pool.mouth().isPresent()) {
                         blast(pool, pool.mouth().orElseThrow());
                         float share = 1f / TUNING.will().whole(2);
@@ -952,7 +973,7 @@ public class UndertowTest {
                 pool -> {
                     ServerPlayer operator = crew[1].player();
                     if (pool.ticks() == 5) {
-                        PodSeats.Swap swap = PodSeats.swap(pod[0], operator);
+                        PodSeats.Swap swap = PodSeats.swap(pod[0], operator, PodSeat.OPERATOR);
                         expect(helper, PodSeat.isOperator(pod[0], operator), "they take the launcher, got %s", swap);
                     }
                     expect(helper, pool.ticks() < LONGEST, "a shot should have been a blow by now");

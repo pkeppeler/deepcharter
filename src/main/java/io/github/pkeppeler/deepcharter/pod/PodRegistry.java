@@ -58,6 +58,17 @@ public final class PodRegistry {
     /** Three abreast, as in a Badger, six pixels further forward: the hold takes the room behind them (#2550). */
     private static final List<Vec3> HAULER_SEATS = List.of(seat(16, 8), seat(-16, 8), seat(0, 8));
 
+    /**
+     * Two rows of two (#713): the pilot on the left and the navigator on the right, then the operator on the left and
+     * the fitter on the right, further out, so that each looks past the outer side of the head before them. The first
+     * row sits 2 pixels higher than in another pod, to see over the drill, and the second 6 more, over the rear tracks.
+     */
+    private static final List<Vec3> CRAWLER_SEATS = List.of(
+            seat(8.5, 5).add(0, 2 / 16.0, 0),
+            seat(-8.5, 5).add(0, 2 / 16.0, 0),
+            seat(21, 20).add(0, 8 / 16.0, 0),
+            seat(-21, 20).add(0, 8 / 16.0, 0));
+
     /** The tug's one pilot sits on its middle line, six pixels back, in an open tub (#1627). */
     private static final List<Vec3> TUG_SEATS = List.of(seat(0, 6));
 
@@ -70,6 +81,8 @@ public final class PodRegistry {
     public static final EntityType<PodEntity> BADGER = register(id("badger"), Chassis.BADGER, BADGER_SEATS);
     // The Badger's three seats, and a longer hold behind them (#2550).
     public static final EntityType<PodEntity> HAULER = register(id("hauler"), Chassis.HAULER, HAULER_SEATS);
+    // Four seats in two rows (#713).
+    public static final EntityType<PodEntity> CRAWLER = register(id("crawler"), Chassis.CRAWLER, CRAWLER_SEATS);
     // One pilot, no drill: bought at the hangar console to tow a wreck home (#1627).
     public static final EntityType<PodEntity> TUG = register(id("rescue_tug"), Chassis.TUG, TUG_SEATS);
 

@@ -42,6 +42,6 @@ record Ready(double haul, double spare, double wreck) {
     /** A layer asks for its own chassis, whatever parts are on a smaller one. */
     static boolean chassisFits(Chassis chassis, int layer) {
         return layer <= CampaignBands.lastLayer()
-                && chassis.tierCap() >= CaveSurvey.podOf(layer).tierCap();
+                && chassis.rank() >= CaveSurvey.podOf(layer).rank();
     }
 }

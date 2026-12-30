@@ -37,11 +37,10 @@ import net.minecraft.world.phys.AABB;
  * ({@link WreckEvents#AT_HOME}).
  *
  * <p>It never loads a chunk to look. It reads the loaded wrecks live, the ones {@link WreckSightings} noted where they
- * were last seen, the Prospectors' sites in ground nobody has visited, which the world's seed places ({@link
- * UnvisitedWrecks}), and the Badger's shrine and the head of Convoy Nine while one is due there to the pod's charter
- * ({@link ShrineWreck}, {@link ConvoyWreck}), and MOLE-0117 while that charter looks for it ({@link HalsMole}). A
- * reading of nothing ({@link Reading#NONE}) claims only that no signal is
- * in reach.
+ * were last seen, the Prospectors' sites in ground nobody has visited, which the world's seed places
+ * ({@link UnvisitedWrecks}), and the shrine, the head of Convoy Nine and Checkpoint while one is due there to the pod's
+ * charter ({@link ShrineWreck}, {@link ConvoyWreck}, {@link CrawlerWreck}), and MOLE-0117 while that charter looks for
+ * it ({@link HalsMole}). A reading of nothing ({@link Reading#NONE}) claims only that no signal is in reach.
  *
  * <p>The server takes a reading every {@link WreckTuning#locatorScanTicks} ticks and syncs it with the pod, so the
  * cockpit's panel reads it on the client.
@@ -267,6 +266,7 @@ public final class WreckLocator {
         UnvisitedWrecks.prospectors(level, from, range).forEach(at -> nearest.considerUnseen(at, Chassis.PROSPECTOR));
         ConvoyWreck.awaited(level, own, from, range).ifPresent(at -> nearest.considerUnseen(at, Chassis.HAULER));
         ShrineWreck.awaited(level, own, from, range).ifPresent(at -> nearest.considerUnseen(at, Chassis.BADGER));
+        CrawlerWreck.awaited(level, own, from, range).ifPresent(at -> nearest.considerUnseen(at, Chassis.CRAWLER));
         own.flatMap(charter -> HalsMole.soughtBy(level, charter)).ifPresent(nearest::considerHalsMole);
         return nearest.reading();
     }

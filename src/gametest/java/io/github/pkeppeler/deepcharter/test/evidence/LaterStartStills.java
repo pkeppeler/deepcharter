@@ -304,7 +304,7 @@ record LaterStartStills(EvidenceScenario scenario) {
     /** The biggest pod of the crew with the lowest serial: the first player's. */
     private static PodEntity best(MinecraftServer server) {
         return pods(server)
-                .max(Comparator.comparingInt((PodEntity pod) -> pod.chassis().tierCap())
+                .max(Comparator.comparingInt((PodEntity pod) -> pod.chassis().rank())
                         .thenComparing(
                                 pod -> PodComponents.registration(pod)
                                         .orElseThrow()

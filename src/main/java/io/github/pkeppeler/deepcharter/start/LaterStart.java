@@ -411,7 +411,7 @@ public final class LaterStart {
             boolean reached = lacksProspector(started, player.getUUID())
                     ? player.getVehicle() instanceof PodEntity pod
                             && pod.getControllingPassenger() == player
-                            && pod.chassis().tierCap() > Chassis.MOLE.tierCap()
+                            && pod.chassis().rank() > Chassis.MOLE.rank()
                     : player.level() == server.overworld() && player.getBlockY() < through;
             if (reached) {
                 data.reach(player.getUUID());
@@ -429,12 +429,10 @@ public final class LaterStart {
     private static void passTo(MinecraftServer server, Started started, CharterId charter) {
         Stage stage = started.stage();
         StageKits.Kit kit = StageKits.of(stage, started.crew());
-        int best = kit.pods().stream()
-                .mapToInt(rig -> rig.chassis().tierCap())
-                .max()
-                .orElseThrow();
+        int best =
+                kit.pods().stream().mapToInt(rig -> rig.chassis().rank()).max().orElseThrow();
         List<Identifier> restored = Chassis.all().stream()
-                .filter(chassis -> chassis.tierCap() <= best)
+                .filter(chassis -> chassis.rank() <= best)
                 .flatMap(chassis -> HangarTuning.DEFAULT.restoreCost(chassis).transmission().stream())
                 .toList();
         TransmissionTriggers.passTo(server, charter, stage.layer(), stage.zone(), stage.bottom(), restored);
@@ -583,8 +581,8 @@ public final class LaterStart {
                         "the world refused a " + rig.chassis().id()));
         ObjectiveMemory.practised(player, Optional.of(mole.get().getUUID()));
         data.fitted(id);
-        // A crew in a Hauler came down in the Badger before it (#2550), so it has had one too.
-        if (rig.chassis().equals(Chassis.BADGER) || rig.chassis().equals(Chassis.HAULER)) {
+        // A crew in a bigger pod came down in the Badger before it (#2550), so it has had one too.
+        if (rig.chassis().rank() >= Chassis.BADGER.rank()) {
             data.setBadger();
         }
         boolean inBay = pod.getX() < bay.get().getX() + APRON_EAST / 2.0;

@@ -31,6 +31,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.layer.BadgerShrine;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.CaveCrateBlock;
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -559,7 +560,8 @@ public class ObtainableItemsTest {
         unknownSteps.removeAll(steps);
         expect(helper, unknownSteps.isEmpty(), "OPENS_LAYER names steps no chapter holds: %s", unknownSteps);
         // Where each chassis is first met: the hangar console issues a Mole in the colony, a Prospector lies wrecked
-        // at its site, the Badger at its shrine in the Quiet, and a Hauler at the head of Convoy Nine.
+        // at its site, the Badger at its shrine in the Quiet, a Hauler at the head of Convoy Nine and, in layer 6,
+        // the Crawler at Checkpoint.
         Map<String, Integer> met = Map.of(
                 Chassis.MOLE.id(),
                 colony,
@@ -568,7 +570,9 @@ public class ObtainableItemsTest {
                 Chassis.BADGER.id(),
                 BadgerShrine.LAYER,
                 Chassis.HAULER.id(),
-                ConvoyNine.LAYER);
+                ConvoyNine.LAYER,
+                Chassis.CRAWLER.id(),
+                Checkpoint.LAYER);
         restores.forEach((chassis, cost) -> cost.rare().ifPresent(rare -> {
             Integer layer = met.get(chassis);
             expect(

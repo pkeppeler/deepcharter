@@ -9,10 +9,10 @@ import io.github.pkeppeler.deepcharter.pod.LiningStrain;
 import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
-import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
@@ -45,7 +46,8 @@ import net.minecraft.world.level.block.Blocks;
 /**
  * Client GameTest for #715: what the readout says of a cracked brick to each who reads it, beside a real one in layer
  * 5. The pilot reads the key, a pod without power says nothing, the operator alone aboard is told to mend it on foot,
- * and with a pilot again, to tell the pilot.
+ * and with a pilot again, to tell the pilot. In the fitter's seat (#713) they read their own key, and under a watch
+ * that the brick is seen to.
  */
 public class CrackLineClientTest implements FabricClientGameTest {
     private static final int LAYER = 5;
@@ -83,7 +85,7 @@ public class CrackLineClientTest implements FabricClientGameTest {
             ClientWait.arrived(context, singleplayer.getServer());
             singleplayer.getServer().runOnServer(server -> {
                 ServerLevel level = TestLayers.level(server, LAYER);
-                PodEntity pod = TestEntities.create(PodRegistry.BADGER, level);
+                PodEntity pod = TestEntities.create(OddPods.CREWED_TYPE, level);
                 pod.setPos(X, FLOOR_Y, Z);
                 level.addFreshEntity(pod);
                 wall(level, PodFootprint.of(pod));
@@ -116,7 +118,7 @@ public class CrackLineClientTest implements FabricClientGameTest {
             onPod(singleplayer, pod -> {
                 PodFuel.fillTank(pod);
                 PodSeats.Swap swap =
-                        PodSeats.swap(pod, (ServerPlayer) pod.getPassengers().getFirst());
+                        PodSeats.swap(pod, (ServerPlayer) pod.getPassengers().getFirst(), PodSeat.OPERATOR);
                 require(swap == PodSeats.Swap.TO_LAUNCHER, "the pilot should take the operator's seat, not " + swap);
             });
             reads(
@@ -137,6 +139,35 @@ public class CrackLineClientTest implements FabricClientGameTest {
                     "the operator with a pilot aboard",
                     (pod, player) -> PodSeat.isOperator(pod, player) && pod.getControllingPassenger() != null,
                     "_seen");
+
+            onPod(singleplayer, pod -> {
+                ServerPlayer player = ((ServerLevel) pod.level())
+                        .getServer()
+                        .getPlayerList()
+                        .getPlayers()
+                        .getFirst();
+                PodSeats.swap(pod, player, PodSeat.FITTER);
+                require(PodSeat.isFitter(pod, player), "the operator should take the fitter's seat");
+            });
+            reads(context, "the fitter with a pilot aboard", PodSeat::isFitter, "");
+            context.runOnClient(client -> {
+                // A real watch would mend the brick in under half a second, so this one is the client's alone.
+                pod(client)
+                        .setAttached(
+                                PodFitter.STATE,
+                                Versioned.of(new PodFitter.State(
+                                        Optional.of(ClientSession.player(client).getUUID()),
+                                        0,
+                                        false,
+                                        false,
+                                        0,
+                                        false,
+                                        0)));
+                List<String> said = said(client);
+                require(
+                        said.equals(List.of("lining_cracks_watch")) || said.equals(List.of("lining_weeps_watch")),
+                        "under a watch the readout says " + said);
+            });
             singleplayer.getServer().runOnServer(server -> mate[0].leave());
         }
     }

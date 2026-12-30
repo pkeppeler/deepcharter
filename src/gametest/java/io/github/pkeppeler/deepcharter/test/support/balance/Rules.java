@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.economy.Gain;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.repair.Consumable;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -55,6 +56,16 @@ public final class Rules {
     /** True for a lasting thing that no pod of a built layer takes, asked of the pods and not of a rule. */
     public static boolean nobodyCanBuy(EconomyEntry entry) {
         return Buy.of(entry).filter(buy -> !buy.reachable()).isPresent();
+    }
+
+    /**
+     * True for a purchase of a layer that is still to come, unless it is a wreck's restore: a wreck may lie there, as
+     * the Crawler's does (#713), and a part, a suit or a tool may not.
+     */
+    public static boolean soldTooEarly(EconomyEntry entry) {
+        return Buy.of(entry)
+                .filter(buy -> !(buy instanceof Buy.Restore) && buy.fromLayer() > CampaignBands.lastLayer())
+                .isPresent();
     }
 
     /** The rule of a thing out of reach. Throws for anything that is not. */

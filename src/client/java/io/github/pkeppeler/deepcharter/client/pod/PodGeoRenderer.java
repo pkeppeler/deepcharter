@@ -32,6 +32,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -58,6 +59,9 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
     private static final float SHAKE_SIDEWAYS_RATE = 1.3f;
 
     private static final float SHAKE_UP_RATE = 1.7f;
+
+    /** The light, of 15, that the lamp on Roz's Crawler gives its hull. */
+    private static final int ROZ_LAMP = 12;
 
     /**
      * What a pod shows: the cutter its drill tier picks (null for a model with one plain cutter), its variant, intact
@@ -235,6 +239,20 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
         // The server steers the pod, so the model faces the entity's yaw.
         state.addGeckolibData(DataTickets.ENTITY_BODY_YAW, state.heading);
         state.beam = PodBeams.beamFor(pod, state);
+    }
+
+    /**
+     * Roz left a lamp burning on her Crawler (#713), so that wreck is never darker than what it lights, in a hall with
+     * no lamp of its own. A wreck that a crew has lost is theirs on record, and dark as any.
+     */
+    @Override
+    protected int getBlockLightLevel(PodEntity pod, BlockPos pos) {
+        int light = super.getBlockLightLevel(pod, pos);
+        return pod.chassis().equals(Chassis.CRAWLER)
+                        && Wrecks.isWreck(pod)
+                        && PodComponents.registration(pod).isEmpty()
+                ? Math.max(ROZ_LAMP, light)
+                : light;
     }
 
     /**
