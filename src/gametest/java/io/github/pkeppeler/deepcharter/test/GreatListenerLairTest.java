@@ -360,6 +360,7 @@ public class GreatListenerLairTest {
         AtomicReference<Vec3> there = new AtomicReference<>();
         boolean[] done = new boolean[1];
         int[] ticks = new int[2];
+        MapsRead maps = new MapsRead();
         whenAllIsThere(helper, CHOSEN_CELL, any -> {
             Vec3 hidden = Vec3.atCenterOf(rockOver(helper, level, middle));
             crew.player().setGameMode(GameType.SURVIVAL);
@@ -372,12 +373,18 @@ public class GreatListenerLairTest {
         TestTicks.each(helper, () -> {
             Vec3 hidden = there.get();
             // The maps of all who have played on this server come first, one a look.
-            if (hidden == null
-                    || done[0]
-                    || ExploredMaps.readable(level.getServer(), crew.player().getUUID())
-                            .isEmpty()
-                    || (ticks[1] == 0 && ++ticks[0] > 0 && !choice.look(all).equals(Optional.of(corner)))) {
+            if (hidden == null || done[0]) {
                 return;
+            }
+            if (ticks[1] == 0) {
+                boolean chosen =
+                        ExploredMaps.readable(level.getServer(), crew.player().getUUID())
+                                        .isPresent()
+                                && ++ticks[0] > 0
+                                && choice.look(all).equals(Optional.of(corner));
+                if (!maps.await(helper, chosen, "the maps of all were not read, and the clearing not chosen")) {
+                    return;
+                }
             }
             // The world's own choice looks once in a while: long enough for it to have read as many maps, and to lay.
             if (++ticks[1] < (ticks[0] + 5) * GreatListenerTuning.DEFAULT.lair().lookTicks()) {
@@ -482,7 +489,7 @@ public class GreatListenerLairTest {
      * What somebody has explored is known by their map while they play, and by their file once they have left: by the
      * copy before it, too, where that is all there is. A file that is damaged says nothing, and says so in the log.
      */
-    @GameTest(maxTicks = 400)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
     public void whatAnyoneHasExploredIsKnownWhenTheyAreOffline(GameTestHelper helper) throws IOException {
         ServerLevel level = helper.getLevel();
         MinecraftServer server = level.getServer();
@@ -501,19 +508,26 @@ public class GreatListenerLairTest {
         Files.writeString(broken, "damaged");
         LogCapture log = LogCapture.start(damaged.toString());
         List<CompletableFuture<?>> asked = new ArrayList<>();
-        helper.startSequence()
-                .thenWaitUntil(() ->
-                        helper.assertTrue(ExploredMaps.readable(server, id).isPresent(), "the map is read"))
-                .thenExecute(() -> {
+        MapsRead maps = new MapsRead();
+        int[] step = {0};
+        TestTicks.each(helper, () -> {
+            switch (step[0]) {
+                case 0 -> {
+                    if (!maps.await(helper, ExploredMaps.readable(server, id).isPresent(), "the map was not read")) {
+                        return;
+                    }
                     ExploredProbe.dug(explorer.player(), List.of(been));
                     ExploredProbe.shown(explorer.player(), List.of(seen), ExploredProbe.lava());
                     expect(helper, ExploredMaps.anyoneSees(level, there), "known while they play");
                     expect(helper, ExploredMaps.anyoneHasBeenIn(level, there), "and that they were there");
                     explorer.leave();
                     asked.add(trail(level, id, been));
-                })
-                .thenWaitUntil(() -> helper.assertTrue(asked.getFirst().isDone(), "their file is read"))
-                .thenExecute(() -> {
+                    step[0] = 1;
+                }
+                case 1 -> {
+                    if (!maps.await(helper, asked.getFirst().isDone(), "their file was not read")) {
+                        return;
+                    }
                     expectTrail(helper, asked.getFirst().join(), been, seen);
                     try {
                         Files.copy(folder.resolve(id + ".dat"), copy);
@@ -523,10 +537,12 @@ public class GreatListenerLairTest {
                     asked.add(ExploredMaps.everybody(server));
                     asked.add(trail(level, copied, been));
                     asked.add(trail(level, damaged, been));
-                })
-                .thenWaitUntil(
-                        () -> helper.assertTrue(asked.stream().allMatch(CompletableFuture::isDone), "all are read"))
-                .thenExecute(() -> {
+                    step[0] = 2;
+                }
+                default -> {
+                    if (!maps.await(helper, asked.stream().allMatch(CompletableFuture::isDone), "not all were read")) {
+                        return;
+                    }
                     Object everybody = asked.get(1).join();
                     expect(
                             helper,
@@ -540,8 +556,27 @@ public class GreatListenerLairTest {
                             "a damaged one says nothing: %s",
                             asked.get(3).join());
                     expect(helper, log.errors().size() == 1, "and it is logged once: %s", log.errors());
-                })
-                .thenSucceed();
+                    helper.succeed();
+                }
+            }
+        });
+    }
+
+    /**
+     * A wall clock for what the maps' own threads read, started when first waited on. The server ticks unthrottled, and
+     * catches up after another test has held it, so a count of ticks can run out before a file is read (#2823).
+     */
+    private static final class MapsRead {
+        private FarChunks.@Nullable Deadline clock;
+
+        /** Whether it is {@code read}: until it is, waits, and fails the test with {@code failure} past the limit. */
+        boolean await(GameTestHelper helper, boolean read, String failure) {
+            if (clock == null) {
+                clock = FarChunks.deadline();
+            }
+            clock.await(helper, helper.getLevel(), read, () -> failure);
+            return read;
+        }
     }
 
     private static CompletableFuture<ExploredMaps.Trail> trail(ServerLevel level, UUID id, BlockPos at) {
@@ -582,11 +617,17 @@ public class GreatListenerLairTest {
         whenAllIsThere(helper, explored, any -> there[0] = true);
         whenAllIsThere(helper, seen, any -> there[1] = true);
         boolean[] ready = new boolean[1];
+        MapsRead maps = new MapsRead();
+        MapsRead allRead = new MapsRead();
         TestTicks.each(helper, () -> {
             if (!there[0]
                     || !there[1]
-                    || ExploredMaps.readable(level.getServer(), crew.player().getUUID())
-                            .isEmpty()) {
+                    || !maps.await(
+                            helper,
+                            ExploredMaps.readable(
+                                            level.getServer(), crew.player().getUUID())
+                                    .isPresent(),
+                            "the crew's map was not read")) {
                 return;
             }
             BlockPos middle = middleOf(level, explored);
@@ -611,7 +652,7 @@ public class GreatListenerLairTest {
             watcher.teleportTo(from, home, 0f, 0f);
             Optional<ChunkPos> chosen = choice.look(all);
             // Until the maps of all who have played are read there is no answer.
-            if (chosen.isPresent()) {
+            if (allRead.await(helper, chosen.isPresent(), "the maps of all who have played were not read")) {
                 expect(helper, chosen.equals(Optional.of(seen)), "then it takes that one, not %s", chosen);
                 helper.succeed();
             }
@@ -635,11 +676,17 @@ public class GreatListenerLairTest {
         boolean[] there = new boolean[2];
         whenAllIsThere(helper, first, any -> there[0] = true);
         whenAllIsThere(helper, other, any -> there[1] = true);
+        MapsRead maps = new MapsRead();
+        MapsRead allRead = new MapsRead();
         TestTicks.each(helper, () -> {
             if (!there[0]
                     || !there[1]
-                    || ExploredMaps.readable(level.getServer(), crew.player().getUUID())
-                            .isEmpty()) {
+                    || !maps.await(
+                            helper,
+                            ExploredMaps.readable(
+                                            level.getServer(), crew.player().getUUID())
+                                    .isPresent(),
+                            "the crew's map was not read")) {
                 return;
             }
             Vec3 middle = Vec3.atCenterOf(middleOf(level, first));
@@ -657,7 +704,10 @@ public class GreatListenerLairTest {
             // arrived-ok: a server GameTest's mock, which needs none of the chunks it is sent into
             crew.teleportTo(level, beyond, 0f, 0f);
             // Until the maps of all who have played are read there is no answer.
-            if (!choice.look(all).equals(Optional.of(first))) {
+            if (!allRead.await(
+                    helper,
+                    choice.look(all).equals(Optional.of(first)),
+                    "the maps of all who have played were not read, and the near one not chosen")) {
                 return;
             }
             // All in one tick, or the watcher's own map would know the hall.
@@ -733,6 +783,8 @@ public class GreatListenerLairTest {
         LogCapture log = LogCapture.start("chunk " + corner + ":");
         AtomicReference<Lairs.Choice> choice = new AtomicReference<>();
         boolean[] is = new boolean[3];
+        MapsRead maps = new MapsRead();
+        MapsRead allRead = new MapsRead();
         whenAllIsThere(helper, corner, any -> {
             crew.player().setGameMode(GameType.SURVIVAL);
             crew.player().setPermanentlyInvulnerable(true);
@@ -744,7 +796,7 @@ public class GreatListenerLairTest {
             boolean kept = ExploredMaps.readable(
                             level.getServer(), leaver[0].player().getUUID())
                     .isPresent();
-            if (!is[0] || (!is[1] && !kept)) {
+            if (!is[0] || (!is[1] && !maps.await(helper, kept, "the leaver's map was not read"))) {
                 return;
             }
             if (choice.get() == null) {
@@ -761,7 +813,7 @@ public class GreatListenerLairTest {
             Optional<ChunkPos> chosen = choice.get().look(all);
             if (!untold && !is[2]) {
                 // They come only now that the choice has read all there is.
-                if (chosen.equals(Optional.of(corner))) {
+                if (allRead.await(helper, chosen.equals(Optional.of(corner)), "the clearing was not chosen")) {
                     leaver[0].leave();
                     leaver[0] = MockPlayers.join(helper, name);
                     is[2] = true;
@@ -770,10 +822,10 @@ public class GreatListenerLairTest {
             }
             if (is[1]) {
                 expect(helper, chosen.isEmpty(), "it is taken though one who left has been there");
-                if (!log.infos().isEmpty()) {
+                if (maps.await(helper, !log.infos().isEmpty(), "the leaver's file was not read")) {
                     helper.succeed();
                 }
-            } else if (chosen.equals(Optional.of(corner))) {
+            } else if (allRead.await(helper, chosen.equals(Optional.of(corner)), "the clearing was not chosen")) {
                 ExploredProbe.dug(leaver[0].player(), List.of(middle));
                 leaver[0].leave();
                 is[1] = true;

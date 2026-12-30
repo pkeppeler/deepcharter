@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkHolderAccess;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
+import io.github.pkeppeler.deepcharter.test.mixin.ServerChunkCacheAccess;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -529,6 +530,8 @@ public class WreckLocatorTest {
         ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.LOCATOR, 1);
         boolean[] drawing = {false};
         boolean[] drawn = {false};
+        // Started when the chunk is asked for, so what other tests of the batch do before then is not counted.
+        FarChunks.Deadline[] deadline = new FarChunks.Deadline[1];
         TestTicks.each(helper, () -> {
             if (drawing[0]) {
                 return;
@@ -555,16 +558,16 @@ public class WreckLocatorTest {
                 throw failure(helper, "PROSPECTOR-0002 is left to the Notes");
             }
             FarChunks.force(helper, level, chunk.x(), chunk.z());
+            deadline[0] = FarChunks.deadline();
         });
-        FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
-            if (!drawing[0] || drawn[0] || helper.getTick() == 0) {
+            if (deadline[0] == null || drawn[0]) {
                 return;
             }
             List<PodEntity> placed =
                     level.getEntitiesOfClass(PodEntity.class, new AABB(origin).inflate(2), Wrecks::isWreck);
             if (placed.size() != 1) {
-                deadline.await(
+                deadline[0].await(
                         helper,
                         level,
                         false,
@@ -580,7 +583,7 @@ public class WreckLocatorTest {
                 return;
             }
             if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
-                deadline.await(helper, level, false, () -> "the chunk " + chunk + " did not unload");
+                deadline[0].await(helper, level, false, () -> "the chunk " + chunk + " did not unload");
                 return;
             }
             if (WreckLocator.locate(level, pod).found()) {
@@ -607,12 +610,13 @@ public class WreckLocatorTest {
         pod.setPos(from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
         ScannerPods.fit(helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.LOCATOR, 1);
         int[] estimate = {Integer.MIN_VALUE};
-        FarChunks.Deadline deadline = FarChunks.deadline();
+        // One wait for the reading, then one from when the shrine's chunk is asked for.
+        FarChunks.Deadline[] deadline = {FarChunks.deadline()};
         TestTicks.each(helper, () -> {
             if (estimate[0] == Integer.MIN_VALUE) {
                 WreckLocator.Reading reading = WreckLocator.locate(level, pod);
                 if (!reading.found()) {
-                    deadline.await(helper, level, false, () -> "the shrine at " + chunk + " was not found");
+                    deadline[0].await(helper, level, false, () -> "the shrine at " + chunk + " was not found");
                     return;
                 }
                 if (reading.dx() != 100
@@ -633,6 +637,7 @@ public class WreckLocatorTest {
                 });
                 estimate[0] = from.getY() + reading.dy();
                 FarChunks.force(helper, level, chunk.x(), chunk.z());
+                deadline[0] = FarChunks.deadline();
                 return;
             }
             List<PodEntity> placed = level.getEntitiesOfClass(
@@ -640,7 +645,7 @@ public class WreckLocatorTest {
                     new AABB(BadgerShrine.at(chunk, 0, quiet.low(), 0)).inflate(4, quiet.size(), 4),
                     Wrecks::isWreck);
             if (placed.size() != 1) {
-                deadline.await(helper, level, false, () -> "the Badger was not set on its shrine: " + placed.size());
+                deadline[0].await(helper, level, false, () -> "the Badger was not set on its shrine: " + placed.size());
                 return;
             }
             PodEntity badger = placed.getFirst();
@@ -666,24 +671,24 @@ public class WreckLocatorTest {
         ServerLevel level = TestLayers.level(helper, 1);
         ChunkPos saved = new ChunkPos(-1875, -1875);
         ChunkPos never = new ChunkPos(-2500, -2500);
-        boolean[] released = {false};
+        // Started at the release: the load before it has a wait of its own.
+        FarChunks.Deadline[] deadline = new FarChunks.Deadline[1];
         FarChunks.whenBlocksLoaded(helper, List.of(new FarChunks.At(level, saved.x(), saved.z())), () -> {
             FarChunks.release(helper, level, saved.x(), saved.z());
-            released[0] = true;
+            deadline[0] = FarChunks.deadline();
         });
-        FarChunks.Deadline deadline = FarChunks.deadline();
         TestTicks.each(helper, () -> {
-            if (!released[0]) {
+            if (deadline[0] == null) {
                 return;
             }
             if (level.getChunkSource().getChunkNow(saved.x(), saved.z()) != null) {
-                deadline.await(helper, level, false, () -> "the chunk " + saved + " did not unload");
+                deadline[0].await(helper, level, false, () -> "the chunk " + saved + " did not unload");
                 return;
             }
             Optional<Boolean> there = TestSiteChunks.isFinished(level, saved);
             Optional<Boolean> absent = TestSiteChunks.isFinished(level, never);
             if (there.isEmpty() || absent.isEmpty()) {
-                deadline.await(helper, level, false, () -> "the saved chunks were not read");
+                deadline[0].await(helper, level, false, () -> "the saved chunks were not read");
                 return;
             }
             if (!there.get() || absent.get()) {
@@ -697,7 +702,7 @@ public class WreckLocatorTest {
      * A chunk on its way out is not loaded, and not saved yet either: asked in between, it reads as finished, and after
      * the unload the disk says the same.
      */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS * 2 + 40)
     public void aChunkAskedAboutWhileItUnloadsReadsAsFinished(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         ChunkPos chunk = new ChunkPos(-1850, -1850);
@@ -707,7 +712,7 @@ public class WreckLocatorTest {
     }
 
     /** As the chunk that unloads: past the edge of what is loaded the chunk map keeps a finished chunk, unsaved. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS * 2 + 40)
     public void aFinishedChunkAtTheEdgeOfTheLoadedGroundReadsAsFinished(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         ChunkPos chunk = new ChunkPos(-1825, -1825);
@@ -722,35 +727,53 @@ public class WreckLocatorTest {
     }
 
     /**
-     * Generates {@code chunk} and lets it go with its save held back, and asks about it once it is not loaded and
-     * {@code held}. Then the save is let through, and once the chunk map no longer has the chunk it is asked about
-     * again, from the disk.
+     * Has {@code chunk} generated, its save held back from before it is finished, lets it go, and asks about it once
+     * it is not loaded and {@code held}. Then the save is let through, and once the chunk map no longer has the chunk
+     * it is asked about again, from the disk.
      */
     private static void askWhileUnsaved(
             GameTestHelper helper, ServerLevel level, ChunkPos chunk, BooleanSupplier held, Runnable letGo) {
-        // sync-load: the save has to be held back before any tick can save the chunk
-        level.getChunk(chunk.x(), chunk.z());
         ChunkMap chunks = level.getChunkSource().chunkMap;
         CompletableFuture<Void> save = new CompletableFuture<>();
+        TestCleanups.onFinish(helper, () -> save.complete(null));
+        // Loaded by the workers over ticks: a getChunk here holds the server thread for tens of seconds (#2823).
+        FarChunks.force(helper, level, chunk.x(), chunk.z());
+        // The save is held back now, before the server thread runs any of the chunk's work: another test's load in this
+        // tick can finish the chunk before the next one, and a finished chunk may be saved already.
+        ((ServerChunkCacheAccess) level.getChunkSource()).deepcharter$runDistanceManagerUpdates();
+        if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
+            throw failure(helper, "the chunk %s was finished before its save was held back", chunk);
+        }
         ((ChunkHolderAccess) Objects.requireNonNull(chunks.getUpdatingChunkIfPresent(chunk.pack())))
                 .deepcharter$addSaveDependency(save);
-        TestCleanups.onFinish(helper, () -> save.complete(null));
+        boolean[] loaded = {false};
         boolean[] askedTheDisk = {false};
         boolean[] failed = {false};
-        FarChunks.Deadline deadline = FarChunks.deadline();
+        // One wait for the load, then one from when the chunk is let go.
+        FarChunks.Deadline[] deadline = {FarChunks.deadline()};
         TestTicks.each(helper, () -> {
             // The test still ticks once after it fails, and the later message would hide the first.
             if (failed[0]) {
                 return;
             }
+            if (!loaded[0]) {
+                if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null) {
+                    deadline[0].await(helper, level, false, () -> "the chunk " + chunk + " was not loaded");
+                    return;
+                }
+                FarChunks.release(helper, level, chunk.x(), chunk.z());
+                loaded[0] = true;
+                deadline[0] = FarChunks.deadline();
+                return;
+            }
             if (!save.isDone()) {
                 if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null || !held.getAsBoolean()) {
-                    deadline.await(helper, level, false, () -> "the chunk " + chunk + " was not let go");
+                    deadline[0].await(helper, level, false, () -> "the chunk " + chunk + " was not let go");
                     return;
                 }
                 Optional<Boolean> finished = TestSiteChunks.isFinished(level, chunk);
                 if (finished.isEmpty()) {
-                    deadline.await(helper, level, false, () -> "nothing is said of the unsaved chunk " + chunk);
+                    deadline[0].await(helper, level, false, () -> "nothing is said of the unsaved chunk " + chunk);
                     return;
                 }
                 save.complete(null);
@@ -762,7 +785,7 @@ public class WreckLocatorTest {
                 return;
             }
             if (isInChunkMap(level, chunk)) {
-                deadline.await(helper, level, false, () -> "the chunk " + chunk + " did not unload");
+                deadline[0].await(helper, level, false, () -> "the chunk " + chunk + " did not unload");
                 return;
             }
             Optional<Boolean> finished = TestSiteChunks.isFinished(level, chunk);
@@ -773,7 +796,7 @@ public class WreckLocatorTest {
                 }
             }
             if (finished.isEmpty()) {
-                deadline.await(helper, level, false, () -> "the chunk " + chunk + " was not read");
+                deadline[0].await(helper, level, false, () -> "the chunk " + chunk + " was not read");
                 return;
             }
             if (!finished.get()) {
