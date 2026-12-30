@@ -1392,21 +1392,27 @@ public class M2SliceScenario extends EvidenceScenario {
             ctx.setScreen(() -> null);
         }
 
-        /** If a transmission is coming, records it from the first letter until it is typed out. */
+        /**
+         * If a transmission is coming, records it from the first letter until it is typed out. One that the game holds
+         * back, undrawn, is not waited for: the still shows the view as the player has it, and the log says so.
+         */
         private void showTransmission(String still) {
-            boolean appeared = false;
-            for (int waited = 0; waited < 90 && !appeared; waited += TICKS_PER_FRAME) {
-                appeared = ctx.computeOnClient(
-                        client -> TransmissionOverlay.transmission().isPresent());
-                if (!appeared) {
-                    ctx.waitTicks(TICKS_PER_FRAME);
-                }
+            for (int waited = 0;
+                    waited < 90 && !ctx.computeOnClient(Run::transmissionInView);
+                    waited += TICKS_PER_FRAME) {
+                ctx.waitTicks(TICKS_PER_FRAME);
             }
-            if (!appeared) {
+            if (!ctx.computeOnClient(
+                    client -> TransmissionOverlay.transmission().isPresent())) {
                 return;
             }
+            if (!ctx.computeOnClient(Run::transmissionInView)) {
+                System.out.println("M2SLICE-HELD " + still);
+            }
             for (int waited = 0;
-                    waited < WAIT_TICKS && !ctx.computeOnClient(client -> TransmissionOverlay.typed());
+                    waited < WAIT_TICKS
+                            && ctx.computeOnClient(
+                                    client -> transmissionInView(client) && !TransmissionOverlay.typed());
                     waited += TICKS_PER_FRAME) {
                 ctx.waitTicks(TICKS_PER_FRAME);
                 capture();
@@ -1416,16 +1422,26 @@ public class M2SliceScenario extends EvidenceScenario {
             clearTransmission();
         }
 
-        /** Records until no transmission is on screen, so that a still never has one over the view. */
+        /** Records while a message is over the view, so that a still never has one there. */
         private void clearTransmission() {
             for (int waited = 0;
-                    waited < WAIT_TICKS * 2
-                            && ctx.computeOnClient(
-                                    client -> TransmissionOverlay.transmission().isPresent());
+                    waited < WAIT_TICKS * 2 && ctx.computeOnClient(Run::messageInView);
                     waited += TICKS_PER_FRAME) {
                 ctx.waitTicks(TICKS_PER_FRAME);
                 capture();
             }
+        }
+
+        /**
+         * Whether a transmission or a radio line is drawn over the view and will leave it. One that the game holds back
+         * is not drawn, and behind an open screen none moves on.
+         */
+        private static boolean messageInView(Minecraft client) {
+            return client.gui.screen() == null && TransmissionOverlay.drawn();
+        }
+
+        private static boolean transmissionInView(Minecraft client) {
+            return messageInView(client) && TransmissionOverlay.transmission().isPresent();
         }
 
         /** Stands at {@code feet} facing the terminal, uses it, and waits for the screen. */
