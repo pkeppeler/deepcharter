@@ -56,7 +56,7 @@ CaveOreSurveyTest 12
 ChargeLauncherTest 40
 CharterCoreTest 1
 CharterSidebarTest 1
-CheckpointTest 1 # measured in batches #2810 #2819
+CheckpointTest 2
 ChunkTaskQueueOrderTest 1
 ChunkUnloadTest 1
 ChunkWritesTest 1
@@ -89,7 +89,7 @@ CrewWaypointTest 1
 DamageKnockbackTest 1
 DebtShownTest 1
 DeepCharterGameTest 1
-DeepLavaTest 11 # measured in batches #2810 #2819
+DeepLavaTest 15
 DeepOutpostTest 10
 DeepestPointTest 12
 DigMetalTest 1
@@ -140,9 +140,9 @@ GrainedCrustDecoyTest 11
 GrainedCrustTest 39
 GreatListenerBodyTest 10
 GreatListenerCallTest 1
-GreatListenerCrewTest 55 # measured in batches #2803 #2806 #2810 #2819
-GreatListenerFightTest 69 # measured in batches #2803 #2806 #2810 #2819
-GreatListenerLairTest 57 # measured in batches #2803 #2806 #2810 #2819
+GreatListenerCrewTest 52 # measured in batches #2803 #2806 #2810 #2819 #2826
+GreatListenerFightTest 69 # measured in batches #2803 #2806 #2810 #2819 #2826
+GreatListenerLairTest 63 # measured in batches #2803 #2806 #2810 #2819 #2826
 HandBreakTest 30
 HandChargeTest 27
 HandDepthTest 14
@@ -190,7 +190,7 @@ LayerTerrainTest 24
 LeftoverGuardTest 2
 LightSyncRingHoldTest 20
 LightSyncSafetyNetTest 38
-LightTowerCrewTest 81 # measured in batches #2803 #2806 #2810 #2819
+LightTowerCrewTest 77 # measured in batches #2803 #2806 #2810 #2819 #2826
 LightTowerTest 104
 LightWatchReportTest 8
 LimpetTest 96
@@ -204,7 +204,7 @@ LoosePartFittingTest 1
 LootTableDropsTest 1
 M2SliceTest 1
 MachineAndChapterStingsTest 2
-MagmaBeltTest 6 # measured in batches #2810 #2819
+MagmaBeltTest 6
 MaterialsTreeTest 1
 MineTimberTest 1
 MockPlayersTest 4
@@ -396,11 +396,11 @@ TowCableCraftableTest 1
 TowCableOnFootTest 3
 TowChainTest 3
 TowJobTest 35
-TowNeverJumpsTest 30 # first guess, no batch yet
+TowNeverJumpsTest 34 # measured in batches #2826
 TowOutOfSightTest 10
 TowRescueHintTest 15
-TowThroughRealRockTest 25 # first guess, no batch yet
-TowTightBoreTest 70 # measured in batches #2803 #2806 #2810 #2819
+TowThroughRealRockTest 39 # measured in batches #2826
+TowTightBoreTest 69 # measured in batches #2803 #2806 #2810 #2819 #2826
 TowingTest 40
 TownBayGuardTest 7
 TownPowerTest 4
