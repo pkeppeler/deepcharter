@@ -74,7 +74,8 @@ public class SpansRuleTest {
 
     /**
      * The pass ends where the last layer does, and nothing in the campaign's rule reads how far down the solid ground
-     * goes: a column's walk that ends early would answer that from the row it ends at.
+     * goes: a column's walk that ends early would answer that from the row it ends at, and one that leaves out the idle
+     * rows ({@link SpansRule#idleRows}) from the first of those under the block.
      */
     @GameTest
     public void theCampaignsPassEndsAtItsLastLayerAndReadsNoCeiling(GameTestHelper helper) {
@@ -99,7 +100,8 @@ public class SpansRuleTest {
         expect(
                 helper,
                 !readsCeiling(helper, registries, json, referenced),
-                "the campaign's rule, or one it references (%s), reads the ground's lower side, which the early end changes",
+                "the campaign's rule, or one it references (%s), reads the ground's lower side, which the early end"
+                        + " and the idle rows change",
                 referenced);
         // The campaign references its strata rules, so a scan that follows no reference is broken.
         expect(
@@ -207,12 +209,23 @@ public class SpansRuleTest {
                 new SpansRule.Span(20, Optional.of(counting)),
                 new SpansRule.Span(10, Optional.empty()),
                 new SpansRule.Span(0, Optional.of(crust)));
-        SpansRule.IdleRows idle = Objects.requireNonNull(SpansRule.idleRows(new SpansRule(spans)));
+        SpansRule.IdleRows idle = Objects.requireNonNull(SpansRule.idleRows(new SpansRule(spans), -5, 49));
         for (int y = -5; y < 50; y++) {
             boolean expected = y >= 10 && y < 20;
             expect(helper, idle.contains(y) == expected, "row %s left out: %s", y, !expected);
         }
-        expect(helper, SpansRule.idleRows(crust) == null, "a rule without spans leaves no row out");
+        // Floors far outside the world, as a data pack may write them.
+        SpansRule wide = new SpansRule(List.of(
+                new SpansRule.Span(Integer.MAX_VALUE, Optional.of(crust)),
+                new SpansRule.Span(12, Optional.empty()),
+                new SpansRule.Span(10, Optional.of(crust)),
+                new SpansRule.Span(Integer.MIN_VALUE, Optional.empty())));
+        SpansRule.IdleRows cut = Objects.requireNonNull(SpansRule.idleRows(wide, -5, 49));
+        for (int y = -5; y < 50; y++) {
+            boolean expected = y < 10 || y >= 12;
+            expect(helper, cut.contains(y) == expected, "row %s of the wide spans left out: %s", y, !expected);
+        }
+        expect(helper, SpansRule.idleRows(crust, -5, 49) == null, "a rule without spans leaves no row out");
         helper.succeed();
     }
 

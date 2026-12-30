@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Where the strata move (layer 1), the material rule writes a block over every solid block of the band, so the
  * fill's choice never reaches the world; a good guess only makes most of those writes a block over the same block,
  * which {@code SurfaceWrites} skips, and a row the guess gets wrong (near a moved contact) is written as before. Where
- * they stay put (layers 3 to 6), the guess is the rock itself, and {@link #left} takes the band's strata out of the
+ * they stay put (layers 3 to 6), the guess is the rock itself, and {@link #leftOf} takes the band's strata out of the
  * surface pass (#2775). Why and the target: ADR 0108.
  */
 public final class StrataPrefill {
@@ -57,7 +57,9 @@ public final class StrataPrefill {
     /** The guess for each of those rows; null where the guess depends on the position, or where no band prefills. */
     private final @Nullable BlockState[] uniform;
 
-    /** What is left for the surface pass to lay: {@link #leftOf}. */
+    /** The settings' whole material rule. */
+    private final MaterialRule whole;
+    /** What is left of {@link #whole} for the surface pass to lay: {@link #withoutLaid}. */
     private final MaterialRule left;
 
     private StrataPrefill(
@@ -65,7 +67,8 @@ public final class StrataPrefill {
         this.lowest = lowest;
         this.strataOf = strataOf;
         this.uniform = uniform;
-        this.left = leftOf(rule);
+        this.whole = rule;
+        this.left = withoutLaid(rule);
     }
 
     /** The prefill of a generator's settings: the campaign's, when its material rule holds strata; null otherwise. */
@@ -122,7 +125,7 @@ public final class StrataPrefill {
      * {@code rule} without the spans whose every block the fill has laid already (#2775): a span of strata that stays
      * put, in rows this prefill takes from that same strata. Strata that moves is guessed only, so its span stays.
      */
-    private MaterialRule leftOf(MaterialRule rule) {
+    private MaterialRule withoutLaid(MaterialRule rule) {
         if (!(SpansRule.unwrap(rule) instanceof SpansRule spans)) {
             return rule;
         }
@@ -151,9 +154,12 @@ public final class StrataPrefill {
         return true;
     }
 
-    /** The settings' material rule with only what the surface pass still has to lay after this prefill. */
-    public MaterialRule left() {
-        return left;
+    /**
+     * What the surface pass still has to lay of {@code rule} after this prefill: less than all of it only when it is
+     * the settings' own rule, the one the fill laid its rock by.
+     */
+    public MaterialRule leftOf(MaterialRule rule) {
+        return rule == whole ? left : rule;
     }
 
     private static @Nullable StrataRule find(MaterialRule rule, CampaignBands.Band band) {

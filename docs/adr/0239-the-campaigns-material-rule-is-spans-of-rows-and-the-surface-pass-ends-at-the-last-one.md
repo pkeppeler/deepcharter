@@ -39,3 +39,4 @@ A span without a rule still cost its rows: the walk read each block twice, once 
 - **Why the world stays the same.** Air resets what the walk counts on its way down: the stone depth and the water height. So a row is left out only when every rule under it is a block or a strata rule, which read neither. The stone depth from below is cut short too, which only a `ceiling` condition reads, and `SpansRuleTest` already fails on one.
 - **Not chosen: moving the loop's own row variable.** It would save the last comparison a row, and hang on the order of the method's local variables.
 - A rule of another type under a span without one makes the pass walk that span again: slower, never wrong.
+- The wrap wants exactly two calls (`require` and `allow` are 2), so a Minecraft update that adds or drops one fails the load.

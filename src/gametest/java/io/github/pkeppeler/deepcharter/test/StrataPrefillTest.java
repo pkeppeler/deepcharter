@@ -119,9 +119,12 @@ public class StrataPrefillTest {
     public void thePassLeavesOutOnlyStrataThatStayPut(GameTestHelper helper) {
         Holder<NoiseGeneratorSettings> settings = settings(level(helper, FULL));
         StrataPrefill prefill = Objects.requireNonNull(StrataPrefill.of(settings));
-        List<SpansRule.Span> all = spans(helper, settings.value().materialRule().value());
-        List<SpansRule.Span> left = spans(helper, prefill.left());
+        MaterialRule whole = settings.value().materialRule().value();
+        List<SpansRule.Span> all = spans(helper, whole);
+        List<SpansRule.Span> left = spans(helper, prefill.leftOf(whole));
         expect(helper, left.size() == all.size(), "%s spans are left of %s", left.size(), all.size());
+        MaterialRule other = new SpansRule(all);
+        expect(helper, prefill.leftOf(other) == other, "a rule that is not the settings' own must pass whole");
         Set<CampaignBands.Band> leftOut = new LinkedHashSet<>();
         for (int i = 0; i < all.size(); i++) {
             SpansRule.Span span = all.get(i);

@@ -21,9 +21,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Keeps the surface pass to the rows the material rule lays. Target: {@code MaterialSystem.buildSurface}. Its one call
  * to {@code ChunkAccess.getMinY()} is the row each column's walk ends at, here the lowest row the rule lays (#1406).
- * Its two calls to {@code BlockColumn.getBlock(I)} are the walk's read of a row and the look down for the ground's
- * lower side; both see air in a row the rule lays nothing in, so the walk does no more there (#2775). Why the world
- * stays the same: ADR 0239.
+ * Its two calls, and no more, to {@code BlockColumn.getBlock(I)} are the walk's read of a row and the look down for the
+ * ground's lower side; both see air in a row the rule lays nothing in, so the walk does no more there (#2775). Why the
+ * world stays the same: ADR 0239.
  */
 @Mixin(MaterialSystem.class)
 public abstract class MaterialSystemMixin {
@@ -38,9 +38,10 @@ public abstract class MaterialSystemMixin {
     @Inject(method = "buildSurface", at = @At("HEAD"))
     private void deepcharter$findIdleRows(
             CallbackInfo ci,
+            @Local(argsOnly = true) ChunkAccess chunk,
             @Local(argsOnly = true) MaterialRule rule,
             @Share("idle") LocalRef<SpansRule.@Nullable IdleRows> idle) {
-        idle.set(SpansRule.idleRows(rule));
+        idle.set(SpansRule.idleRows(rule, chunk.getMinY(), chunk.getMaxY()));
     }
 
     @WrapOperation(
@@ -49,7 +50,9 @@ public abstract class MaterialSystemMixin {
                     @At(
                             value = "INVOKE",
                             target =
-                                    "Lnet/minecraft/world/level/chunk/BlockColumn;getBlock(I)Lnet/minecraft/world/level/block/state/BlockState;"))
+                                    "Lnet/minecraft/world/level/chunk/BlockColumn;getBlock(I)Lnet/minecraft/world/level/block/state/BlockState;"),
+            require = 2,
+            allow = 2)
     private BlockState deepcharter$passOverIdleRows(
             BlockColumn column,
             int y,

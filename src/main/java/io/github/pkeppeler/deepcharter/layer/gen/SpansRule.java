@@ -87,25 +87,29 @@ public record SpansRule(List<Span> spans) implements MaterialRule {
     /**
      * The rows a surface pass by {@code rule} need not walk (#2775), null when it is no spans rule: those of the spans
      * without a rule, unless a span under them may ask how deep a block lies under air or water. The pass counts that
-     * on its way down, and a walk that leaves rows out counts it wrong.
+     * on its way down, and a walk that leaves rows out counts it wrong. In a span over
+     * them a {@code ceiling} stone depth reads short, as it does where the pass ends early ({@link #floorOf}). Only
+     * rows of the world, {@code worldFloor} to {@code worldTop}, are named.
      */
-    public static @Nullable IdleRows idleRows(MaterialRule rule) {
+    public static @Nullable IdleRows idleRows(MaterialRule rule, int worldFloor, int worldTop) {
         if (!(unwrap(rule) instanceof SpansRule spans)) {
             return null;
         }
         List<Span> all = spans.spans();
-        int lowest = all.getLast().minY();
-        // The first span has no top row, and nothing over the world's rows is walked, so it is never idle.
-        boolean[] idle = new boolean[all.getFirst().minY() - lowest];
+        // Sized by the world, not by the spans: their floors are data, and may lie anywhere.
+        boolean[] idle = new boolean[worldTop - worldFloor + 1];
+        // The first span has no top row, so it is never idle.
         for (int i = all.size() - 1; i > 0; i--) {
             Optional<MaterialRule> laid = all.get(i).thenRun();
             if (laid.isEmpty()) {
-                Arrays.fill(idle, all.get(i).minY() - lowest, all.get(i - 1).minY() - lowest, true);
+                int from = Math.clamp(all.get(i).minY(), worldFloor, worldTop + 1);
+                int over = Math.clamp(all.get(i - 1).minY(), worldFloor, worldTop + 1);
+                Arrays.fill(idle, from - worldFloor, over - worldFloor, true);
             } else if (!readsPositionOnly(unwrap(laid.get()))) {
                 break;
             }
         }
-        return new IdleRows(lowest, idle);
+        return new IdleRows(worldFloor, idle);
     }
 
     /** Whether {@code rule} is one of those known to read nothing the walk counts on its way down. */
