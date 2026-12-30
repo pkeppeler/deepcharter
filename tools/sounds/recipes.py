@@ -2183,8 +2183,8 @@ def seep_hiss():
     return _cue(dsp.times(dsp.times(leak, flutter), puff), 0.1, 0.08, level=0.6)
 
 
-def signal_crackle():
-    """The pod's signal breaking up (#2448): a loose contact on the line, a few dry snaps and a scrap of hiss."""
+def _crackle(width):
+    """A loose contact on the line, a few dry snaps and a scrap of hiss."""
     rng = random.Random(2474)
     out = [0.0] * dsp.seconds(0.3)
     at = 0.0
@@ -2193,7 +2193,17 @@ def signal_crackle():
         at += 0.008 + 0.03 * rng.random()
     count = dsp.seconds(0.13)
     _place(out, 0.01, dsp.fade(dsp.filt(dsp.noise(rng, count), "bp", 1300, 1.0), 0.01, 0.06), 0.3)
-    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.001, 0.03), 4), 0.45)
+    return dsp.normalize(dsp.widen(dsp.fade(dsp.filt(out, "lp", 2600, 0.7), 0.001, 0.03), width), 0.45)
+
+
+def signal_crackle():
+    """The pod's signal breaking up (#2448)."""
+    return _crackle(4)
+
+
+def mole_radio():
+    """The radio in MOLE-0117 (#2760): the same loose contact, in mono, since it plays where the Mole lies."""
+    return _crackle(0)
 
 
 def signal_lost():
@@ -2458,6 +2468,7 @@ RECIPES = {
     "pod/glaze_burn": glaze_burn,
     "pod/seep_hiss": seep_hiss,
     "pod/signal_crackle": signal_crackle,
+    "pod/mole_radio": mole_radio,
     "pod/signal_lost": signal_lost,
     "creature/drifter_hiss": drifter_hiss,
     "creature/drifter_burst": drifter_burst,
@@ -2475,6 +2486,7 @@ MONO = frozenset(
         "continuity/lamp_out",
         "light/out",
         "pod/coolant_quench",
+        "pod/mole_radio",
         "pod/launcher_fire",
         "layer/cave_in",
         "surface/lander_fall",

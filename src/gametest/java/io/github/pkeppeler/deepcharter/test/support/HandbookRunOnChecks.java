@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test.support;
 
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
+import static io.github.pkeppeler.deepcharter.test.support.HandbookSheets.squeezed;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.handbook.ClientHandbook;
@@ -24,10 +25,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -45,14 +45,14 @@ public final class HandbookRunOnChecks {
     private static final int SHORT = 140;
     private static final int WIDE = 427;
     private static final int NARROW = 320;
-    private static final int LEFT_MOUSE = 1;
     /**
-     * A GUI width and the most sheets the book may take there, 240 high. When the parts first ran on (#2767) it took 33
-     * and 24 at 427, 35 and 26 at 320. The room above that is for texts to come, not for setting them looser.
+     * A GUI width and the most sheets the book may take there, 240 high. Since a chapter's texts stand under its steps
+     * (#2788) it takes 29 and 21 at 427, 33 and 24 at 320. The room above that is for texts to come, not for setting
+     * them looser.
      */
     private record Limit(int width, int everything, int afterTheOpening) {}
 
-    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 34, 26), new Limit(NARROW, 36, 27));
+    private static final List<Limit> LIMITS = List.of(new Limit(WIDE, 30, 23), new Limit(NARROW, 34, 25));
 
     private static final int SAFETY = 5;
 
@@ -72,6 +72,8 @@ public final class HandbookRunOnChecks {
         aSheetThatOpensInsideATopicNamesIt(client, NARROW);
         aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(client);
         aBookNobodyOpenedMarksNoSinglePart(client);
+        aPartBoundSinceTheStepsWereSeenIsMarked(client);
+        aRowOfAnUnopenedChapterOpensItsSteps(client);
         aNewPartOfAClassifiedChapterIsNewOnItsRow(client);
         aNewPartWithoutARowIsMarkedWhereItStands(client);
         aSheetReadsOnlyThePartsThatEndOnIt(client);
@@ -117,7 +119,7 @@ public final class HandbookRunOnChecks {
             for (int height = HEIGHT; height >= 150; height -= 6) {
                 HandbookScreen screen = screen(pages, width, height, id -> true);
                 for (int page = 0; page < pages.size(); page++) {
-                    if (pages.get(page) instanceof HandbookPage.ChapterText text) {
+                    if (pages.get(page) instanceof HandbookPage.Chapter text) {
                         notesOf(screen, page, text, width + " x " + height);
                     }
                 }
@@ -125,7 +127,7 @@ public final class HandbookRunOnChecks {
         }
     }
 
-    private static void notesOf(HandbookScreen screen, int page, HandbookPage.ChapterText text, String at) {
+    private static void notesOf(HandbookScreen screen, int page, HandbookPage.Chapter text, String at) {
         Deque<String> texts = new ArrayDeque<>();
         Deque<String> notes = new ArrayDeque<>();
         for (int part : text.parts()) {
@@ -139,6 +141,8 @@ public final class HandbookRunOnChecks {
                             ? squeezed(Component.translatable(margin).getString())
                             : "");
         }
+        String closing = squeezed(
+                Component.translatable(HandbookScreen.marginKey(text.id())).getString());
         HandbookSheets.open(screen, page);
         String restOfPart = "";
         String note = "";
@@ -152,6 +156,7 @@ public final class HandbookRunOnChecks {
                     .toList();
             Deque<Drawn> margin = new ArrayDeque<>(
                     drawn.stream().filter(line -> line.color() == marginInk).toList());
+            dropClosing(margin, closing);
             int noteEnd = 0;
             for (int index = 0; index < body.size(); index++) {
                 if (restOfPart.isEmpty()) {
@@ -186,6 +191,16 @@ public final class HandbookRunOnChecks {
         require(texts.isEmpty() && restOfPart.isEmpty(), at + ": every part is drawn");
     }
 
+    /** Takes the chapter's own note, drawn last, off the end of {@code margin}: it is HandbookStepsChecks's. */
+    private static void dropClosing(Deque<Drawn> margin, String closing) {
+        String all = margin.stream().map(line -> squeezed(line.text())).collect(Collectors.joining());
+        if (all.endsWith(closing)) {
+            for (int left = closing.length(); left > 0; ) {
+                left -= squeezed(margin.removeLast().text()).length();
+            }
+        }
+    }
+
     /** The y of the last line that the part starting at {@code first} has on this sheet. */
     private static int lastLineOf(List<Drawn> body, int first, String part) {
         String rest = part;
@@ -199,7 +214,7 @@ public final class HandbookRunOnChecks {
     }
 
     /** The lines of the label and the title, which head every sheet of a chapter's text. */
-    private static int headingLines(HandbookPage.ChapterText text, List<Drawn> drawn, int left) {
+    private static int headingLines(HandbookPage.Chapter text, List<Drawn> drawn, int left) {
         String rest = squeezed(text.chapter().title().getString());
         int lines = 1;
         List<Drawn> column =
@@ -222,7 +237,7 @@ public final class HandbookRunOnChecks {
 
     private static void theContentsListTheWholeBook(Minecraft client) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
-        int contents = pageOf(pages, HandbookPage.Contents.class);
+        int contents = ShippedHandbook.pageOf(pages, HandbookPage.Contents.class);
         for (int width : List.of(WIDE, NARROW)) {
             HandbookScreen screen = screen(pages, width, id -> !id.getPath().startsWith("passage/"));
             HandbookSheets.open(screen, contents);
@@ -237,8 +252,10 @@ public final class HandbookRunOnChecks {
             for (Class<? extends HandbookPage> kind :
                     List.of(HandbookPage.Controls.class, HandbookPage.Contract.class)) {
                 HandbookSheets.open(screen, contents);
-                clickRow(screen, pages, contents, pageOf(pages, kind));
-                require(screen.page() == pageOf(pages, kind), "its row opens the " + kind.getSimpleName());
+                clickRow(screen, pages, contents, ShippedHandbook.pageOf(pages, kind));
+                require(
+                        screen.page() == ShippedHandbook.pageOf(pages, kind),
+                        "its row opens the " + kind.getSimpleName());
             }
             HandbookScreen read = screen(pages, width, id -> true);
             require(rows.contains("7. Recovering Company Property"), "each chapter keeps its number: " + rows);
@@ -260,7 +277,7 @@ public final class HandbookRunOnChecks {
      */
     private static void aSheetThatOpensInsideATopicNamesIt(Minecraft client, int width) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
-        int page = pageOf(pages, HandbookPage.Controls.class);
+        int page = ShippedHandbook.pageOf(pages, HandbookPage.Controls.class);
         List<String> titles = Stream.of(ControlSheet.values())
                 .map(topic -> Component.translatable(topic.titleKey()).getString())
                 .toList();
@@ -285,11 +302,11 @@ public final class HandbookRunOnChecks {
     private static void aNewPartIsMarkedWhereItStandsAndItsRowOpensIt(Minecraft client) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         int page = chapter(pages, SAFETY);
-        HandbookPage.ChapterText text = (HandbookPage.ChapterText) pages.get(page);
+        HandbookPage.Chapter text = (HandbookPage.Chapter) pages.get(page);
         Identifier mark = mark(text, text.parts().getLast());
         for (int width : List.of(WIDE, NARROW)) {
             HandbookScreen screen = screen(pages, width, id -> !id.equals(mark));
-            int contents = pageOf(pages, HandbookPage.Contents.class);
+            int contents = ShippedHandbook.pageOf(pages, HandbookPage.Contents.class);
             HandbookSheets.open(screen, contents);
             String rows = HandbookSheets.text(screen);
             require(
@@ -317,11 +334,37 @@ public final class HandbookRunOnChecks {
         } while (HandbookSheets.next(screen));
     }
 
+    /** Of chapter 5 only its steps were seen, before it had a text: the texts bound since say NEW. */
+    private static void aPartBoundSinceTheStepsWereSeenIsMarked(Minecraft client) {
+        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
+        int page = chapter(pages, SAFETY);
+        Identifier chapter = ((HandbookPage.Chapter) pages.get(page)).id();
+        HandbookScreen screen = screen(pages, WIDE, chapter::equals);
+        HandbookSheets.open(screen, page);
+        require(
+                HandbookSheets.text(screen).contains("NEW Watch for hard landings"),
+                "the first text is marked where it stands: " + HandbookSheets.text(screen));
+    }
+
+    /** In a window whose first sheet has room for the steps alone, the row still opens them, not the first text. */
+    private static void aRowOfAnUnopenedChapterOpensItsSteps(Minecraft client) {
+        List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
+        int contents = ShippedHandbook.pageOf(pages, HandbookPage.Contents.class);
+        HandbookScreen screen = screen(pages, WIDE, SHORT, id -> false);
+        HandbookSheets.open(screen, chapter(pages, 1));
+        String steps = HandbookSheets.text(screen);
+        require(
+                steps.contains("Sign on.") && !steps.contains("Prosperity went dark"),
+                "setup: the first text falls to the second sheet: " + steps);
+        HandbookSheets.open(screen, contents);
+        clickRow(screen, pages, contents, chapter(pages, 1));
+        require(HandbookSheets.text(screen).equals(steps), "the row opens the steps: " + HandbookSheets.text(screen));
+    }
+
     /** Signing on binds a text of chapter 3, which is still classified: its row says NEW and opens it. */
     private static void aNewPartOfAClassifiedChapterIsNewOnItsRow(Minecraft client) {
-        List<HandbookPage> pages =
-                HandbookPages.of(ShippedHandbook.chapters(client), Set.of(step("welcome/join_charter")));
-        int contents = pageOf(pages, HandbookPage.Contents.class);
+        List<HandbookPage> pages = ShippedHandbook.signedOn(client);
+        int contents = ShippedHandbook.pageOf(pages, HandbookPage.Contents.class);
         for (int width : List.of(WIDE, NARROW)) {
             HandbookScreen screen = screen(pages, width, id -> false);
             HandbookSheets.open(screen, contents);
@@ -343,7 +386,9 @@ public final class HandbookRunOnChecks {
         List<HandbookPage> pages = HandbookPages.of(
                 ShippedHandbook.chapters(client), Set.of(step("welcome/join_charter"), step("met/hazard")));
         require(
-                ((HandbookPage.Contents) pages.get(pageOf(pages, HandbookPage.Contents.class))).chapters() < SAFETY,
+                ((HandbookPage.Contents) pages.get(ShippedHandbook.pageOf(pages, HandbookPage.Contents.class)))
+                                .chapters()
+                        < SAFETY,
                 "setup: chapter 5 has no row");
         HandbookScreen screen = screen(pages, WIDE, id -> false);
         HandbookSheets.open(screen, chapter(pages, SAFETY));
@@ -359,7 +404,7 @@ public final class HandbookRunOnChecks {
     private static void aSheetReadsOnlyThePartsThatEndOnIt(Minecraft client) {
         List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
         int page = chapter(pages, SAFETY);
-        HandbookPage.ChapterText text = (HandbookPage.ChapterText) pages.get(page);
+        HandbookPage.Chapter text = (HandbookPage.Chapter) pages.get(page);
         List<Identifier> viewed = new ArrayList<>();
         HandbookScreen screen = screen(pages, WIDE, HEIGHT, id -> false, viewed::add, new HandbookMemory());
         HandbookSheets.open(screen, page);
@@ -399,7 +444,8 @@ public final class HandbookRunOnChecks {
         List<Identifier> viewed = new ArrayList<>();
         HandbookScreen screen = screen(pages, WIDE, SHORT, id -> false, viewed::add, new HandbookMemory());
         ClientHandbook.setRevision(synced);
-        HandbookSheets.turnTo(screen, pageOf(pages, HandbookPage.Contract.class), List.of("Sec. 9 Retirement"));
+        HandbookSheets.turnTo(
+                screen, ShippedHandbook.pageOf(pages, HandbookPage.Contract.class), List.of("Sec. 9 Retirement"));
         require(
                 !HandbookSheets.text(screen).contains("training purposes"),
                 "setup: the clauses run over two sheets: " + HandbookSheets.text(screen));
@@ -444,7 +490,7 @@ public final class HandbookRunOnChecks {
             HandbookSheets.open(open, chapter(held, SAFETY));
             require(HandbookSheets.next(open), "setup: chapter 5 has a second sheet");
             String sheet = HandbookSheets.text(open);
-            HandbookPage.ChapterText text = (HandbookPage.ChapterText) held.get(chapter(held, SAFETY));
+            HandbookPage.Chapter text = (HandbookPage.Chapter) held.get(chapter(held, SAFETY));
             String top = text.parts().stream()
                     .map(part -> HandbookScreen.chapterText(text.id(), part).getString())
                     .map(HandbookRunOnChecks::spaced)
@@ -464,7 +510,7 @@ public final class HandbookRunOnChecks {
         }
     }
 
-    private static Identifier mark(HandbookPage.ChapterText text, int part) {
+    private static Identifier mark(HandbookPage.Chapter text, int part) {
         return Revisions.passage(HandbookParts.textKey(text.id(), part));
     }
 
@@ -474,23 +520,13 @@ public final class HandbookRunOnChecks {
                         .filter(entry -> entry.page() == page)
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("the contents have no row for page " + page));
-        screen.mouseClicked(
-                new MouseButtonEvent(
-                        row.left() + 2, (row.top() + row.bottom()) / 2.0, new MouseButtonInfo(LEFT_MOUSE, 0)),
-                false);
+        HandbookSheets.click(screen, row.left() + 2, (row.top() + row.bottom()) / 2.0);
         HandbookSheets.settle(screen);
-    }
-
-    private static int pageOf(List<HandbookPage> pages, Class<? extends HandbookPage> kind) {
-        return pages.indexOf(pages.stream().filter(kind::isInstance).findFirst().orElseThrow());
     }
 
     /** The page of the text of chapter {@code number}. */
     private static int chapter(List<HandbookPage> pages, int number) {
-        return pages.indexOf(pages.stream()
-                .filter(page -> page instanceof HandbookPage.ChapterText text && text.number() == number)
-                .findFirst()
-                .orElseThrow());
+        return pages.indexOf(ShippedHandbook.chapter(pages, number));
     }
 
     private static HandbookScreen screen(List<HandbookPage> pages, int width, Predicate<Identifier> isRead) {
@@ -516,10 +552,5 @@ public final class HandbookRunOnChecks {
 
     private static String spaced(String text) {
         return text.replaceAll("\\s+", " ").trim();
-    }
-
-    /** {@code text} without its spaces: where a line breaks, one is not drawn. */
-    private static String squeezed(String text) {
-        return text.replaceAll("\\s+", "");
     }
 }

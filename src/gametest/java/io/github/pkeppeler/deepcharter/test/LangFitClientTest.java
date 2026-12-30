@@ -130,9 +130,11 @@ public class LangFitClientTest implements FabricClientGameTest {
         panels.put(
                 "quest_step",
                 new Panel(
-                        (room, key) -> room.handbook().stepFit(Component.translatable(key)),
-                        "a step box cuts on purpose: name where the player reads the step whole in a " + TRUNCATE_OK
-                                + " line"));
+                        (room, key) -> {
+                            Step step = step(room, key);
+                            return room.handbook().stepFit(step.chapter(), step.id());
+                        },
+                        SHORTEN));
         panels.put("index_card", new Panel(LangFitClientTest::indexCard, SHORTEN));
         panels.put(
                 "step_popup",
@@ -354,11 +356,16 @@ public class LangFitClientTest implements FabricClientGameTest {
 
     /** The index card of the step whose text {@code key} is: the one place a step not yet done shows whole. */
     private static TextFit indexCard(Room room, String key) {
+        Step step = step(room, key);
+        return room.handbook().indexCardFit(step.chapter(), step.id());
+    }
+
+    private static Step step(Room room, String key) {
         Step step = room.steps().get(key);
         if (step == null) {
             throw new Unmeasurable("the text of no step of a shipped chapter");
         }
-        return room.handbook().indexCardFit(step.chapter(), step.id());
+        return step;
     }
 
     /** The catalogue's name strip. The catalogue is hidden, not clipped, on a GUI too small for it. */

@@ -449,7 +449,7 @@ panel off and the screens are drawn as those stills show. The handbook is not a 
 ### Handbook
 
 The "Employee Handbook" item opens a paper book drawn flat: cream paper with ruled lines, a dark-red binding strip on the left, ink text in the vanilla font, red rubber stamps (EMPLOYEE COPY, ISSUED, RESTRICTED, COMING SOON), a black redaction bar, and two tabs (Handbook, Notes); pages: cover, issue slip, Founder's letter,
-contents, chapter text pages, a directives page for each chapter (a chapter not yet unlocked is classified: no title, black redaction bars),
+contents, a page for each chapter with its directives on top and its texts under them (a chapter not yet unlocked is classified: black redaction bars, and no title until it has a text),
 an end page, the employment contract (Appendix A), and a Notes tab.
 
 ![handbook-opened-from-the-item](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/handbook-opened-from-the-item.png?raw=true) ![handbook-page-cover](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/handbook-page-cover.png?raw=true)
@@ -526,6 +526,8 @@ Opened by sneaking and using a pod, or with the inventory key from a seat (#1270
 It has room for four rows of seven parts and two rack slots (#2361). A pod shows the tracks its chassis takes, the map's parts last. More than fit scroll by a row, with the bar the terminals' lists have, and a part on the cursor or just fitted brings its row into view (#928); one line under the parts says a refusal, what loose ore costs, or the intro. `PodScreenLayoutClientTest` fails when a part track cannot be scrolled to or a rack slot has no room left, or when any two things on the screen overlap or leave the content.
 
 A window with less content than that (a 320 x 240 GUI) gets a narrow layout (#2365): the pack stays at the bottom, and the tabs beside it turn what is over it between PARTS (parts, fuel, readouts, rack) and CARGO (the same hold page, hopper, strongbox). The hold count moves to the title's line. It moves only the client's slots (`client/pod/mixin/SlotPositionAccess`), so the menu, its page and every click are the same in both. A shift-click that the server took into a slot of the view not shown is said on the message line (`PodMovedPayload`). `PodScreenNarrowClientTest` holds that.
+
+A pod with an operator's seat has a button for it at the end of the title's line, narrow in the column by the pack. A pod with a fitter's seat (#713) has two, side by side, or one over the other in the narrow layout; the Crawler is the one pod with it, and the tests hold it on a four-seat chassis of the test mod.
 
 Swap **(a)** the CRT theme, as for the terminals, **(c)** the layout, `pod/PodMenu.java` and `client/pod/PodScreen.java`.
 
@@ -627,7 +629,7 @@ Only names and uses are given here. No audio is copied, played into a recording,
   notes (`hymn.chapter`, about four seconds) play to each online member when a handbook chapter's last directive is done (`handbook/HandbookEvents.CHAPTER_COMPLETED`, fired by
   `HandbookProgress.sweep`, never for progress already held on joining). The phrase is queued: it plays on the next tick at the earliest, not
   while a repaired machine's chord rings, and not at all if that player's hymn is still playing then (#1267).
-- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, the operator's launcher `pod.launcher_fire` and arm `pod.arm_reach`, the brick press `pod.brick_press` for each brick, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle` and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
+- Groups and where they play: pod (engine idle, drive, drill side and down, rotor, the operator's launcher `pod.launcher_fire` and arm `pod.arm_reach`, the brick press `pod.brick_press` for each brick, crash, explosion, the seep sounder's hiss `pod.seep_hiss`, repeating faster as a gas pocket nears, the heat shield's crackle `pod.glaze_burn` for each brick it burns, the signal decay's crackle `pod.signal_crackle`, the same from MOLE-0117's radio `pod.mole_radio` (#2760) and the line running down `pod.signal_lost`, #502, the cab leak's water `pod.cab_leak` and the low air's taps `pod.air_low`, to the riders only, #2171), drill (dig, blocked, dynamite,
   plastic), cargo (collect, jettison, full), fuel (low, refuel), repair (nanobots), breach (rumble), the roof bolt, the crashed lander coming down (`lander.fall`, heard 64 blocks off, #471), scanner (ping), UI (typewriter, hover, select, confirm,
   purchase, sale, error, refused), terminal (power on, online chord, teleport; a repair that brings a terminal online plays the power-on and the chord in the world where the repairer stands, `main/sound/TerminalSounds.java`, #1267), transmission (incoming, menace), alarms (fuel critical, hull critical), the suit (warning).
 - Music: `deepcharter:music.layer_1` plays in layer 1 and `music.layer_2` in layer 2, each every 600 to 1800 ticks, set in the dimension types; the shipped sound is three seconds of

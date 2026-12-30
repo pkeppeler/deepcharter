@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test;
 
+import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
@@ -13,19 +14,25 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestTicker;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.util.Util;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -289,6 +296,37 @@ public class MockPlayersTest {
                 }
             }
         });
+    }
+
+    /** A mock lets go of a vanilla chunk packet once it has read it (#2808). */
+    @GameTest(maxTicks = 200)
+    public void aMockKeepsNoChunkPacket(GameTestHelper helper) {
+        MockPlayer mock = MockPlayers.join(helper, "retention-chunk");
+        mock.readSent();
+        ChunkPos chunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO));
+        int before = mock.timesSent(chunk);
+        WeakReference<Packet<?>> sent = sendChunk(mock, helper.getLevel(), chunk);
+        mock.readSent();
+        expect(helper, mock.timesSent(chunk) == before + 1, "the mock did not read the chunk it was sent");
+        expect(
+                helper,
+                mock.sequence().contains(new MockPlayer.ChunkSent(chunk.x(), chunk.z())),
+                "the chunk is missing from the mock's sequence");
+        helper.succeedWhen(() -> {
+            System.gc();
+            expect(helper, mock.isOnline(), "the mock left, so it proves nothing");
+            expect(helper, sent.get() == null, "the mock still holds the chunk packet it read");
+        });
+    }
+
+    /** Sends {@code mock} the chunk and returns a weak reference to the packet, so that the caller holds none. */
+    private static WeakReference<Packet<?>> sendChunk(MockPlayer mock, ServerLevel level, ChunkPos chunk) {
+        LevelChunk loaded = Objects.requireNonNull(
+                level.getChunkSource().getChunkNow(chunk.x(), chunk.z()), "the test's own chunk is loaded");
+        // light-wait-ok: no check looks at the light the packet carries
+        Packet<?> packet = new ClientboundLevelChunkWithLightPacket(loaded, level.getLightEngine(), null, null);
+        mock.player().connection.send(packet);
+        return new WeakReference<>(packet);
     }
 
     /**

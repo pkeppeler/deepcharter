@@ -92,6 +92,11 @@ final class PaperDraw {
         return y + Math.round(font.lineHeight * scale) + 2;
     }
 
+    /** How wide {@link #stamp} draws {@code text}, frame included, before it is turned. */
+    static int stampWidth(Font font, Component text) {
+        return 2 * (font.width(text.copy().withStyle(Style.EMPTY.withBold(true))) / 2 + 5);
+    }
+
     /** A rubber stamp: bold capitals in a double frame, turned by {@code degrees}. */
     static void stamp(
             GuiGraphicsExtractor graphics,
@@ -102,7 +107,7 @@ final class PaperDraw {
             float degrees,
             int color) {
         Component styled = text.copy().withStyle(Style.EMPTY.withBold(true).withColor(Colors.rgb(color)));
-        int halfWidth = font.width(styled) / 2 + 5;
+        int halfWidth = stampWidth(font, text) / 2;
         int halfHeight = font.lineHeight / 2 + 3;
         graphics.pose().pushMatrix();
         graphics.pose().translate(centerX, centerY);

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
 import io.github.pkeppeler.deepcharter.client.pod.LiningKeys;
+import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.creature.scab.Scab;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
@@ -30,6 +31,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
@@ -37,7 +39,8 @@ import net.minecraft.world.level.block.Blocks;
  * Evidence scenario "scab-lids" (#931): what a crew reads of the Scabs, in a hall of layer 6 with a pool of lava. A
  * pair comes to a real drill and shuts the shaft; then staged lids: with a low tank, too much ore and a burning hull,
  * along a tunnel, in the middle of a push, from the other seats; the crust on foot; the lining of a mouth, over a
- * crew too; and the handbook's sheet. The stills with {@code -320} are of a 320 x 240 GUI, the others of 427 x 240.
+ * crew and in a tunnel too; and the handbook's sheet. The stills with {@code -320} are of a 320 x 240 GUI, the others
+ * of 427 x 240.
  */
 public class ScabLidsScenario extends EvidenceScenario {
     /** Rows of the shaft's wall that are made whole again: a scene before left lava in it. */
@@ -65,6 +68,7 @@ public class ScabLidsScenario extends EvidenceScenario {
             onFoot(context, world);
             mouth(context, world);
             mouthOverACrew(context, world);
+            mouthInATunnel(context, world);
             handbook(context);
         }
     }
@@ -320,6 +324,30 @@ public class ScabLidsScenario extends EvidenceScenario {
         });
     }
 
+    /** The same press in a tunnel as high as the pod: no brick, and the line that says why. */
+    private void mouthInATunnel(ClientGameTestContext context, TestSingleplayerContext world) {
+        BlockPos from = new BlockPos(1, -20, -11);
+        world.getServer().runOnServer(server -> {
+            BlockPos low = ScabHall.shaft().offset(-11, -20, -11);
+            ScabHall.fill(server, low, low.offset(20, 3, 3), Blocks.AIR.defaultBlockState());
+        });
+        ScabHall.board(context, world, from);
+        stockBricks(world);
+        world.getServer().runOnServer(server -> {
+            ScabHall.pod(server).setYRot(Direction.EAST.toYRot());
+            ScabHall.player(server).setYRot(Direction.EAST.toYRot());
+        });
+        ScabHall.quiet(context);
+        context.getInput().pressKey(LiningKeys.LINE);
+        ClientWait.until(context, "the line of the bricks left off", client -> {
+            Component line = ((HudOverlayAccess) client.gui.hud).deepcharter$overlayMessage();
+            return line != null && line.getString().startsWith("Bricks left off: 2.");
+        });
+        ScabHall.clean(this, context, "8-mouth-in-a-tunnel", false);
+        ScabHall.small(this, context, "8-mouth-in-a-tunnel-320", false);
+        ScabHall.leave(context, world);
+    }
+
     private static void stockBricks(TestSingleplayerContext world) {
         world.getServer()
                 .runOnServer(server ->
@@ -332,7 +360,7 @@ public class ScabLidsScenario extends EvidenceScenario {
         ClientWait.screen(context, HandbookScreen.class);
         context.getInput().resizeWindow(640, 480);
         int first = 0;
-        while (!(pages.get(first) instanceof HandbookPage.ChapterText text)
+        while (!(pages.get(first) instanceof HandbookPage.Chapter text)
                 || !text.id().getPath().contains("staying_safe")) {
             first++;
         }

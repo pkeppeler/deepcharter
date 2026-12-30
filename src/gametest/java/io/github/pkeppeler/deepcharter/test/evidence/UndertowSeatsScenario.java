@@ -192,7 +192,7 @@ public class UndertowSeatsScenario extends EvidenceScenario {
             ServerPlayer mate = two.mock().player();
             PodEntity pod = seat == PodSeat.PILOT ? pod(server, place, real, mate) : pod(server, place, mate, real);
             if (seat == PodSeat.OPERATOR) {
-                PodSeats.swap(pod, real);
+                PodSeats.swap(pod, real, PodSeat.OPERATOR);
             }
         });
         context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));

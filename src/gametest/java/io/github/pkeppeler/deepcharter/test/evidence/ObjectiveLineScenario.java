@@ -113,7 +113,10 @@ public class ObjectiveLineScenario extends EvidenceScenario {
             context.getInput().releaseKey(options -> options.keySprint);
             screenshot(context, "09-first-drill");
 
-            open(context, page -> page instanceof HandbookPage.ChapterText);
+            open(
+                    context,
+                    page -> page instanceof HandbookPage.Chapter chapter
+                            && !chapter.parts().isEmpty());
             screenshot(context, "10-first-page");
         }
     }

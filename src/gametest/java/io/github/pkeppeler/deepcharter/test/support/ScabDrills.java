@@ -18,6 +18,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -86,6 +87,12 @@ public final class ScabDrills {
     }
 
     public static void drill(GameTestHelper helper, int column, int floor, boolean lava, Watch watch) {
+        drill(helper, PodRegistry.HAULER, column, floor, lava, watch);
+    }
+
+    /** As {@link #drill(GameTestHelper, int, boolean, Watch)}, on a pod of {@code type}. */
+    public static void drill(
+            GameTestHelper helper, EntityType<PodEntity> type, int column, int floor, boolean lava, Watch watch) {
         ServerLevel level = TestLayers.level(helper, 6);
         MinecraftServer server = level.getServer();
         BlockPos shaft = new BlockPos(X + STEP * column, floor, Z);
@@ -106,10 +113,15 @@ public final class ScabDrills {
                         shaft.offset(POOL + 3, -1, 3),
                         Blocks.LAVA.defaultBlockState());
             }
-            PodEntity pod = TestEntities.create(PodRegistry.HAULER, level);
+            PodEntity pod = TestEntities.create(type, level);
             pod.setPos(shaft.getX() + 2, shaft.getY(), shaft.getZ() + 2);
             level.addFreshEntity(pod);
-            ScannerPods.fit(server, pilot.player(), pod, ComponentTrack.DRILL, 5);
+            ScannerPods.fit(
+                    server,
+                    pilot.player(),
+                    pod,
+                    ComponentTrack.DRILL,
+                    pod.chassis().cap(ComponentTrack.DRILL));
             pod.setFuel(100f);
             // arrived-ok: a server test, on ground that it holds and has waited for
             pilot.teleportTo(level, pod.position(), 0f, 0f);

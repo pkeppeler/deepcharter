@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
@@ -608,24 +609,53 @@ public final class PodStatusHud {
     }
 
     /**
+     * The line shown, in the lining's colour, while the fitter is on lava watch (#713), and the bricks laid on it while
+     * they cover lava: the pod is not held, so nothing else tells the pilot whether the lava beside them is seen to.
+     */
+    public static Optional<Component> fitterLine(PodEntity pod) {
+        PodFitter.State watch = PodFitter.of(pod);
+        if (watch.by().isEmpty()) {
+            return Optional.empty();
+        }
+        // Ahead of the rest: the watch lays no lid, so this lava is the pilot's to climb out of.
+        if (watch.above()) {
+            return Optional.of(Component.translatable("hud.deepcharter.pod.lava_above"));
+        }
+        return Optional.of(
+                watch.shown()
+                        ? Component.translatable("hud.deepcharter.pod.fitter_covers", watch.used())
+                        : Component.translatable("hud.deepcharter.pod.fitter_watches"));
+    }
+
+    /**
      * The warning line shown, in the burning colour, while a brick of the lining cracks beside a running pod (#715).
      * The hairline is only seen and heard. A pod without power neither strains a wall nor lays a brick.
      */
     public static Optional<Component> crackLine(LocalPlayer player, PodEntity pod) {
         return LiningStrain.sign(pod)
                 .filter(sign -> PodEvents.isPowered(pod))
-                .flatMap(sign -> crackLine(sign, crackReader(player, pod)));
+                .flatMap(sign -> crackLine(sign, crackReader(sign, player, pod)));
     }
 
     /** Who reads that a brick cracks, by what they can do about it. */
     public enum CrackReader {
         PILOT,
+        /** The fitter, with a brick to lay and no watch on (#713). */
+        FITTER,
+        /** Anybody in a pod whose fitter is on lava watch: it lays the brick, and the pilot's key is refused. */
+        UNDER_WATCH,
         RIDER,
         /** A rider of a pod with nobody at its controls. */
         WITHOUT_PILOT
     }
 
-    private static CrackReader crackReader(LocalPlayer player, PodEntity pod) {
+    private static CrackReader crackReader(LiningStrain.Sign sign, LocalPlayer player, PodEntity pod) {
+        if (PodFitter.of(pod).by().isPresent()) {
+            return CrackReader.UNDER_WATCH;
+        }
+        if (sign.fitter() && PodSeat.isFitter(pod, player)) {
+            return CrackReader.FITTER;
+        }
         if (pod.getControllingPassenger() == null) {
             return CrackReader.WITHOUT_PILOT;
         }
@@ -634,7 +664,8 @@ public final class PodStatusHud {
 
     /**
      * That the brick cracks, or already spits, and what the {@code reader} can do. The pilot's press lays it again, or
-     * with no brick to lay, they leave. Another rider tells the pilot, or with none aboard, lays it on foot.
+     * with no brick to lay, the fitter's, or they leave. Another rider tells who can lay it, or with nobody at the
+     * controls and no brick with a fitter, lays it on foot.
      */
     public static Optional<Component> crackLine(LiningStrain.Sign sign, CrackReader reader) {
         Optional<String> line = switch (sign.phase()) {
@@ -646,9 +677,11 @@ public final class PodStatusHud {
             case PILOT ->
                 sign.stocked()
                         ? Component.translatable(key, Component.keybind("key.deepcharter.line_slab"))
-                        : Component.translatable(key + "_dry");
-            case RIDER -> Component.translatable(key + "_seen");
-            case WITHOUT_PILOT -> Component.translatable(key + "_alone");
+                        : Component.translatable(key + (sign.fitter() ? "_ask" : "_dry"));
+            case FITTER -> Component.translatable(key, Component.keybind("key.deepcharter.line_slab"));
+            case UNDER_WATCH -> Component.translatable(key + "_watch");
+            case RIDER -> Component.translatable(key + (!sign.stocked() && sign.fitter() ? "_ask" : "_seen"));
+            case WITHOUT_PILOT -> Component.translatable(key + (sign.fitter() ? "_ask" : "_alone"));
         });
     }
 
@@ -739,6 +772,8 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_weeps_dry",
             "hud.deepcharter.pod.lining_weeps_seen",
             "hud.deepcharter.pod.lining_weeps_alone",
+            "hud.deepcharter.pod.lining_weeps_ask",
+            "hud.deepcharter.pod.lining_weeps_watch",
             "hud.deepcharter.pod.undertow_crushes",
             "hud.deepcharter.pod.undertow_dry",
             "hud.deepcharter.pod.undertow_coils",
@@ -758,6 +793,8 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_cracks_dry",
             "hud.deepcharter.pod.lining_cracks_seen",
             "hud.deepcharter.pod.lining_cracks_alone",
+            "hud.deepcharter.pod.lining_cracks_ask",
+            "hud.deepcharter.pod.lining_cracks_watch",
             "hud.deepcharter.pod.limpets_press",
             "hud.deepcharter.pod.limpets_eaten",
             "hud.deepcharter.pod.leak_hull",
@@ -772,6 +809,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.undertow_pulls",
             "hud.deepcharter.pod.undertow_drifts",
             "hud.deepcharter.pod.undertow_stirs",
+            "hud.deepcharter.pod.lava_above",
             "hud.deepcharter.pod.void_below",
             "hud.deepcharter.pod.void_below_heavy",
             "hud.deepcharter.pod.crust_in_drop",
@@ -854,6 +892,8 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_mouth", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.fitter_covers", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.fitter_watches", Kind.INFO),
             Map.entry("hud.deepcharter.pod.pressing", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),
@@ -964,6 +1004,9 @@ public final class PodStatusHud {
         crust.lines().forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         voidBelowLine(pod, crust).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         liningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
+        fitterLine(pod)
+                .ifPresent(line -> readout.add(
+                        new Line(line, PodFitter.of(pod).above() ? look.podLiningDryColor() : look.podLiningColor())));
         pressLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
         outOfBrickLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningDryColor())));
         hardLandingLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));

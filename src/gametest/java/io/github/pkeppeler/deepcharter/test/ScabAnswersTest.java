@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.CrackProbe;
 import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -29,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RingPosts;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScabDrills;
 import io.github.pkeppeler.deepcharter.test.support.ScabDrills.Stage;
@@ -43,6 +45,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -84,6 +87,27 @@ public class ScabAnswersTest {
             }
             expect(helper, stage.scabs().isEmpty(), "a pair came to a lined mouth");
             return ticks - began[0] > 900;
+        });
+    }
+
+    /** Where a ring waits as well, as beside a post that lets no pod by, the line says that a press more lays it. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aMouthBeforeARingSaysSo(GameTestHelper helper) {
+        drill(helper, 40, false, (stage, ticks) -> {
+            if (ticks == 0) {
+                stage.pilot().setInput(Input.EMPTY);
+                RingPosts.stand(stage.pod(), LayerBlocks.SCORIA.defaultBlockState());
+                PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
+            }
+            if (ticks == 20) {
+                PodLining.toggle(stage.pilot().player());
+            }
+            if (ticks < 80) {
+                return false;
+            }
+            expectMouthLined(helper, stage, 6);
+            expectTold(helper, stage, "deepcharter.pod.lining.mouth_ring");
+            return true;
         });
     }
 
@@ -171,15 +195,25 @@ public class ScabAnswersTest {
     /** With every side over a crew nothing is laid, and the key says why. */
     @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
     public void noBrickOverCrewsAllRound(GameTestHelper helper) {
+        noBrickOverCrews(helper, 28, false);
+    }
+
+    /** So it does with one side a tunnel no higher than the pod: the crew's line asks for a move, the other does not. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aCrewComesBeforeATunnel(GameTestHelper helper) {
+        noBrickOverCrews(helper, 41, true);
+    }
+
+    private static void noBrickOverCrews(GameTestHelper helper, int column, boolean tunnel) {
         List<MockPlayer> crew = List.of(
-                MockPlayers.join(helper, "scab-below-east"),
-                MockPlayers.join(helper, "scab-below-west"),
-                MockPlayers.join(helper, "scab-below-south"),
-                MockPlayers.join(helper, "scab-below-north"));
+                MockPlayers.join(helper, "scab-below-east-" + column),
+                MockPlayers.join(helper, "scab-below-west-" + column),
+                MockPlayers.join(helper, "scab-below-south-" + column),
+                MockPlayers.join(helper, "scab-below-north-" + column));
         List<BlockPos> asides =
                 List.of(new BlockPos(4, 0, 0), new BlockPos(-4, 0, 0), new BlockPos(0, 0, 4), new BlockPos(0, 0, -4));
         List<PodEntity> pods = new ArrayList<>();
-        drill(helper, 28, false, (stage, ticks) -> {
+        drill(helper, column, false, (stage, ticks) -> {
             if (ticks == 0) {
                 stage.pilot().setInput(Input.EMPTY);
                 PodLining.modify(stage.pod(), state -> LiningStocks.state(0, 10, 0, false, false));
@@ -195,7 +229,13 @@ public class ScabAnswersTest {
                     pods.add(pod);
                 }
             }
+            if (ticks == 0 && tunnel) {
+                stage.level().setBlockAndUpdate(stage.shaft().offset(-1, 4, 0), LayerBlocks.SCORIA.defaultBlockState());
+            }
             if (ticks == 20) {
+                PodLining.Mouth mouth = PodLining.mouth(stage.pod());
+                int low = tunnel ? 1 : 0;
+                expect(helper, mouth.overCrew() == 4 - low && mouth.inTunnel() == low, "%s is left off", mouth);
                 PodLining.toggle(stage.pilot().player());
             }
             expect(helper, !PodLining.working(stage.pod()), "a brick is on its way over a crew");
@@ -206,6 +246,160 @@ public class ScabAnswersTest {
             expectTold(helper, stage, "deepcharter.pod.lining.mouth_left");
             crew.forEach(MockPlayer::leave);
             pods.forEach(PodEntity::discard);
+            return true;
+        });
+    }
+
+    /**
+     * No press walls a pilot in (ADR 0330): a side that a pod could leave by, and could not over a brick, gets none.
+     * That is read side by side, for each chassis that is sold: a tunnel as high as the pod, one a row higher, a cave,
+     * and a tunnel that is higher one way.
+     */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aMouthIsReadSideBySideInATunnel(GameTestHelper helper) {
+        drill(helper, 35, false, (stage, ticks) -> {
+            stage.pilot().setInput(Input.EMPTY);
+            for (EntityType<PodEntity> type : List.of(
+                    PodRegistry.POD,
+                    PodRegistry.PROSPECTOR,
+                    PodRegistry.BADGER,
+                    PodRegistry.HAULER,
+                    PodRegistry.CRAWLER)) {
+                Chassis chassis = PodRegistry.chassisOf(type);
+                int high = chassis.boreHeight();
+                expectMouth(helper, stage, type, high, high, 0, 2);
+                expectMouth(helper, stage, type, high + 1, high + 1, 2, 0);
+                expectMouth(helper, stage, type, high, high + 1, 1, 1);
+                BlockPos low = deepRoom(stage).offset(1, 0, 1);
+                RoomCarver.carve(
+                        stage.level(), low.offset(-1, 0, -1), low.offset(6, high, 6), Blocks.AIR.defaultBlockState());
+                expectMouth(helper, stage, type, low.offset(1, 0, 1), 4, 0);
+            }
+            return true;
+        });
+    }
+
+    /**
+     * What is due round a pod of {@code type} in a tunnel that is {@code west} rows high one way and {@code east} the
+     * other.
+     */
+    private static void expectMouth(
+            GameTestHelper helper, Stage stage, EntityType<PodEntity> type, int west, int east, int due, int left) {
+        BlockPos low = deepRoom(stage).offset(4, 0, 1);
+        int width = PodRegistry.chassisOf(type).boreWidth();
+        RoomCarver.carve(
+                stage.level(),
+                deepRoom(stage),
+                deepRoom(stage).offset(12, 7, 8),
+                LayerBlocks.SCORIA.defaultBlockState());
+        RoomCarver.carve(
+                stage.level(),
+                low.offset(-3, 0, 0),
+                low.offset(-1, west - 1, width - 1),
+                Blocks.AIR.defaultBlockState());
+        RoomCarver.carve(
+                stage.level(), low, low.offset(width + 2, east - 1, width - 1), Blocks.AIR.defaultBlockState());
+        expectMouth(helper, stage, type, low, due, left);
+    }
+
+    private static void expectMouth(
+            GameTestHelper helper, Stage stage, EntityType<PodEntity> type, BlockPos low, int due, int left) {
+        PodEntity pod = TestEntities.create(type, stage.level());
+        double half = pod.chassis().boreWidth() / 2.0;
+        pod.setPos(low.getX() + half, low.getY(), low.getZ() + half);
+        pod.setOnGround(true);
+        PodLining.Mouth mouth = PodLining.mouth(pod);
+        expect(
+                helper,
+                mouth.cells().size() == due && mouth.inTunnel() == left && mouth.overCrew() == 0,
+                "a %s has %s due, not %s bricks and %s left off",
+                pod.chassis().id(),
+                mouth,
+                due,
+                left);
+        pod.discard();
+    }
+
+    /** Rock under the hall, wide enough for any chassis with a row of cells round it. */
+    private static BlockPos deepRoom(Stage stage) {
+        return stage.shaft().offset(0, -OLD, -3);
+    }
+
+    /** In a tunnel as high as the pod a press lays nothing ahead or behind and says so, and the pod backs out. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aMoleBacksOutOfATunnelAfterAPress(GameTestHelper helper) {
+        backsOut(helper, PodRegistry.POD, 36, 0, Inputs.BACK, 0, "deepcharter.pod.lining.mouth_tunnel");
+    }
+
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aCrawlerBacksOutOfATunnelAfterAPress(GameTestHelper helper) {
+        backsOut(helper, PodRegistry.CRAWLER, 37, 0, Inputs.BACK, 0, "deepcharter.pod.lining.mouth_tunnel");
+    }
+
+    /** In one a row higher the bricks are there, and the pod passes over the one behind it. */
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aMoleBacksOutOverABrick(GameTestHelper helper) {
+        backsOut(helper, PodRegistry.POD, 38, 1, Inputs.BACK_JUMP, 2, "deepcharter.pod.lining.mouth");
+    }
+
+    @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
+    public void aCrawlerBacksOutOverABrick(GameTestHelper helper) {
+        backsOut(helper, PodRegistry.CRAWLER, 39, 1, Inputs.BACK_JUMP, 2, "deepcharter.pod.lining.mouth");
+    }
+
+    /**
+     * A press in a tunnel {@code spare} rows higher than a pod of {@code type}, which then leaves backward by {@code
+     * out}: {@code bricks} are laid, and still lie there once it is 8 blocks away.
+     */
+    private static void backsOut(
+            GameTestHelper helper,
+            EntityType<PodEntity> type,
+            int column,
+            int spare,
+            Input out,
+            int bricks,
+            String line) {
+        Chassis chassis = PodRegistry.chassisOf(type);
+        int edge = (4 - chassis.boreWidth()) / 2;
+        drill(helper, type, column, ScabDrills.FLOOR, false, (stage, ticks) -> {
+            ServerLevel level = stage.level();
+            BlockPos low = stage.shaft().offset(edge, 0, edge);
+            BlockPos high = low.offset(0, chassis.boreHeight() - 1 + spare, chassis.boreWidth() - 1);
+            PodEntity pod = stage.pod();
+            if (ticks == 0) {
+                stage.pilot().setInput(Input.EMPTY);
+                RoomCarver.carve(
+                        level,
+                        stage.shaft().offset(-1, 0, -2),
+                        stage.shaft().offset(23, 5, 5),
+                        LayerBlocks.SCORIA.defaultBlockState());
+                RoomCarver.carve(level, low.west(), high.east(23), Blocks.AIR.defaultBlockState());
+                pod.setPos(
+                        low.getX() + chassis.boreWidth() / 2.0,
+                        low.getY(),
+                        stage.shaft().getZ() + 2);
+                pod.setYRot(Direction.WEST.toYRot());
+                PodLining.modify(pod, state -> LiningStocks.state(0, 10, 0, false, false));
+            }
+            if (ticks == 20) {
+                PodLining.toggle(stage.pilot().player());
+            }
+            if (ticks < 80) {
+                return false;
+            }
+            if (ticks == 80) {
+                expect(helper, !PodLining.working(pod), "the lining did not end");
+                expectTold(helper, stage, line);
+                stage.pilot().setInput(out);
+            }
+            expect(helper, ticks < 400, "the pod is still at %s", pod.position());
+            if (pod.getX() < stage.shaft().getX() + 12) {
+                return false;
+            }
+            long laid = BlockPos.betweenClosedStream(low.west(), high.east(23))
+                    .filter(cell -> level.getBlockState(cell).is(SlagBrick.BLOCK))
+                    .count();
+            expect(helper, laid == bricks, "%s bricks lie in the tunnel, not %s", laid, bricks);
             return true;
         });
     }

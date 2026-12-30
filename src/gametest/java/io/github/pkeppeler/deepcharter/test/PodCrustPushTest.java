@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabCrustBlock;
 import io.github.pkeppeler.deepcharter.creature.scab.ScabTuning;
+import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCrustPush;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -70,6 +71,12 @@ public class PodCrustPushTest {
     @GameTest(structure = BORE, maxTicks = MAX_TICKS)
     public void aStockHaulerClimbsOutThroughFiveFreshRows(GameTestHelper helper) {
         climbsOut(helper, PodRegistry.HAULER, true, 100f, 1f, false);
+    }
+
+    /** It is as wide as the Hauler and a row lower, and heat does it less harm. */
+    @GameTest(structure = BORE, maxTicks = MAX_TICKS)
+    public void aStockCrawlerClimbsOutThroughFiveFreshRows(GameTestHelper helper) {
+        climbsOut(helper, PodRegistry.CRAWLER, true, 100f, 1f, false);
     }
 
     @GameTest(structure = BORE, maxTicks = MAX_TICKS)
@@ -148,7 +155,11 @@ public class PodCrustPushTest {
             float due = fresh
                     ? Math.max(
                             least,
-                            before - MOST_ROWS * ScabTuning.DEFAULT.push().freshHull() * pod.maxHull())
+                            before
+                                    - MOST_ROWS
+                                            * ScabTuning.DEFAULT.push().freshHull()
+                                            * pod.maxHull()
+                                            * PodComponents.radiatorRatio(pod))
                     : before;
             expect(
                     helper,
@@ -217,6 +228,11 @@ public class PodCrustPushTest {
     @GameTest(structure = BORE, maxTicks = 300)
     public void aPodBacksOutOfATunnel(GameTestHelper helper) {
         alongATunnel(helper, PodRegistry.HAULER, Direction.NORTH, Inputs.BACK, 0f);
+    }
+
+    @GameTest(structure = BORE, maxTicks = 300)
+    public void aCrawlerBacksOutOfATunnel(GameTestHelper helper) {
+        alongATunnel(helper, PodRegistry.CRAWLER, Direction.NORTH, Inputs.BACK, 0f);
     }
 
     /** and one that has turned round drills it. */

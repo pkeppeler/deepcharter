@@ -190,16 +190,30 @@ public class PodCoolantTest {
     /** #2770: the first burn's line says the coolant is priming only while the rack holds some. */
     @GameTest(maxTicks = LAVA_TICKS + 20)
     public void aDryRackIsNotSaidToBePriming(GameTestHelper helper) {
-        firstBurnSays(helper, 0, "deepcharter.layer.first_lava_burn");
+        firstBurnSays(helper, 0, 0, List.of("deepcharter.layer.first_lava_burn"));
     }
 
     @GameTest(maxTicks = LAVA_TICKS + 20)
     public void aLoadedRackIsSaidToBePriming(GameTestHelper helper) {
-        firstBurnSays(helper, PodCoolant.capacityAt(1), "deepcharter.layer.first_lava_burn_coolant");
+        firstBurnSays(helper, PodCoolant.capacityAt(1), 0, List.of("deepcharter.layer.first_lava_burn_coolant"));
     }
 
-    private static void firstBurnSays(GameTestHelper helper, int quenches, String wanted) {
+    /**
+     * #2792: a pilot with brick aboard is told to lay it, coolant or not: up is the way that closes in layer 4. What
+     * the coolant needs is said after, and nothing of where brick comes from.
+     */
+    @GameTest(maxTicks = LAVA_TICKS + 20)
+    public void aPilotWithBrickIsToldToLayIt(GameTestHelper helper) {
+        firstBurnSays(
+                helper,
+                PodCoolant.capacityAt(1),
+                4,
+                List.of("deepcharter.layer.first_lava_burn_brick", "deepcharter.layer.lava_brick.coolant"));
+    }
+
+    private static void firstBurnSays(GameTestHelper helper, int quenches, int bricks, List<String> wanted) {
         Scene scene = lavaScene(helper, 1, quenches);
+        PodLining.modify(scene.pod(), state -> state.racking(bricks));
         MockPlayer rider = scene.owner();
         rider.teleportTo(helper.getLevel(), scene.pod().position(), 0f, 0f);
         if (!rider.player().startRiding(scene.pod(), true, false)) {
@@ -210,9 +224,10 @@ public class PodCoolantTest {
                     .map(Component::getContents)
                     .filter(TranslatableContents.class::isInstance)
                     .map(line -> ((TranslatableContents) line).getKey())
-                    .filter(key -> key.startsWith("deepcharter.layer.first_lava_burn"))
+                    .filter(key -> key.startsWith("deepcharter.layer.first_lava_burn")
+                            || (bricks > 0 && key.startsWith("deepcharter.layer.lava_brick")))
                     .toList();
-            if (!said.equals(List.of(wanted))) {
+            if (!said.equals(wanted)) {
                 throw failure(helper, "with %s quenches the first burn says %s, not %s", quenches, said, wanted);
             }
             scene.pod().discard();

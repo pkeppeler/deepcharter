@@ -63,7 +63,7 @@ public final class HeatBelow {
         if (pod.isEmpty()) {
             return line("no_pod", radiator, drill);
         }
-        int cap = pod.get().chassis().tierCap();
+        int cap = pod.get().chassis().cap(ComponentTrack.RADIATOR);
         boolean cool = PodComponents.effectiveTier(pod.get(), ComponentTrack.RADIATOR) >= radiator;
         boolean sharp = PodComponents.effectiveTier(pod.get(), ComponentTrack.DRILL) >= drill;
         if (cap < radiator) {

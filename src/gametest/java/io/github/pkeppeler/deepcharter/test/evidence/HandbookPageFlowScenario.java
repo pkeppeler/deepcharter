@@ -22,7 +22,7 @@ public class HandbookPageFlowScenario extends EvidenceScenario {
     private static final int HOLD_FRAMES = 3;
     /** The chapters whose text ran off the sheet in the default window. */
     private static final List<Integer> CHAPTERS = List.of(4, 5);
-    /** More turns than any chapter's text takes; past it, Next is not reaching the chapter's map. */
+    /** More turns than any chapter's text takes; past it, Next is not reaching the chapter's end. */
     private static final int MAX_TURNS = 20;
 
     @Override
@@ -41,17 +41,17 @@ public class HandbookPageFlowScenario extends EvidenceScenario {
             HandbookScreen screen =
                     context.computeOnClient(client -> ClientSession.screen(client, HandbookScreen.class));
             for (int chapter : CHAPTERS) {
-                int first = firstTextPage(pages, chapter);
+                int first = pages.indexOf(ShippedHandbook.chapter(pages, chapter));
                 context.runOnClient(client -> screen.goTo(first));
                 for (int turn = 1; ; turn++) {
                     if (turn > MAX_TURNS) {
-                        throw new AssertionError("Next never reaches chapter " + chapter + "'s map");
+                        throw new AssertionError("Next never reaches chapter " + chapter + "'s end");
                     }
                     context.waitTicks(HandbookScreenTuning.current().flipTicks());
                     for (int frame = 0; frame < HOLD_FRAMES; frame++) {
                         frame(context);
                     }
-                    if (pages.get(context.computeOnClient(client -> screen.page())) instanceof HandbookPage.Chapter) {
+                    if (context.computeOnClient(client -> screen.page()) != first) {
                         break;
                     }
                     screenshot(context, String.format("chapter-%d-turn-%02d", chapter, turn));
@@ -60,14 +60,5 @@ public class HandbookPageFlowScenario extends EvidenceScenario {
             }
             context.setScreen(() -> null);
         }
-    }
-
-    private static int firstTextPage(List<HandbookPage> pages, int chapter) {
-        for (int index = 0; index < pages.size(); index++) {
-            if (pages.get(index) instanceof HandbookPage.ChapterText text && text.number() == chapter) {
-                return index;
-            }
-        }
-        throw new AssertionError("chapter " + chapter + " has no text page");
     }
 }

@@ -21,7 +21,7 @@ public final class LayerItems {
             ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "nervium"));
 
     /**
-     * What a Crawler will take (#929, #713). It comes from the {@link NerviumNodeBlock} alone and no terminal
+     * What a Crawler takes (#929, #713). It comes from the {@link NerviumNodeBlock} alone and no terminal
      * buys it.
      */
     public static final Item NERVIUM =

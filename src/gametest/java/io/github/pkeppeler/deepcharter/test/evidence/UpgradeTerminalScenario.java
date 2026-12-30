@@ -142,7 +142,7 @@ public class UpgradeTerminalScenario extends EvidenceScenario {
                 HandbookScreen handbook = ClientSession.screen(client, HandbookScreen.class);
                 List<HandbookPage> pages = ShippedHandbook.everyChapterFull(client);
                 handbook.goTo(IntStream.range(0, pages.size())
-                        .filter(index -> pages.get(index) instanceof HandbookPage.ChapterText text
+                        .filter(index -> pages.get(index) instanceof HandbookPage.Chapter text
                                 && text.number() == FIRST_BUY_CHAPTER)
                         .findFirst()
                         .orElseThrow(() -> new AssertionError("no chapter " + FIRST_BUY_CHAPTER + " text page")));

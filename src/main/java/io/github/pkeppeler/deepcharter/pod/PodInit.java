@@ -36,6 +36,7 @@ public final class PodInit {
         LiningStrain.init();
         PodSounder.init();
         PodSeats.init();
+        PodFitter.init();
         PodSonar.init();
         PodListening.init();
         PodStrongbox.init();
@@ -55,6 +56,7 @@ public final class PodInit {
         PodTug.init();
         PodBadger.init();
         PodHauler.init();
+        PodCrawler.init();
         PodGrowth.init();
     }
 }

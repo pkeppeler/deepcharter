@@ -174,7 +174,7 @@ A component that fills the navigator or operator seat with less skill than a pla
 _Avoid_: AI crew, bot
 
 **Role**:
-A seat's job: Pilot (movement), Navigator (sonar and target marking), or Operator (arm and charge launcher).
+A seat's job: Pilot (movement), Navigator (sonar and target marking), Operator (arm and charge launcher), or Fitter (brick press and lava watch; only in a pod with four seats). The Operator's and the Fitter's are the **work seats**: a rider may take one while it is free.
 _Avoid_: station (ambiguous), job, class (means chassis)
 
 **Anchor mode**:

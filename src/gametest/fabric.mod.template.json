@@ -23,7 +23,8 @@
 			"io.github.pkeppeler.deepcharter.test.support.TowJobStandIn"
 		],
 		"client": [
-			"io.github.pkeppeler.deepcharter.test.support.QuietTransmissions"
+			"io.github.pkeppeler.deepcharter.test.support.QuietTransmissions",
+			"io.github.pkeppeler.deepcharter.test.support.OddPodsClient"
 		],
 		"fabric-gametest": [
 			"@SERVER_TESTS@"

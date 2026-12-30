@@ -132,3 +132,11 @@ The last amendment left hitches longer than the coast to #1175. The shipped serv
 - Every one of the 44 server gaps over 300 ms was garbage collection for at least 74% of its length. The cause was vanilla's light engine copying its whole section map after each batch of light changes, and [ADR 0308](0308-the-light-engines-section-map-shares-its-parts-between-copies.md) mends it there. In its five pairs on a quiet machine no moving pod went even six moveless ticks, where without it one went seven or more 2.4 to 15.2 times a pilot hour. With every core of the machine kept busy, seven or more still came 4.2 times a pilot hour, against 42.1 without it.
 - `coastTicks` stays 5. A coast that covered the 702 ms gap would need 13 moveless ticks, and each full-speed coast tick adds a tick of speed to how far a stop the server hid is drawn past.
 - The figures come from `tools/hitch/run.sh` and `tools/hitch/report.py`. 218 seconds of the `fresh` run with four pilots are left out of the table (`--skip`), because a push ran its checks beside them. The bots run in the server, so a network's own delay is not in them, and the machine is a 4-core cloud container.
+
+## Amendment 2026-12-29: a pod on a cable is not eased (#2781)
+
+A towed pod reports no speed: its line sets its place each tick. So its glide was capped at the stock drive pace, or a twelfth of the gap when that is more, and it trailed its server's place by 4.4 blocks behind a tower that flies 0.35 blocks a tick. It closes on the newest place in a straight line, so it was drawn with its whole hull in the rock at a bend.
+
+- **A pod on a cable takes the plain glide over `steps` ticks**, as one past `snapGap` does. Round the same bend it is drawn 0.15 blocks into the rock at 0.35 blocks a tick and 0.39 at 0.85, less than a tick of its way, and at most three ticks behind (`TowingClientTest`).
+- **The price:** behind a late server a towed pod stands and then catches up in two ticks, as every pod did before this ADR. It does not coast either way, for it reports no speed.
+- **Considered:** reporting the tow's real speed. The pod would then coast and be eased at its own pace, but a coast goes straight on where the line goes round a corner, and everything on the server that reads a pod's speed would see a tow as one that drives.

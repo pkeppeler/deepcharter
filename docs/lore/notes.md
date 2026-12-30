@@ -106,7 +106,7 @@ A Note is found in the world. When any member of a charter picks one up, it goes
 >
 > — M. Okoro, Captain
 
-**N17 · The hymn sheet** · the Drowned Road, waterlogged. Not in the game yet: the handbook is at its word limit ([#2550](https://github.com/pkeppeler/deepcharter/issues/2550))
+**N17 · The hymn sheet** · the Drowned Road, waterlogged, beside a pod of the convoy
 > THE LAMP HYMN
 >
 > *Low and low the long road goes,*
