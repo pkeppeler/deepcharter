@@ -75,7 +75,7 @@ ci-again-jobs 6
 # factor. The suite's total holds the figure, not the heaviest class (LaterStartLayerFiveCrewClientTest, 102, whose
 # checks and dive share one world that a split would make twice): 9298 s of weight (measured on 12-28 and 12-29 (#2780),
 # with 1 s for each scenario and 60 s for each class that came since) need 88 shards, and
-# with #2717's two classes the 89 CLIENT_SHARDS is. spare-shards allows up to 92. A lower figure needs more shards, each
+# with #2717's two classes 89, and with #2813's two the 91 CLIENT_SHARDS is. A lower figure needs more shards, each
 # paying the overhead again, and under 102 that class must be split first (#2324, #2403).
 client-shard-seconds 107
 # Seconds of server GameTests (gradle/server-test-weights.txt) one build shard holds. Since #2636 a weight counts the

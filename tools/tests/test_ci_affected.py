@@ -361,8 +361,9 @@ class WalkedTest(unittest.TestCase):
     def test_what_a_pod_file_runs_fits_one_wave_of_client_jobs(self):
         wave = int(affected.shards.budgets(REPO)["client-wave-shards"])
         # Over the wave before #2735, at 11: its change reaches every later start by name. The room is for a new stage's classes or a
-        # weight refresh, so that neither fails an unrelated PR. Layer 6's two classes (#2717) took it from 12 to 14: still two waves.
-        over = {"PodMovement": 14}
+        # weight refresh, so that neither fails an unrelated PR. Layer 6's two classes (#2717) took it from 12 to 14 and layer 7's (#2813) to 15: still
+        # two waves.
+        over = {"PodMovement": 15}
         for path in affected._POD_OVER_HOLE:
             with self.subTest(path):
                 self.assertTrue((REPO / path).is_file(), f"{path}: moved or renamed, so name its new place in _POD_OVER_HOLE")
