@@ -176,7 +176,7 @@ public final class ProgressionModel {
         double price(Buy buy) {
             boolean raised = buy instanceof Buy.Part part
                     && part.fromLayer() == 1
-                    && part.tier() <= Chassis.MOLE.tierCap()
+                    && part.tier() <= Chassis.MOLE.cap(part.track())
                     && !(part.track() == ComponentTrack.SCANNER && part.tier() == 1);
             double price = prices.of(buy.entry()) + Buy.usedUpFor(buy, prices);
             return raised ? Math.round(price * layerOnePrices) : price;
@@ -279,7 +279,7 @@ public final class ProgressionModel {
         /** The minutes at which the main parts of {@code count} pods are the best a Mole takes. */
         public double moleFinished(int count) {
             return Buy.CORE.stream()
-                            .map(track -> new Buy.Part(track, Math.min(track.maxTier(), Chassis.MOLE.tierCap())).id())
+                            .map(track -> new Buy.Part(track, Chassis.MOLE.cap(track)).id())
                             .mapToDouble(id ->
                                     Objects.requireNonNull(bought.get(id), id).get(count))
                             .max()
@@ -395,8 +395,8 @@ public final class ProgressionModel {
                         .withPrices(prices));
         Pod pod = new Pod(0, new Digging(model.layers.get(layer - 1), PodLining.rackSize(0)));
         pod.chassis = goal.filter(Buy::isAheadOfTheLayers).isPresent() ? Buy.bestThere() : CaveSurvey.podOf(layer);
-        int cap = layer == 1 ? 0 : CaveSurvey.podOf(layer - 1).tierCap();
-        Buy.CORE.forEach(track -> pod.tiers.put(track, Math.min(track.maxTier(), cap)));
+        Buy.CORE.forEach(track -> pod.tiers.put(
+                track, layer == 1 ? 0 : CaveSurvey.podOf(layer - 1).cap(track)));
         goal.ifPresent(buy -> fitWhatComesBefore(pod, buy));
         pod.tours = goal.isEmpty();
         return model.run(List.of(pod), goal.stream().toList());
@@ -698,12 +698,12 @@ public final class ProgressionModel {
             case Buy.Part part ->
                 part.tier() == pod.tier(part.track()) + 1
                         && part.track().needs().map(pod::tier).orElse(1) > 0
-                        && part.tier() <= pod.chassis.tierCap()
+                        && part.tier() <= pod.chassis.cap(part.track())
                         && pod.chassis.takes(part.track());
             case Buy.Suit suit ->
                 suit.tier() == 1 || pod.owned.contains(new Buy.Suit(suit.track(), suit.tier() - 1).id());
             case Buy.Tool tool -> true;
-            case Buy.Restore restore -> restore.chassis().tierCap() == pod.chassis.tierCap() + 1;
+            case Buy.Restore restore -> restore.chassis().rank() == pod.chassis.rank() + 1;
         };
     }
 

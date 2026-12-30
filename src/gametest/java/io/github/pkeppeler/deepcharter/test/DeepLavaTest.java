@@ -10,6 +10,7 @@ import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.CrawlerTuning;
 import io.github.pkeppeler.deepcharter.pod.HardRockTuning;
 import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.pod.HotRockTuning;
@@ -90,11 +91,15 @@ public class DeepLavaTest {
         expect(helper, tuning.lavaTimes(DEEP, 1e6f) > 1f, "lava burns no hotter in layer %s", DEEP);
         for (Chassis chassis : Chassis.drawn()) {
             PodEntity pod = TestEntities.create(PodRegistry.typeOf(chassis), helper.getLevel());
-            boolean works = chassis.tierCap() >= HardRockTuning.DEFAULT.scoriaTier();
+            boolean works = chassis.cap(ComponentTrack.DRILL) >= HardRockTuning.DEFAULT.scoriaTier();
             if (works) {
                 MockPlayer owner = MockPlayers.join(helper, "deep-lava-" + chassis.id());
                 ScannerPods.fit(
-                        helper.getLevel().getServer(), owner.player(), pod, ComponentTrack.HULL, chassis.tierCap());
+                        helper.getLevel().getServer(),
+                        owner.player(),
+                        pod,
+                        ComponentTrack.HULL,
+                        chassis.cap(ComponentTrack.HULL));
             }
             float seconds = pod.maxHull() / tuning.lavaHullPerSecond() / tuning.lavaTimes(DEEP, pod.maxHull());
             expect(
@@ -257,6 +262,32 @@ public class DeepLavaTest {
             float now = HotRock.hullPerSlab(thick, scoria);
             expect(helper, now < before, "radiator %s pays %s, the one under it %s", tier, now, before);
             before = now;
+        }
+        helper.succeed();
+    }
+
+    /** A Crawler with the same parts pays its share of the heat for a slab, and its hull is thicker too (ADR 0314). */
+    @GameTest
+    public void hotRockCostsACrawlerItsShare(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockState scoria = LayerBlocks.SCORIA.defaultBlockState();
+        MockPlayer owner = MockPlayers.join(helper, "hot-crawler-owner");
+        PodEntity hauler = TestEntities.create(PodRegistry.HAULER, level);
+        PodEntity crawler = TestEntities.create(PodRegistry.CRAWLER, level);
+        for (PodEntity pod : List.of(hauler, crawler)) {
+            ScannerPods.fit(level.getServer(), owner.player(), pod, ComponentTrack.HULL, 5);
+        }
+        for (int tier = 1; tier <= 5; tier++) {
+            for (PodEntity pod : List.of(hauler, crawler)) {
+                ScannerPods.fit(level.getServer(), owner.player(), pod, ComponentTrack.RADIATOR, tier);
+            }
+            float share = HotRock.hullPerSlab(crawler, scoria) / HotRock.hullPerSlab(hauler, scoria);
+            expect(
+                    helper,
+                    Math.abs(share - CrawlerTuning.DEFAULT.heatShare()) < 1e-3f,
+                    "with radiator %s a Crawler pays %s of a Hauler's",
+                    tier,
+                    share);
         }
         helper.succeed();
     }

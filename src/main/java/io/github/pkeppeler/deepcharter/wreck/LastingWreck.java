@@ -34,11 +34,12 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The one place in a world where a chassis is found, which always has a wreck for a charter that has not had its own
- * (ADR 0279): the Hauler at the head of Convoy Nine ({@link ConvoyWreck}) and the Badger on its shrine ({@link
- * ShrineWreck}). When someone of such a charter comes near and no wreck that belongs to the place lies anywhere, one is
- * set there, an unowned wreck that any charter may tow home and restore (ADR 0027). So the crew that comes second is
- * never locked out, and neither is one whose find fell into the void or was lost in a crash before it was restored. A
- * charter has had its own once one is registered to it; from then on a loss is priced by its depth (ADR 0250).
+ * (ADR 0279): the Hauler at the head of Convoy Nine ({@link ConvoyWreck}), the Badger on its shrine
+ * ({@link ShrineWreck}) and the Crawler at Checkpoint ({@link CrawlerWreck}). When someone of such a charter comes near
+ * and no wreck that belongs to the place lies anywhere, one is set there, an unowned wreck that any charter may tow
+ * home and restore (ADR 0027). So the crew that comes second is never locked out, and neither is one whose find fell
+ * into the void or was lost in a crash before it was restored. A charter has had its own once one is registered to it;
+ * from then on a loss is priced by its depth (ADR 0250).
  *
  * <p>A wreck is set only while nobody is near enough to see it come, and where a player built there is no room for it:
  * whoever stands there is told.
@@ -97,6 +98,11 @@ abstract class LastingWreck {
     /** Whether the next one may be set while somebody looks at the place. */
     abstract boolean mayComeInSight(ServerLevel level, FindData data);
 
+    /** Whether {@code charter}, which has restored none, has one of this place's in hand and needs no other yet. */
+    boolean hasOneInHand(ServerLevel level, FindData data, CharterId charter) {
+        return false;
+    }
+
     /** Makes the new wreck {@code pod} this place's own, before it enters the world. */
     void prepare(ServerLevel level, FindData data, PodEntity pod) {}
 
@@ -141,7 +147,8 @@ abstract class LastingWreck {
             return Optional.empty();
         }
         return data(level.getServer())
-                .filter(data -> charter.filter(data::served).isEmpty())
+                .filter(data -> charter.filter(id -> data.served(id) || hasOneInHand(level, data, id))
+                        .isEmpty())
                 .filter(data -> find(level, data).isEmpty())
                 .flatMap(data -> foot(level, zone.get()))
                 .filter(at -> at.distSqr(from) <= (double) range * range);
@@ -182,11 +189,14 @@ abstract class LastingWreck {
         Vec3 middle = Vec3.atLowerCornerOf(foot);
         if (data.isCramped(level.dimension())
                 && LoadedBlocks.isLoaded(level, foot)
-                && level.getServer().getPlayerList().getPlayers().stream().anyMatch(player -> isDue(player, data))
+                && level.getServer().getPlayerList().getPlayers().stream()
+                        .anyMatch(player -> isWaiting(level, player, data))
                 && find(level, data).isEmpty()) {
             sayWhatIsInTheWay(level, zone, foot, data, players);
         }
-        if (players.stream().noneMatch(player -> player.position().closerThan(middle, near) && isDue(player, data))
+        if (players.stream()
+                        .noneMatch(
+                                player -> player.position().closerThan(middle, near) && isWaiting(level, player, data))
                 || (!mayComeInSight(level, data)
                         && players.stream().anyMatch(player -> sees(player, middle, tuning.convoyUnseen())))) {
             return;
@@ -203,7 +213,7 @@ abstract class LastingWreck {
      * Whether {@code player} could see a wreck come at {@code place}: it is within {@code range}, past which the water
      * or the fog there hides it, in front of them, and no rock stands between; or they stand where it would.
      */
-    private boolean sees(ServerPlayer player, Vec3 place, double range) {
+    final boolean sees(ServerPlayer player, Vec3 place, double range) {
         Vec3 eye = player.getEyePosition();
         Vec3 middle = place.add(0, chassis.height() / 2.0, 0);
         Vec3 way = middle.subtract(eye);
@@ -228,6 +238,14 @@ abstract class LastingWreck {
                 && charter.filter(found -> data.served(found.id())).isEmpty();
     }
 
+    /** {@link #isDue}, and with none in hand to restore. */
+    final boolean isWaiting(ServerLevel level, ServerPlayer player, FindData data) {
+        return isDue(player, data)
+                && Charters.readableCharterOf(level.getServer(), player.getUUID())
+                        .filter(found -> hasOneInHand(level, data, found.id()))
+                        .isEmpty();
+    }
+
     /**
      * The place's wreck, while it holds the place: it lies somewhere for a charter to restore, and has not been away
      * for longer than {@link WreckTuning#convoyHeld}. One that a crew tows off and leaves would keep every other crew
@@ -241,6 +259,12 @@ abstract class LastingWreck {
                         .isEmpty())
                 .map(FindData.Find::wreck)
                 .filter(id -> lies(level, id).isPresent());
+    }
+
+    /** Whether the place's wreck holds the place from somewhere else: a crew has it, or left it on the way. */
+    final boolean isAway(ServerLevel level, FindData data) {
+        return find(level, data).isPresent()
+                && data.set(level.dimension()).flatMap(FindData.Find::taken).isPresent();
     }
 
     /**
@@ -337,6 +361,7 @@ abstract class LastingWreck {
             return;
         }
         // action-bar: message.deepcharter.convoy.built_on message.deepcharter.shrine.built_on
+        // action-bar: message.deepcharter.checkpoint.built_on
         there.forEach(player -> player.sendOverlayMessage(Component.translatable(builtOn)));
     }
 

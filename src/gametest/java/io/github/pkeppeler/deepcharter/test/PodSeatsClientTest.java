@@ -9,6 +9,7 @@ import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.test.support.ClientLight;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
@@ -80,7 +81,9 @@ public class PodSeatsClientTest implements FabricClientGameTest {
      * floor. The Mole's pilot sits 9 pixels back of its middle; the Prospector's two sit 10 back, the pilot 7.5 pixels
      * to the left and the navigator 7.5 to the right; the Badger's three sit 14 back, the pilot 16 to the left, the
      * navigator 16 to the right and the operator between them; the Hauler's three sit
-     * 8 back, as far apart as the Badger's.
+     * 8 back, as far apart as the Badger's; the Crawler's four sit in two rows, the
+     * first 5 back, 8.5 to each side and 2 pixels higher than in another pod, the second 20 back, 21 to each side and
+     * 6 higher again.
      */
     private static final Map<Chassis, List<Vec3>> SEATS = Map.of(
             Chassis.MOLE, List.of(new Vec3(0, 0.75625, -0.5625)),
@@ -89,6 +92,12 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                     List.of(new Vec3(1, 0.75625, -0.875), new Vec3(-1, 0.75625, -0.875), new Vec3(0, 0.75625, -0.875)),
             Chassis.HAULER,
                     List.of(new Vec3(1, 0.75625, -0.5), new Vec3(-1, 0.75625, -0.5), new Vec3(0, 0.75625, -0.5)),
+            Chassis.CRAWLER,
+                    List.of(
+                            new Vec3(0.53125, 0.88125, -0.3125),
+                            new Vec3(-0.53125, 0.88125, -0.3125),
+                            new Vec3(1.3125, 1.25625, -1.25),
+                            new Vec3(-1.3125, 1.25625, -1.25)),
             Chassis.TUG, List.of(new Vec3(0, 0.75625, -0.375)));
 
     @Override
@@ -116,7 +125,7 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                 "the Prospector's pilot sits on the left and its navigator beside it on the right: " + seats);
 
         int[] pod = {0};
-        MockPlayer[] crew = {null, null};
+        MockPlayer[] crew = {null, null, null};
         singleplayer.getServer().runOnServer(server -> pod[0] = board(server, chassis, crew));
         ClientWait.until(
                 context,
@@ -156,8 +165,8 @@ public class PodSeatsClientTest implements FabricClientGameTest {
     }
 
     /**
-     * A pod of {@code chassis} facing +z beside the player, with the player aboard and, for a second and a third seat,
-     * a mock navigator and a mock operator, kept in {@code crew}: the pod's id.
+     * A pod of {@code chassis} facing +z beside the player, with the player aboard and, for each seat after the first,
+     * a mock player, kept in {@code crew}: the pod's id.
      */
     private static int board(MinecraftServer server, Chassis chassis, MockPlayer[] crew) {
         ServerLevel level = server.overworld();
@@ -167,7 +176,7 @@ public class PodSeatsClientTest implements FabricClientGameTest {
         pod.setYRot(0f);
         level.addFreshEntity(pod);
         require(player.startRiding(pod), "the player could not board the " + chassis.id());
-        String[] names = {"Navigator", "Operator"};
+        String[] names = {"Navigator", "Operator", "Fitter"};
         for (int seat = 1; seat < chassis.seats(); seat++) {
             MockPlayer mate = MockPlayers.join(server, names[seat - 1], level, pod.position());
             crew[seat - 1] = mate;
@@ -235,7 +244,7 @@ public class PodSeatsClientTest implements FabricClientGameTest {
         }
         for (int i = 0; i < seats.size(); i++) {
             Entity rider = pod.getPassengers().get(i);
-            String who = chassis.id() + "'s " + (i == 0 ? "pilot" : i == 1 ? "navigator" : "operator");
+            String who = chassis.id() + "'s " + PodSeat.values()[i];
             // The rider stands on the pod's floor: its feet are not below the pod's.
             require(
                     rider.position().y >= pod.position().y - TOLERANCE,
@@ -280,12 +289,15 @@ public class PodSeatsClientTest implements FabricClientGameTest {
                                 + cube.bone().name() + ": " + show(cube.box()));
             }
             // Each rider looking ahead, and at the cutter, has a pane first in the way. The tug has no cutter, and its
-            // pilot looks over the windscreen.
+            // pilot looks over the windscreen. A second row (#713) looks at the cutter past the seats before it, so it
+            // is asked only to see ahead.
             if (chassis.isTug()) {
                 continue;
             }
             Vec3 cutter = centre(geo.restBounds(bone -> GeoMeasure.inCutter(geo, bone, "tricone")));
-            for (Vec3 target : List.of(eye.add(0, 0, -1), cutter)) {
+            boolean secondRow = seats.get(i).z < seats.getFirst().z;
+            Vec3 ahead = eye.add(0, 0, -1);
+            for (Vec3 target : secondRow ? List.of(ahead) : List.of(ahead, cutter)) {
                 GeoModel.RestCube first = firstHit(cab, eye, target.subtract(eye));
                 require(
                         first != null && first.bone().name().equals("canopy") && isPane(first.box()),

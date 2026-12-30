@@ -224,7 +224,7 @@ public class LimpetClientTest implements FabricClientGameTest {
                         && podOf(client).getDeltaMovement().horizontalDistance() < 0.01);
         onPod(singleplayer, pod -> {
             ServerPlayer player = (ServerPlayer) pod.getPassengers().getFirst();
-            PodSeats.Swap swap = PodSeats.swap(pod, player);
+            PodSeats.Swap swap = PodSeats.swap(pod, player, PodSeat.OPERATOR);
             require(
                     swap == PodSeats.Swap.TO_LAUNCHER,
                     "the lone pilot should take the operator's seat, it was " + swap);

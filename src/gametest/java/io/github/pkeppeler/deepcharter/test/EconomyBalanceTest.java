@@ -180,6 +180,7 @@ public class EconomyBalanceTest {
                     "%s has the rule %s, and the pods say otherwise",
                     each.getKey(),
                     each.getValue());
+            expect(helper, !Rules.soldTooEarly(each.getKey()), "%s is for a layer that is not built", each.getKey());
         }
         expect(helper, found > 0, "no part is out of reach, so this checks nothing");
         for (Constructor<?> constructor : Rule.OutOfReach.class.getDeclaredConstructors()) {

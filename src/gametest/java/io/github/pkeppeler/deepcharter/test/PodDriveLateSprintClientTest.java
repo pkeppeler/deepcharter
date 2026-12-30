@@ -39,10 +39,10 @@ import org.slf4j.LoggerFactory;
 public class PodDriveLateSprintClientTest extends PodDriveLateCases implements FabricClientGameTest {
     /** The chassis that works the best engine: the fastest a pod drives. */
     private static final Chassis TOP_CHASSIS = Chassis.all().stream()
-            .max(Comparator.comparingInt(Chassis::tierCap))
+            .max(Comparator.comparingInt(chassis -> chassis.cap(ComponentTrack.ENGINE)))
             .orElseThrow();
 
-    private static final int TOP_ENGINE_TIER = Math.min(ComponentTrack.ENGINE.maxTier(), TOP_CHASSIS.tierCap());
+    private static final int TOP_ENGINE_TIER = TOP_CHASSIS.cap(ComponentTrack.ENGINE);
 
     /**
      * Client ticks of the stall that hides a stop: the keys are released one tick into it, so the server stops while

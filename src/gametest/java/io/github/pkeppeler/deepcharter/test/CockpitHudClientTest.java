@@ -303,6 +303,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "crust_in",
                         "crust_ahead_drop",
                         "crust_in_drop",
+                        "lava_above",
                         "void_below",
                         "void_below_heavy",
                         "brace_waits",
@@ -316,10 +317,14 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                         "lining_cracks_dry",
                         "lining_cracks_seen",
                         "lining_cracks_alone",
+                        "lining_cracks_ask",
+                        "lining_cracks_watch",
                         "lining_weeps",
                         "lining_weeps_dry",
                         "lining_weeps_seen",
                         "lining_weeps_alone",
+                        "lining_weeps_ask",
+                        "lining_weeps_watch",
                         "hard_landing",
                         "glaze_holding",
                         "glaze_spent",
@@ -370,7 +375,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                     "The warnings that light the fourth lamp are the burning hull, overloaded (and with falls landing hard),"
                             + " the glaze that holds or"
                             + " is spent, the coolant priming, low or dry, stranded, the crust, the brace that cannot work, the seepage, no brick, a cracked one, a hard"
-                            + " landing, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
+                            + " landing, lava left open over the pod, the hollows' alarm, loose ore in a pack, a leaking cab, limpets on the hull, the Undertow and fuel to put in: got "
                             + alerts);
         }
         PodStatusHud.Line note = new PodStatusHud.Line(Component.translatable("hud.deepcharter.pod.spoil", 0, 0), 0);
@@ -1150,27 +1155,36 @@ public class CockpitHudClientTest implements FabricClientGameTest {
     /** The key and the brick count are for the one whose press lays the brick (#715). */
     private static void expectTheCrackLineSuitsItsReader() {
         String[][] rows = {
-            {"HAIRLINE", "", "", "", ""},
-            {"WARNING", "lining_cracks", "lining_cracks_dry", "lining_cracks_seen", "lining_cracks_alone"},
-            {"WEEPING", "lining_weeps", "lining_weeps_dry", "lining_weeps_seen", "lining_weeps_alone"},
+            {"HAIRLINE", ""}, {"WARNING", "lining_cracks"}, {"WEEPING", "lining_weeps"},
         };
         for (String[] row : rows) {
             LiningStrain.Phase phase = LiningStrain.Phase.valueOf(row[0]);
-            LiningStrain.Sign stocked = new LiningStrain.Sign(BlockPos.ZERO, phase, false, true);
-            LiningStrain.Sign dry = new LiningStrain.Sign(BlockPos.ZERO, phase, false, false);
+            LiningStrain.Sign stocked = new LiningStrain.Sign(BlockPos.ZERO, phase, false, true, false);
+            LiningStrain.Sign dry = new LiningStrain.Sign(BlockPos.ZERO, phase, false, false, false);
+            LiningStrain.Sign fitters = new LiningStrain.Sign(BlockPos.ZERO, phase, false, false, true);
             List<String> shown = Stream.of(
                             PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.PILOT),
                             PodStatusHud.crackLine(dry, PodStatusHud.CrackReader.PILOT),
                             PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.RIDER),
-                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.WITHOUT_PILOT))
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.WITHOUT_PILOT),
+                            PodStatusHud.crackLine(fitters, PodStatusHud.CrackReader.PILOT),
+                            PodStatusHud.crackLine(fitters, PodStatusHud.CrackReader.RIDER),
+                            PodStatusHud.crackLine(fitters, PodStatusHud.CrackReader.WITHOUT_PILOT),
+                            PodStatusHud.crackLine(fitters, PodStatusHud.CrackReader.FITTER),
+                            PodStatusHud.crackLine(stocked, PodStatusHud.CrackReader.UNDER_WATCH))
                     .map(line -> line.map(text -> ((TranslatableContents) text.getContents())
                                     .getKey()
                                     .replace("hud.deepcharter.pod.", ""))
                             .orElse(""))
                     .toList();
-            if (!shown.equals(List.of(row).subList(1, 5))) {
+            List<String> expected = Stream.of("", "_dry", "_seen", "_alone", "_ask", "_ask", "_ask", "", "_watch")
+                    .map(ending -> row[1].isEmpty() ? "" : row[1] + ending)
+                    .toList();
+            if (!shown.equals(expected)) {
                 throw new AssertionError(
-                        "The pilot with brick, the pilot without, another rider and one with no pilot read " + shown
+                        "The pilot with brick, the pilot without, another rider and one with no pilot; the pilot, a"
+                                + " rider and one with no pilot while only the fitter has brick; the fitter; and"
+                                + " anybody under a watch read " + shown
                                 + " of a crack that is " + phase);
             }
         }
@@ -1725,6 +1739,7 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("seepage_beside", "N E S W"),
                 line("seepage_bleeding"),
                 line("lining_dry"),
+                line("lava_above"),
                 line("hard_landing"),
                 line("glaze_holding", 12),
                 line("glaze_spent"),
@@ -1783,6 +1798,8 @@ public class CockpitHudClientTest implements FabricClientGameTest {
                 line("undertow_sheltered"),
                 line("liner", 3),
                 line("lining_lava", PodLining.rackSize(0)),
+                line("fitter_covers", 999),
+                line("fitter_watches"),
                 line("brace_working"),
                 line(
                         "soot",
@@ -1815,6 +1832,10 @@ public class CockpitHudClientTest implements FabricClientGameTest {
         cases.add(rowsOf(head, List.of(line("lining_cracks_dry"))));
         cases.add(rowsOf(head, List.of(line("lining_cracks_seen"))));
         cases.add(rowsOf(head, List.of(line("lining_cracks_alone"))));
+        cases.add(rowsOf(head, List.of(line("lining_cracks_ask"))));
+        cases.add(rowsOf(head, List.of(line("lining_cracks_watch"))));
+        cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_ask"))));
+        cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_watch"))));
         cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_seen"))));
         cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_alone"))));
         cases.add(rowsOf(head, List.of(line("burning"), line("lining_weeps_dry"))));

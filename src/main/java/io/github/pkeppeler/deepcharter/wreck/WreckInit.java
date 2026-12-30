@@ -15,6 +15,8 @@ public final class WreckInit {
         ConvoyWreck.init();
         ConvoyHymn.init();
         ShrineWreck.init();
+        CrawlerWreck.init();
+        SiphonChalk.init();
         ProspectorTrail.init();
     }
 }

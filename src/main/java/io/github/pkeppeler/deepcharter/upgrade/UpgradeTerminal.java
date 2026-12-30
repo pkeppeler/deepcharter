@@ -143,7 +143,7 @@ public final class UpgradeTerminal {
         int held = PodComponents.partOf(pod, track, charter.id())
                 .map(PartLabel::tier)
                 .orElse(0);
-        int cap = pod.chassis().tierCap();
+        int cap = pod.chassis().cap(track);
         boolean hasNeeded = track.needs()
                 .map(needs -> PodComponents.partOf(pod, needs, charter.id()).isPresent())
                 .orElse(true);
@@ -258,7 +258,8 @@ public final class UpgradeTerminal {
                             PodComponents.partOf(pod, track)
                                     .map(PartLabel::tier)
                                     .orElse(0),
-                            PodComponents.effectiveTier(pod, track)));
+                            PodComponents.effectiveTier(pod, track),
+                            pod.chassis().cap(track)));
                 }
                 // An unowned pod is anyone's and has no serial: the screen words that.
                 String serial = PodComponents.registration(pod)

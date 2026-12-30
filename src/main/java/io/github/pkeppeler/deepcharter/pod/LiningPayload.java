@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Serverbound: the pilot pressed the lining key. It carries nothing: the server finds the pod the sender pilots and decides
- * ({@link PodLining#toggle}). A sender who is not a pod's pilot is ignored.
+ * ({@link PodLining#toggle}). A sender who is not a pod's pilot or fitter is ignored.
  */
 public record LiningPayload() implements CustomPacketPayload {
     public static final Type<LiningPayload> TYPE =

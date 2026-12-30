@@ -50,6 +50,8 @@ final class TestSiteTable {
         // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
+        claim("CrawlerWreckTest", 6, -208, 207, -208, 207);
+        claim("SiphonChalkTest", 6, 33980, 34240, 35980, 36020);
         // Two rows of up to 24 crews' ways down, each with what a walk and a look reach round it.
         for (int layer = 2; layer <= LAST; layer++) {
             row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 59_888, 60_127);
@@ -64,6 +66,7 @@ final class TestSiteTable {
             row("PlacedNotesKnownGroundTest", layer, 135_968, 136_047, 320, 9, 59_968, 60_047);
         }
         exempt("HaulerChassisTest", "only in the test structure");
+        exempt("CrawlerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
         claim("HushTest", 3, 17008, 17055, 17008, 18079);
         claim("HushSoloTest", 3, 17008, 17055, 16880, 16927);
@@ -159,7 +162,7 @@ final class TestSiteTable {
         claim("ColonyTest", 0, 9484, 9516, 9484, 9516);
         claim("ColonyTest", 0, 8910, 9090, 8910, 9090);
 
-        row("CompanyRockBiteTest", 1, 4391, 4409, 64, 5, 5591, 5609);
+        row("CompanyRockBiteTest", 1, 4391, 4409, 64, 6, 5591, 5609);
 
         claim("CompanyRockLookTest", 1, 7499, 7501, 3007, 3009);
         claim("CompanyRockLookTest", 1, 3441, 3471, 5285, 5315);
@@ -524,7 +527,7 @@ final class TestSiteTable {
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
         row("LiningStrainPassingTest", 5, 37638, 37656, 32, 3, 35598, 35616);
-        row("LiningStrainTest", 5, 35590, 35608, 32, 33, 35590, 35608);
+        row("LiningStrainTest", 5, 35590, 35608, 32, 38, 35590, 35608);
         row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
         row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);

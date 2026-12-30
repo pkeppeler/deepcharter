@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.HaulerTuning;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.terminal.TerminalWares;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -119,6 +120,7 @@ public final class HangarScreen extends TerminalViewScreen {
         HangarTuning.Rare prospector = tuning.prospectorCatalyst();
         HangarTuning.Rare badger = tuning.restoreCost(Chassis.BADGER).rare().orElseThrow();
         HangarTuning.Rare hauler = tuning.restoreCost(Chassis.HAULER).rare().orElseThrow();
+        HangarTuning.Rare crawler = tuning.restoreCost(Chassis.CRAWLER).rare().orElseThrow();
         String prices = Component.translatable(
                         "screen.deepcharter.hangar.restore_prices",
                         Money.format(HangarPrices.restoringOwn(0)),
@@ -130,7 +132,10 @@ public final class HangarScreen extends TerminalViewScreen {
                         capitals(badger),
                         Money.format(HangarPrices.restoring(Chassis.HAULER)),
                         hauler.count(),
-                        capitals(hauler))
+                        capitals(hauler),
+                        Money.format(HangarPrices.restoring(Chassis.CRAWLER)),
+                        crawler.count(),
+                        capitals(crawler))
                 .getString();
         List<String> status = wrap(moleLine(hangar));
         // A wreck's own line says what bringing it home costs, so the price list gives way to it. The first tow's line
@@ -429,7 +434,7 @@ public final class HangarScreen extends TerminalViewScreen {
 
     /**
      * The restore button's tooltip: what it does, which wreck it would take when that is the crew's own, and when it
-     * is a Badger or a Hauler, what that is (#2164, #2550), since no other screen says.
+     * is a Badger, a Hauler or a Crawler, what that is (#2164, #2550, #713), since no other screen says.
      */
     private static Component restoreAbout(Optional<HangarView.Restore> wreck) {
         Component about = TerminalWares.about(HangarTerminal.TYPE, HangarTerminal.ware(HangarTerminal.RESTORE_WRECK));
@@ -457,6 +462,16 @@ public final class HangarScreen extends TerminalViewScreen {
                             hauler.boreHeight(),
                             Math.round((HaulerTuning.DEFAULT.hullTimes() - 1f) * 100),
                             Math.round((1f - HaulerTuning.DEFAULT.oreWeightShare()) * 100)));
+        }
+        if (near.chassis().equals(Chassis.CRAWLER)) {
+            Chassis crawler = Chassis.CRAWLER;
+            return and(
+                    about,
+                    Component.translatable(
+                            "screen.deepcharter.hangar.about.restore_crawler",
+                            crawler.seats(),
+                            crawler.tierCap(),
+                            crawler.cap(ComponentTrack.DRILL)));
         }
         if (!near.chassis().equals(Chassis.BADGER)) {
             return about;
