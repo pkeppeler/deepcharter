@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
 import io.github.pkeppeler.deepcharter.client.suit.SuitGaugeHud;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
+import io.github.pkeppeler.deepcharter.creature.BossFightFlag;
 import io.github.pkeppeler.deepcharter.creature.HeldFlag;
 import io.github.pkeppeler.deepcharter.pod.HullAlarm;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -16,8 +17,8 @@ import net.minecraft.client.player.LocalPlayer;
 
 /**
  * When a transmission waits so as not to be in the way (#2752): the local player, or the pod they are in, has a
- * creature on it, lies wrecked, or has a warning up that costs life or hull. A screen holds it too, in
- * {@link TransmissionOverlay#tick}.
+ * creature on it or a boss's fight round them, lies wrecked, or has a warning up that costs life or hull. A
+ * screen holds it too, in {@link TransmissionOverlay#tick}.
  */
 final class TransmissionWait {
     private TransmissionWait() {}
@@ -55,7 +56,7 @@ final class TransmissionWait {
         } else if (suitRunsOut(client, player)) {
             return true;
         }
-        // The server's one answer to whether a creature has hold of them or of their pod.
-        return HeldFlag.on(player);
+        // The server's answers to whether a creature has hold of them or their pod, and whether a boss fights them.
+        return HeldFlag.on(player) || BossFightFlag.on(player);
     }
 }

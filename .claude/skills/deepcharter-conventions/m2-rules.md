@@ -52,6 +52,7 @@
 - A first press that the client takes back when a screen closes is also dropped by the server on disconnect and on a change of level (`hangar/TwoPress.register`).
 - **A background `ClientLevel` shares its renderer with the shown one:** every renderer-facing callback of `ClientLevel` and `ClientChunkCache` (`sendBlockUpdated`, `setBlocksDirty`, `setSectionDirtyWithNeighbors`, `setSectionRangeDirty`, `ClientChunkCache.onLightUpdate`) is cancelled when `SeamClient.isBackground(level)`.
 - Every M2 issue's test classes and evidence scenario already exist as stubs ([tests.md](tests.md)). A new test class or scenario needs no registration. #53 creates `client/ui/` for the UI kit; it needs no init line.
+- A boss registers its woken fight with `BossFights.register` in its `init`, or story messages lie over its warning (#2804).
 - **A new attachment that gates gameplay on a tick path ships an `UnreadableChecks` test and states what the player gets when it is `Unreadable`; a safety net never silently switches off.**
 - **A feature that places a mob itself, outside the vanilla spawner, honours the `spawn_mobs` game rule and Peaceful, and places only inside its own zone and the world bounds.** The rule gates the placing tick, not the helper a test calls (`Drifters.tick`; test worlds pin `spawn_mobs` false, so a test that drives the tick sets it and restores it).
 - A client role derived from a synced list falls back to the visible passengers for a rider the list hasn't reached yet.

@@ -14,7 +14,9 @@ import io.github.pkeppeler.deepcharter.client.transmission.TransmissionLogScreen
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
+import io.github.pkeppeler.deepcharter.creature.BossFightFlag;
 import io.github.pkeppeler.deepcharter.creature.HeldFlag;
+import io.github.pkeppeler.deepcharter.creature.boss.BossFights;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -36,6 +38,7 @@ import io.github.pkeppeler.deepcharter.wreck.WreckState;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -84,6 +87,7 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
             aReplayDoesNotPlayTwice(context, singleplayer);
             aReplayIsNotHeldByTheOneBeforeIt(context, singleplayer);
             aHoldOnThePlayerHoldsAMessage(context, singleplayer);
+            aBossFightHoldsAMessage(context);
         }
     }
 
@@ -395,6 +399,34 @@ public class TransmissionStoryClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the hold over", client -> client.player != null && !HeldFlag.on(client.player));
         require(context.computeOnClient(client -> !TransmissionOverlay.drawn()), "not at once");
         ClientWait.until(context, "the message after the calm", client -> onScreen("t24"));
+        context.runOnClient(client -> TransmissionOverlay.reset());
+    }
+
+    /** The fight of a boss that the test adds, as the next boss adds its own: no other code knows of it (#2804). */
+    private static final AtomicBoolean IN_A_FIGHT = new AtomicBoolean();
+
+    static {
+        BossFights.register(player -> IN_A_FIGHT.get());
+    }
+
+    /**
+     * A message that comes due as a boss wakes is off the screen for the whole fight and plays after it, once.
+     */
+    private static void aBossFightHoldsAMessage(ClientGameTestContext context) {
+        context.runOnClient(client -> TransmissionOverlay.reset());
+        IN_A_FIGHT.set(true);
+        ClientWait.until(context, "the fight told", client -> client.player != null && BossFightFlag.on(client.player));
+        try (HeardSounds arrivals = arrivals(context)) {
+            context.runOnClient(client -> TransmissionOverlay.enqueue(t24()));
+            context.waitTicks(WATCHED_TICKS);
+            require(context.computeOnClient(client -> !TransmissionOverlay.active()), "a message waits out the fight");
+            IN_A_FIGHT.set(false);
+            ClientWait.until(
+                    context, "the fight over", client -> client.player != null && !BossFightFlag.on(client.player));
+            ClientWait.until(context, "the message after the calm", client -> onScreen("t24"));
+            context.waitTicks(WATCHED_TICKS);
+            require(arrivals.started().size() == 1, "it plays once: " + arrivals.started());
+        }
         context.runOnClient(client -> TransmissionOverlay.reset());
     }
 

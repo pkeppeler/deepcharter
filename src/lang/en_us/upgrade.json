@@ -158,7 +158,7 @@
   "screen.deepcharter.upgrade.needs_power": "NEEDS THE %s POWERED. SEE FUSES",
   "screen.deepcharter.upgrade.note.drill": "LAYER 5 HORNFELS: TIER %5$s IS %6$sX AS FAST\nLAYER 6 SCORIA: TIER %10$s+ IS %6$sX AS FAST",
   "screen.deepcharter.upgrade.note.radiator.best": "LAYER 6 HOT ROCK: %1$s HULL A SLAB.\nLAVA THERE BURNS %4$sX AS FAST AS ABOVE.",
-  "screen.deepcharter.upgrade.note.radiator": "LAYER 6 HOT ROCK: %1$s HULL A SLAB NOW,\nT%3$s: %2$s. LAVA THERE BURNS %4$sX AS FAST.",
+  "screen.deepcharter.upgrade.note.radiator": "LAYER 6 HOT ROCK: %1$s HULL A SLAB NOW,\nT%3$s: %2$s. LAVA THERE BURNS %4$sX FASTER.",
   "screen.deepcharter.upgrade.note.heat_shield": "TIER 3 BURNS THE PACK'S BRICKS FIRST,\nSO THE RACK STAYS FOR LINING.",
   "screen.deepcharter.upgrade.note.liner": "FROM LAYER 5 DOWN LAVA CRACKS THE BRICK BESIDE A POD THAT LINGERS. TIER 2 FUSES WHAT IT LAYS: AN ALL-FUSED WALL HOLDS TWICE AS LONG.",
   "screen.deepcharter.upgrade.note.map_crew": "CREWMATES SHARE WITHOUT IT.\nYOU SEE IT FROM THE POD'S SEATS;\nSHARED WAYPOINTS ON FOOT TOO.",

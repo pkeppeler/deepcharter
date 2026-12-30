@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
+import io.github.pkeppeler.deepcharter.creature.boss.BossFights;
 import io.github.pkeppeler.deepcharter.creature.boss.BossRefusals;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
@@ -69,6 +70,8 @@ public final class Undertow {
 
     public static void init() {
         UndertowSigns.init();
+        BossFights.register(player -> awake(player.level()).stream()
+                .anyMatch(fight -> !fight.isSinking() && fight.covers(player.level(), player.position())));
         ServerLifecycleEvents.SERVER_STARTED.register(Undertow::wakeAgain);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
         ServerTickEvents.END_LEVEL_TICK.register(Undertow::tick);

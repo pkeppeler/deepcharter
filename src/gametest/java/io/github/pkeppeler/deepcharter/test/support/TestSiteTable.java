@@ -529,7 +529,7 @@ final class TestSiteTable {
         row("LiningStrainPassingTest", 5, 37638, 37656, 32, 3, 35598, 35616);
         row("LiningStrainTest", 5, 35590, 35608, 32, 41, 35590, 35608);
         row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
-        row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
+        row("HardRockTest", 1, 33593, 33607, 32, 14, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
         row("ScabCrustTest", 6, 36192, 36207, 96, 26, 36192, 36207);
         claim("ScabCrustTest", 5, 36192, 36207, 36192, 36207);

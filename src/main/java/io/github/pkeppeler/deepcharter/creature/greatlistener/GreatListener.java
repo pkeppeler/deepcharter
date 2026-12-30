@@ -6,6 +6,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.boss.BossCrew;
 import io.github.pkeppeler.deepcharter.creature.boss.BossData;
+import io.github.pkeppeler.deepcharter.creature.boss.BossFights;
 import io.github.pkeppeler.deepcharter.creature.boss.BossRefusals;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
 import io.github.pkeppeler.deepcharter.pod.PodCharge;
@@ -51,6 +52,8 @@ public final class GreatListener {
         GreatListenerSigns.init();
         GreatListenerBodies.init();
         GreatListenerNodes.init();
+        BossFights.register(player -> awake(player.level()).stream()
+                .anyMatch(fight -> !fight.isLeaving() && fight.covers(player.position())));
         ServerLifecycleEvents.SERVER_STARTED.register(GreatListener::wakeAgain);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> AWAKE.clear());
         ServerTickEvents.END_LEVEL_TICK.register(level -> {

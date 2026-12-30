@@ -31,5 +31,6 @@ public final class CreatureInit {
         ScabCrust.init();
         Scabs.init();
         HeldFlag.init();
+        BossFightFlag.init();
     }
 }
