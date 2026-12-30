@@ -153,7 +153,7 @@
   "screen.deepcharter.upgrade.need.brick_press": "NEEDS A SPOIL HOPPER.",
   "screen.deepcharter.upgrade.need.brick_rack": "BRICK NEEDS A SPOIL HOPPER.",
   "screen.deepcharter.upgrade.note.brick_rack": "A FULL RACK OF %3$s ADDS MASS %4$s.",
-  "screen.deepcharter.upgrade.note.brick_press": "BY HAND, SEATED, POD STOPPED:\nPOD SCREEN (%7$s), BRICK BUTTON.\nTO THE RACK, THEN YOUR PACK.\n%8$s SPOIL A BRICK, SAME AS THE\nORE PROCESSOR. %9$s S A BATCH.",
+  "screen.deepcharter.upgrade.note.brick_press": "POD STOPPED (A FITTER NEED NOT):\nPOD SCREEN (%7$s), BRICK BUTTON.\nTO THE RACK, THEN YOUR PACK.\n%8$s SPOIL A BRICK, SAME AS THE\nORE PROCESSOR. %9$s S A BATCH.",
   "screen.deepcharter.upgrade.note.coolant": "A CANISTER QUENCHES %2$s LAVA CELLS.\nBUY CANISTERS AT THE FUEL PUMP.",
   "screen.deepcharter.upgrade.needs_power": "NEEDS THE %s POWERED. SEE FUSES",
   "screen.deepcharter.upgrade.note.drill": "LAYER 5 HORNFELS: TIER %5$s IS %6$sX AS FAST\nLAYER 6 SCORIA: TIER %10$s+ IS %6$sX AS FAST",

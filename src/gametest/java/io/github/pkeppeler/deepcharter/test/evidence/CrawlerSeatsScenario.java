@@ -4,28 +4,35 @@ import io.github.pkeppeler.deepcharter.client.hangar.HangarScreen;
 import io.github.pkeppeler.deepcharter.hangar.HangarTerminal;
 import io.github.pkeppeler.deepcharter.hangar.HangarView;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.PodChoice;
 import io.github.pkeppeler.deepcharter.terminal.TerminalFeature;
 import io.github.pkeppeler.deepcharter.terminal.TerminalView;
 import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
+import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.HangarViews;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.InputType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Evidence scenario "crawler-seats" for #713: what each of a Crawler's four sees with all aboard, driving, drilling and
- * from the chase camera, and the hangar's page with a Crawler's wreck in reach, at both GUI sizes. Its model is a
- * stand-in until the look is picked.
+ * from the chase camera, the pod itself from in front and behind, and the hangar's page with a Crawler's wreck in
+ * reach, at both GUI sizes.
  */
 public class CrawlerSeatsScenario extends EvidenceScenario {
     @Override
@@ -54,8 +61,39 @@ public class CrawlerSeatsScenario extends EvidenceScenario {
                         seat,
                         start.add(3, 0, 4 + SeatTakes.APART * seat));
             }
+            fromOutside(context, singleplayer, start.add(-14, 0, 0));
             hangar(context);
         }
+    }
+
+    /** The pod under lamps of its own, for what it looks like. */
+    private void fromOutside(ClientGameTestContext context, TestSingleplayerContext singleplayer, Vec3 place) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = SeatTakes.player(server);
+            player.stopRiding();
+            player.setGameMode(GameType.CREATIVE);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            BlockPos over = BlockPos.containing(place);
+            for (BlockPos lamp : List.of(
+                    over.offset(-5, 4, -5), over.offset(5, 4, -5), over.offset(-5, 4, 5), over.offset(5, 4, 5))) {
+                player.level().setBlockAndUpdate(lamp, Blocks.LIGHT.defaultBlockState());
+            }
+            PodEntity pod = TestEntities.create(PodRegistry.CRAWLER, player.level());
+            pod.setPos(place);
+            player.level().addFreshEntity(pod); // arrived-ok: the player has been on this ground for the whole scenario
+        });
+        context.runOnClient(client -> client.options.setCameraType(CameraType.FIRST_PERSON));
+        ClientChecks.withHudHidden(context, () -> {
+            for (boolean front : new boolean[] {true, false}) {
+                Vec3 eye = place.add(-4.5, 3.2, front ? 6 : -6);
+                teleportLooking(singleplayer, eye.add(0, -1.62, 0), eye, place.add(0, 1.2, 0));
+                ClientWait.arrived(context, singleplayer.getServer());
+                ClientWait.until(context, "the ground drawn", ClientWait::isWorldDrawn);
+                context.waitTicks(20); // tick-wait: the lamps' light is drawn
+                screenshot(context, "crawler-" + (front ? "from-the-front" : "from-behind"));
+            }
+        });
     }
 
     /** The prices with a Crawler among them, and the restore's tip with its wreck in reach. */

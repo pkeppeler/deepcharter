@@ -16,6 +16,7 @@ One number, `tierCap`, said two things: the best part a chassis takes, and which
 - **What part a chassis takes is asked for each track** (`Chassis.cap`). A chassis may be held to less on a track (`Chassis.holding`), never to more, so `tierCap` stays the best tier it takes of anything.
 - **Move Parts leaves a part with the pod that works it in full.** A Hauler's tier 5 drill stays on the Hauler. A part that neither pod works in full still moves up, as before.
 - **The Crawler is held to a tier 4 drill.** By the balance model, with every part, a Crawler with a tier 5 drill would earn 9% less than a Hauler in layer 6. Few would feel that, and the Hauler would have no work left. With tier 4 it is 18% less in layer 6 and 63% less in layer 5. So the Hauler opens the way, and the Crawler works where the lava is.
+- **A heat shield over tier 3 is for the Crawler and what comes after it.** The track ends at tier 3 today, and tier 4 comes with [#714](https://github.com/pkeppeler/deepcharter/issues/714). The Badger and the Hauler are held to 3 now, so nothing changes for them then or today.
 - **The rock of layers 6 and 7 never asks a Crawler for a drill it cannot take.** It is found in layer 6, and layer 7 is built for it. Rock there that cuts slowly under a tier 5 drill, as hornfels does, would leave it slow where it is meant to work. Whoever builds either layer keeps the rock to a tier 4 drill, or gives the Crawler tier 5 and says what the Hauler is then for.
 - **The Crawler takes 0.67 of the heat from lava, gas and hot rock alike,** and one place says so. With coolant and a liner no lava reaches the hull in layer 6, so there the hot rock is what the lean is for. In the model a Crawler with every part survives 2.5 times as well as a Hauler with radiator 5, and 2.3 times with radiator 4. Without the lean on hot rock it would be 1.7 and 1.5 times, and 1.5 is the least it should be.
 - **With radiator 4 the Crawler earns 3% more than a Hauler, and that stays.** Radiator 5 is what makes a crew ready for layer 6. One that comes early has a reason to want the Crawler.
@@ -28,7 +29,7 @@ One number, `tierCap`, said two things: the best part a chassis takes, and which
 
 ## Consequences
 
-- The Crawler is the one shipped chassis held to less on a track (`ChassisLadderTest`). It is as wide as the Hauler before it and a row lower, so on the ladder it is bigger by what it bears and not by its box (`ShippedChassisTest`).
+- Three shipped chassis are held on a track (`ChassisLadderTest`): the Crawler on the drill, the Badger and the Hauler on the heat shield. Only the first is less than what is sold today. The Crawler is as wide as the Hauler before it and a row lower, so on the ladder it is bigger by what it bears and not by its box (`ShippedChassisTest`).
 - One method says what the chassis takes of heat (`PodCrawler.heatShare`). Lava and gas read it through the radiator's share, and hot rock beside it (`HotRock.hullPerSlab`).
 - The upgrade terminal's view carries the cap of each track. Its head line still says the chassis' own.
 - The figures are the balance model's, on layer 6 as [#2717](https://github.com/pkeppeler/deepcharter/issues/2717) had it on 2026-12-28 (5d8910bd7), where scoria asks for a tier 4 drill. The one for a tier 5 drill is of the same day, with scoria at tier 5. Nobody has flown them. The price is of 2026-12-29.

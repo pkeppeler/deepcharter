@@ -46,7 +46,8 @@ public class ChassisLadderTest {
     }
 
     /**
-     * Each track's cap is the chassis' own or the track's best; only the Crawler is held to less, on its drill (#713).
+     * Each track's cap is the chassis' own or the track's best; only the Crawler is held to less of what the game sells
+     * today, on its drill (#713).
      */
     @GameTest
     public void everyShippedChassisTakesItsCapOnEveryTrack(GameTestHelper helper) {
@@ -61,6 +62,25 @@ public class ChassisLadderTest {
                         chassis.id() + "'s cap on " + track.id());
             }
         }
+        helper.succeed();
+    }
+
+    /**
+     * Whatever the track's best tier comes to be (#714), a chassis before the Crawler takes a heat shield of tier 3 at
+     * most, and the Crawler as good a one as its cap lets it.
+     */
+    @GameTest
+    public void aHeatShieldOverTierThreeIsForTheCrawlerAndLaterPods(GameTestHelper helper) {
+        for (Chassis chassis : Chassis.all()) {
+            int most = chassis.heldTo().getOrDefault(ComponentTrack.HEAT_SHIELD, chassis.tierCap());
+            boolean before = chassis.rank() < Chassis.CRAWLER.rank();
+            expect(helper, before, most <= 3, chassis.id() + ", up to tier " + most + ", is kept from a better shield");
+        }
+        expect(
+                helper,
+                false,
+                Chassis.CRAWLER.heldTo().containsKey(ComponentTrack.HEAT_SHIELD),
+                "the Crawler is held on the heat shield");
         helper.succeed();
     }
 

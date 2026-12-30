@@ -5203,13 +5203,13 @@ A spare can in a pilot's pack costs the lift of more than one ore on every trip.
 
 **The restore.** $200,000 (`HangarTuning.restoreCosts`, "crawler"). And 1 Nervium, which the node in the Great Listener's lair gives to a crew that has driven it off (#929). Short of either, the refusal names both and where the Nervium comes from.
 
-**What the seats see (A).** Who sits behind another rider looks past them: with the stand-in, the operator and the fitter sit higher than the pilot and the navigator and farther out, and `tools/tests/test_pod_sight.py` lets heads cover at most a tenth of the middle quarter of a second row's picture, straight ahead and 30 degrees down. Aboard any pod no name stands over those who share it, in any view (`CrewNames`): from the chase view it would lie on the hull round the crosshair, over somebody the hull hides. Over other pods' riders, and from outside, names stay. In a shaft of its own bore the Crawler's chase view goes to the rider's eyes, as other pods' does ([ADR 0169](../adr/0169-a-chase-view-with-no-room-behind-the-rider-goes-to-its-eyes-through-one-mixin.md)).
+**What the seats see (A).** Who sits behind another rider looks past them: the operator and the fitter sit higher than the pilot and the navigator and farther out, and `tools/tests/test_pod_sight.py` lets heads cover at most a tenth of the middle quarter of a second row's picture, straight ahead and 30 degrees down. Aboard any pod no name stands over those who share it, in any view (`CrewNames`): from the chase view it would lie on the hull round the crosshair, over somebody the hull hides. Over other pods' riders, and from outside, names stay. In a shaft of its own bore the Crawler's chase view goes to the rider's eyes, as other pods' does ([ADR 0169](../adr/0169-a-chase-view-with-no-room-behind-the-rider-goes-to-its-eyes-through-one-mixin.md)).
 
 **Where it is (A).** On the road past Checkpoint's gate, with one lamp still burning on its back wall, one for every charter that has had none, as the Hauler and the Badger are ([ADR 0315](../adr/0315-rozs-crawler-waits-at-checkpoint-and-her-chalk-on-the-siphon-pipes-says-which-way.md)). Up in the Arteries Roz chalked the way on the Company's siphon pipes. Whoever sees one from within 16 blocks reads it: "Chalk: my Crawler, 350 m north-west, below. Tow her home. —R." For ten minutes their objective line keeps the way, until one of the crew has seen her. Past 500 m it says to bring a Hauler: that far and back is about all that a tug with its best tank and a full fuel can has. The next pipe to speak stands at least 200 blocks on. A crew that has had its Crawler reads none, nor does one whose wreck stands at the hangar while they save for it.
 
 **Knobs.** `CrawlerTuning`, `HangarTuning.restoreCosts`, `ChalkTuning`.
 
-**Still to come.** Its look: the model in the game is a stand-in.
+**The look (A).** Four feet, sheet C of `tools/crawler_looks.py`: the orchestrator's pick. The user has not chosen, and may take another ([#2798](https://github.com/pkeppeler/deepcharter/issues/2798)).
 
 ## Lining cracks (#715, A)
 

@@ -25,15 +25,17 @@ public record Chassis(
     public static final Chassis PROSPECTOR = new Chassis("prospector", 2, 3, 2.9f, 2.9f);
     /**
      * The Badger (#2164): 3.9 wide and 2.9 tall, so a 4 x 3 bore, the next rung of the bore-width ladder (ADR 0043)
-     * and under the colony's 4 x 4 doors. The pilot's seat, the navigator's, then the operator's.
+     * and under the colony's 4 x 4 doors. The pilot's seat, the navigator's, then the operator's. A heat shield over
+     * tier 3 is for the Crawler and what comes after it (#713, ADR 0314).
      */
-    public static final Chassis BADGER = new Chassis("badger", 3, 4, 3.9f, 2.9f);
+    public static final Chassis BADGER = new Chassis("badger", 3, 4, 3.9f, 2.9f).holding(ComponentTrack.HEAT_SHIELD, 3);
 
     /**
      * The Hauler (#2550): 3.9 wide and 3.9 tall, so a 4 x 4 bore: as wide as the Badger's, one row taller, and as big
-     * as the colony's 4 x 4 doors let a pod be (ADR 0043). The pilot's seat, the navigator's, then the operator's.
+     * as the colony's 4 x 4 doors let a pod be (ADR 0043). The pilot's seat, the navigator's, then the operator's. Held
+     * on the heat shield as the Badger is.
      */
-    public static final Chassis HAULER = new Chassis("hauler", 3, 5, 3.9f, 3.9f);
+    public static final Chassis HAULER = new Chassis("hauler", 3, 5, 3.9f, 3.9f).holding(ComponentTrack.HEAT_SHIELD, 3);
 
     /**
      * Roz's Crawler (#713), layer 6's pod: a Badger's box, for a hull that lies low under a lava hall's roof. The
@@ -61,7 +63,6 @@ public record Chassis(
     }
 
     /** This chassis, but taking parts of {@code track} only up to {@code tier}, under its {@link #tierCap}. */
-    // const-param: only the Crawler is held yet; a test chassis is held on another track and tier
     public Chassis holding(ComponentTrack track, int tier) {
         Map<ComponentTrack, Integer> held = new EnumMap<>(ComponentTrack.class);
         held.putAll(heldTo);
