@@ -519,6 +519,8 @@ message.deepcharter.convoy.complement  192 | NW
 message.deepcharter.convoy.drill
 message.deepcharter.convoy.sealed
 message.deepcharter.lymphium.*
+message.deepcharter.mole_0117.drill
+message.deepcharter.mole_0117.tow
 
 # The Nervium (#929)
 message.deepcharter.nervium.*

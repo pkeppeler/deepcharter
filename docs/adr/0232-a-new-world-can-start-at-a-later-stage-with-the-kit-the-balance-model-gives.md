@@ -50,6 +50,7 @@ Every saved record and attachment. A new one belongs in this table.
 | `PadData`, `FindSetData`, `WorkOrderData`, `RecordsData` | by choice, outside the model |
 | `SharedWaypoints` | a crew shares its own, once it has any |
 | `TowCables` | notes a tow by itself |
+| `PlacedNotesData` | a Note is set as the crew comes by |
 | `NotesData`, `PencilPathsData`, `KnownRecipesData`, `PersonalHandbookData` | found by looking |
 | `GreatListenerData` | no charter has met the Great Listener |
 | `LairData` | nothing: the first crew in layer 5 gets the lair chosen |
