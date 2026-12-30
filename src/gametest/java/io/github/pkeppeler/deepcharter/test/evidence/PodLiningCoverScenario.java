@@ -30,20 +30,20 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Evidence scenario "pod-lining-cover" (#1673, #1667): a Mole rests at the bottom of a 2 x 2 shaft. Lava runs in the
- * east wall of its ring below its feet, an open cave is in the west wall, and lava pours down the shaft from above. One
- * press of the lining key lays the lid over the pod (the readout says LINING LID), then bricks over the lava in the
- * ring (LINING LAVA), and stops by itself with the cave still open. A second press lines the rest of the ring (LINING
- * RING).
+ * Evidence scenario "pod-lining-cover" (#1673, #1667): a Mole rests in a chamber of its own size under a chimney of
+ * one cell, too narrow for a pod to have come by. Lava runs in the east wall of its ring below its feet, an open cave
+ * is in the west wall, and lava pours down the chimney. One press of the lining key lays the lid over the pod (the
+ * readout says LINING ROOF), then bricks over the lava in the ring (LINING LAVA), and stops by itself with the cave
+ * still open. A second press lines the rest of the ring (LINING RING).
  */
 public class PodLiningCoverScenario extends EvidenceScenario {
     private static final int X = 4500;
     private static final int Z = 4900;
-    /** The pod's feet: the shaft's floor, well under the room the scenario shares its Y with. */
+    /** The pod's feet: the chamber's floor, well under the room the scenario shares its Y with. */
     private static final int FEET_Y = LAYER_ROOM_Y - 12;
     /** A Mole's box is 3 tall: the lid is the row over it. */
     private static final int LID_Y = FEET_Y + 3;
-    /** The lava source that pours down the shaft, five rows over the lid: the watch reads it well before it lands. */
+    /** The lava source that pours down the chimney, five rows over the lid: the watch reads it well before it lands. */
     private static final int SOURCE_Y = LID_Y + 5;
 
     private static final int RADIUS = 5;
@@ -97,7 +97,7 @@ public class PodLiningCoverScenario extends EvidenceScenario {
             });
             tickFrames(context, 10);
 
-            // Lava pours down the shaft. The lava watch reads it from above, so the lining lays the lid first.
+            // Lava pours down the chimney. The lava watch reads it from above, so the lining lays the lid first.
             singleplayer
                     .getServer()
                     .runOnServer(server -> TestLayers.level(server, 1)
@@ -128,9 +128,9 @@ public class PodLiningCoverScenario extends EvidenceScenario {
                 long cave = west().stream()
                         .filter(cell -> one.getBlockState(cell).isAir())
                         .count();
-                return lid == 4 && lava == 2 && cave == 4 && state.used() == 6
+                return lid == 1 && lava == 2 && cave == 4 && state.used() == 3
                         ? ""
-                        : "lid " + lid + " of 4, lava " + lava + " of 2, cave cells open " + cave + " of 4, " + state;
+                        : "lid " + lid + " of 1, lava " + lava + " of 2, cave cells open " + cave + " of 4, " + state;
             });
             if (!covered.isEmpty()) {
                 throw new AssertionError(
@@ -202,7 +202,7 @@ public class PodLiningCoverScenario extends EvidenceScenario {
         throw new AssertionError("The readout never showed " + key);
     }
 
-    /** The lid: the 2 x 2 row over the pod's box. */
+    /** The 2 x 2 row over the pod's box: rock, but for the lowest cell of the chimney. */
     private static List<BlockPos> lid() {
         return List.of(
                 new BlockPos(X - 1, LID_Y, Z - 1),
@@ -229,14 +229,20 @@ public class PodLiningCoverScenario extends EvidenceScenario {
     }
 
     /**
-     * A block of stone with the 2 x 2 shaft up through it, a cave two cells deep in the west wall at the pod's feet, a
-     * lava pocket sealed in the east wall, and lamps so the walls show.
+     * A block of stone with the pod's 2 x 2 chamber and the chimney up from it, a cave two cells deep in the west
+     * wall at the pod's feet, a lava pocket sealed in the east wall, and lamps so the walls show.
      */
     private static void build(ServerLevel level) {
         RoomCarver.carve(level, X - RADIUS, X + RADIUS, FEET_Y - 2, SOURCE_Y + 2, Z - RADIUS, Z + RADIUS, Blocks.STONE);
         RoomCarver.carve(
                 level,
                 new BlockPos(X - 1, FEET_Y, Z - 1),
+                new BlockPos(X, LID_Y - 1, Z),
+                Blocks.AIR.defaultBlockState(),
+                Block.UPDATE_ALL);
+        RoomCarver.carve(
+                level,
+                new BlockPos(X, LID_Y, Z),
                 new BlockPos(X, SOURCE_Y + 1, Z),
                 Blocks.AIR.defaultBlockState(),
                 Block.UPDATE_ALL);

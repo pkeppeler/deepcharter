@@ -24,6 +24,7 @@ src/main/resources/data/deepcharter/dimension_type/layer_2.json	unplaced
 src/main/resources/data/deepcharter/tags/block/burst_breaks.json	every
 src/main/resources/data/deepcharter/tags/block/deep_rock.json	every
 src/main/resources/data/deepcharter/tags/block/finds.json	every
+src/main/resources/data/deepcharter/tags/block/lava_stone.json	every
 src/main/resources/data/deepcharter/tags/block/layer_ground.json	every
 src/main/resources/data/deepcharter/tags/block/lining.json	every
 src/main/resources/data/deepcharter/tags/block/listener_ground.json	every

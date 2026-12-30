@@ -240,6 +240,15 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
+        // A block of rock for each case.
+        row("DrownedShaftTest", 4, 48976, 49024, 64, 20, 55976, 56024);
+        row("DrownedShaftCurrentTest", 4, 50256, 50304, 64, 9, 55976, 56024);
+        row("DrownedShaftLinesTest", 4, 50832, 50880, 64, 11, 55976, 56024);
+        // A dive's room in each row, and the shaft under it.
+        row("StoneInShaftTest", 2, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 3, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 4, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 5, 51984, 52031, 64, 48, 51984, 52031);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
