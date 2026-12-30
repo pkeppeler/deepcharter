@@ -101,7 +101,7 @@ public final class HeatBelow {
     }
 
     /** What the ground of the hot layer asks of a suit. */
-    // test-seam: as above
+    // test-seam: the client test lays out the suit's line with the heat a player is told
     public static int heat() {
         return DepthRatings.forLayer(HotRock.LAYER)
                 .map(row -> row.of(RatingAxis.HEAT))

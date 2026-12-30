@@ -89,7 +89,7 @@ public final class Lairs {
     }
 
     /** That, and where. */
-    // test-seam: as above
+    // test-seam: a test reads what bars a clearing, and where it is
     public record Bar(By by, String where) {}
 
     /** The choice of a level, while its world has no lair. Server thread only. */

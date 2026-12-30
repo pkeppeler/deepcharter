@@ -429,6 +429,10 @@ public class HushTest {
                     charter[1] = found(second[0]);
                     above[0] = arena.personAbove("HushOther", 6, 0);
                     charter[2] = found(above[0]);
+                    // In survival: one in creative is in no fight wherever they stand.
+                    above[0].player().setGameMode(GameType.SURVIVAL);
+                    above[0].player().setNoGravity(true);
+                    above[0].player().setPermanentlyInvulnerable(true);
                     // In the Quiet, past its hearing.
                     far[0] = arena.person("HushFar", 100, 0);
                     far[0].player().setNoGravity(true);
@@ -445,6 +449,7 @@ public class HushTest {
                                     BossFightFlag.on(person[0].player()) && BossFightFlag.on(second[0].player()),
                                     "everyone in its hearing is in the fight (#2804)");
                             expect(helper, !BossFightFlag.on(far[0].player()), "who is out of its hearing is not");
+                            expect(helper, !BossFightFlag.on(above[0].player()), "nor who is over its zone");
                             // Up through the roof, into the Spore Fields: a towed pod passes through blocks.
                             arena.badger().setPos(arena.above(0, 0));
                         }
