@@ -891,7 +891,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         int held = PodComponents.effectiveTier(pod, ComponentTrack.DRILL);
         int asked = stage == Stage.LAYER_5 ? 5 : 4;
         String price = "$" + Money.format(UpgradeTuning.DEFAULT.priceOver(ComponentTrack.DRILL, asked, held));
-        boolean takesIt = pod.chassis().tierCap() >= asked;
+        boolean takesIt = pod.chassis().cap(ComponentTrack.DRILL) >= asked;
         return line.startsWith(stage == Stage.LAYER_5 ? "Hornfels, layer 5's rock" : "Scoria, layer 6's rock")
                 && line.contains(" tier " + asked + " drill")
                 && line.contains(price) == takesIt

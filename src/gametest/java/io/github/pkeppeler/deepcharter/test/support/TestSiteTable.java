@@ -50,7 +50,23 @@ final class TestSiteTable {
         // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
+        claim("CrawlerWreckTest", 6, -208, 207, -208, 207);
+        claim("SiphonChalkTest", 6, 33980, 34240, 35980, 36020);
+        // Two rows of up to 24 crews' ways down, each with what a walk and a look reach round it.
+        for (int layer = 2; layer <= LAST; layer++) {
+            row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 59_888, 60_127);
+            row("PlacedNotesExplorerTest", layer, 59_888, 60_127, 2_000, 24, 61_888, 62_127);
+        }
+        for (int layer = 2; layer <= LAST; layer++) {
+            // The halls, in a row, and the one clearing that is looked for near the ninth.
+            row("PlacedNotesTest", layer, 119_968, 120_047, 320, 9, 59_968, 60_047);
+            claim("PlacedNotesTest", layer, 122_752, 123_103, 59_840, 60_191);
+            row("PlacedNotesTest", layer, 126_368, 126_447, 320, 6, 59_968, 60_047);
+            row("PlacedNotesMoleTest", layer, 132_768, 132_847, 320, 9, 59_968, 60_047);
+            row("PlacedNotesKnownGroundTest", layer, 135_968, 136_047, 320, 9, 59_968, 60_047);
+        }
         exempt("HaulerChassisTest", "only in the test structure");
+        exempt("CrawlerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
         claim("HushTest", 3, 17008, 17055, 17008, 18079);
         claim("HushSoloTest", 3, 17008, 17055, 16880, 16927);
@@ -146,7 +162,7 @@ final class TestSiteTable {
         claim("ColonyTest", 0, 9484, 9516, 9484, 9516);
         claim("ColonyTest", 0, 8910, 9090, 8910, 9090);
 
-        row("CompanyRockBiteTest", 1, 4391, 4409, 64, 5, 5591, 5609);
+        row("CompanyRockBiteTest", 1, 4391, 4409, 64, 6, 5591, 5609);
 
         claim("CompanyRockLookTest", 1, 7499, 7501, 3007, 3009);
         claim("CompanyRockLookTest", 1, 3441, 3471, 5285, 5315);
@@ -227,6 +243,15 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
+        // A block of rock for each case.
+        row("DrownedShaftTest", 4, 48976, 49024, 64, 20, 55976, 56024);
+        row("DrownedShaftCurrentTest", 4, 50256, 50304, 64, 9, 55976, 56024);
+        row("DrownedShaftLinesTest", 4, 50832, 50880, 64, 11, 55976, 56024);
+        // A dive's room in each row, and the shaft under it.
+        row("StoneInShaftTest", 2, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 3, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 4, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 5, 51984, 52031, 64, 48, 51984, 52031);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
@@ -502,7 +527,7 @@ final class TestSiteTable {
         claim("OrePlacementTest", 2, 6400, 6495, 6400, 6495);
 
         row("LiningStrainPassingTest", 5, 37638, 37656, 32, 3, 35598, 35616);
-        row("LiningStrainTest", 5, 35590, 35608, 32, 33, 35590, 35608);
+        row("LiningStrainTest", 5, 35590, 35608, 32, 38, 35590, 35608);
         row("LiningStrainTest", 4, 35590, 35608, 32, 12, 35590, 35608);
         row("HardRockTest", 1, 33593, 33607, 32, 11, 33593, 33607);
         claim("MagmaBeltTest", 6, 35184, 35311, 35184, 35311);
@@ -591,8 +616,8 @@ final class TestSiteTable {
         claim("PodBraceTest", 1, 4095, 4105, 3795, 3805);
         claim("PodBraceTest", 1, 4195, 4205, 3795, 3805);
 
-        // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
-        row("PodChunkLoadTest", 0, 55984, 56031, 64, 5, 55984, 56031);
+        // Seven sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
+        row("PodChunkLoadTest", 0, 55984, 56031, 64, 7, 55984, 56031);
 
         claim("FuseBoxTest", 1, 9795, 9804, 3395, 3405);
         claim("FuseBoxTest", 1, 9859, 9868, 3395, 3405);
@@ -623,7 +648,7 @@ final class TestSiteTable {
         claim("PodDrillTest", LAST, 4213, 4219, 2997, 3003);
         claim("PodDrillTest", UNBUILT, 3123, 3134, 2995, 3005);
         claim("PodDrillTest", UNBUILT, 3187, 3198, 2995, 3005);
-        row("PodDrillTest", 1, 9295, 9306, 64, 5, 2995, 3005);
+        row("PodDrillTest", 1, 9295, 9306, 64, 6, 2995, 3005);
 
         // Rooms 32 apart, 23 across with their shells, for the pods that cross a hole of their own size.
         claim("PodOverShaftTest", 1, 27988, 28012, 2988, 5028);
@@ -875,6 +900,13 @@ final class TestSiteTable {
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowingTest", 2, 2297, 2303, 2297, 2303);
+        claim("TowNeverJumpsTest", 1, 16399, 16441, 14335, 14869);
+        claim("TowNeverJumpsTest", 1, 16399, 16441, 14079, 14325);
+        // From the one a teleporter takes a tower, a kilometre off, to the other.
+        claim("TowNeverJumpsTest", 1, 16463, 16505, 14335, 14357);
+        claim("TowNeverJumpsTest", 1, 17463, 17505, 14335, 14357);
+        claim("TowThroughRealRockTest", 4, 17599, 17649, 19899, 19925);
+        claim("TowThroughRealRockTest", 1, 17584, 17839, 20048, 20111);
         // A lane of 6 for each pair of pod sizes, room for eight sizes.
         claim("TowTightBoreTest", 1, 16399, 16441, 14999, 15385);
         claim("TowTightBoreTest", 1, 16399, 16421, 14983, 14992);

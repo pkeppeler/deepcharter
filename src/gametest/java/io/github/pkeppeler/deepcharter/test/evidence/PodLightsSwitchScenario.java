@@ -111,6 +111,8 @@ public class PodLightsSwitchScenario extends EvidenceScenario {
             tickFrames(context, HOLD_FRAMES);
             singleplayer.getServer().runOnServer(server -> pod(server).setStranded(true));
             screenStill(context, "pod-lights-no-power");
+            tooltipStill(context);
+            onACrawler(context, singleplayer);
         }
     }
 
@@ -124,6 +126,47 @@ public class PodLightsSwitchScenario extends EvidenceScenario {
         context.getInput().resizeWindow(WIDE[0], WIDE[1]);
         context.waitTicks(3);
         close(context);
+    }
+
+    /** The switch of the dry Mole under the cursor, with the tooltip that says what to do. */
+    private void tooltipStill(ClientGameTestContext context) {
+        PodScreen screen = openPodScreen(context);
+        LightsButton.hover(context, screen);
+        context.waitTicks(3);
+        screenshot(context, "pod-lights-tooltip");
+        close(context);
+    }
+
+    /** The pilot of a Crawler, whose two seat buttons share the screen with the switch. */
+    private void onACrawler(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerLevel one = TestLayers.level(server, 1);
+            PodEntity mole = pod(server);
+            player.stopRiding();
+            mole.discard();
+            PodEntity crawler = TestEntities.create(PodRegistry.CRAWLER, one);
+            crawler.setPos(X - HALF_LENGTH + 3, FEET_Y, Z);
+            crawler.setYRot(FACING_EAST);
+            one.addFreshEntity(crawler);
+            PodComponents.register(
+                    crawler,
+                    Charters.charterOfOrThrow(server, player.getUUID())
+                            .orElseThrow()
+                            .id());
+            crawler.setFuel(100f);
+            ScannerPods.fit(server, player, crawler, ComponentTrack.LIGHTS, 2);
+            if (!player.startRiding(crawler)) {
+                throw new AssertionError("the player could not mount the Crawler");
+            }
+        });
+        ClientWait.until(
+                context,
+                "the pilot in the Crawler",
+                client -> client.player != null
+                        && client.player.getVehicle() instanceof PodEntity pod
+                        && pod.getType() == PodRegistry.CRAWLER);
+        screenStill(context, "pod-lights-crawler");
     }
 
     private static PodEntity pod(MinecraftServer server) {

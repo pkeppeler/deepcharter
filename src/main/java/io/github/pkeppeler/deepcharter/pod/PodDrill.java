@@ -375,15 +375,27 @@ public final class PodDrill {
                     ticks = Math.max(
                             ticks, PodDrill.drillTicks(stats, LayerBlocks.BREACH_CRUST.defaultDestroyTime(), depth));
                 } else if (breakable(state)) {
-                    ticks = Math.max(
-                            ticks,
-                            PodDrill.drillTicks(
-                                    stats,
-                                    state.getDestroySpeed(level, pos) * HardRock.slows(state, drillTier),
-                                    depth));
+                    ticks = Math.max(ticks, PodDrill.drillTicks(stats, hardness(pos, state, drillTier), depth));
                 }
             }
             return ticks;
+        }
+
+        /**
+         * How hard a block is to this drill. What lava and water left in a layer ({@link LayerBlocks#LAVA_STONE}) is
+         * never harder than the layer's own rock: a flooded bore turns each source of lava it reaches to obsidian,
+         * which would hold a drill for a minute (#2792).
+         */
+        private float hardness(BlockPos pos, BlockState state, int drillTier) {
+            float hardness = state.getDestroySpeed(level, pos) * HardRock.slows(state, drillTier);
+            if (!state.is(LayerBlocks.LAVA_STONE)) {
+                return hardness;
+            }
+            return LayerChain.layerAt(level, pos.getY())
+                    .map(band -> LayerBlocks.layerGround(band.layer()).defaultBlockState())
+                    .map(rock ->
+                            Math.min(hardness, rock.getBlock().defaultDestroyTime() * HardRock.slows(rock, drillTier)))
+                    .orElse(hardness);
         }
 
         /** A full bay, or cargo that cannot be read, loses the ore: a drill that refused would trap the pod in its own tunnel (SPEC: only ore is kept). */

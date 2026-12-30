@@ -15,6 +15,8 @@ import pod_sight as ps  # noqa: E402
 MOST_COVERED = 0.55
 # The least of the same picture that each part of the bore has to fill, for a pilot to see where the pod goes.
 LEAST_SEEN = 0.01
+# How much of where a rider aims the heads before them may cover, for a seat in a second row.
+MOST_CROWDED = 0.10
 
 
 @functools.cache
@@ -35,7 +37,9 @@ class Flickers(unittest.TestCase):
                 self.assertEqual([], ps.flickers(pod(name)), "set one of each two a pod_concepts.HAIR off the other's plane")
 
     def test_no_two_faces_of_a_drowned_pod_flicker(self):
-        self.assertEqual([], ps.flickers(convoy_models.drowned()))
+        for made in (convoy_models.drowned, convoy_models.mole_0117):
+            with self.subTest(pod=made.__name__):
+                self.assertEqual([], ps.flickers(made()))
 
     def test_two_boxes_that_end_in_one_plane_flicker_until_they_are_set_apart(self):
         for off, found in ((0, 1), (pc.HAIR, 0), (-pc.HAIR, 0)):
@@ -89,12 +93,31 @@ class Sight(unittest.TestCase):
                 with self.subTest(pod=name, cutter=cutter):
                     self.assertLessEqual(share, MOST_COVERED, "lower or thin what stands before the pilot: tools/pod_sight.py --parts names it")
 
-    def test_a_hauler_pilot_sees_the_ground_ahead_and_both_walls(self):
-        for cutter in pc.CUTTERS:
-            seen = ps.sights(pod("hauler"), cutter)
-            for part in ("floor", "left", "right"):
-                with self.subTest(cutter=cutter, part=part):
-                    self.assertGreaterEqual(min(sight[part] for sight in seen), LEAST_SEEN)
+    def test_a_hauler_and_a_crawler_pilot_see_the_ground_ahead_and_both_walls(self):
+        for name in ("hauler", "crawler"):
+            for cutter in pc.CUTTERS:
+                seen = ps.sights(pod(name), cutter)
+                for part in ("floor", "left", "right"):
+                    with self.subTest(pod=name, cutter=cutter, part=part):
+                        self.assertGreaterEqual(min(sight[part] for sight in seen), LEAST_SEEN)
+
+    def test_a_second_row_aims_past_the_heads_of_the_first(self):
+        """#713: from each seat behind another, straight ahead and down at the ground before the pod."""
+        rows = {name: [bone.name.removeprefix("seat_") for bone in pod(name).bones
+                       if bone.name.startswith("seat_") and ps.riders(pod(name), bone.name.removeprefix("seat_"))] for name in pc.PODS}
+        self.assertEqual({"crawler": ["operator", "fitter"]}, {name: seats for name, seats in rows.items() if seats})
+        for name, seats in rows.items():
+            for seat in seats:
+                for down in (0, 30):
+                    with self.subTest(pod=name, seat=seat, down=down):
+                        self.assertLessEqual(ps.crowd(pod(name), seat, down), MOST_CROWDED)
+
+    def test_a_head_straight_before_the_eye_fills_the_aim(self):
+        model = self.seat()
+        model.bone("seat_operator", "body", (0, 0, 15))
+        self.assertGreater(ps.crowd(model, "operator"), 0.9)
+        model.bone("seat_fitter", "body", (60, 0, 15))
+        self.assertEqual(0, ps.crowd(model, "fitter"))
 
     def test_the_cover_is_the_most_at_any_angle_of_the_cutter(self):
         model = self.seat()

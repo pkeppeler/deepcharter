@@ -6,8 +6,8 @@ Usage: tools/py tools/pod_sight.py [pod...]     print both for every pod of tool
 `flickers` lists each two faces that lie in one plane, overlap and can both be seen there: they look the same way, or one is a clear
 pane's and the other shows through it. The game cannot tell which is in front, so they shimmer in stripes as the camera moves. `cover`
 casts rays from the pilot's eye through the middle of the picture and counts those that end on the pod, at the angle of the cutter that
-hides the most. Both read the model of the generator, whatever pod it is; tools/tests/test_pod_sight.py holds every pod of
-pod_concepts.PODS to them.
+hides the most. `crowd` asks how much of where a rider in a second row aims is behind the heads before them. All read the model of the
+generator, whatever pod it is; tools/tests/test_pod_sight.py holds every pod of pod_concepts.PODS to them.
 """
 import argparse
 import itertools
@@ -38,6 +38,11 @@ SHAPE = 16 / 9
 # The middle of the picture is this share of its width and of its height.
 MIDDLE = 0.5
 RAYS = (64, 36)
+# And where a rider aims is this share of them.
+AIM = 0.25
+# A rider over its feet, in pixels: the lowest and the highest of the part, and half its width and depth.
+HEAD = (22.5, 30, (3.75, 3.75))
+TRUNK = (11.25, 22.5, (7.5, 1.9))
 # The angles a cutter is looked at in, in degrees: it stops at any.
 SPINS = range(0, 91, 15)
 
@@ -180,10 +185,43 @@ def _shows(points, others, normal, levels, opaque):
     return False
 
 
-def eye(model):
-    """The pilot's eye, in the model's pixels."""
-    x, y, z = next(bone.pivot for bone in model.bones if bone.name == "seat_pilot")
+def eye(model, seat="pilot"):
+    """The eye of who sits in seat, in the model's pixels."""
+    x, y, z = next(bone.pivot for bone in model.bones if bone.name == f"seat_{seat}")
     return x, y + EYE, z
+
+
+class Rider:
+    """The head or the trunk of who sits in another seat: a box that stands as the model does."""
+
+    axes = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
+
+    def __init__(self, seat, low, high, half):
+        x, y, z = seat.pivot
+        self.centre = (x, y + (low + high) / 2, z)
+        self.half = (half[0], (high - low) / 2, half[1])
+
+
+def riders(model, seat):
+    """Everybody in a seat of model before seat, head and trunk."""
+    back = eye(model, seat)[2]
+    before = [bone for bone in model.bones if bone.name.startswith("seat_") and bone.pivot[2] < back - 1]
+    return [Rider(bone, *part) for bone in before for part in (HEAD, TRUNK)]
+
+
+def crowd(model, seat, down=0):
+    """The share of the middle of the picture that the riders before seat cover, for one there who looks ahead and down degrees down."""
+    start = eye(model, seat)
+    tall = math.tan(math.radians(FIELD / 2)) * AIM
+    turn, dip = math.cos(math.radians(down)), math.sin(math.radians(down))
+    slabs = [list(_slabs(rider, start)) for rider in riders(model, seat)]
+    hits = 0
+    for j, i in itertools.product(range(RAYS[1]), range(RAYS[0])):
+        up = tall * (1 - 2 * (j + 0.5) / RAYS[1])
+        right = tall * SHAPE * (2 * (i + 0.5) / RAYS[0] - 1)
+        ray = (-right, up * turn - dip, -(turn + up * dip))
+        hits += any(_hit(box, ray) is not None for box in slabs)
+    return hits / (RAYS[0] * RAYS[1])
 
 
 def _slabs(solid, start):

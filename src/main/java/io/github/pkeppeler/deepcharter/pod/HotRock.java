@@ -49,6 +49,7 @@ public final class HotRock {
     public static float hullPerSlab(PodEntity pod, BlockState state) {
         return is(state)
                 ? HotRockTuning.DEFAULT.cost(PodComponents.effectiveTier(pod, ComponentTrack.RADIATOR), pod.maxHull())
+                        * PodCrawler.heatShare(pod.chassis())
                 : 0f;
     }
 
@@ -135,12 +136,12 @@ public final class HotRock {
         if (held >= ComponentTrack.RADIATOR.maxTier()) {
             return ".best";
         }
-        return held >= pod.chassis().tierCap() ? ".never_fits" : "";
+        return held >= pod.chassis().cap(ComponentTrack.RADIATOR) ? ".never_fits" : "";
     }
 
     /** The smallest pod that takes the best radiator. */
     public static Component roomierPod() {
-        return Chassis.smallestTaking(ComponentTrack.RADIATOR.maxTier())
+        return Chassis.smallestTaking(ComponentTrack.RADIATOR, ComponentTrack.RADIATOR.maxTier())
                 .map(TierRefusal::chassisName)
                 .orElseThrow(() -> new IllegalStateException("no pod takes the best radiator"));
     }

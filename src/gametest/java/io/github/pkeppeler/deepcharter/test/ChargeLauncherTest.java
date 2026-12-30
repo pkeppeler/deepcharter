@@ -104,7 +104,7 @@ public class ChargeLauncherTest {
         pod.setOnGround(true);
         ServerPlayer operator = room.thrower().player();
         expect(helper, operator.startRiding(pod), "the person could not board the Badger");
-        PodSeats.Swap swap = PodSeats.swap(pod, operator);
+        PodSeats.Swap swap = PodSeats.swap(pod, operator, PodSeat.OPERATOR);
         expect(helper, swap == PodSeats.Swap.TO_LAUNCHER, "a lone pilot at rest takes the launcher, got %s", swap);
         return pod;
     }
@@ -985,7 +985,7 @@ public class ChargeLauncherTest {
                         expect(helper, !pod[0].onGround(), "the pod should be in flight");
                         expect(
                                 helper,
-                                PodSeats.swap(pod[0], operator) == PodSeats.Swap.TO_LAUNCHER
+                                PodSeats.swap(pod[0], operator, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER
                                         && pod[0].getControllingPassenger() == mate[0].player(),
                                 "with a navigator aboard the pilot may leave the controls in flight");
                     } else if (room.ticks() == 7) {
@@ -1176,7 +1176,7 @@ public class ChargeLauncherTest {
             expect(helper, pilot.player().startRiding(pod), "could not board");
             expect(
                     helper,
-                    PodSeats.swap(pod, pilot.player()) == PodSeats.Swap.NONE
+                    PodSeats.swap(pod, pilot.player(), PodSeat.OPERATOR) == PodSeats.Swap.NONE
                             && pod.getControllingPassenger() == pilot.player(),
                     "a %s has no launcher to go to",
                     pod.chassis().id());

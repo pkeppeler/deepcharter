@@ -34,6 +34,7 @@ import org.jspecify.annotations.Nullable;
  * @param continuity the Continuity Event: the skull that laughs at a person who has died, and its timings
  * @param marker the marker toward a place, such as the player's own wreck (#2262)
  * @param wreckMarker what is the wreck's own in that marker
+ * @param moleLamp the lamp that burns on MOLE-0117 (#2760)
  * @param waypoint what is the player's own waypoints' in that marker, and the column over a place (#2289)
  * @param plinth the plaque of a find set's plinth (#1878)
  * @param hush the Hush's membrane over the Quiet (#920)
@@ -60,6 +61,7 @@ public record UiTheme(
         ContinuityLook continuity,
         MarkerLook marker,
         WreckMarkerLook wreckMarker,
+        MoleLampLook moleLamp,
         WaypointLook waypoint,
         PlinthLook plinth,
         HushLook hush,
@@ -86,6 +88,7 @@ public record UiTheme(
             "continuity",
             "marker",
             "wreck_marker",
+            "mole_lamp",
             "waypoint",
             "plinth",
             "hush",
@@ -142,6 +145,7 @@ public record UiTheme(
                 ContinuityLook.of(area(areas, "continuity")),
                 MarkerLook.of(area(areas, "marker")),
                 WreckMarkerLook.of(area(areas, "wreck_marker")),
+                MoleLampLook.of(area(areas, "mole_lamp")),
                 WaypointLook.of(area(areas, "waypoint")),
                 PlinthLook.of(area(areas, "plinth")),
                 HushLook.of(area(areas, "hush")),

@@ -12,6 +12,7 @@
     "ChunkMapUnloadMixin",
     "ChunkTaskPriorityQueueAccess",
     "ColonyRoadSkipMixin",
+    "EntityLoadStatusAccess",
     "ExploredLeaveProbeMixin",
     "ForceSendProbeMixin",
     "GameTestBatchEndMixin",
@@ -40,6 +41,7 @@
     "ServerChunkCacheAccess",
     "ServerChunkCacheBlockingLoadMixin",
     "ServerGamePacketListenerAccess",
+    "ServerLevelEntitiesAccess",
     "ServerLevelForcedMixin",
     "TicketAccess",
     "TicketStorageAccess"

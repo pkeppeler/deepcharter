@@ -127,7 +127,7 @@ public class MovePartsTest {
                     case ENGINE -> 3;
                     case HULL -> 4;
                     // enum-default: every other track takes the Mole's cap, or its best tier when that is lower
-                    default -> Math.min(Chassis.MOLE.tierCap(), track.maxTier());
+                    default -> Chassis.MOLE.cap(track);
                 };
                 fit(helper, mole, track, tier, charter);
             }

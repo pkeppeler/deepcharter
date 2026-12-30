@@ -40,6 +40,7 @@ import io.github.pkeppeler.deepcharter.transmission.Transmissions;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartLabel;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyWreck;
+import io.github.pkeppeler.deepcharter.wreck.CrawlerWreck;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
 import io.github.pkeppeler.deepcharter.wreck.ShrineWreck;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -533,10 +534,10 @@ public final class HangarTerminal {
         }
         PodEntity first = parked.get(0);
         PodEntity second = parked.get(1);
-        if (first.chassis().tierCap() == second.chassis().tierCap()) {
+        if (first.chassis().rank() == second.chassis().rank()) {
             return refuse("move_same_cap");
         }
-        boolean upward = first.chassis().tierCap() < second.chassis().tierCap();
+        boolean upward = first.chassis().rank() < second.chassis().rank();
         PodEntity from = upward ? first : second;
         PodEntity to = upward ? second : first;
         String fromSerial = PodComponents.registration(from).orElseThrow().serial();
@@ -550,13 +551,15 @@ public final class HangarTerminal {
         List<ComponentTrack> cappedTo = new ArrayList<>();
         List<ComponentTrack> cappedFrom = new ArrayList<>();
         for (PodComponents.Moved move : moved) {
-            if (heldToCap(move.part(), to, charter)) {
+            if (heldToCap(move.track(), move.part(), to, charter)) {
                 cappedTo.add(move.track());
             }
             if (move.displaced().isPresent()) {
                 back.add(move.track());
             }
-            if (move.displaced().filter(own -> heldToCap(own, from, charter)).isPresent()) {
+            if (move.displaced()
+                    .filter(own -> heldToCap(move.track(), own, from, charter))
+                    .isPresent()) {
                 cappedFrom.add(move.track());
             }
         }
@@ -634,9 +637,12 @@ public final class HangarTerminal {
                 : Component.translatable("deepcharter.hangar.parts.many", count);
     }
 
-    /** True when {@code part}, now on {@code pod}, works held to its cap; another charter's part does not work. */
-    private static boolean heldToCap(PartLabel part, PodEntity pod, Charter charter) {
-        return part.tier() > pod.chassis().tierCap() && part.charter().equals(charter.id());
+    /**
+     * True when {@code part} of {@code track}, now on {@code pod}, works held to its cap; another charter's part does
+     * not work.
+     */
+    private static boolean heldToCap(ComponentTrack track, PartLabel part, PodEntity pod, Charter charter) {
+        return part.tier() > pod.chassis().cap(track) && part.charter().equals(charter.id());
     }
 
     /**
@@ -716,12 +722,21 @@ public final class HangarTerminal {
         if (unowned && lore.filter(Serials.get(server)::isHeld).isPresent()) {
             return refuse("serial_held", lore.get());
         }
-        // The next crew's: the head and the shrine give each charter one (ADR 0279).
+        // The next crew's: the head, the shrine and Checkpoint give each charter one (ADR 0279).
         if (unowned && wreck.chassis().equals(Chassis.HAULER) && ConvoyWreck.hasHadItsHauler(server, charter.id())) {
             return refuse("hauler_had");
         }
         if (unowned && wreck.chassis().equals(Chassis.BADGER) && ShrineWreck.hasHadItsBadger(server, charter.id())) {
             return refuse("badger_had");
+        }
+        // Too dear to give a crew two of while nobody can tell.
+        if (unowned && wreck.chassis().equals(Chassis.CRAWLER)) {
+            if (!CrawlerWreck.isReadable(server)) {
+                return refuse("crawler_unreadable");
+            }
+            if (CrawlerWreck.hasHadItsCrawler(server, charter.id())) {
+                return refuse("crawler_had");
+            }
         }
         // Only a chassis that takes something rare can be short of it: a Mole restore takes money alone (#1609).
         // Short of both, the refusal names both, so a player does not learn the second only after fixing the first.
@@ -731,20 +746,24 @@ public final class HangarTerminal {
         boolean moneyShort = !onDebt && charter.account() < price.dollars();
         boolean rareShort = rare.isPresent()
                 && count(player.getInventory(), rare.get().item()) < rare.get().count();
-        // Each chassis says where its own comes from: the Prospector's bay's locker, the Basin's node (#2550), and for
-        // the Badger its shrine until a charter has had one, layer 3's rock after that (#2551).
+        // Each chassis says where its own comes from: the Prospector's bay's locker, the Basin's node (#2550), the
+        // Great Listener's (#713), and for the Badger its shrine until a charter has had one, layer 3's rock after
+        // that (#2551).
         boolean hauler = wreck.chassis().equals(Chassis.HAULER);
+        boolean crawler = wreck.chassis().equals(Chassis.CRAWLER);
         boolean badger = wreck.chassis().equals(Chassis.BADGER);
         boolean shrine = badger && ShrineWreck.isOfferingLeft(server);
         if (moneyShort && rareShort) {
             return Optional.of(Component.translatable(
                     hauler
                             ? "deepcharter.hangar.refusal.missing_money_and_catalyst.hauler"
-                            : shrine
-                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger_shrine"
-                                    : badger
-                                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
-                                            : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
+                            : crawler
+                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.crawler"
+                                    : shrine
+                                            ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger_shrine"
+                                            : badger
+                                                    ? "deepcharter.hangar.refusal.missing_money_and_catalyst.badger"
+                                                    : "deepcharter.hangar.refusal.missing_money_and_catalyst.prospector",
                     Money.format(price.dollars()),
                     rare.get().count(),
                     rare.get().title()));
@@ -763,9 +782,11 @@ public final class HangarTerminal {
             return refuse(
                     hauler
                             ? "missing_catalyst.hauler"
-                            : shrine
-                                    ? "missing_catalyst.badger_shrine"
-                                    : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
+                            : crawler
+                                    ? "missing_catalyst.crawler"
+                                    : shrine
+                                            ? "missing_catalyst.badger_shrine"
+                                            : badger ? "missing_catalyst.badger" : "missing_catalyst.prospector",
                     rare.get().count(),
                     rare.get().title());
         }

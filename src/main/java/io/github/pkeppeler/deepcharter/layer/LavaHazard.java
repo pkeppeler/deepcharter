@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
+import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
@@ -49,6 +50,10 @@ public final class LavaHazard {
     private static final Identifier BRICK_OWED_MARK =
             Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/lava_brick_owed");
 
+    /* A rider who has had the warning in a pod with coolant and not yet the line about its canisters. */
+    private static final Identifier COOLANT_OWED_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/lava_coolant_owed");
+
     private LavaHazard() {}
 
     public static void init() {
@@ -73,7 +78,7 @@ public final class LavaHazard {
             if (!Wrecks.isWreck(pod)) {
                 for (Entity rider : pod.getPassengers()) {
                     if (rider instanceof ServerPlayer player) {
-                        explainBrick(player, pod);
+                        explainAfter(player, pod);
                     }
                 }
             }
@@ -117,13 +122,27 @@ public final class LavaHazard {
 
     /**
      * Tells a rider, once ever, what to do while their hull burns: one short line, for there are seconds to act. What
-     * holds lava off for good is said once the pod is out of it ({@link #explainBrick}). Unreadable marks say nothing.
+     * holds lava off for good is said once the pod is out of it ({@link #explainAfter}). Unreadable marks say nothing.
      */
     private static void explainFirstBurn(ServerPlayer player, PodEntity pod) {
         if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, FIRST_BURN_MARK)) {
             return;
         }
         ReadMarks.mark(player, FIRST_BURN_MARK);
+        if (PodCoolant.tier(pod) > 0) {
+            ReadMarks.mark(player, COOLANT_OWED_MARK);
+        }
+        // A pilot with brick to lay where they are stays and lines: up is the way that lava and water close (#2792).
+        if (pod.getControllingPassenger() instanceof ServerPlayer pilot && PodLining.canCover(pod, pilot)) {
+            player.sendSystemMessage(
+                    player == pilot
+                            ? Component.translatable(
+                                    "deepcharter.layer.first_lava_burn_brick",
+                                    Component.keybind("key.deepcharter.line_slab"))
+                            : Component.translatable("deepcharter.layer.first_lava_burn_crew"));
+            return;
+        }
+        // Who has brick aboard knows where it comes from.
         ReadMarks.mark(player, BRICK_OWED_MARK);
         // A pod with coolant in its rack burns through the prime first: the line says so, or the part looks dead
         // (#1666). A dry rack primes nothing (#2770).
@@ -133,15 +152,25 @@ public final class LavaHazard {
                         : "deepcharter.layer.first_lava_burn"));
     }
 
-    /** The second message, by how far the crew is with the Brickworks (#2206). */
-    private static void explainBrick(ServerPlayer player, PodEntity pod) {
-        if (!ReadMarks.isReadable(player) || !ReadMarks.isRead(player, BRICK_OWED_MARK)) {
+    /** What is said once the pod is out of the lava: what its coolant needs, and where brick comes from. */
+    private static void explainAfter(ServerPlayer player, PodEntity pod) {
+        if (!ReadMarks.isReadable(player)) {
             return;
         }
-        ReadMarks.unmark(player, BRICK_OWED_MARK);
-        if (PodCoolant.tier(pod) > 0) {
-            player.sendSystemMessage(Component.translatable("deepcharter.layer.lava_brick.coolant"));
+        if (ReadMarks.isRead(player, COOLANT_OWED_MARK)) {
+            ReadMarks.unmark(player, COOLANT_OWED_MARK);
+            if (PodCoolant.tier(pod) > 0) {
+                player.sendSystemMessage(Component.translatable("deepcharter.layer.lava_brick.coolant"));
+            }
         }
+        if (ReadMarks.isRead(player, BRICK_OWED_MARK)) {
+            ReadMarks.unmark(player, BRICK_OWED_MARK);
+            explainBrick(player);
+        }
+    }
+
+    /** The line about brick, by how far the crew is with the Brickworks (#2206). */
+    private static void explainBrick(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
         // A town built before the Brickworks has no such building to send anyone to.
         String state = Buildings.isAwake(server, Building.BRICKWORKS) || !Buildings.stands(server, Building.BRICKWORKS)

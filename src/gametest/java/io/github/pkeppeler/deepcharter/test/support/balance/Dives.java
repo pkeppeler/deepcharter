@@ -51,7 +51,7 @@ public final class Dives {
     private static Map<ComponentTrack, Integer> bestParts(int layer) {
         Chassis chassis = CaveSurvey.podOf(layer);
         Map<ComponentTrack, Integer> best = new EnumMap<>(ComponentTrack.class);
-        Buy.CORE.forEach(track -> best.put(track, Math.min(track.maxTier(), chassis.tierCap())));
+        Buy.CORE.forEach(track -> best.put(track, chassis.cap(track)));
         return best;
     }
 
@@ -102,7 +102,7 @@ public final class Dives {
         Map<ComponentTrack, Integer> parts = new EnumMap<>(ComponentTrack.class);
         for (ComponentTrack track : ComponentTrack.values()) {
             if (track.source() == ComponentTrack.Source.SOLD) {
-                parts.put(track, Math.min(track.maxTier(), chassis.tierCap()));
+                parts.put(track, chassis.cap(track));
             }
         }
         RealPods.Fit fit = RealPods.fit(chassis, parts);

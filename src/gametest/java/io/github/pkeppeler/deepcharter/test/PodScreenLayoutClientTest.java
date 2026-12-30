@@ -22,6 +22,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
+import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
@@ -137,7 +138,7 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 context.computeOnClient(client -> PodMenu.fittedForGood().getString()),
                 false));
         problems.addAll(refusalProblems(context, onFoot, pod));
-        close(context);
+        closeOnBothSides(context, singleplayer);
 
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
@@ -167,7 +168,19 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
                 pod + ", loose ore",
                 context.computeOnClient(client -> looseLine().getString()),
                 false));
-        close(context);
+        // A part taken up scrolls the rows to its slot.
+        context.runOnClient(client -> {
+            ItemStack part = new ItemStack(ComponentItems.item(ComponentTrack.MAP_XRAY));
+            seated.getMenu().setCarried(part);
+        });
+        problems.addAll(layoutProblems(
+                context,
+                seated,
+                pod + ", a part on the cursor",
+                context.computeOnClient(client -> looseLine().getString()),
+                false));
+        context.runOnClient(client -> seated.getMenu().setCarried(ItemStack.EMPTY));
+        closeOnBothSides(context, singleplayer);
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
             PodEntity ridden = pod(player, id);
@@ -186,6 +199,22 @@ public class PodScreenLayoutClientTest implements FabricClientGameTest {
             return pod;
         }
         throw new AssertionError("no pod " + id + " on the server");
+    }
+
+    /**
+     * As {@link #close}, and waits for the server to close it too: what it puts in the pack while the pod's menu is
+     * still open there goes to the screen the client has left, and the client never holds it.
+     */
+    private static void closeOnBothSides(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        close(context);
+        ClientWait.until(
+                context,
+                "the pod's menu closed on the server",
+                () -> singleplayer.getServer().computeOnServer(server -> {
+                    ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+                    return player.containerMenu == player.inventoryMenu;
+                }),
+                () -> "still open");
     }
 
     static void close(ClientGameTestContext context) {

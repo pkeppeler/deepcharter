@@ -15,7 +15,7 @@ import net.minecraft.network.chat.MutableComponent;
  *
  * @param track the track
  * @param slot  the pod's part on it, as the view carries it
- * @param cap   the best tier the pod's chassis works a part at
+ * @param cap   the best tier of the track that the pod's chassis works
  * @param tug   true on a rescue tug (#1627): only its fuel tank track offers anything, in the tug's own litres
  * @param lean what the pod's chassis makes of the part's figures
  * @param navigatorSeat true when the pod has a navigator seat, without which it takes no passive listener (#1028)
@@ -75,14 +75,9 @@ public record TrackOffer(
     public static TrackOffer of(UpgradeView.Pod pod, ComponentTrack track) {
         boolean hasNeeded =
                 track.needs().map(needs -> slot(pod, needs).effective() > 0).orElse(true);
+        UpgradeView.Slot slot = slot(pod, track);
         return new TrackOffer(
-                track,
-                slot(pod, track),
-                ChassisLean.of(pod.chassis()),
-                pod.cap(),
-                pod.tug(),
-                pod.navigatorSeat(),
-                hasNeeded);
+                track, slot, ChassisLean.of(pod.chassis()), slot.cap(), pod.tug(), pod.navigatorSeat(), hasNeeded);
     }
 
     private static UpgradeView.Slot slot(UpgradeView.Pod pod, ComponentTrack track) {

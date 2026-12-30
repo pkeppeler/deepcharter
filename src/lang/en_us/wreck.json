@@ -33,6 +33,7 @@
   "hud.deepcharter.wreck_locator.whose.own": "YOURS",
   "hud.deepcharter.wreck_locator.whose.nobody": "UNOWNED",
   "hud.deepcharter.wreck_locator.whose.other": "OTHER CREW",
+  "hud.deepcharter.wreck_locator.whose.mole_0117": "MOLE-0117",
   "hud.deepcharter.wreck_locator.hold": "HOLD: %s %s",
   "hud.deepcharter.wreck_locator.hold_also": "+ %s %s",
   "hud.deepcharter.wreck_locator.hold_more": "+%s MORE KINDS",
@@ -42,6 +43,7 @@
   "hud.deepcharter.wreck_locator.kind.prospector": "PROSPECTOR",
   "hud.deepcharter.wreck_locator.kind.badger": "BADGER",
   "hud.deepcharter.wreck_locator.kind.hauler": "HAULER",
+  "hud.deepcharter.wreck_locator.kind.crawler": "CRAWLER",
   "hud.deepcharter.wreck_locator.hold_empty": "HOLD EMPTY",
   "hud.deepcharter.wreck_locator.hold_unknown": "HOLD UNKNOWN"
 }

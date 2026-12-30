@@ -68,7 +68,7 @@ public class LaterStartKitTest {
                                 helper,
                                 chassis.takes(track)
                                         && track.source() == ComponentTrack.Source.SOLD
-                                        && part.getValue() <= Math.min(track.maxTier(), chassis.tierCap()),
+                                        && part.getValue() <= chassis.cap(track),
                                 "at %s player %s of %s has a %s of tier %s in a %s, which nobody can buy",
                                 stage,
                                 number,
@@ -131,8 +131,8 @@ public class LaterStartKitTest {
                 long cheapest = PadTuning.DEFAULT.platePrice();
                 boolean wanted = false;
                 for (StageKits.Rig rig : kit.pods()) {
-                    // The Mole works layer 2 at most, the Prospector 3 and the Badger 4: the best tier each takes.
-                    int layer = Math.min(stage.layer(), rig.chassis().tierCap());
+                    // The Mole works layer 2 at most, the Prospector 3 and the Badger 4: a layer for each rung.
+                    int layer = Math.min(stage.layer(), rig.chassis().rank() + 1);
                     money += DIVES * Dives.of(layer).net();
                     OptionalLong next = next(rig);
                     if (next.isPresent()) {
@@ -241,7 +241,7 @@ public class LaterStartKitTest {
             int held = rig.parts().getOrDefault(track, 0);
             if (track.source() == ComponentTrack.Source.SOLD
                     && rig.chassis().takes(track)
-                    && held < Math.min(track.maxTier(), rig.chassis().tierCap())) {
+                    && held < rig.chassis().cap(track)) {
                 prices.add(UpgradeTuning.DEFAULT.priceOver(track, held + 1, held));
             }
         }

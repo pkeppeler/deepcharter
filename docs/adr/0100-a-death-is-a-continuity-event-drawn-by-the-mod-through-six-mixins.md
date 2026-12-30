@@ -6,6 +6,8 @@ status: accepted
 
 Issue #1337. The user picked the death sequence from mock-ups: a hard cut to black and silence, the record skipping on the person's last sound, a laughing CRT skull made of the Company's words (C4) over the Okeh Laughing Record through a horn (S1), then RETURN TO WORK. Crewmates see the body go still and dissolve as a Retained does, and chat says `▌CONTINUITY EVENT — <name> (No. N) — <cause>, <depth>`. Presentation only: what drops and where the person wakes do not change ([SPEC section 12](../SPEC.md#12-death-and-failure)).
 
+Amended 2026-12-29 ([#713](https://github.com/pkeppeler/deepcharter/issues/713)): `client/pod/mixin/CrewNamesMixin` hooks the same tail of `AvatarRenderer.extractRenderState` as `AvatarRendererMixin` below, for the same reason, that no event reaches vanilla's player renderer. It clears the name and the score under it over everybody who shares the pod that the player rides in, in any view (`CrewNames`). Neither depends on the other's order: this one writes only those two fields, and the death view, which clears the name too, only ever empties them.
+
 ## Decision
 
 - **A feature of its own, `continuity`**, with a per-person attachment `deepcharter:continuity` (`ContinuityRecord`, version 1, `Versioned.codec`, persistent, `copyOnDeath`, not synced). It counts deaths, once each, and an unreadable record neither throws nor counts: the death goes ahead and the line's number reads "—". The dying client is sent its number and its employee number in `ContinuityEventPayload`, before vanilla's combat-kill packet.

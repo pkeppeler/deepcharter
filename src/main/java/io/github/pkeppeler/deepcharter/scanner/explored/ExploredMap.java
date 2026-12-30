@@ -26,6 +26,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -142,6 +143,40 @@ public final class ExploredMap {
             }
         }
         return visited;
+    }
+
+    /** Whether the player or their pod has been anywhere in {@code box} of {@code level}, or dug there. */
+    boolean hasBeenWithin(ResourceKey<Level> level, BoundingBox box) {
+        Long2ObjectOpenHashMap<ExploredSection> known = levels.get(level);
+        if (known == null) {
+            return false;
+        }
+        int number = table.number(Reading.VISITED);
+        for (int x = box.minX() >> 4; x <= box.maxX() >> 4; x++) {
+            for (int y = box.minY() >> 4; y <= box.maxY() >> 4; y++) {
+                for (int z = box.minZ() >> 4; z <= box.maxZ() >> 4; z++) {
+                    ExploredSection cube = known.get(SectionPos.asLong(x, y, z));
+                    if (cube != null && cube.holds(number) && holdsWithin(cube.cells(), number, x, y, z, box)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether a cell of the cube {@code x}, {@code y}, {@code z} that lies in {@code box} is {@code number}. */
+    private static boolean holdsWithin(short[] cells, int number, int x, int y, int z, BoundingBox box) {
+        for (int atX = Math.max(x << 4, box.minX()); atX <= Math.min((x << 4) + 15, box.maxX()); atX++) {
+            for (int atY = Math.max(y << 4, box.minY()); atY <= Math.min((y << 4) + 15, box.maxY()); atY++) {
+                for (int atZ = Math.max(z << 4, box.minZ()); atZ <= Math.min((z << 4) + 15, box.maxZ()); atZ++) {
+                    if (cells[ExploredSection.index(atX, atY, atZ)] == number) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /** What the player remembers of the block at {@code pos}, or empty when they never saw it. */

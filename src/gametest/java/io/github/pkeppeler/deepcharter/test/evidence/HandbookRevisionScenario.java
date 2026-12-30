@@ -81,7 +81,7 @@ public class HandbookRevisionScenario extends EvidenceScenario {
                 new HandbookMemory()));
         ClientWait.screen(context, HandbookScreen.class);
         context.runOnClient(client -> ClientSession.screen(client, HandbookScreen.class)
-                .goTo(index(pages, HandbookPage.ChapterText.class::isInstance)));
+                .goTo(index(pages, HandbookPage.Chapter.class::isInstance)));
         ClientWait.until(
                 context,
                 "the server marks chapter 1's changed page read",
@@ -120,7 +120,7 @@ public class HandbookRevisionScenario extends EvidenceScenario {
             String shot = when + "-" + size.name() + "-";
             shoot(context, screen, 0, shot + "1-cover");
             shoot(context, screen, index(pages, HandbookPage.Contents.class::isInstance), shot + "2-contents");
-            shoot(context, screen, index(pages, HandbookPage.ChapterText.class::isInstance), shot + "3-chapter-1");
+            shoot(context, screen, index(pages, HandbookPage.Chapter.class::isInstance), shot + "3-chapter-1");
             shoot(context, screen, index(pages, HandbookPage.Appendix.class::isInstance), shot + "4-end-of-chapters");
             int contract = index(pages, HandbookPage.Contract.class::isInstance);
             shoot(context, screen, contract, shot + "5-contract-sheet-1");

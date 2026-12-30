@@ -176,7 +176,7 @@ public class OperatorSeatClientTest implements FabricClientGameTest {
             ServerPlayer real = real(server, two);
             PodEntity pod = TestEntities.vehicle(real, PodEntity.class);
             require(pod.onGround(), "the pod is not at rest");
-            PodSeats.Swap swap = PodSeats.swap(pod, real);
+            PodSeats.Swap swap = PodSeats.swap(pod, real, PodSeat.OPERATOR);
             require(swap == PodSeats.Swap.TO_LAUNCHER, "the lone rider could not take the operator's seat: " + swap);
         });
         ClientWait.until(

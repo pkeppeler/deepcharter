@@ -145,6 +145,8 @@ public final class PodMenu extends SlottedMenu {
         SWAP_SEAT(2),
         /** Somebody aboard works the brick press for one batch ({@link PodPress}, #2508). */
         PRESS_BRICK(3),
+        /** The rider goes to the fitter's seat, or leaves it (#713). */
+        SWAP_FITTER(4),
         /** The pod's lamps are asked for ({@link PodLights}, #2820). */
         LIGHTS_ON(5),
         /** The pod's lamps are asked out. */
@@ -1136,7 +1138,11 @@ public final class PodMenu extends SlottedMenu {
         return switch (button) {
             // The client only says it was pressed: its own seat changes when the server's assignment arrives.
             case SWAP_SEAT -> {
-                server.ifPresent(own -> swapSeat(own.pod(), own.player()));
+                server.ifPresent(own -> swapSeat(own.pod(), own.player(), PodSeat.OPERATOR));
+                yield true;
+            }
+            case SWAP_FITTER -> {
+                server.ifPresent(own -> swapSeat(own.pod(), own.player(), PodSeat.FITTER));
                 yield true;
             }
             case PRESS_BRICK -> {
@@ -1168,17 +1174,22 @@ public final class PodMenu extends SlottedMenu {
     }
 
     /** The rider's press: they move and the screen closes on the seat's own view, or they are told why not. */
-    private static void swapSeat(PodEntity pod, ServerPlayer rider) {
-        PodSeats.Swap swap =
-                rider.getVehicle() == pod && mayOpen(rider, pod) ? PodSeats.swap(pod, rider) : PodSeats.Swap.NONE;
+    private static void swapSeat(PodEntity pod, ServerPlayer rider, PodSeat workSeat) {
+        PodSeats.Swap swap = rider.getVehicle() == pod && mayOpen(rider, pod)
+                ? PodSeats.swap(pod, rider, workSeat)
+                : PodSeats.Swap.NONE;
         if (swap.moves()) {
             rider.closeContainer();
         }
         if (swap == PodSeats.Swap.TO_LAUNCHER) {
             rider.sendOverlayMessage(
                     Component.translatable("deepcharter.pod.seat.at_launcher", Component.keybind("key.inventory")));
+        } else if (swap == PodSeats.Swap.TO_FITTER) {
+            // action-bar: deepcharter.pod.seat.at_fitter
+            rider.sendOverlayMessage(PodSeats.fitterLine());
         } else {
             // action-bar: deepcharter.pod.seat.not_at_rest deepcharter.pod.seat.taken deepcharter.pod.seat.full
+            // action-bar: deepcharter.pod.seat.fitter_taken deepcharter.pod.seat.front_taken
             swap.line().ifPresent(rider::sendOverlayMessage);
         }
     }

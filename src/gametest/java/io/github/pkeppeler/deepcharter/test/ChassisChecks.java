@@ -28,6 +28,7 @@ import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RingPosts;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -276,12 +277,13 @@ final class ChassisChecks {
                 return;
             }
             if (!begun[0]) {
+                RingPosts.stand(pod[0], Blocks.STONE.defaultBlockState());
                 // The floor is stone, so the ring is the four sides of the footprint, for the pod's whole height.
                 int cells = PodLining.plan(pod[0], true).size();
                 expect(
                         helper,
-                        cells == ring,
-                        "the ring of a %d x %d footprint, %d tall, is %d cells, the plan holds %d",
+                        cells == ring - RingPosts.COUNT,
+                        "the ring of a %d x %d footprint, %d tall, with its posts, is %d cells, the plan holds %d",
                         width,
                         width,
                         height,
@@ -304,9 +306,9 @@ final class ChassisChecks {
                                         lowZ - 1,
                                         lowZ + width,
                                         SlagBrick.BLOCK)
-                                == ring,
-                        "the ring should be %d bricks",
-                        ring);
+                                == ring - RingPosts.COUNT,
+                        "the ring should be %d bricks beside its posts",
+                        ring - RingPosts.COUNT);
                 expect(helper, PodLining.plan(pod[0], true).isEmpty(), "nothing is left to line");
                 pod[0].discard();
                 helper.succeed();

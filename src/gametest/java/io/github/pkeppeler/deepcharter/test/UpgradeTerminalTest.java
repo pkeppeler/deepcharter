@@ -30,6 +30,7 @@ import io.github.pkeppeler.deepcharter.test.support.DriveAway;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
 import io.github.pkeppeler.deepcharter.test.support.UnreadableChecks;
 import io.github.pkeppeler.deepcharter.test.support.WorldData;
@@ -262,6 +263,53 @@ public class UpgradeTerminalTest {
                         "maximum hull of a capped part",
                         350f,
                         PodStats.of(scene.pod()).maxHull());
+                helper.succeed();
+            } finally {
+                clean(helper, scene);
+            }
+        });
+    }
+
+    /**
+     * #713: a chassis held on one track is sold less of that track alone. The tier 4 chassis held to tier 2 drills gets
+     * a tier 3 hull and no tier 3 drill, and the view shows both caps.
+     */
+    @GameTest
+    public void aChassisHeldOnOneTrackIsRefusedThatTrackAlone(GameTestHelper helper) {
+        withRepairedTerminal(helper, () -> {
+            Scene scene = scene(helper, 50_000, OddPods.HELD_TYPE);
+            try {
+                MinecraftServer server = helper.getLevel().getServer();
+                for (ComponentTrack track : List.of(ComponentTrack.DRILL, ComponentTrack.HULL)) {
+                    fitUnit(helper, scene, track);
+                    expectDone(helper, buy(scene, track, 2), "buying tier 2 of " + track.id());
+                }
+                expectSame(
+                        helper,
+                        UpgradeTerminal.buy(server, scene.player(), scene.terminal(), ComponentTrack.DRILL, 3),
+                        Optional.of(Component.translatable(
+                                "deepcharter.upgrade.refusal.over_cap",
+                                2,
+                                3,
+                                Component.translatable("deepcharter.chassis.prospector"))),
+                        "a tier 3 drill for a chassis held to tier 2 drills");
+                expectDone(helper, buy(scene, ComponentTrack.HULL, 3), "buying a tier 3 hull for it");
+                UpgradeView.Pod shown = UpgradeTerminal.view(
+                                server,
+                                scene.player(),
+                                Charters.charterOfOrThrow(server, scene.player().getUUID()),
+                                scene.terminal())
+                        .pod()
+                        .orElseThrow();
+                expectSame(
+                        helper,
+                        shown.slots().stream()
+                                .filter(slot ->
+                                        slot.track() == ComponentTrack.DRILL || slot.track() == ComponentTrack.HULL)
+                                .map(UpgradeView.Slot::cap)
+                                .toList(),
+                        List.of(2, 4),
+                        "the caps the screen is told, the drill's and the hull's");
                 helper.succeed();
             } finally {
                 clean(helper, scene);
@@ -1501,8 +1549,8 @@ public class UpgradeTerminalTest {
                         true,
                         false,
                         List.of(
-                                new UpgradeView.Slot(ComponentTrack.HULL, 4, 2),
-                                new UpgradeView.Slot(ComponentTrack.LIGHTS, 0, 0)))),
+                                new UpgradeView.Slot(ComponentTrack.HULL, 4, 2, 2),
+                                new UpgradeView.Slot(ComponentTrack.LIGHTS, 0, 0, 2)))),
                 false,
                 List.of(new UpgradeView.Fuse("pay_office", true)));
         ByteBuf buffer = Unpooled.buffer();

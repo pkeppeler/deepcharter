@@ -116,8 +116,8 @@ public record PodLoad(float load, float limit, float climbLimit, float brakeLimi
      * What an engine part of {@code tier} lifts (#1541), as the player reads it: the climb limit of a stock pod that works that engine under
      * the tuning's gravity, written as {@link OreEncumbrance#shown} writes an ore's mass, to a tenth. It runs the same
      * {@link PodComponents#withPart part} and the same climb limit a fitted pod's {@link #of} does, so the figure on a part and the pod's LOAD
-     * gauge cannot drift apart. The chassis does not change it: it only caps the tier a part works at ({@link Chassis#tierCap}), and thrust
-     * does not depend on it.
+     * gauge cannot drift apart. The chassis does not change it: it only caps the tier a part works at ({@link
+     * Chassis#cap}), and thrust does not depend on it.
      */
     public static String shownEngineLift(int tier) {
         return OreEncumbrance.shown(engineLiftTenths(tier));

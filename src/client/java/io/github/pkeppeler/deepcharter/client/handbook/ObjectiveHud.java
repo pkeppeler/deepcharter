@@ -44,6 +44,13 @@ public final class ObjectiveHud {
 
     private static Optional<ObjectiveLine> line = Optional.empty();
 
+    /** The last line that was cut in two, which is asked for several times a frame. */
+    private record Two(String words, Component text, List<FormattedCharSequence> rows) {}
+
+    private static final Two NONE_CUT = new Two("", Component.empty(), List.of());
+
+    private static Two two = NONE_CUT;
+
     private ObjectiveHud() {}
 
     static void init() {
@@ -59,6 +66,7 @@ public final class ObjectiveHud {
     }
 
     static void forget() {
+        two = NONE_CUT;
         line = Optional.empty();
     }
 
@@ -141,7 +149,35 @@ public final class ObjectiveHud {
         }
         List<HudKeepClear.Rect> avoid = HudKeepClear.rectsToPlaceBy(SOURCE, client, guiWidth, guiHeight);
         int margin = HudLook.current().objectiveMargin();
-        return layOut(client.font, "objective line", text.get(), avoid, margin, 0, guiWidth, guiHeight);
+        return layOut(client.font, "objective line", text.get(), avoid, margin, 0, guiWidth, guiHeight)
+                .or(() -> laid(
+                        "objective line",
+                        client.font,
+                        inTwo(client.font, text.get()),
+                        avoid,
+                        margin,
+                        0,
+                        guiWidth,
+                        guiHeight));
+    }
+
+    /** {@code text} on two rows as short as they go: a pilot's scanner leaves no room for one long one (#713). */
+    private static List<FormattedCharSequence> inTwo(Font font, Component text) {
+        // Kept by the words as they read, which a rebound key changes and the component does not (#2619).
+        if (!two.words().equals(text.getString()) || !two.text().equals(text)) {
+            two = new Two(text.getString(), text, split(font, text));
+        }
+        return two.rows();
+    }
+
+    private static List<FormattedCharSequence> split(Font font, Component text) {
+        int width = font.width(text) / 2;
+        List<FormattedCharSequence> rows = font.split(text, width);
+        while (rows.size() > MOST_ROWS) {
+            width += font.lineHeight;
+            rows = font.split(text, width);
+        }
+        return rows;
     }
 
     /**
@@ -159,8 +195,20 @@ public final class ObjectiveHud {
             int guiWidth,
             int guiHeight) {
         HudLook look = HudLook.current();
-        int pad = look.objectivePad();
-        List<FormattedCharSequence> rows = font.split(text, guiWidth - 2 * (look.objectiveMargin() + pad));
+        int room = guiWidth - 2 * (look.objectiveMargin() + look.objectivePad());
+        return laid(what, font, font.split(text, room), avoid, first, ceiling, guiWidth, guiHeight);
+    }
+
+    private static Optional<Placed> laid(
+            String what,
+            Font font,
+            List<FormattedCharSequence> rows,
+            List<HudKeepClear.Rect> avoid,
+            int first,
+            int ceiling,
+            int guiWidth,
+            int guiHeight) {
+        int pad = HudLook.current().objectivePad();
         int width = rows.stream().mapToInt(font::width).max().orElse(0) + 2 * pad;
         int height = rows.size() * (font.lineHeight + 1) - 1 + 2 * pad;
         List<Integer> tops = new ArrayList<>(List.of(first));

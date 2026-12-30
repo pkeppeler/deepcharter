@@ -20,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.Inputs;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.RingPosts;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
@@ -316,6 +317,7 @@ public class PodPressTest {
                 helper,
                 rig,
                 cut -> {
+                    RingPosts.stand(cut.pod(), Blocks.STONE.defaultBlockState());
                     PodLining.toggle(cut.pilot().player());
                     expect(helper, PodLining.working(cut.pod()), "the pod should be lining");
                     expect(
@@ -582,6 +584,7 @@ public class PodPressTest {
                     PodEntity tower = helper.spawn(PodRegistry.POD, 0, 2, 0);
                     TestCleanups.onFinish(helper, tower::discard);
                     PodTowing.attach(tower, rig.pod());
+                    RingPosts.stand(rig.pod(), Blocks.STONE.defaultBlockState());
                     PodLining.toggle(pilot);
                 })
                 .thenIdle(3)

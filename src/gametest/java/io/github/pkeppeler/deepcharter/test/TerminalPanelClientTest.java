@@ -300,8 +300,7 @@ public class TerminalPanelClientTest implements FabricClientGameTest {
         if (parts == Parts.VOID_AT_CAP) {
             CharterId other = CharterId.random();
             for (ComponentTrack track : List.of(ComponentTrack.COOLANT, ComponentTrack.SCANNER)) {
-                PodComponents.install(
-                        pod, ComponentItems.mint(server, track, Math.min(track.maxTier(), chassis.tierCap()), other));
+                PodComponents.install(pod, ComponentItems.mint(server, track, chassis.cap(track), other));
             }
         }
         return PodComponents.registration(pod).orElseThrow().serial();

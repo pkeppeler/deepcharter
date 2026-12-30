@@ -332,7 +332,7 @@ public class ActionBarClearOfReadoutClientTest implements FabricClientGameTest {
         ClientWait.until(context, "the pod at rest", client -> pod(client).onGround());
         singleplayer.getServer().runOnServer(server -> {
             ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
-            PodSeats.swap(TestEntities.vehicle(player, PodEntity.class), player);
+            PodSeats.swap(TestEntities.vehicle(player, PodEntity.class), player, PodSeat.OPERATOR);
         });
         ClientWait.until(
                 context,

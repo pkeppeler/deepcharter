@@ -23,6 +23,7 @@ import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets.Grip;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeals;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.repair.RepairRegistry;
 import io.github.pkeppeler.deepcharter.sound.DeepSound;
@@ -924,7 +925,7 @@ public class LimpetTest {
                 .thenExecute(() -> {
                     Dive dive = into[0];
                     PodSeats.Swap swap =
-                            PodSeats.swap(dive.pod, dive.crew.get(1).player());
+                            PodSeats.swap(dive.pod, dive.crew.get(1).player(), PodSeat.OPERATOR);
                     expect(helper, swap == PodSeats.Swap.TO_LAUNCHER, "the second takes the arm's seat, %s", swap);
                     dive.grips(-20, HullSpot.RIGHT, HullSpot.BACK);
                     dive.pilot().send(new ArmPayload());

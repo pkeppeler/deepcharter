@@ -1298,8 +1298,9 @@ public class PodDrillTest {
     }
 
     /**
-     * A cable is put on the drilling pod, its tower pulls it off its slab and back, and the cable comes off. A towed pod never counts
-     * as on the ground (the cable holds it still), so the drill stops, and the pod starts its slab over.
+     * A cable is put on the drilling pod, its tower flies off and pulls it from its slab, then flies over to the other
+     * side and pulls it back, and the cable comes off. The pod starts its slab over. Hooking alone moves no pod
+     * (#2781), so the tower has to fly.
      */
     @GameTest(maxTicks = MAX_TICKS)
     public void progressIsLostWhenATowedPodIsPulledOffItsSlabAndBack(GameTestHelper helper) {
@@ -1310,7 +1311,8 @@ public class PodDrillTest {
         // open air.
         room(level, x, FLOOR, 12);
         PodEntity[] tower = {null};
-        int[] backTicks = {0};
+        double[] flown = {trail};
+        double[] furthest = {0};
         boreInterruptedBy(
                 helper,
                 level,
@@ -1319,20 +1321,67 @@ public class PodDrillTest {
                 pod -> {},
                 (pod, at) -> {
                     tower[0] = TestEntities.create(PodRegistry.POD, level);
-                    tower[0].setPos(at + 1.3 + trail, FLOOR, Z);
+                    tower[0].setPos(at + trail, FLOOR, Z);
                     level.addFreshEntity(tower[0]);
                     PodTowing.attach(tower[0], pod);
                 },
                 (pod, at) -> {
-                    // The cable pulls the pod at the end of its next tick; the tick after that it is let go.
-                    if (backTicks[0]++ == 0) {
-                        tower[0].setPos(at - trail, FLOOR, Z);
+                    furthest[0] = Math.max(furthest[0], pod.getX() - at);
+                    // Off by 3 blocks, then back over the pod: under the 4 a tick that count as a teleport.
+                    flown[0] = furthest[0] < 1.3 ? trail + 3 : Math.max(-trail, flown[0] - 3);
+                    tower[0].setPos(at + flown[0], FLOOR, Z);
+                    if (flown[0] > -trail || pod.getX() - at > 0.3) {
                         return false;
                     }
                     PodTowing.detach(pod);
                     return true;
                 },
                 () -> tower[0].discard());
+    }
+
+    /**
+     * A tower lifts a pod whose pilot was drilling: in the air it counts as in the air, for its drill and all else that
+     * asks (#2781), and on the ground again once it is set down.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aPodThatACableLiftsIsNotOnTheGround(GameTestHelper helper) {
+        double trail = TowTuning.DEFAULT.trailDistance(Chassis.MOLE, Chassis.MOLE);
+        ServerLevel level = TestLayers.level(helper, 1);
+        int x = 9620;
+        room(level, x, FLOOR, 4);
+        Rig rig = Rig.await(helper, level, new Vec3(x, FLOOR, Z), 0f, "drill-lifted", SPRINT);
+        PodEntity[] tower = {null};
+        int[] since = {0};
+        TestTicks.each(helper, () -> {
+            if (!rig.pod.isPresent() || (tower[0] == null && !rig.pod.get().drilling())) {
+                return;
+            }
+            PodEntity pod = rig.pod.get();
+            if (tower[0] == null) {
+                tower[0] = TestEntities.create(PodRegistry.POD, level);
+                tower[0].setPos(x, FLOOR + trail, Z);
+                level.addFreshEntity(tower[0]);
+                PodTowing.attach(tower[0], pod);
+            }
+            int tick = ++since[0];
+            tower[0].setPos(x, FLOOR + trail + 0.2 * Math.min(10, Math.clamp(60 - tick, 0, tick)), Z);
+            tower[0].setDeltaMovement(Vec3.ZERO);
+            if (tick == 30) {
+                expect(
+                        helper,
+                        pod.getY() > FLOOR + 1 && !pod.onGround() && !pod.drilling(),
+                        "a pod on its cable at %s counts as on the ground: %s, as drilling: %s",
+                        pod.position(),
+                        pod.onGround(),
+                        pod.drilling());
+            }
+            if (tick == 80) {
+                expect(helper, pod.onGround(), "the pod set down at %s is not on the ground", pod.position());
+                pod.discard();
+                tower[0].discard();
+                helper.succeed();
+            }
+        });
     }
 
     /** The control: a nudge inside the block keeps the same slab, so the bore keeps what it had and takes one drill time in all. */

@@ -19,6 +19,7 @@ import io.github.pkeppeler.deepcharter.handbook.KnownRecipesData;
 import io.github.pkeppeler.deepcharter.handbook.NotesData;
 import io.github.pkeppeler.deepcharter.handbook.PencilPathsData;
 import io.github.pkeppeler.deepcharter.handbook.PersonalHandbookData;
+import io.github.pkeppeler.deepcharter.handbook.placed.PlacedNotesData;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
 import io.github.pkeppeler.deepcharter.hangar.LostPods;
 import io.github.pkeppeler.deepcharter.hangar.TowJobData;
@@ -40,6 +41,7 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.transmission.TransmissionData;
 import io.github.pkeppeler.deepcharter.waypoint.SharedWaypoints;
 import io.github.pkeppeler.deepcharter.wreck.ConvoyData;
+import io.github.pkeppeler.deepcharter.wreck.CrawlerData;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrailData;
 import io.github.pkeppeler.deepcharter.wreck.ShrineData;
 import io.github.pkeppeler.deepcharter.wreck.WreckSightings;
@@ -71,6 +73,7 @@ public final class WorldDataGuard implements ModInitializer {
             ColonySite.TYPE,
             HandbookProgressData.TYPE,
             NotesData.TYPE,
+            PlacedNotesData.TYPE,
             KnownRecipesData.TYPE,
             PencilPathsData.TYPE,
             PersonalHandbookData.TYPE,
@@ -98,6 +101,7 @@ public final class WorldDataGuard implements ModInitializer {
             WreckSightings.TYPE,
             ConvoyData.TYPE,
             ShrineData.TYPE,
+            CrawlerData.TYPE,
             ProspectorTrailData.TYPE,
             FindSetData.TYPE,
             SalvageLotsData.TYPE,

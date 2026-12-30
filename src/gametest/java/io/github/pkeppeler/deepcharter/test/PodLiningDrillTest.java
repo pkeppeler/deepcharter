@@ -16,6 +16,7 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
+import io.github.pkeppeler.deepcharter.test.support.RingPosts;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -241,9 +242,10 @@ public class PodLiningDrillTest {
         int x = 3828;
         ServerLevel level = TestLayers.level(helper, 1);
         room(level, x);
-        // The pod stands in an open room, so its ring is open at the pod's own two levels: 8 cells each, 16 bricks.
+        // The pod stands in an open room, with a post on each side, so its ring has more open cells than the 16 bricks.
         Rig rig = Rig.await(helper, level, x, "line-and-drill", (pod, pilot) -> {
             PodLining.modify(pod, state -> LiningStocks.state(0, 16, 0, false, false));
+            RingPosts.stand(pod, Blocks.STONE.defaultBlockState());
             PodLining.toggle(pilot.player());
             if (!PodLining.working(pod)) {
                 throw failure(helper, "the press should have started the lining");

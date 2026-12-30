@@ -146,9 +146,10 @@ record Effect(double haul, double reach, double survive) {
             case Buy.Suit suit -> Optional.of("time on foot");
             case Buy.Tool tool -> Optional.of("a use of its own");
             // The one whose wreck lies in the last built layer has none below to be worth it in, so it is held to
-            // what it does there (#2550).
+            // what it does there (#2550). One in a layer that is not built yet (#713) is asked nothing, as nobody can
+            // buy it.
             case Buy.Restore restore ->
-                restore.fromLayer() == CampaignBands.lastLayer() ? Optional.empty() : Optional.of("the next layer");
+                restore.fromLayer() >= CampaignBands.lastLayer() ? Optional.empty() : Optional.of("the next layer");
         };
     }
 }

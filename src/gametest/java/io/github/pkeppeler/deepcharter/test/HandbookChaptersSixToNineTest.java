@@ -182,7 +182,7 @@ public class HandbookChaptersSixToNineTest {
                 "Tier 2 scanners mark lava and VOIDs. Brake falls with the rotor. Seep sounders hiss at gas.");
         CANON.put(
                 base + "staying_safe.text.3",
-                "With the Brickworks powered, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring. Deep down lined walls crack beside a lingering pod: mend the crack with %1$s or slag brick. Mended places hold longer.");
+                "With Brickworks power, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring, never your way out. Lava down your shaft: fly up past it. Deep lined walls crack beside lingering pods: mend with %1$s.");
         CANON.put(
                 base + "staying_safe.text.4",
                 "Deeper, lava bites: heat shields, radiators and coolant (%s cells a canister) help.");
@@ -799,8 +799,8 @@ public class HandbookChaptersSixToNineTest {
 
     /**
      * The handbook credits a tow from the towed pod's position before {@code PodTowing.follow} moves it (#679). Here the pod sits
-     * on the pad's edge with its tower away at the test site, so one {@code follow} drags it off the pad: the credit exists only if the
-     * handbook's listener ran first.
+     * just inside the pad's edge toward its tower, which is away at the test site, so one {@code follow} draws it off
+     * the pad: the credit exists only if the handbook's listener ran first.
      */
     @GameTest
     public void aTowAtTheEdgeOfThePadIsCreditedBeforeTheLineDragsThePodOffIt(GameTestHelper helper) {
@@ -816,7 +816,13 @@ public class HandbookChaptersSixToNineTest {
             towed = helper.spawn(PodRegistry.PROSPECTOR, 4, 1, 4);
             // Hitch them at the test site, where both are loaded: the pad's chunks may not be loaded in a full run.
             PodTowing.attach(tower, towed);
-            towed.setPos(pad.add(half - 0.5, 0, -0.5));
+            // The line draws it half a block at most (#2781), so it hangs a tenth inside the edge its tower
+            // pulls it over, clear of what stands on the pad.
+            Vec3 pull = tower.position().subtract(pad);
+            Direction over = Direction.getApproximateNearest(pull.x, 0, pull.z);
+            towed.setPos(Vec3.atLowerCornerOf(colony.center())
+                    .add(over.getUnitVec3().scale(half - 0.1))
+                    .add(0, 4, 0));
             expect(helper, pilot.player().startRiding(tower, true, false), "the player should board the tower");
             Vec3 beforePoll = towed.position();
             expect(helper, HandbookTriggers.inColony(towed, colony), "the towed pod should start on the pad");
