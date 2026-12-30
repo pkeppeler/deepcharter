@@ -29,6 +29,7 @@ import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.pod.Serials;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkHolderAccess;
 import io.github.pkeppeler.deepcharter.test.mixin.ChunkMapAccess;
+import io.github.pkeppeler.deepcharter.test.mixin.ServerChunkCacheAccess;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -65,7 +66,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -738,7 +738,14 @@ public class WreckLocatorTest {
         TestCleanups.onFinish(helper, () -> save.complete(null));
         // Loaded by the workers over ticks: a getChunk here holds the server thread for tens of seconds (#2823).
         FarChunks.force(helper, level, chunk.x(), chunk.z());
-        boolean[] saveHeld = {false};
+        // The save is held back now, before the server thread runs any of the chunk's work: another test's load in this
+        // tick can finish the chunk before the next one, and a finished chunk may be saved already.
+        ((ServerChunkCacheAccess) level.getChunkSource()).deepcharter$runDistanceManagerUpdates();
+        if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null) {
+            throw failure(helper, "the chunk %s was finished before its save was held back", chunk);
+        }
+        ((ChunkHolderAccess) Objects.requireNonNull(chunks.getUpdatingChunkIfPresent(chunk.pack())))
+                .deepcharter$addSaveDependency(save);
         boolean[] loaded = {false};
         boolean[] askedTheDisk = {false};
         boolean[] failed = {false};
@@ -750,18 +757,7 @@ public class WreckLocatorTest {
                 return;
             }
             if (!loaded[0]) {
-                boolean finished = level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) != null;
-                ChunkHolder holder = chunks.getUpdatingChunkIfPresent(chunk.pack());
-                if (!saveHeld[0] && holder != null) {
-                    // A finished chunk may be saved already, and then the disk would answer for it.
-                    if (finished) {
-                        failed[0] = true;
-                        throw failure(helper, "the chunk %s was finished before its save was held back", chunk);
-                    }
-                    ((ChunkHolderAccess) holder).deepcharter$addSaveDependency(save);
-                    saveHeld[0] = true;
-                }
-                if (!saveHeld[0] || !finished) {
+                if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null) {
                     deadline[0].await(helper, level, false, () -> "the chunk " + chunk + " was not loaded");
                     return;
                 }
