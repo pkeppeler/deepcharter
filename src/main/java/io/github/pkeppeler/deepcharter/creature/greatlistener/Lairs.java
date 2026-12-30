@@ -275,7 +275,6 @@ public final class Lairs {
                     all.stream().filter(corner -> isAnswered(corner, crew)).toList();
             Optional<ChunkPos> next = free(near, Known.UNSEEN);
             Set<ChunkPos> soon = next.isEmpty() ? soon(near, Known.SEEN, crew) : Set.of();
-            // For others than at the last look the wait starts anew.
             waited = soon.isEmpty() ? 0 : Collections.disjoint(soon, waitedFor) ? 1 : waited + 1;
             waitedFor = soon;
             boolean waiting =
