@@ -3,7 +3,8 @@
 # which resumes the partial file; a file whose hash differs from the index is never staged; a plain URI is fetched
 # from its own host. The stub curl serves files from a local tree, by host: `slow` serves half of what is left and
 # fails as curl's speed limit does (28), `bad` serves garbage, `gone` 404s (22), any other host serves the rest.
-# Then it runs the client action's install script on a stale image index (#2157), with stub apt and dpkg.
+# Then it runs the client action's install script on a stale image index (#2157), and on an install cut off while its
+# dpkg holds the lock (#2815), with stub apt and dpkg.
 # Usage: tools/tests/ci-gl-fetch.test.sh
 # Linux only: its stubs use GNU stat. setsid and numfmt stand for that: macOS ships neither, so the hook skips it there aloud.
 # repo-lint: needs setsid numfmt mapfile
@@ -149,7 +150,7 @@ for deb in libegl1_1 libegl-mesa0_2 libgl1-mesa-dri_2; do head -c 2000 /dev/uran
 cat >"$c/bin/apt-get" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
-list= parts=$STUB_PARTS mode= nodl= print= pkgs=()
+list= parts=$STUB_PARTS mode= nodl= print= again= fix= pkgs=()
 for a in "$@"; do
   case $a in
     Dir::Etc::SourceList=*) list=${a#*=} ;;
@@ -157,6 +158,8 @@ for a in "$@"; do
     update | install) mode=$a ;;
     --no-download) nodl=1 ;;
     --print-uris) print=1 ;;
+    --reinstall) again=1 ;;
+    -f) fix=1 ;;
     lib*) pkgs+=("$a") ;;
   esac
 done
@@ -174,6 +177,8 @@ view() {
 }
 key() { printf '%s_%s' "$1" "$2" | tr -c 'A-Za-z0-9' _; }
 label() { if [[ $1 == mirror+file:* ]]; then echo mirror; else cut -d/ -f3 <<<"$1"; fi; }
+# The repair's `-f` call names no package, so which sources it reads is recorded apart.
+[[ -z $fix ]] || view | while read -r uri suite; do label "$uri"; done >"$STUB_STATE/fix-sources"
 if [[ $mode == update ]]; then
   while read -r uri suite; do
     echo "apt-get update $(label "$uri") $suite" >>"$CHAIN_LOG"
@@ -182,7 +187,7 @@ if [[ $mode == update ]]; then
   done < <(view)
   exit 0
 fi
-echo "apt-get install${print:+ --print-uris}${nodl:+ --no-download}" >>"$CHAIN_LOG"
+echo "apt-get install${fix:+ -f}${print:+ --print-uris}${nodl:+ --no-download}${again:+ --reinstall ${pkgs[*]}}" >>"$CHAIN_LOG"
 for p in "${pkgs[@]}"; do
   best= from=
   while read -r uri suite; do
@@ -197,6 +202,13 @@ for p in "${pkgs[@]}"; do
   if [[ -n $print ]]; then
     echo "'$from/pool/$deb' $deb $(stat -c %s "$src") SHA256:$(sha256sum <"$src" | cut -d' ' -f1)"
   elif [[ -n $nodl ]]; then
+    # Cut off at its bound, with its dpkg left at work for STUB_HELD seconds (`ever`: it never ends).
+    if [[ -n ${STUB_HELD:-} ]]; then
+      : >"$STUB_STATE/lock"
+      echo "iHR|libegl-mesa0" >"$STUB_STATE/half"
+      [[ $STUB_HELD == ever ]] || { sleep "$STUB_HELD" && rm "$STUB_STATE/lock"; } >/dev/null 2>&1 &
+      exit 124
+    fi
     [[ -f $STUB_ARCHIVES/$deb ]] || { echo "E: $deb is not in the archives (--no-download)"; exit 100; }
   else
     [[ -f $src ]] || { echo "E: Failed to fetch $from/pool/$deb  404  Not Found"; exit 100; }
@@ -206,11 +218,24 @@ EOF
 cat >"$c/bin/dpkg" <<'EOF'
 #!/usr/bin/env bash
 echo "dpkg" >>"$CHAIN_LOG"
+if [[ -f $STUB_STATE/lock ]]; then
+  echo "dpkg: error: dpkg database lock was locked by /usr/bin/dpkg process with pid 3084" >&2
+  exit 2
+fi
+if [[ -n ${STUB_DPKG_BROKEN:-} ]]; then
+  echo "dpkg: error processing package libegl1 (--configure):" >&2
+  exit 1
+fi
+EOF
+cat >"$c/bin/dpkg-query" <<'EOF'
+#!/usr/bin/env bash
+echo "ii |libegl1"
+cat "$STUB_STATE/half" 2>/dev/null || true
 EOF
 cp "$work/bin/sudo" "$c/bin/"
 chmod +x "$c/bin/"* "$c/repo/tools/"*
 
-# install <down hosts> [curl fails]: runs the script on the image's stale lists; prints its apt.status. Its apt and dpkg
+# install <down hosts> [curl fails] [seconds into the job]: runs the script on the image's stale lists; prints its apt.status. Its apt and dpkg
 # calls are in $c/log, the hosts the fetch asked in $c/curl.log, and its output in $c/out.
 install() {
   rm -rf "$c/state" "$c/rt" "$c/archives" && mkdir -p "$c/state/lists" "$c/rt" "$c/archives"
@@ -221,8 +246,8 @@ install() {
   (cd "$c/repo" && PATH="$c/bin:$work/bin:$PATH" CHAIN_LOG=$c/log STUB_LOG=$c/curl.log STUB_STATE=$c/state \
     STUB_PARTS=$c/etc STUB_FRESH=$c/fresh STUB_SRV=$c/srv STUB_ARCHIVES=$c/archives STUB_DOWN=$1 \
     STUB_CURL_FAIL=${2:-} GL_SOURCES=$c/etc/ubuntu.sources GL_SOURCE_PARTS=$c/etc GL_FETCH_ARCHIVES=$c/archives \
-    GL_FETCH_ATTEMPTS=2 JOB_START=$(date +%s) RUNNER_TEMP=$c/rt bash -c "$script" >"$c/out" 2>&1)
-  cat "$c/rt/apt.status"
+    GL_FETCH_ATTEMPTS=2 JOB_START=$(($(date +%s) - ${3:-0})) RUNNER_TEMP=$c/rt timeout 30 bash -c "$script" >"$c/out" 2>&1)
+  cat "$c/rt/apt.status" 2>/dev/null || echo "no status: the script ran past 30 s"
 }
 # shellcheck disable=SC2329 # check calls it
 calls() { [[ $(paste -sd'|' "$c/log") == "$1" ]]; }
@@ -253,5 +278,45 @@ check "after the archive update, the fallback install reads its list too" [ "$st
 status=$(install "mirror archive.ubuntu.com")
 check "with every update down the stale index still 404s, and the status says so" [ "$status" = 100 ]
 check "the fallback was tried" grep -q "apt phase: fallback: install from the mirror" "$c/out"
+
+STUB_HELD=3
+export STUB_HELD
+status=$(install "")
+check "an install cut off while its dpkg holds the lock waits for it, and installs" [ "$status" = 0 ]
+check "the log says how long it waited" grep -qE "apt phase: lock wait ended after [1-9][0-9]* s at" "$c/out"
+# shellcheck disable=SC2329 # check calls it
+repaired() { [[ $(tail -n 4 "$c/log" | paste -sd'|') == "dpkg|apt-get install -f|apt-get install|apt-get install --reinstall libegl-mesa0" ]]; }
+check "after the wait, apt fixes mesa, installs all three, then reinstalls what the killed dpkg left half installed" repaired
+
+# Three seconds before the bound, so the wait ends soon.
+lock_deadline=$(sed -n 's/^ *lock_deadline=//p' "$root/.github/actions/client-gametest/action.yml")
+STUB_HELD=ever
+status=$(install "" "" $((lock_deadline - 3)))
+check "a lock that is never let go fails" [ "$status" = 2 ]
+check "with an error that says the lock was held" grep -q "::error::The package database lock was still held" "$c/out"
+check "and dpkg naming the lock and its holder" grep -q "database lock was locked by /usr/bin/dpkg process with pid" "$c/out"
+check "nothing is installed over the lock" [ "$(tail -n 1 "$c/log")" = dpkg ]
+unset STUB_HELD
+
+STUB_DPKG_BROKEN=1
+export STUB_DPKG_BROKEN
+status=$(install "" fail)
+check "a dpkg that fails for another reason ends the fallback with its status" [ "$status" = 1 ]
+check "after one call" [ "$(grep -c '^dpkg$' "$c/log")" = 1 ]
+check "and no wait for a lock" bash -c "! grep -q 'wait for the package database lock' '$c/out'"
+check "and no install over it" [ "$(tail -n 1 "$c/log")" = dpkg ]
+
+# An unpacked package waits on the half installed one, so dpkg fails until that one is reinstalled.
+STUB_HELD=3
+export STUB_HELD
+status=$(install "")
+check "a dpkg that fails over a half installed package does not end the fallback" [ "$status" = 0 ]
+check "which reinstalls it" repaired
+
+# The same with the mirror down: the repair's calls read the archive's list, as the installs before them do.
+status=$(install "mirror")
+check "a cut install repairs with the mirror down" [ "$status" = 0 ]
+check "and its -f call reads the archive's list" grep -qx archive.ubuntu.com "$c/state/fix-sources"
+unset STUB_HELD STUB_DPKG_BROKEN
 
 exit "$fail"
