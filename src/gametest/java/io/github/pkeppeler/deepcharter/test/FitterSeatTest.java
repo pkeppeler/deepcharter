@@ -25,6 +25,7 @@ import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.OddPods;
+import io.github.pkeppeler.deepcharter.test.support.RingPosts;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestCharters;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
@@ -676,6 +677,7 @@ public class FitterSeatTest {
         helper.startSequence()
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
+                    RingPosts.stand(rig.pod(), Blocks.STONE.defaultBlockState());
                     PodLining.toggle(rig.player(1));
                     PodLining.toggle(rig.player(2));
                     expect(
@@ -1014,6 +1016,7 @@ public class FitterSeatTest {
         helper.startSequence()
                 .thenIdle(SETTLE)
                 .thenExecute(() -> {
+                    RingPosts.stand(rig.pod(), Blocks.STONE.defaultBlockState());
                     PodLining.toggle(rig.player(0));
                     expect(helper, PodLining.working(rig.pod()), "the pilot lines by hand");
                     PodLining.toggle(rig.player(0));

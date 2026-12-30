@@ -182,7 +182,7 @@ public class HandbookChaptersSixToNineTest {
                 "Tier 2 scanners mark lava and VOIDs. Brake falls with the rotor. Seep sounders hiss at gas.");
         CANON.put(
                 base + "staying_safe.text.3",
-                "With the Brickworks powered, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring. Deep down lined walls crack beside a lingering pod: mend the crack with %1$s or slag brick. Mended places hold longer.");
+                "With Brickworks power, ore processors fuse spoil into slag brick. At lava, stop and press %1$s; again lines the ring, never your way out. Lava down your shaft: fly up past it. Deep lined walls crack beside lingering pods: mend with %1$s.");
         CANON.put(
                 base + "staying_safe.text.4",
                 "Deeper, lava bites: heat shields, radiators and coolant (%s cells a canister) help.");

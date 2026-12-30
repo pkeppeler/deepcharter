@@ -105,6 +105,9 @@ DriveJudgeTest 1
 DroppedChargeTest 28
 DrownedDeepOrderTest 18
 DrownedDeepTest 6
+DrownedShaftCurrentTest 27 # first guess, no batch yet
+DrownedShaftLinesTest 32 # first guess, no batch yet
+DrownedShaftTest 52 # first guess, no batch yet
 EconomyAffordabilityTest 1
 EconomyBalanceTest 8
 EconomyTest 1

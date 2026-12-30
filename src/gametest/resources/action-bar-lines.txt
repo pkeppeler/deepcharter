@@ -165,6 +165,8 @@ deepcharter.pod.lining.crew_beside_boiled
 deepcharter.pod.lining.crew_below  2300
 deepcharter.pod.lining.crew_below_boiled  2300
 deepcharter.pod.lining.covered  2300 | 2300
+deepcharter.pod.lining.covered_all  2300 | 2300
+deepcharter.pod.lining.covered_below  2300 | 2300
 deepcharter.pod.lining.crack_aboard
 deepcharter.pod.lining.crack_alone
 deepcharter.pod.lining.crack_fitter  @key.keyboard.right.control
@@ -173,7 +175,9 @@ deepcharter.pod.lining.crack_foot
 deepcharter.pod.lining.crack_operator_minds
 deepcharter.pod.lining.done  2300 | 2300
 deepcharter.pod.lining.fitter_works
+deepcharter.pod.lining.lava_off  @key.keyboard.right.control
 deepcharter.pod.lining.mended  1 | 2300
+deepcharter.pod.lining.no_lava
 deepcharter.pod.lining.no_power
 deepcharter.pod.lining.nothing
 deepcharter.pod.lining.out
@@ -181,6 +185,7 @@ deepcharter.pod.lining.out_press  @key.keyboard.right.control
 deepcharter.pod.lining.out_shut
 deepcharter.pod.lining.pilot_works
 deepcharter.pod.lining.progress  2300 | 2300
+deepcharter.pod.lining.shuts_you_in
 deepcharter.pod.lining.stopped  2300 | 2300
 deepcharter.pod.lining.watch  @key.keyboard.right.control
 deepcharter.pod.press.done  8 | 48
