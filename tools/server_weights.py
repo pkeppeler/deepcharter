@@ -317,9 +317,15 @@ def weights(runs: list[dict[str, float]]) -> dict[str, int]:
     return result
 
 
-def render(weight_by_class: dict[str, int], labels: list[str]) -> str:
+def render(weight_by_class: dict[str, int], labels: list[str], changes: list[list[str]]) -> str:
     entries = "".join(f"{name} {seconds}\n" for name, seconds in sorted(weight_by_class.items()))
-    return HEADER.format(runs=" and ".join(labels)) + entries
+    # A class that --changed leaves some runs of is not the mean the header speaks of, so the header says whose it is.
+    only = "".join(
+        f"# {name} counts only run {' and '.join(kept)}, not that mean: its body changed (--changed).\n"
+        for name, *kept in changes
+        if kept and len(kept) < len(labels)
+    )
+    return HEADER.format(runs=" and ".join(labels)) + only + entries
 
 
 def main() -> None:
@@ -351,7 +357,7 @@ def main() -> None:
     except ValueError as e:
         parser.error(str(e))
     found = weights(runs)
-    args.out.write_text(render(found, labels))
+    args.out.write_text(render(found, labels, args.changed))
     # The model's check: how far each finished shard's measured suite time is from the sum of its classes' new weights.
     ratios = sorted(
         (suite / sum(ci_shards.weight_of(c, found, ci_shards.DEFAULT_SERVER_WEIGHT) for c in classes), suite, name)

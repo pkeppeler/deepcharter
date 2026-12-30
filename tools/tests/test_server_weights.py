@@ -308,6 +308,13 @@ class ServerWeightsTest(unittest.TestCase):
             with self.subTest(args), self.assertRaisesRegex(ValueError, message):
                 server_weights.changed(args, ["1", "2"], [{"x.Alpha": 9.0}, {"x.Beta": 6.0}])
 
+    def test_the_header_names_the_class_that_is_not_the_mean_of_every_run(self):
+        labels = ["1 (a)", "2 (b)"]
+        header = server_weights.render({"Alpha": 3}, labels, [["Alpha", "2 (b)"], ["Gone"], ["Beta", *labels]])
+        self.assertIn("# Alpha counts only run 2 (b), not that mean: its body changed (--changed).\n", header)
+        self.assertNotIn("Gone", header)
+        self.assertNotIn("# Beta", header)
+
     def test_the_tool_drops_and_keeps_what_its_changed_arguments_say(self):
         log = self.root / "shard.log"
         log.write_text("\n".join(LOG) + "\n")

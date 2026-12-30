@@ -129,7 +129,8 @@ public final class TestSites {
 
     /**
      * Names a test class that was split off {@code whole} and stages in its sites, as part of it: a carve from either
-     * is judged by the claims of {@code whole}, whose helpers both stage through.
+     * is judged by the claims of {@code whole}, whose helpers both stage through. The parts share the whole's room
+     * indices, and nothing checks that two parts do not take the same one.
      */
     static void partOf(String owner, String whole) {
         PARTS.put(owner, whole);

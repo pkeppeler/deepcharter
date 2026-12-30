@@ -13,6 +13,7 @@
 # A line that ends in `# measured in batches #<n>...` is the mean of the landings of those batches (tools/landing_weights.py),
 # and one that ends in `# first guess, no batch yet` came with its class: the shards are cut by both, and the tool tests that
 # bound something by this file leave them out until the mark goes.
+# CrewBelowTest counts only run 52587853501 (27c442f30), not that mean: its body changed (--changed).
 AbsoluteWritesTest 1
 ActiveStateTest 1
 AirCanisterTest 5
