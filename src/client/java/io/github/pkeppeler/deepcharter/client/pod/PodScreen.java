@@ -189,6 +189,8 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     private @Nullable CrtButton lights;
     /** The lamps' state the switch's label and tooltip were made for. */
     private PodLights.@Nullable Lamps lit;
+    /** Whether the switch's tooltip was made for a wreck, which fuel does nothing for. */
+    private boolean litWreck;
     /** Whether {@link #note} is of a swapped part, which both layouts say; a move is said in the narrow one. */
     private boolean swapNote;
 
@@ -503,18 +505,18 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         CrtButton button = Objects.requireNonNull(lights, "<built by init()>");
         Optional<PodLights.Lamps> now = menu.pod().map(PodLights::lamps);
         button.visible = now.isPresent();
-        if (now.isEmpty() || now.get() == lit) {
+        // A wreck has no power either, so the lamps' state alone does not tell a dry pod from one.
+        boolean wreck = menu.pod().filter(Wrecks::isWreck).isPresent();
+        if (now.isEmpty() || (now.get() == lit && wreck == litWreck)) {
             return;
         }
         lit = now.get();
+        litWreck = wreck;
         button.active = lit == PodLights.Lamps.ON || lit == PodLights.Lamps.OFF;
         String state = lit.name().toLowerCase(Locale.ROOT);
         button.setMessage(Component.translatable("screen.deepcharter.pod.lights." + state));
-        // A wreck has no power either, and fuel does nothing for it.
-        boolean wreck = lit == PodLights.Lamps.NO_POWER
-                && menu.pod().filter(Wrecks::isWreck).isPresent();
-        button.setTooltip(Tooltip.create(
-                Component.translatable("screen.deepcharter.pod.lights_tip." + (wreck ? "wreck" : state))));
+        button.setTooltip(Tooltip.create(Component.translatable(
+                "screen.deepcharter.pod.lights_tip." + (wreck && lit == PodLights.Lamps.NO_POWER ? "wreck" : state))));
     }
 
     private CrtButton addTab(View shown, int x, String label) {

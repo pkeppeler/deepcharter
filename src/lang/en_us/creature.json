@@ -80,7 +80,7 @@
   "creature.deepcharter.listener_leaves": "Quiet long enough: it goes, and is deaf for a minute.",
   "creature.deepcharter.listener_glances": "The blow glances off. Only a charge breaks it.",
   "creature.deepcharter.approach": "Something walks toward the pod. Light the pod, or drill rock.",
-  "creature.deepcharter.approach_switched_off": "Something is coming. LIGHTS on: pod screen (%s).",
+  "creature.deepcharter.approach_switched_off": "Something's coming. Lamps are off: pod screen (%s).",
   "creature.deepcharter.grab": "Something holds the hull. Drill rock, or get out and hit it.",
   "creature.deepcharter.bitten": "The cutter bites it.",
   "creature.deepcharter.dead": "It is gone. The hull is clear.",
