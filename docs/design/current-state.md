@@ -603,9 +603,9 @@ Not shot: it needs two pods and a tow cable in motion (the `m2-towing` scenario 
 
 ### Lighting
 
-- **Pod lights.** A powered pod with a lights part holds one vanilla `minecraft:light` block in its own column and moves it with the pod
-  (`main/pod/PodLights.java:25`, ADR 0024). The light level is the part's tier value from `main/upgrade/UpgradeTuning.java`. No lamp or beam is drawn. Vanilla: **partly**
-  (the light block). Swap **(c)** `PodLights.java:86` and the tier values in `UpgradeTuning.java`.
+- **Pod lights.** A powered pod with a lights part, its LIGHTS switch on (#2820), holds one vanilla `minecraft:light` block in its own column and moves it with the pod
+  (`main/pod/PodLights.java`, ADR 0024). The light level is the part's tier value from `main/upgrade/UpgradeTuning.java`. No lamp or beam is drawn. Vanilla: **partly**
+  (the light block). Swap **(c)** `PodLights.java` and the tier values in `UpgradeTuning.java`.
 - **Dimension light.** Layer ambient light and colour: [layers](#layer-1-deepcharterlayer_1), set in the dimension type JSON. Swap **(b)**.
 - **Candles, lanterns, lava.** Vanilla light sources used in structures: the chapel candle, the shaft candles, the punch-clock sea lantern, the wreck lamp, lava.
 
@@ -697,7 +697,7 @@ Every look that is fixed in Java and cannot be replaced by swapping a resource-p
 | Breach fade | Black full-screen fill, fade timings (20 ticks: 8 in, 4 black), jitter 3 pixels over 10 ticks | `client/layer/BreachEffects.java:15-20`, `client/layer/BreachHud.java:46-52` |
 | Colony layout and buildings | Every building, its size, position and blocks, the paving, the Host and the pipe | `tools/colony/town.py` (then `tools/colony/build.py`), `data/deepcharter/colony/layout.json`, `data/deepcharter/structure/colony/*.nbt`; the ground noise in `main/colony/ColonyBuilder.java`, the Host's hands in `main/colony/FounderStatue.java`, the Conduit in `main/colony/Conduit.java` |
 | Layer structures | The size, blocks and layout of the 7 structures, and where Notes and candles sit | `main/layer/StructureKind.java:21-150` |
-| Pod lights | A vanilla light block at the pod's position; the level comes from the part's tier value; no lamp is drawn | `main/pod/PodLights.java:25-90`, `main/upgrade/UpgradeTuning.java` |
+| Pod lights | A vanilla light block at the pod's position; the level comes from the part's tier value; no lamp is drawn | `main/pod/PodLights.java`, `main/upgrade/UpgradeTuning.java` |
 | ~~Tow cable~~ | Done in #508: a rendered chain of links (`client/pod/TowChainRenderer.java`, `TowChain.java`) between the two pods, from the attachment | `client/pod/TowChainRenderer.java` |
 | Colony terminals' facing and place | All face south in a row at z -8, both halves placed by `TerminalBlock.place` | `main/colony/ColonyBuilder.java` (`terminals`), the anchors in `tools/colony/town.py` |
 

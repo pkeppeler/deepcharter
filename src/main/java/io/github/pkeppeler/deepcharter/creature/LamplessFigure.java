@@ -273,7 +273,13 @@ public class LamplessFigure extends PathfinderMob {
         if (!(PodSeats.onWatch(pod) instanceof ServerPlayer pilot)) {
             return false;
         }
-        pilot.sendOverlayMessage(Component.translatable("creature.deepcharter.approach"));
+        // A pod dark by its own switch is told of the switch, which the other line does not name (#2820).
+        // action-bar: creature.deepcharter.approach creature.deepcharter.approach_switched_off
+        pilot.sendOverlayMessage(
+                PodLights.lamps(pod) == PodLights.Lamps.OFF
+                        ? Component.translatable(
+                                "creature.deepcharter.approach_switched_off", Component.keybind("key.inventory"))
+                        : Component.translatable("creature.deepcharter.approach"));
         pod.level()
                 .playSound(
                         null,

@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.failure;
 
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charter;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
@@ -13,6 +14,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.terminal.TerminalRefusal;
 import io.github.pkeppeler.deepcharter.terminal.Terminals;
@@ -107,7 +109,12 @@ public class HangarForeignWreckTest {
         Scene scene = scene(helper, new CharterId(UUID.randomUUID()));
         run(helper, scene, () -> {
             long before = balance(helper, scene);
+            scene.wreck().setAttached(PodLights.SWITCH, Versioned.of(new PodLights.Switch(true)));
             Optional<TerminalRefusal> refusal = restore(scene);
+            expect(
+                    helper,
+                    !Versioned.orThrow(scene.wreck(), PodLights.SWITCH).off(),
+                    "another charter's restore should light the lamps");
             expect(helper, refusal.isEmpty(), "a wreck with no living owner is anyone's, got %s", refusal);
             expect(helper, !Wrecks.isWreck(scene.wreck()), "the wreck is restored");
             expect(

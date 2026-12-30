@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -59,6 +60,15 @@ public class PodLightsSwitchScenario extends EvidenceScenario {
     protected void run(ClientGameTestContext context) {
         try (TestSingleplayerContext singleplayer = context.worldBuilder().create()) {
             board(context, singleplayer);
+            screenStill(context, "pod-lights-no-part");
+            singleplayer
+                    .getServer()
+                    .runOnServer(server -> ScannerPods.fit(
+                            server,
+                            server.getPlayerList().getPlayers().getFirst(),
+                            pod(server),
+                            ComponentTrack.LIGHTS,
+                            2));
             awaitLamps(context, true);
             clearView(context);
             tickFrames(context, HOLD_FRAMES);
@@ -99,7 +109,25 @@ public class PodLightsSwitchScenario extends EvidenceScenario {
             close(context);
             clearView(context);
             tickFrames(context, HOLD_FRAMES);
+            singleplayer.getServer().runOnServer(server -> pod(server).setStranded(true));
+            screenStill(context, "pod-lights-no-power");
         }
+    }
+
+    /** The pod screen as it is now, at both sizes, and closed again. */
+    private void screenStill(ClientGameTestContext context, String still) {
+        openPodScreen(context);
+        clearedStill(context, still);
+        context.getInput().resizeWindow(NARROW[0], NARROW[1]);
+        context.waitTicks(3);
+        resizedStill(context, still + "-320");
+        context.getInput().resizeWindow(WIDE[0], WIDE[1]);
+        context.waitTicks(3);
+        close(context);
+    }
+
+    private static PodEntity pod(MinecraftServer server) {
+        return TestEntities.vehicle(server.getPlayerList().getPlayers().getFirst(), PodEntity.class);
     }
 
     /** The pod from in front, where its lamp lenses and beam show, then back to the cab. */
@@ -146,7 +174,6 @@ public class PodLightsSwitchScenario extends EvidenceScenario {
                             .id());
             pod.setFuel(100f);
             ScannerPods.fit(server, player, pod, 2);
-            ScannerPods.fit(server, player, pod, ComponentTrack.LIGHTS, 2);
             if (!player.startRiding(pod)) {
                 throw new AssertionError("the player could not mount the pod");
             }

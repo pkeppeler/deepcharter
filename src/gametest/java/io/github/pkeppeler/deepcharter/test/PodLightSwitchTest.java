@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.creature.LamplessFigure;
 import io.github.pkeppeler.deepcharter.creature.Tally;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.BreachEvents;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
 import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
@@ -16,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
+import io.github.pkeppeler.deepcharter.pod.PodMovedPayload;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
@@ -77,6 +80,19 @@ public class PodLightSwitchTest {
         press(helper, scene);
         afterTick(pod);
         expectLamps(helper, "switched on again", pod, PodLights.Lamps.ON, 9);
+        helper.succeed();
+    }
+
+    /** Two who see the same label and both press it ask for one thing: the second press turns nothing back. */
+    @GameTest
+    public void aSecondPressOfTheSameSideDoesNothing(GameTestHelper helper) {
+        Scene scene = scene(helper, 2);
+        press(helper, scene, PodMenu.MenuButton.LIGHTS_OFF);
+        press(helper, scene, PodMenu.MenuButton.LIGHTS_OFF);
+        expectLamps(helper, "asked out twice", scene.pod(), PodLights.Lamps.OFF, 0);
+        press(helper, scene, PodMenu.MenuButton.LIGHTS_ON);
+        press(helper, scene, PodMenu.MenuButton.LIGHTS_ON);
+        expectLamps(helper, "asked for twice", scene.pod(), PodLights.Lamps.ON, 9);
         helper.succeed();
     }
 
@@ -169,6 +185,22 @@ public class PodLightSwitchTest {
         });
     }
 
+    /** The crossing is raised by hand: what a real one does to a pod is {@code BreachTest}'s to prove. */
+    @GameTest
+    public void lampsSwitchedOffOnTheSurfaceSayTheLineAtTheFirstLayer(GameTestHelper helper) {
+        Scene scene = scene(helper, 2);
+        expect(helper, scene.player().startRiding(scene.pod(), true, false), "the pilot should board");
+        press(helper, scene);
+        ServerLevel level = helper.getLevel();
+        for (int crossing = 0; crossing < 2; crossing++) {
+            BreachEvents.CROSSED.invoker().onCrossed(scene.player(), level, level, LayerChain.SURFACE, 1);
+        }
+        helper.runAfterDelay(3, () -> {
+            expect(helper, darkLines(scene.mock()) == 1, "heard %s times, expected once", darkLines(scene.mock()));
+            helper.succeed();
+        });
+    }
+
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 100)
     public void theLineOnTheDarkIsSaidOnceBelowTheSurfaceToEveryoneAboard(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
@@ -190,6 +222,9 @@ public class PodLightSwitchTest {
             mate.teleportTo(level, pod.position(), 0f, 0f);
             expect(helper, pilot.player().startRiding(pod, true, false), "the pilot should board");
             expect(helper, mate.player().startRiding(pod, true, false), "the second should board");
+            // The line goes to the presser's screen too, which the server sends only to a client that takes it.
+            pilot.announceChannel(PodMovedPayload.TYPE);
+            mate.announceChannel(PodMovedPayload.TYPE);
             made[0] = new Scene(pilot, pod);
         });
         helper.succeedWhen(() -> {
@@ -208,6 +243,12 @@ public class PodLightSwitchTest {
                     "each should hear it once: the pilot %s, the second %s",
                     darkLines(pilot),
                     darkLines(mate));
+            expect(
+                    helper,
+                    onScreen(pilot) == 1 && onScreen(mate) == 0,
+                    "the presser's screen alone should say it once: the presser %s, the second %s",
+                    onScreen(pilot),
+                    onScreen(mate));
         });
     }
 
@@ -239,15 +280,25 @@ public class PodLightSwitchTest {
         return mock;
     }
 
-    /** The screen's button, pressed on the server's menu as a click on the client arrives. */
+    /** The screen's switch, pressed as the client does: it asks for the other of what the lamps do now. */
     private static void press(GameTestHelper helper, Scene scene) {
+        press(
+                helper,
+                scene,
+                PodLights.lamps(scene.pod()) == PodLights.Lamps.OFF
+                        ? PodMenu.MenuButton.LIGHTS_ON
+                        : PodMenu.MenuButton.LIGHTS_OFF);
+    }
+
+    /** {@code button} of the screen, pressed on the server's menu as a click on the client arrives. */
+    private static void press(GameTestHelper helper, Scene scene, PodMenu.MenuButton button) {
         ServerPlayer player = scene.player();
         Optional<Component> refusal = PodMenu.open(player, scene.pod());
         expect(helper, refusal.isEmpty(), "the pod's crew should open its screen, was refused: %s", refusal);
         if (!(player.containerMenu instanceof PodMenu menu)) {
             throw failure(helper, "the pod screen should be open, %s is", player.containerMenu);
         }
-        menu.clickMenuButton(player, PodMenu.SWITCH_LIGHTS);
+        menu.clickMenuButton(player, button.id());
         player.closeContainer();
     }
 
@@ -258,6 +309,13 @@ public class PodLightSwitchTest {
     private static long darkLines(MockPlayer mock) {
         return mock.chatMessages().stream()
                 .filter(line -> line.getContents() instanceof TranslatableContents words
+                        && words.getKey().equals(FIRST_LINE))
+                .count();
+    }
+
+    private static long onScreen(MockPlayer mock) {
+        return mock.payloadsOf(PodMovedPayload.class).stream()
+                .filter(sent -> sent.line().getContents() instanceof TranslatableContents words
                         && words.getKey().equals(FIRST_LINE))
                 .count();
     }

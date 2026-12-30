@@ -27,6 +27,7 @@ import io.github.pkeppeler.deepcharter.pod.PodStrongbox;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentItems;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartFitting;
+import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -115,17 +116,17 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
     /** Narrow: the two tabs share the column, a gap between them. */
     private static final int TAB_WIDTH = (NARROW_WIDTH - NARROW_SIDE_X - 2) / 2;
     /** Narrow: the tabs' row, well under the pack's name, and the page buttons' under it. */
-    private static final int TABS_Y = PodMenu.INVENTORY_Y + 40;
+    private static final int TABS_Y = PodMenu.INVENTORY_Y + 28;
 
     /** The seat button: as wide as the narrow layout's column by the pack. */
     private static final int SEAT_WIDTH = NARROW_WIDTH - NARROW_SIDE_X;
 
     /** Narrow: the seat button's row, between the pack's name and the tabs. */
     private static final int SEAT_Y = TABS_Y - PAGE_BUTTON;
-    /** Narrow: the lights switch's row, over the seat button and under the pack's name. */
+    /** Narrow: the lights switch's row, at the top of the column by the pack. */
     private static final int LIGHTS_Y = SEAT_Y - PAGE_BUTTON;
-    /** The lights switch: as wide as the seat button, which it stands beside in the wide layout. */
-    private static final int LIGHTS_WIDTH = SEAT_WIDTH;
+    /** Wide: the lights switch, with room for its longest label beside the panel's knob. */
+    private static final int LIGHTS_WIDTH = 96;
 
     /** Between the rack's last slot and the brick press's button. */
     private static final int PRESS_GAP = 1;
@@ -389,14 +390,14 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 PAGE_BUTTON,
                 PAGE_BUTTON - 2,
                 Component.literal("<"),
-                button -> turn(PodMenu.PREVIOUS_PAGE)));
+                button -> turn(PodMenu.MenuButton.PREVIOUS_PAGE)));
         next = addRenderableWidget(new CrtButton(
                 right - PAGE_BUTTON,
                 y,
                 PAGE_BUTTON,
                 PAGE_BUTTON - 2,
                 Component.literal(">"),
-                button -> turn(PodMenu.NEXT_PAGE)));
+                button -> turn(PodMenu.MenuButton.NEXT_PAGE)));
         // Wide: at the end of the title's line, over the hold. Narrow: in the column by the pack, over the tabs.
         tipped = null;
         seat = addRenderableWidget(new CrtButton(
@@ -405,17 +406,17 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 SEAT_WIDTH,
                 PAGE_BUTTON - 2,
                 Component.empty(),
-                button -> turn(PodMenu.SWAP_SEAT)));
+                button -> turn(PodMenu.MenuButton.SWAP_SEAT)));
         lit = null;
         lights = addRenderableWidget(new CrtButton(
                 narrow ? leftPos + NARROW_SIDE_X : right - SEAT_WIDTH - 2 - LIGHTS_WIDTH,
                 narrow ? topPos + LIGHTS_Y : topPos,
-                LIGHTS_WIDTH,
+                narrow ? SEAT_WIDTH : LIGHTS_WIDTH,
                 PAGE_BUTTON - 2,
                 Component.empty(),
                 button -> {
                     note = null;
-                    turn(PodMenu.SWITCH_LIGHTS);
+                    turn(lit == PodLights.Lamps.OFF ? PodMenu.MenuButton.LIGHTS_ON : PodMenu.MenuButton.LIGHTS_OFF);
                 }));
         // Right of the rack's slots in either layout, where the bricks go.
         int pressX = (narrow ? PodMenu.FUEL_X : PodMenu.RACK_X) + PodMenu.RACK_ROOM * SLOT + PRESS_GAP;
@@ -427,7 +428,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 Component.empty(),
                 button -> {
                     note = null;
-                    turn(PodMenu.PRESS_BRICK);
+                    turn(PodMenu.MenuButton.PRESS_BRICK);
                 }));
         pressTipped = false;
         showButtons();
@@ -509,7 +510,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
         button.active = lit == PodLights.Lamps.ON || lit == PodLights.Lamps.OFF;
         String state = lit.name().toLowerCase(Locale.ROOT);
         button.setMessage(Component.translatable("screen.deepcharter.pod.lights." + state));
-        button.setTooltip(Tooltip.create(Component.translatable("screen.deepcharter.pod.lights_tip." + state)));
+        // A wreck has no power either, and fuel does nothing for it.
+        boolean wreck = lit == PodLights.Lamps.NO_POWER
+                && menu.pod().filter(Wrecks::isWreck).isPresent();
+        button.setTooltip(Tooltip.create(
+                Component.translatable("screen.deepcharter.pod.lights_tip." + (wreck ? "wreck" : state))));
     }
 
     private CrtButton addTab(View shown, int x, String label) {
@@ -517,9 +522,11 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                 x, topPos + TABS_Y, TAB_WIDTH, PAGE_BUTTON, Component.translatable(label), button -> show(shown)));
     }
 
-    private void turn(int button) {
-        if (minecraft.player != null && minecraft.gameMode != null && menu.clickMenuButton(minecraft.player, button)) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button);
+    private void turn(PodMenu.MenuButton button) {
+        if (minecraft.player != null
+                && minecraft.gameMode != null
+                && menu.clickMenuButton(minecraft.player, button.id())) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, button.id());
         }
     }
 
@@ -800,7 +807,7 @@ public final class PodScreen extends CrtMenuScreen<PodMenu> {
                         .getString()
                         .toUpperCase(Locale.ROOT),
                 leftPos + (narrow ? NARROW_SIDE_X : 1),
-                topPos + (narrow ? PodMenu.INVENTORY_Y + 3 : LABEL_Y),
+                topPos + (narrow ? PodMenu.OFFHAND_Y + 5 : LABEL_Y),
                 tuning.dimColor());
     }
 

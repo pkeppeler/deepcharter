@@ -13,6 +13,7 @@
 creature.deepcharter.alarm_foot
 creature.deepcharter.alarm_foot_lattice
 creature.deepcharter.approach
+creature.deepcharter.approach_switched_off  @key.keyboard.right.control
 creature.deepcharter.bitten
 creature.deepcharter.dead
 creature.deepcharter.drifter_burst

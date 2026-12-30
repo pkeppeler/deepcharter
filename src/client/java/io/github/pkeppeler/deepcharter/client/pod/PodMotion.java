@@ -147,7 +147,7 @@ public final class PodMotion {
         state.shake = shake;
         state.flying = pod.flying();
         state.drilling = drilling;
-        state.lit = powered && PodLights.lamps(pod) != PodLights.Lamps.OFF;
+        state.lit = powered && !PodLights.switchedOff(pod);
     }
 
     /**

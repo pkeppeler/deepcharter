@@ -14,10 +14,11 @@ import net.minecraft.world.phys.AABB;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The headlamp beam of a lit pod (#248). A pod shows one exactly when it holds a light block (ADR 0024): it has power (not stranded, not a
- * wreck) and a lights part, and the part's light level sets how far (a better part throws farther). An unlit pod shows none, a parked
- * pod with its lights on shows one, and the beam adds no light of its own. The beam points where the pod faces and tilts down by the style's pitch, and
- * where the pod drills it follows the drill mount towards straight down.
+ * The headlamp beam of a lit pod (#248). A pod shows one exactly when it holds a light block (ADR 0024): it has power
+ * (not stranded, not a wreck) and a lights part, and its switch is not off (#2820). The part's light level sets how far
+ * (a better part throws farther). An unlit pod shows none, a parked pod with its lamps on shows one, and the beam adds
+ * no light of its own. The beam points where the pod faces and tilts down by the style's pitch, and where the pod
+ * drills it follows the drill mount towards straight down.
  *
  * <p>One raycast per lit pod per frame, through the blocks the client has loaded ({@link BeamAim}, at most {@code reach} blocks of
  * grid); an unlit pod, and one past the style's draw distance, casts none. The beam of each pod is kept and set again.

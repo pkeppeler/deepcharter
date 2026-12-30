@@ -773,6 +773,7 @@ final class TestSiteTable {
         claim("RetainedTest", 0, 6400, 6415, 7296, 7311);
         claim("RetainedTest", 0, 6400, 6415, 7360, 7375);
         claim("RetainedTest", 0, 6400, 6415, 7424, 7439);
+        claim("RetainedTest", 0, 6400, 6415, 7488, 7503);
         claim("RetainedTest", 1, 7204, 7212, 7204, 7212);
         claim("RetainedTest", 2, 7204, 7212, 7204, 7212);
         claim("RetainedTest", 2, 7268, 7276, 7204, 7212);

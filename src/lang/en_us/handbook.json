@@ -356,7 +356,7 @@
   "deepcharter.spec.item.part_fuel_tank": "A fuel tank part. Bigger tank, longer shift.",
   "deepcharter.spec.item.part_heat_shield": "A heat shield part. Its slag bricks soak lava; tier 3's soak gas too.",
   "deepcharter.spec.item.part_hull": "A hull part. More hull to lose, and seals for deeper water.",
-  "deepcharter.spec.item.part_lights": "A lights part. Because it is dark down there.",
+  "deepcharter.spec.item.part_lights": "A lights part. Because it is dark down there. Its switch is on the pod screen.",
   "deepcharter.spec.item.part_liner": "A liner part. Lines the bore against lava, ring by ring.",
   "deepcharter.spec.item.part_locator": "Tier 1 finds yours or unowned wrecks. Tier 2: any, and its hold.",
   "deepcharter.spec.item.part_radiator": "A radiator part. Cuts heat damage; lower is better.",

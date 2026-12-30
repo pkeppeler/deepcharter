@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.BreachEvents;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -91,6 +92,7 @@ public final class PodLights {
         ServerEntityEvents.ENTITY_UNLOAD.register(PodLights::onUnload);
         ServerTickEvents.END_LEVEL_TICK.register(PodLights::sweep);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> releaseAll());
+        BreachEvents.CROSSED.register(PodLights::onCrossed);
     }
 
     private static void afterTick(PodEntity pod) {
@@ -112,28 +114,20 @@ public final class PodLights {
     }
 
     /**
-     * Server only: the press of the screen's switch, by {@code presser}, whom the screen lets work the pod. It turns
-     * nothing without a lights part, power or a readable switch. Returns the line on the dark when this press is the
-     * first time {@code presser} hears it, to show on the screen too.
+     * Server only: a press of the screen's switch that asks for the lamps {@code on}, by {@code presser}, whom the
+     * screen lets work the pod. It asks for a side and not for the other one, so two who press the same label turn the
+     * switch once. It turns nothing without a lights part, power or a readable switch. Returns the line on the dark
+     * when this press is the first time {@code presser} hears it, to show on the screen too.
      */
-    static Optional<Component> turn(PodEntity pod, ServerPlayer presser) {
+    static Optional<Component> turn(PodEntity pod, ServerPlayer presser, boolean on) {
         Lamps lamps = lamps(pod);
-        if (lamps != Lamps.ON && lamps != Lamps.OFF) {
+        if (lamps != (on ? Lamps.OFF : Lamps.ON)) {
             return Optional.empty();
         }
-        pod.setAttached(SWITCH, Versioned.of(new Switch(lamps == Lamps.ON)));
-        return lamps == Lamps.ON ? sayWhatTheDarkBrings(pod, presser) : Optional.empty();
-    }
-
-    /**
-     * The first time a player is at a pod whose lamps go out below the surface, pressing or aboard, one line says what
-     * the dark brings, kept as a read mark. Nothing at the surface, or for marks that cannot be read.
-     */
-    private static Optional<Component> sayWhatTheDarkBrings(PodEntity pod, ServerPlayer presser) {
-        if (LayerChain.layerAt(pod.level(), pod.getBlockY()).isEmpty()) {
+        pod.setAttached(SWITCH, Versioned.of(new Switch(!on)));
+        if (on || LayerChain.layerAt(pod.level(), pod.getBlockY()).isEmpty()) {
             return Optional.empty();
         }
-        Component line = Component.translatable("deepcharter.pod.lights.dark");
         Set<ServerPlayer> crew = new LinkedHashSet<>();
         crew.add(presser);
         for (Entity rider : pod.getPassengers()) {
@@ -143,15 +137,45 @@ public final class PodLights {
         }
         Optional<Component> toPresser = Optional.empty();
         for (ServerPlayer player : crew) {
-            if (ReadMarks.isReadable(player) && !ReadMarks.isRead(player, DARK_MARK)) {
-                ReadMarks.mark(player, DARK_MARK);
-                player.sendSystemMessage(line);
-                if (player == presser) {
-                    toPresser = Optional.of(line);
-                }
+            Optional<Component> said = sayWhatTheDarkBrings(player);
+            if (player == presser) {
+                toPresser = said;
             }
         }
         return toPresser;
+    }
+
+    /** The one line on the dark to {@code player}, kept as a read mark: empty when heard before or unreadable. */
+    private static Optional<Component> sayWhatTheDarkBrings(ServerPlayer player) {
+        if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, DARK_MARK)) {
+            return Optional.empty();
+        }
+        ReadMarks.mark(player, DARK_MARK);
+        Component line = Component.translatable("deepcharter.pod.lights.dark");
+        player.sendSystemMessage(line);
+        return Optional.of(line);
+    }
+
+    /** A crew that switched off on the surface hears the line at the first layer it goes down into dark. */
+    private static void onCrossed(Entity crossed, ServerLevel from, ServerLevel to, int fromLayer, int toLayer) {
+        if (toLayer > LayerChain.SURFACE
+                && crossed instanceof ServerPlayer player
+                && player.getVehicle() instanceof PodEntity pod
+                && lamps(pod) == Lamps.OFF) {
+            sayWhatTheDarkBrings(player);
+        }
+    }
+
+    /** Whether the switch is off, with a lights part or without one. An unreadable switch is not. */
+    public static boolean switchedOff(PodEntity pod) {
+        return Versioned.readable(pod, SWITCH).map(Switch::off).orElse(false);
+    }
+
+    /** Server only: turns the switch on, for a charter that restores a wreck that was not its own. */
+    public static void lightAgain(PodEntity pod) {
+        if (switchedOff(pod)) {
+            pod.setAttached(SWITCH, Versioned.of(Switch.ON));
+        }
     }
 
     /** What the lamps do now, the parts asked before the power. It reads only synced state, so the client agrees. */

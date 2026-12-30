@@ -23,6 +23,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
@@ -133,18 +135,35 @@ public final class PodMenu extends SlottedMenu {
     /** Blocks from the pod within which a player outside can keep the screen open. */
     private static final double REACH = 8;
 
-    /** The menu button ids: the hold's previous and next page. */
-    public static final int PREVIOUS_PAGE = 0;
+    /** The screen's buttons, each with the id its press sends ({@link #clickMenuButton}). No two share one. */
+    public enum MenuButton {
+        /** The hold's previous page. */
+        PREVIOUS_PAGE(0),
+        /** The hold's next page. */
+        NEXT_PAGE(1),
+        /** The rider changes seats, to the operator's or from it ({@link PodSeats#swap}, #923). */
+        SWAP_SEAT(2),
+        /** Somebody aboard works the brick press for one batch ({@link PodPress}, #2508). */
+        PRESS_BRICK(3),
+        /** The pod's lamps are asked for ({@link PodLights}, #2820). */
+        LIGHTS_ON(5),
+        /** The pod's lamps are asked out. */
+        LIGHTS_OFF(6);
 
-    public static final int NEXT_PAGE = 1;
-    /** Button id: the rider changes seats, to the operator's or from it ({@link PodSeats#swap}, #923). */
-    public static final int SWAP_SEAT = 2;
+        /** Fails at class load on an id held twice. */
+        private static final Map<Integer, MenuButton> BY_ID =
+                Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(MenuButton::id, Function.identity()));
 
-    /** Button id: somebody aboard works the brick press for one batch ({@link PodPress}, #2508). */
-    public static final int PRESS_BRICK = 3;
+        private final int id;
 
-    /** Button id: the pod's LIGHTS switch is turned over ({@link PodLights#turn}, #2820). */
-    public static final int SWITCH_LIGHTS = 4;
+        MenuButton(int id) {
+            this.id = id;
+        }
+
+        public int id() {
+            return id;
+        }
+    }
 
     /** The data slot of the hold's size, as the server sends it. */
     public static final int CAPACITY = 0;
@@ -1110,28 +1129,37 @@ public final class PodMenu extends SlottedMenu {
 
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
-        if (id == SWAP_SEAT) {
+        MenuButton button = MenuButton.BY_ID.get(id);
+        if (button == null) {
+            return false;
+        }
+        return switch (button) {
             // The client only says it was pressed: its own seat changes when the server's assignment arrives.
-            server.ifPresent(own -> swapSeat(own.pod(), own.player()));
-            return true;
-        }
-        if (id == PRESS_BRICK) {
-            forgetRefusal();
-            server.flatMap(own -> PodPress.start(own.pod(), own.player()))
-                    .ifPresent(halt -> tell(clicker, halt.line()));
-            return true;
-        }
-        if (id == SWITCH_LIGHTS) {
-            forgetRefusal();
-            server.ifPresent(own -> PodLights.turn(own.pod(), own.player())
-                    .ifPresent(line -> sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line)));
-            return true;
-        }
-        int next = switch (id) {
-            case PREVIOUS_PAGE -> page() - 1;
-            case NEXT_PAGE -> page() + 1;
-            default -> -1;
+            case SWAP_SEAT -> {
+                server.ifPresent(own -> swapSeat(own.pod(), own.player()));
+                yield true;
+            }
+            case PRESS_BRICK -> {
+                forgetRefusal();
+                server.flatMap(own -> PodPress.start(own.pod(), own.player()))
+                        .ifPresent(halt -> tell(clicker, halt.line()));
+                yield true;
+            }
+            case LIGHTS_ON -> switchLights(true);
+            case LIGHTS_OFF -> switchLights(false);
+            case PREVIOUS_PAGE -> showPage(page() - 1);
+            case NEXT_PAGE -> showPage(page() + 1);
         };
+    }
+
+    private boolean switchLights(boolean on) {
+        forgetRefusal();
+        server.ifPresent(own -> PodLights.turn(own.pod(), own.player(), on)
+                .ifPresent(line -> sendMoved(own.player(), PodMovedPayload.ANY_SLOT, line)));
+        return true;
+    }
+
+    private boolean showPage(int next) {
         if (next < 0 || next >= pages()) {
             return false;
         }

@@ -8,6 +8,7 @@ import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expec
 import static io.github.pkeppeler.deepcharter.test.support.TerminalAnswers.expectRefused;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -28,6 +29,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodStats;
@@ -623,6 +625,8 @@ public class ProspectorChassisTest {
                     FoundingMoleHangarTest.deposit(helper, owner, FoundingMoleHangarTest.RICH);
                     FoundingMoleHangarTest.give(owner.player(), EINSTEINIUM, CATALYSTS + 1);
                     expect(helper, !fired(helper, charter), "T17 has not fired yet");
+                    // Left switched off by whoever had it last: another charter's restore lights it again (#2820).
+                    wreck.setAttached(PodLights.SWITCH, Versioned.of(new PodLights.Switch(true)));
 
                     expectDone(
                             helper,
@@ -647,6 +651,10 @@ public class ProspectorChassisTest {
                             "the restored Prospector is whole: hull %s of %s",
                             wreck.hull(),
                             wreck.maxHull());
+                    expect(
+                            helper,
+                            !Versioned.orThrow(wreck, PodLights.SWITCH).off(),
+                            "a restored derelict should have its lamps on");
                     PodComponents.Registration registration = PodComponents.registration(wreck)
                             .orElseThrow(() -> failure(helper, "the restored Prospector should be registered"));
                     expect(

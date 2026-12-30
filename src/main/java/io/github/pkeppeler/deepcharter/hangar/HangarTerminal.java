@@ -18,6 +18,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoat;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodReason;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -778,6 +779,10 @@ public final class HangarTerminal {
         } catch (IllegalStateException unreadable) {
             DeepCharter.LOGGER.error("Could not restore pod {}: {}", wreck.getUUID(), unreadable.getMessage());
             return refuse("restore_failed");
+        }
+        // Whoever left the switch of a wreck that was not this charter's, it starts lit (#2820).
+        if (unowned || (!own && holder.isEmpty())) {
+            PodLights.lightAgain(wreck);
         }
         if (unowned) {
             if (lore.isPresent()) {
