@@ -15,6 +15,9 @@ public class OssuaryPlacesScenario extends EvidenceScenario {
 
     @Override
     protected void run(ClientGameTestContext context) {
-        OssuaryLooksScenario.inTheLayer(context, world -> OssuaryLooksScenario.places(this, context, world));
+        OssuaryLooksScenario.inTheLayer(
+                context,
+                OssuaryLooksScenario.PLACES_DISTANCE,
+                world -> OssuaryLooksScenario.places(this, context, world));
     }
 }

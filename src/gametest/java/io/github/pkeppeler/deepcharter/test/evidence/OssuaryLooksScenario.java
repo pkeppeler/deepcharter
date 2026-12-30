@@ -62,6 +62,9 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     private static final int RENDER_DISTANCE = 8;
     private static final int LAMP = 4;
 
+    /** As far as the two great places reach, and no further: CI has two minutes to film them. */
+    static final int PLACES_DISTANCE = 4;
+
     private static final int ENTRANCE = 22;
 
     /** The light of a pod's best lamp, as the pod in the picture has. */
@@ -80,11 +83,11 @@ public class OssuaryLooksScenario extends EvidenceScenario {
 
     @Override
     protected void run(ClientGameTestContext context) {
-        inTheLayer(context, world -> {
+        inTheLayer(context, RENDER_DISTANCE, world -> {
             CharterId charter = ready(context, world);
             long seed = world.getServer()
                     .computeOnServer(server -> server.overworld().getSeed());
-            warmUp(context, world, List.of(wall(seed), hearth(seed), furnace(seed), vault(seed)));
+            warmUp(context, world, RENDER_DISTANCE, List.of(wall(seed), hearth(seed), furnace(seed), vault(seed)));
             look(context, world, charter, 1);
             for (int i = 0; i < 2 && System.getenv(FIRST_ONLY) == null; i++) {
                 String pack = i == 0 ? TestPacks.OSSUARY_B : TestPacks.OSSUARY_C;
@@ -96,7 +99,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     }
 
     /** Runs {@code shots} in a fresh world, with nothing on the screen but the layer. */
-    static void inTheLayer(ClientGameTestContext context, Consumer<TestSingleplayerContext> shots) {
+    static void inTheLayer(ClientGameTestContext context, int renderDistance, Consumer<TestSingleplayerContext> shots) {
         ClientChecks.withHudHidden(context, () -> {
             try (TestSingleplayerContext world = context.worldBuilder()
                     .setUseConsistentSettings(false)
@@ -107,7 +110,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 EvidencePins.lightFlickerOff = true;
                 EvidencePins.vignetteHidden = true;
                 EvidencePins.handsHidden = true;
-                ClientChecks.withRenderDistance(context, RENDER_DISTANCE, () -> shots.accept(world));
+                ClientChecks.withRenderDistance(context, renderDistance, () -> shots.accept(world));
             } finally {
                 EvidencePins.reset();
             }
@@ -115,14 +118,15 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     }
 
     /** Makes the ground of every shot first: the first look would else be shot before its far chunks are there. */
-    private static void warmUp(ClientGameTestContext context, TestSingleplayerContext world, List<Shot> shots) {
+    private static void warmUp(
+            ClientGameTestContext context, TestSingleplayerContext world, int renderDistance, List<Shot> shots) {
         for (Shot shot : shots) {
             world.getServer().runOnServer(server -> stand(server, shot.eye(), shot.target()));
             ClientWait.arrived(context, world.getServer());
             world.getServer().runOnServer(server -> {
                 BlockPos middle = BlockPos.containing(shot.eye());
-                for (int dx = -RENDER_DISTANCE; dx <= RENDER_DISTANCE; dx++) {
-                    for (int dz = -RENDER_DISTANCE; dz <= RENDER_DISTANCE; dz++) {
+                for (int dx = -renderDistance; dx <= renderDistance; dx++) {
+                    for (int dz = -renderDistance; dz <= renderDistance; dz++) {
                         TestLayers.level(server, LAYER).getChunk((middle.getX() >> 4) + dx, (middle.getZ() >> 4) + dz);
                     }
                 }
@@ -173,7 +177,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
         CharterId charter = ready(context, world);
         long seed =
                 world.getServer().computeOnServer(server -> server.overworld().getSeed());
-        warmUp(context, world, List.of(furnace(seed), vault(seed)));
+        warmUp(context, world, PLACES_DISTANCE, List.of(furnace(seed), vault(seed)));
         shoot(by, context, world, charter, vault(seed), "rib-vaults", true, true);
         shoot(by, context, world, charter, furnace(seed), "great-furnace", true, true);
         shoot(by, context, world, charter, entrance(seed), "great-furnace-entrance", true, true);
