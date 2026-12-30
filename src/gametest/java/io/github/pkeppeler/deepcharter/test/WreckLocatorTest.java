@@ -728,8 +728,8 @@ public class WreckLocatorTest {
 
     /**
      * Has {@code chunk} generated, its save held back from before it is finished, lets it go, and asks about it once
-     * it is not loaded and {@code held}. Then the save is let through, and once the chunk map no longer has the chunk it is asked about
-     * again, from the disk.
+     * it is not loaded and {@code held}. Then the save is let through, and once the chunk map no longer has the chunk
+     * it is asked about again, from the disk.
      */
     private static void askWhileUnsaved(
             GameTestHelper helper, ServerLevel level, ChunkPos chunk, BooleanSupplier held, Runnable letGo) {
