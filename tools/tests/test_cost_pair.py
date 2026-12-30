@@ -129,10 +129,10 @@ class CostPairTest(unittest.TestCase):
         self.assertFalse(over)
 
     def test_a_ratcheted_band_has_its_own_ceiling(self):
-        heights_runs = [{"campaign_layer_2": 0.08, REF: 0.05}] * 10
+        heights_runs = [{"campaign_layer_2": 0.068, REF: 0.05}] * 10
         lines, over = judge(pool("a", heights_runs), pool("b", heights_runs))
         self.assertFalse(over)
-        self.assertIn("at least 1.600x of the 1.837x ceiling (within)", lines[0])
+        self.assertIn("at least 1.360x of the 1.393x ceiling (within)", lines[0])
 
     def test_each_ratchet_of_the_cost_test_is_a_ceiling_of_its_figure_plus_15_percent(self):
         source = Path(__file__).resolve().parents[2] / (
@@ -331,7 +331,7 @@ class CostPairTest(unittest.TestCase):
         line, over = new_band(1.2)
         self.assertTrue(over)
         self.assertIn("of 1.15x (over)", line)
-        self.assertEqual([c.ceiling_of(b, (L1,)) for b in (L1, L2, "campaign_layer_3")], [c.BAR, 1.837, c.CEILING])
+        self.assertEqual([c.ceiling_of(b, (L1,)) for b in (L1, L2, "campaign_layer_3")], [c.BAR, 1.393, c.CEILING])
 
     def test_a_new_band_is_only_one_the_caller_names_and_the_pairs_lack(self):
         # A band of both trees that was left out of the pairs would pass as new without its paired rule.

@@ -276,6 +276,11 @@ public record StrataRule(
         return (depth - 1) % BED_PERIOD >= BED_PERIOD - lowerRows;
     }
 
+    /** Whether the contacts lie at the same rows in every column, so a block's rock follows from its position alone. */
+    public boolean staysPut() {
+        return amplitude == 0 && surfaceDepthMultiplier == 0;
+    }
+
     /**
      * The rock of row {@code y} for every column whose contacts are not moved, when it is the same in all of them; null
      * in a gradient's rows, where it depends on the position. The prefill keeps one block for each such row.

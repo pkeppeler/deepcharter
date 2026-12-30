@@ -14,7 +14,7 @@ ADR 0086 held each band's marginal CPU per filled row to 1.15x `tall_layer`'s, o
 - **Against the merge base, not main's tip.** The pairs then measure the branch's own change. Main's tip would charge the branch for what landed on main since it branched, in either direction, and a branch that is behind would be judged on someone else's work. The body line names the base it was measured against.
 - **The statistic.** For each band and pair, the run's marginal CPU per filled row is `(mean(window) - mean(floor)) / rows`, over that run's rounds (ADR 0086's window and floor), and the pair's ratio is the branch run's over the base run's. `tools/cost_pair.py` judges, and it needs **10 pairs** (an even number), an even number of rounds a run and as many in every run. A band is **over when either holds**:
   - the geometric mean of its pairs' ratios is above **1.05x**;
-  - the one-sided 90% lower bound of the branch runs' own ratios to `tall_layer` is above its **ceiling**: 1.40x, and layer 2's ADR 0086 ratchet ceiling (1.837x) for layer 2. Only runs that started every world count for it (below).
+  - the one-sided 90% lower bound of the branch runs' own ratios to `tall_layer` is above its **ceiling**: 1.40x, and layer 2's ADR 0086 ratchet ceiling (1.837x, since [#2775](#the-surface-pass-leaves-out-the-deep-layers) 1.393x) for layer 2. Only runs that started every world count for it (below).
 - **A mean, not a median, over a run's rounds.** The rounds alternate the order the worlds start in, and a world reads differently in one order than the other: layer 2's floor read about 5.5 to 7 ms in the rounds in one order and about 4 ms in the other, in every run. The mean of an even number of rounds weighs both orders alike, and does so in both trees. A median of 6 picks the middle two, which can be from either order. On the same 10 pairs (below), the mean's pair scatter (sd of the log ratio) was 0.030 to 0.064 per band and the median's 0.044 to 0.084. A trimmed mean (dropping a run's lowest and highest round) was in between, 0.034 to 0.075, because it unbalances the orders too.
 - **1.05 sits halfway** between no change and a 10% regression on the log scale. 10 pairs is the smallest even count at which main passed at least 19 gates in 20, over the four bands at once, in each of the two main-against-main sessions below. The first session alone allowed 8; the second, whose layer 1 scattered almost twice as much, did not.
 - **The ceiling stops creep.** 1.05x a PR lets cost grow by up to 5% per PR with no PR ever failing. The ceiling is an absolute bound on the same statistic ADR 0086 used, loose enough that the reference's swing between sessions does not reach it. Main reads layer 1 at about 1.15x to 1.22x and layer 3 at about 1.2x; 1.40x is about 15% over the dearest unratcheted band. Layer 2, already over 1.40x, keeps the ratchet ceiling it had. A band that creeps up to its ceiling fails there, whatever its pairs say.
@@ -206,8 +206,36 @@ Analysis scripts and the pools are not committed: the pools are machine data, an
 
 - **The decision.** Layer 6, a new band, reads 1.993x `tall_layer` (3 runs of every world at `c8b22d499`: 1.883x, 2.066x and 2.033x), over a new band's 1.15x. It is held to that figure plus 15%, 2.292x, on layer 5's terms, and the figure is only ever lowered.
 - **What it costs.** Built up feature by feature, 3 runs of 6 rounds each with the reference in every run, of 1.87x: the shape and its rock 0.92x, the ore and hazard fill 0.45x, the lining 0.24x, the zones' own features (rivers, blisters, the hall) 0.15x, the crate caves 0.11x. The last two are near the scatter between runs, about 0.1x.
-- **What might save something.** A CPU profile puts about a third of the layer's work in the surface pass. It asks the strata rule again for each solid block, to write the rock that the noise fill already put there (ADR 0108). Layer 6's contacts are never moved by noise, so there the fill's guess is exact. Not tried.
+- **What might save something.** A CPU profile puts about a third of the layer's work in the surface pass. It asks the strata rule again for each solid block, to write the rock that the noise fill already put there (ADR 0108). Layer 6's contacts are never moved by noise, so there the fill's guess is exact. Done since: [below](#the-surface-pass-leaves-out-the-deep-layers).
 - **The old bands.** The 10 pairs against `fc0f5ff0a` read the six bands above at 1.005x to 1.048x, each within its 1.05x. No cause was found:
   - The bands move together: the mean of the six in each pair runs from 0.96x to 1.14x, with 1.14x in the first pair. So they are closer to one reading than to six, 1.033x with a standard error of 0.017, or 1.022x without the first pair.
   - Profiles of layers 2 and 5 on both trees, 2 runs each, give each part of the work (surface pass, noise fill, ore fill, light, lining) the same share on both to about one point in a hundred. Median CPU a column was 22.1 and 20.2 ms on main against 22.1 and 20.2 for layer 2, and 33.7 and 33.2 against 31.3 and 33.3 for layer 5.
   - A cost that all bands share, of a percent or two, is not ruled out.
+
+## The surface pass leaves out the deep layers
+
+[#2775](https://github.com/pkeppeler/deepcharter/issues/2775), 2026-12-30. The strata of layers 3 to 6 never move, so the noise fill lays their final rock, and the surface pass no longer walks those rows, nor layer 2's, which never had a rule ([ADR 0108](0108-the-campaigns-noise-fill-writes-layer-1s-strata-rock-in-advance.md), [ADR 0239](0239-the-campaigns-material-rule-is-spans-of-rows-and-the-surface-pass-ends-at-the-last-one.md)).
+
+- **What it gained.** 10 pairs of `3d421927a` against `b5ba9b624`, one 4 vCPU container. The third and fourth columns are CPU a column, net of the floor. The last is the pooled ratio to `tall_layer` in this session:
+
+  | Band | Against main (standard error of the log) | Main, ms | Branch, ms | `tall_layer` ratio, main and branch |
+  |---|---|---|---|---|
+  | Surface | 0.999x (0.032) | 10.9 | 10.9 | 0.441x, 0.434x |
+  | Layer 1 | 1.012x (0.028) | 11.8 | 11.9 | 0.999x, 0.993x |
+  | Layer 2 | 0.758x (0.029) | 14.9 | 11.3 | 0.923x, 0.688x |
+  | Layer 3 | 0.842x (0.020) | 12.1 | 10.2 | 0.751x, 0.621x |
+  | Layer 4 | 0.786x (0.023) | 15.0 | 11.8 | 0.932x, 0.722x |
+  | Layer 5 | 0.815x (0.024) | 31.0 | 25.2 | 1.924x, 1.540x |
+  | Layer 6 | 0.705x (0.017) | 30.6 | 21.6 | 1.900x, 1.317x |
+
+- **A whole column** (`campaign_full`) reads 156 ms of CPU, from 174: 0.89x. 3 runs of 4 rounds a tree in turn, run means 180, 174 and 170 on main and 157, 157 and 153 on the branch. The bands' own savings add up to 24 ms, 5 more than this. Why is not known.
+- **Not walking the rows is most of it.** The CPU time of the surface pass alone, taken chunk by chunk in one run with the three ways in turn, is 24.4 ms a whole column before, 20.2 when the rule is not asked and 11.5 when the rows are not walked either. In layer 6 it is 4.9, 2.9 and 0.5 ms. The pairs read a larger gain in layer 6, 9 ms. That run mixed the three ways in one JVM and the pairs do not, which may be why; it was not looked into.
+- **The ceilings go down by the pairs' ratios, not to this session's readings.** Main's layer 5 reads 1.924x here and 2.356x in the session that set its figure, so a ceiling of 1.540x plus 15% could fail an unchanged tree in a session like that one. The pairs' ratio does not depend on the session. So each figure is the old one times its ratio, and the ceiling is that plus 15%:
+
+  | Band | Figure | Ceiling |
+  |---|---|---|
+  | Layer 2 | 1.597x to 1.211x | 1.837x to 1.393x |
+  | Layer 5 | 2.356x to 1.920x | 2.709x to 2.208x |
+  | Layer 6 | 1.993x to 1.405x | 2.292x to 1.616x |
+
+- **Layer 7** gets this for nothing if its strata have an `amplitude` and a `surface_depth_multiplier` of 0. With a moving contact it pays for the pass as layer 1 does.

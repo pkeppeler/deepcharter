@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -20,10 +21,13 @@ import org.jspecify.annotations.Nullable;
  * What the campaign's noise fill writes in the rows of each layer whose material rule lays strata, instead of its
  * default block: layer 1's strata (#1472), and layer 3's and layer 4's rock under the beds of the layer above (#2162).
  * The guess is the strata's rock for a column with unmoved contacts, at each block's own position so a gradient's
- * dither is guessed as it will be laid (#1551). The material rule writes a block over every solid block of such a band
- * (the strata, and the breach crust under them), so the fill's choice never reaches the world; a good guess only makes
- * most of those writes a block over the same block, which {@code SurfaceWrites} skips. A row the guess gets wrong (near
- * a moved contact) is written as before. Why and the target: ADR 0108.
+ * dither is guessed as it will be laid (#1551).
+ *
+ * <p>Where the strata move (layer 1), the material rule writes a block over every solid block of the band, so the
+ * fill's choice never reaches the world; a good guess only makes most of those writes a block over the same block,
+ * which {@code SurfaceWrites} skips, and a row the guess gets wrong (near a moved contact) is written as before. Where
+ * they stay put (layers 3 to 6), the guess is the rock itself, and {@link #leftOf} takes the band's strata out of the
+ * surface pass (#2775). Why and the target: ADR 0108.
  */
 public final class StrataPrefill {
     private static final ResourceKey<NoiseGeneratorSettings> CAMPAIGN = ResourceKey.create(
@@ -53,10 +57,18 @@ public final class StrataPrefill {
     /** The guess for each of those rows; null where the guess depends on the position, or where no band prefills. */
     private final @Nullable BlockState[] uniform;
 
-    private StrataPrefill(int lowest, @Nullable StrataRule[] strataOf, @Nullable BlockState[] uniform) {
+    /** The settings' whole material rule. */
+    private final MaterialRule whole;
+    /** What is left of {@link #whole} for the surface pass to lay: {@link #withoutLaid}. */
+    private final MaterialRule left;
+
+    private StrataPrefill(
+            int lowest, @Nullable StrataRule[] strataOf, @Nullable BlockState[] uniform, MaterialRule rule) {
         this.lowest = lowest;
         this.strataOf = strataOf;
         this.uniform = uniform;
+        this.whole = rule;
+        this.left = withoutLaid(rule);
     }
 
     /** The prefill of a generator's settings: the campaign's, when its material rule holds strata; null otherwise. */
@@ -105,7 +117,49 @@ public final class StrataPrefill {
                 uniform[y - lowest] = rules.get(i).uniformAt(y);
             }
         }
-        return new StrataPrefill(lowest, strataOf, uniform);
+        return new StrataPrefill(
+                lowest, strataOf, uniform, settings.value().materialRule().value());
+    }
+
+    /**
+     * {@code rule} without the spans whose every block the fill has laid already (#2775): a span of strata that stays
+     * put, in rows this prefill takes from that same strata. Strata that moves is guessed only, so its span stays.
+     */
+    private MaterialRule withoutLaid(MaterialRule rule) {
+        if (!(SpansRule.unwrap(rule) instanceof SpansRule spans)) {
+            return rule;
+        }
+        List<SpansRule.Span> left = new ArrayList<>();
+        int over = Integer.MAX_VALUE;
+        for (SpansRule.Span span : spans.spans()) {
+            left.add(laidByTheFill(span, over) ? new SpansRule.Span(span.minY(), Optional.empty()) : span);
+            over = span.minY();
+        }
+        return new SpansRule(left);
+    }
+
+    /** Whether the fill lays exactly what {@code span} would, in each of its rows up to under {@code over}. */
+    private boolean laidByTheFill(SpansRule.Span span, int over) {
+        if (!(span.thenRun().map(SpansRule::unwrap).orElse(null) instanceof StrataRule strata)
+                || !strata.staysPut()
+                || span.minY() < lowest
+                || over > lowest + strataOf.length) {
+            return false;
+        }
+        for (int y = span.minY(); y < over; y++) {
+            if (strataOf[y - lowest] != strata) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * What the surface pass still has to lay of {@code rule} after this prefill: less than all of it only when it is
+     * the settings' own rule, the one the fill laid its rock by.
+     */
+    public MaterialRule leftOf(MaterialRule rule) {
+        return rule == whole ? left : rule;
     }
 
     private static @Nullable StrataRule find(MaterialRule rule, CampaignBands.Band band) {

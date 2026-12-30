@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.Registry;
@@ -12,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.material.MaterialRuleContext;
+import net.minecraft.world.level.levelgen.material.rule.BlockRule;
 import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 import net.minecraft.world.level.levelgen.material.rule.RuleEvaluator;
 import org.jspecify.annotations.Nullable;
@@ -23,7 +25,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>It does what a tree of vanilla {@code y_above} conditions does, but it finds a row's span once per span and
  * column, where the tree tests up to six conditions on every block of a world 2352 rows tall. Under the last span
- * there is nothing to lay, so {@code MaterialSystemMixin} ends the surface pass at {@link #floorOf}. Why: ADR 0239.
+ * there is nothing to lay, so {@code MaterialSystemMixin} ends the surface pass at {@link #floorOf}, and it passes
+ * over the {@link #idleRows} between. Why: ADR 0239.
  *
  * @param spans the spans, top first
  */
@@ -69,11 +72,65 @@ public record SpansRule(List<Span> spans) implements MaterialRule {
      * settings' own top rule is asked: one that wraps a spans rule takes the whole world.
      */
     public static int floorOf(MaterialRule rule, int worldFloor) {
-        return switch (rule) {
-            case SpansRule spans -> Math.max(worldFloor, spans.spans().getLast().minY());
-            case MaterialRule.HolderHolder holder -> floorOf(holder.holder().value(), worldFloor);
-            default -> worldFloor;
-        };
+        return unwrap(rule) instanceof SpansRule spans
+                ? Math.max(worldFloor, spans.spans().getLast().minY())
+                : worldFloor;
+    }
+
+    /** The rule behind {@code rule}'s references. */
+    static MaterialRule unwrap(MaterialRule rule) {
+        return rule instanceof MaterialRule.HolderHolder holder
+                ? unwrap(holder.holder().value())
+                : rule;
+    }
+
+    /**
+     * The rows a surface pass by {@code rule} need not walk (#2775), null when it is no spans rule: those of the spans
+     * without a rule, unless a span under them may ask how deep a block lies under air or water. The pass counts that
+     * on its way down, and a walk that leaves rows out counts it wrong. In a span over them a {@code ceiling} stone
+     * depth reads short, as it does where the pass ends early ({@link #floorOf}). Only rows of the world,
+     * {@code worldFloor} to {@code worldTop}, are named.
+     */
+    public static @Nullable IdleRows idleRows(MaterialRule rule, int worldFloor, int worldTop) {
+        if (!(unwrap(rule) instanceof SpansRule spans)) {
+            return null;
+        }
+        List<Span> all = spans.spans();
+        // Sized by the world, not by the spans: their floors are data, and may lie anywhere.
+        boolean[] idle = new boolean[worldTop - worldFloor + 1];
+        // The first span has no top row, so it is never idle.
+        for (int i = all.size() - 1; i > 0; i--) {
+            Optional<MaterialRule> laid = all.get(i).thenRun();
+            if (laid.isEmpty()) {
+                int from = Math.clamp(all.get(i).minY(), worldFloor, worldTop + 1);
+                int over = Math.clamp(all.get(i - 1).minY(), worldFloor, worldTop + 1);
+                Arrays.fill(idle, from - worldFloor, over - worldFloor, true);
+            } else if (!readsPositionOnly(unwrap(laid.get()))) {
+                break;
+            }
+        }
+        return new IdleRows(worldFloor, idle);
+    }
+
+    /** Whether {@code rule} is one of those known to read nothing the walk counts on its way down. */
+    private static boolean readsPositionOnly(MaterialRule rule) {
+        return rule instanceof BlockRule || rule instanceof StrataRule;
+    }
+
+    /** The rows a pass leaves out: {@code idle} from {@code lowest} up. */
+    public static final class IdleRows {
+        private final int lowest;
+        private final boolean[] idle;
+
+        private IdleRows(int lowest, boolean[] idle) {
+            this.lowest = lowest;
+            this.idle = idle;
+        }
+
+        public boolean contains(int y) {
+            int row = y - lowest;
+            return row >= 0 && row < idle.length && idle[row];
+        }
     }
 
     @Override
