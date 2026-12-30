@@ -80,13 +80,13 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
         if not re.search(rf"-o {re.escape(option)}=\d+", net):
             found.append(f"$net has no {option}")
     seconds = 0
-    shortest = None
+    shortest = float("inf")
     for line in calls:
         # One `timeout` over a `sh -c` bounds every call in its string together, so it counts once.
         group = re.search(r'\btimeout -k (\d+) (\d+) sh -c "([^"]*)"', line)
         if group:
             seconds += int(group[1]) + int(group[2])
-            shortest = int(group[2]) if shortest is None else min(shortest, int(group[2]))
+            shortest = min(shortest, int(group[2]))
             if re.search(rf"{APT_GET}(?! \$net\b)", group[3]):
                 found.append(f"apt-get without $net under a shared `timeout`: {line.strip()}")
             line = line[: group.start()] + line[group.end() :]
@@ -107,11 +107,11 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
                 bound = re.search(rf"\btimeout -k (\d+) (\d+) {APT_GET} \$net\b", call)
                 if bound:
                     seconds += int(bound[1]) + int(bound[2])
-                    shortest = int(bound[2]) if shortest is None else min(shortest, int(bound[2]))
+                    shortest = min(shortest, int(bound[2]))
                 else:
                     found.append(f"apt-get without its own `timeout -k <s> <s>` and $net: {call.strip()}")
     lock = re.search(r"DPkg::Lock::Timeout=(\d+)", net)
-    if lock and shortest is not None and int(lock[1]) >= shortest:
+    if lock and int(lock[1]) >= shortest:
         found.append(f"the dpkg lock wait ({lock[1]} s) is not inside the {shortest} s apt-get timeout")
     if start + seconds >= deadline:
         found.append(
