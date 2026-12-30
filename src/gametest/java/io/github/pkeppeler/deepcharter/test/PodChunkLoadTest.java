@@ -13,6 +13,7 @@ import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
@@ -119,6 +120,66 @@ public class PodChunkLoadTest {
                     return towed;
                 },
                 () -> {});
+    }
+
+    /**
+     * A tow that was left behind, its tower four chunks off at a chunk's edge: looking for a way to it loads no chunk
+     * between the two, and none next to the tower (#2781). With a tower thousands of blocks off such a look would hold
+     * the server for minutes.
+     */
+    @GameTest(maxTicks = LOAD_BUDGET_TICKS + POD_TICKS + 100)
+    public void aTowLeftBehindLoadsNoChunkOnTheWayToItsTower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Site site = new Site(5);
+        Site away = new Site(6);
+        for (Site one : List.of(site, away)) {
+            // force-ok: a radius-0 ticket keeps the chunks between the two unloaded; removed when the test ends
+            level.getChunkSource().addTicketWithRadius(TicketType.FORCED, one.chunk(), 0);
+            TestCleanups.onFinish(helper, () -> {
+                discardPods(level, one);
+                level.getChunkSource().removeTicketWithRadius(TicketType.FORCED, one.chunk(), 0);
+            });
+        }
+        PodEntity[] tow = {null};
+        int[] ticked = {0};
+        long deadline = System.nanoTime() + LOAD_BUDGET_SECONDS * 1_000_000_000L;
+        TestTicks.each(helper, () -> {
+            for (Site one : List.of(site, away)) {
+                if (level.getChunkSource()
+                                .getChunkNow(one.chunk().x(), one.chunk().z())
+                        == null) {
+                    waitForTheChunk(helper, one, deadline);
+                    return;
+                }
+            }
+            if (tow[0] == null) {
+                buildFloor(level, site);
+                PodEntity towed = litPod(helper, level, site.middle());
+                PodEntity tower = litPod(helper, level, site.middle());
+                PodTowing.attach(tower, towed);
+                // The end of the line, toward its tow, is over the edge.
+                tower.setPos(away.middle().add(-7, 0, 0));
+                tow[0] = towed;
+            }
+            // Drawn out of its own chunk it would tick no more.
+            tow[0].setPos(site.middle());
+            // As the level does before it ticks an entity.
+            tow[0].setOldPosAndRot();
+            tow[0].tick();
+            if (PodTowing.tower(tow[0]).isEmpty()) {
+                throw failure(helper, "the tower is not in its loaded chunk: this tests nothing");
+            }
+            expectUnloaded(helper, level, site, false, "after a tick of the tow left behind");
+            expectUnloaded(helper, level, away, false, "next to the tower, after a tick of the tow left behind");
+            ChunkPos between = new ChunkPos(
+                    site.chunk().x() + SITE_SPACING / 2, site.chunk().z());
+            if (level.getChunkSource().getChunkNow(between.x(), between.z()) != null) {
+                throw failure(helper, "chunk %s between the two was loaded", between);
+            }
+            if (++ticked[0] == POD_TICKS) {
+                helper.succeed();
+            }
+        });
     }
 
     @GameTest(maxTicks = LOAD_BUDGET_TICKS + DRILL_TICKS + 100)

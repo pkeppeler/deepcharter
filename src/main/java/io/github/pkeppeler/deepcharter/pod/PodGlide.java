@@ -51,7 +51,10 @@ final class PodGlide extends AbstractInterpolationHandler {
     /** The way the pod last coasted: a target behind it means the pod went too far. Null until it coasts. */
     private @Nullable Vec3 coastDirection;
 
-    /** Whether the glide in progress began further from its target than {@link PodGlideTuning#snapGap()}: it is not eased. */
+    /**
+     * Whether the glide in progress is not eased: it began further from its target than {@link
+     * PodGlideTuning#snapGap()}, or on a cable.
+     */
     private boolean snapping;
 
     /** Whether the latest move put the target further along the coast than the one before it: the server is still driving the pod on. */
@@ -77,9 +80,13 @@ final class PodGlide extends AbstractInterpolationHandler {
     protected void startInterpolating(PositionPath path, float yRot, float xRot) {
         // Sticky until arrival: the moves that follow a teleport of a driven pod find it nearer than snapGap, and must
         // not ease the rest.
-        snapping = snapping || entity.position().distanceTo(path.endPosition()) > PodGlideTuning.DEFAULT.snapGap();
+        // A pod on a cable is not eased either: it goes where its line draws it and reports no speed of its own, so an
+        // eased one would trail by blocks and be drawn through the rock at every bend (#2781).
+        snapping = snapping
+                || entity.position().distanceTo(path.endPosition()) > PodGlideTuning.DEFAULT.snapGap()
+                || (entity instanceof PodEntity pod && PodTowing.isTowed(pod));
         if (snapping) {
-            // A far move is a teleport, not an overshoot to settle back from: a stale coast must not ease it.
+            // Neither is an overshoot to settle back from: a stale coast must not ease it.
             coastDirection = null;
         }
         // The direction of the coast, the size of the server's speed: the coast's own vector is shrunk by its tail and

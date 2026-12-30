@@ -396,8 +396,10 @@ TowCableCraftableTest 1
 TowCableOnFootTest 3
 TowChainTest 3
 TowJobTest 35
+TowNeverJumpsTest 30 # first guess, no batch yet
 TowOutOfSightTest 10
 TowRescueHintTest 15
+TowThroughRealRockTest 25 # first guess, no batch yet
 TowTightBoreTest 70 # measured in batches #2803 #2806 #2810 #2819
 TowingTest 40
 TownBayGuardTest 7
