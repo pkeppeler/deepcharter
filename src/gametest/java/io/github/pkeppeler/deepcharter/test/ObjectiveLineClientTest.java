@@ -68,8 +68,10 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
             context.runOnClient(client -> requirePlaced(client, "on foot"));
             walkingKeys(context);
             context.runOnClient(client -> require(
-                    ShippedHandbook.pages(client).stream().noneMatch(HandbookPage.ChapterText.class::isInstance),
-                    "a new player's book holds no chapter page"));
+                    ShippedHandbook.pages(client).stream()
+                            .noneMatch(page -> page instanceof HandbookPage.Chapter chapter
+                                    && !chapter.parts().isEmpty()),
+                    "a new player's book holds no text of a chapter"));
             context.runOnClient(client -> {
                 var pages = ShippedHandbook.pages(client);
                 require(pages.size() <= MOST_PAGES_AT_FIRST, "a new book has few pages, got " + pages.size());

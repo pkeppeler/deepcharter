@@ -11,13 +11,18 @@ val runVmArgs = project.extra["runVmArgs"] as () -> Map<String, List<String>>
 
 addVmArgToRuns(exitOnOom)
 
-// Server GameTest heap (#541, #805, #807, #816, #957, #1026). CI died of OutOfMemoryError at 2G with peaks of 1.23 to 1.45 GB (#805), so keep the
-// heap at 2x the measured peak or more, and re-measure when the suite grows by a tenth, a test adds a tall world to a campaign environment, or a
-// batch cap (TestBatches) rises. Method: a forced GC every 1.5 s (jcmd GC.class_histogram) over a full run. Mechanisms: ChunkMapUnloadMixin,
-// ChunkMapSaveMixin, FarChunks.force, CampaignEnvironments, TestBatches.
-// Measured 2026-11-22 (1479 tests, 4 vCPU, 3 runs at 3G with the caps): peaks of 1250, 1352 and 1365 MB. Batches of 50 peaked at 1.5 to 1.7 GB.
-// Measured 2026-11-24 (1650 tests, 4 vCPU, forced GC every 1.5 s, 1 run each): peaks of 1781 MB at 20 tests a batch, 1759 at 30 and 1907 at 40 (#823),
-// so 4G meets the 2x above (1907 MB x 2 <= 4096). CI's standard runners have 16 GB. Raise it again before the next cap raise or tall test world.
+// Server GameTest heap (#541, #805, #807, #816, #957, #1026, #2808). It carries the whole suite in one process, which
+// is what a full local run is. Keep a fifth of the heap free at the highest live set of a whole run, and measure again
+// when the suite grows by a tenth, a test adds a tall world to a campaign environment, or a batch cap (TestBatches)
+// rises. Method: run with -Xlog:gc* and read the size after each "Pause Full", with one forced now and then (jcmd
+// GC.class_histogram); the peak between collections says nothing, since G1 fills the heap to Xmx first. Mechanisms:
+// ChunkMapUnloadMixin, ChunkMapSaveMixin, FarChunks.force, CampaignEnvironments, TestBatches, MockPlayer.sequence.
+// Measured 2026-11-24 (1650 tests, 4 vCPU): 1781 MB at 20 tests a batch, 1759 at 30 and 1907 at 40 (#823).
+// Measured 2026-12-29 (4210 tests, 4 vCPU, 73 min, green): 2948 MB, so 28% of 4G is free. Before #2808 the same
+// suite died at 4082 MB.
+// What grows with the suite is vanilla's PoiManager (#2821): it keeps an entry for every section of every chunk
+// column a level ever loaded, and had 805 MB for 189,339 columns of the 147-section campaign world at the end of the
+// run that died. Its table doubles in one step.
 val gameTestHeap = "-Xmx4096m"
 addVmArgToRun("gameTest", gameTestHeap)
 

@@ -449,7 +449,7 @@ panel off and the screens are drawn as those stills show. The handbook is not a 
 ### Handbook
 
 The "Employee Handbook" item opens a paper book drawn flat: cream paper with ruled lines, a dark-red binding strip on the left, ink text in the vanilla font, red rubber stamps (EMPLOYEE COPY, ISSUED, RESTRICTED, COMING SOON), a black redaction bar, and two tabs (Handbook, Notes); pages: cover, issue slip, Founder's letter,
-contents, chapter text pages, a directives page for each chapter (a chapter not yet unlocked is classified: no title, black redaction bars),
+contents, a page for each chapter with its directives on top and its texts under them (a chapter not yet unlocked is classified: black redaction bars, and no title until it has a text),
 an end page, the employment contract (Appendix A), and a Notes tab.
 
 ![handbook-opened-from-the-item](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/handbook-opened-from-the-item.png?raw=true) ![handbook-page-cover](https://github.com/pkeppeler/deepcharter/blob/pr-media/317/handbook-page-cover.png?raw=true)

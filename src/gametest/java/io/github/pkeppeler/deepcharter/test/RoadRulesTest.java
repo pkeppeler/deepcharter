@@ -43,6 +43,7 @@ import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
 import io.github.pkeppeler.deepcharter.test.support.RoadLamps;
 import io.github.pkeppeler.deepcharter.test.support.SharedEnvironments;
+import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
 import io.github.pkeppeler.deepcharter.test.support.TestTicks;
 import io.github.pkeppeler.deepcharter.test.support.TownPowers;
@@ -88,7 +89,7 @@ public class RoadRulesTest {
     private static final ResourceKey<Level> SAMPLE =
             ResourceKey.create(Registries.DIMENSION, Identifier.parse("deepcharter:campaign_sample"));
 
-    /** The players of the tests of this class, in the order joined. */
+    /** The players of this class's running tests, in the order joined. */
     private static final List<MockPlayer> JOINED = new ArrayList<>();
 
     private static MinecraftServer server(GameTestHelper helper) {
@@ -163,6 +164,7 @@ public class RoadRulesTest {
         mock.player().getInventory().clearContent();
         mock.teleportTo(server(helper).overworld(), at, 0f, 0f);
         JOINED.add(mock);
+        TestCleanups.onFinish(helper, () -> JOINED.remove(mock));
         return mock;
     }
 

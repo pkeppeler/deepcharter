@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -121,6 +123,12 @@ public class TowTightBoreTest {
         private final List<Flight> flights;
         final Map<String, TreeSet<String>> wedged = new LinkedHashMap<>();
         final List<String> problems = new ArrayList<>();
+        /** The most blocks the wreck moved in a tick, by route, and how often it was more than one. */
+        final Map<Route, Double> longest = new TreeMap<>();
+
+        int leaps;
+        /** The first of those, or nothing. */
+        String leapt = "";
         /** Aboard the tower on every flight, if anyone is. */
         @Nullable
         MockPlayer pilot;
@@ -143,7 +151,8 @@ public class TowTightBoreTest {
         }
 
         void cut() {
-            RoomCarver.carve(level, X, X + LENGTH, FLOOR - 1, FLOOR + ROCK - 1, z, z + LANE - 1, Blocks.STONE);
+            RoomCarver.carve(
+                    level, X, X + LENGTH, FLOOR - 1, FLOOR + ROCK - 1, z, z + LANE - 1, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X, X + LENGTH, FLOOR + ROCK, FLOOR + ROCK + AIR, z, z + LANE - 1, Blocks.AIR);
             RoomCarver.carve(
                     level, X + 1, X + SHAFT_AT + width - 1, FLOOR, FLOOR + height - 1, z + 1, z + width, Blocks.AIR);
@@ -237,9 +246,20 @@ public class TowTightBoreTest {
                 return "in another bore at " + at;
             }
             double step = at.distanceTo(new Vec3(hanging.xo, hanging.yo, hanging.zo));
-            // A wreck lower than the tunnel is pulled into it at the shaft's foot, and comes round its corner.
-            if (now.route == Route.SHAFT && wreck.boreHeight() == height && step > 2 * SPEED) {
-                return String.format(Locale.ROOT, "leapt %.2f in a tick to %s", step, at);
+            longest.merge(now.route, step, Math::max);
+            if (step > 1 + 1e-6) {
+                leaps++;
+                if (leapt.isEmpty()) {
+                    leapt = String.format(
+                            Locale.ROOT,
+                            "%s tows %s, %s %s: leapt %.2f in a tick to %s",
+                            tower.id(),
+                            wreck.id(),
+                            now.route,
+                            now.offset,
+                            step,
+                            at);
+                }
             }
             double gap = towing.position().distanceTo(at);
             if (!PodTowing.towed(towing).contains(hanging)) {
@@ -321,11 +341,11 @@ public class TowTightBoreTest {
     }
 
     /** How often {@code pilot} was told that the tow is stuck. */
-    private static long toldStuck(MockPlayer pilot) {
+    static long toldStuck(MockPlayer pilot) {
         pilot.readSent();
         return pilot.actionBarMessages().stream()
                 .filter(line -> line.getContents() instanceof TranslatableContents contents
-                        && contents.getKey().equals("message.deepcharter.towing.stuck"))
+                        && contents.getKey().startsWith("message.deepcharter.towing.stuck"))
                 .count();
     }
 
@@ -349,7 +369,7 @@ public class TowTightBoreTest {
 
     /**
      * No wreck is left behind, in the rock or in another bore, whatever tows it and wherever in the bore its tower
-     * flies, and none leaps up a straight shaft. No pilot aboard is told that their tow is stuck.
+     * flies, and none moves more than a block in a tick. No pilot aboard is told that their tow is stuck.
      */
     @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 6000)
     public void everyTowerBringsEveryWreckThroughATightBoreFromAnywhereInIt(GameTestHelper helper) {
@@ -406,10 +426,12 @@ public class TowTightBoreTest {
             for (Lane lane : lanes) {
                 DeepCharter.LOGGER.info(String.format(
                         Locale.ROOT,
-                        "[tow-bore] %s tows %s: wedged %s",
+                        "[tow-bore] %s tows %s: wedged %s, longest step %s, leaps %s",
                         lane.tower.id(),
                         lane.wreck.id(),
-                        lane.wedged));
+                        lane.wedged,
+                        lane.longest,
+                        lane.leaps));
             }
             List<String> problems =
                     lanes.stream().flatMap(lane -> lane.problems.stream()).toList();
@@ -422,6 +444,7 @@ public class TowTightBoreTest {
                     lanes.size() * flights.size(),
                     problems.stream().limit(3).toList());
             for (Lane lane : lanes) {
+                expect(helper, lane.leaps == 0, "%s leaps of a block or more, the first: %s", lane.leaps, lane.leapt);
                 long told = lane.pilot == null ? 0 : toldStuck(lane.pilot);
                 expect(
                         helper,
@@ -464,7 +487,7 @@ public class TowTightBoreTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + 32, NARROW_Z, NARROW_Z + 7, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 20, FLOOR - 1, FLOOR + 32, NARROW_Z, NARROW_Z + 7, LayerBlocks.PACKED_SHALE);
             // The room, the tug's own shaft, the wide one beside it, and the hall over the first.
             RoomCarver.carve(level, X + 1, X + 19, FLOOR, FLOOR + 3, NARROW_Z + 1, NARROW_Z + 6, Blocks.AIR);
             RoomCarver.carve(level, X + 3, X + 3, FLOOR + 4, FLOOR + 20, NARROW_Z + 3, NARROW_Z + 4, Blocks.AIR);
@@ -549,9 +572,10 @@ public class TowTightBoreTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, CORNER_Z, CORNER_Z + 20, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 24, FLOOR - 1, FLOOR + 6, CORNER_Z, CORNER_Z + 20, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 1, X + 23, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 19, Blocks.AIR);
-            RoomCarver.carve(level, wall, wall + 1, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 9, Blocks.STONE);
+            RoomCarver.carve(
+                    level, wall, wall + 1, FLOOR, FLOOR + 5, CORNER_Z + 1, CORNER_Z + 9, LayerBlocks.PACKED_SHALE);
             hookAWreck(helper, level, pods, start, lies, pilot);
         });
         int[] age = {0};
@@ -618,7 +642,14 @@ public class TowTightBoreTest {
                 from[0] = wreck.getX();
                 int row = Mth.floor(wreck.getX() + 1.5);
                 RoomCarver.carve(
-                        (ServerLevel) wreck.level(), row, row, FLOOR, FLOOR + 5, LAID_Z + 1, LAID_Z + 19, Blocks.STONE);
+                        (ServerLevel) wreck.level(),
+                        row,
+                        row,
+                        FLOOR,
+                        FLOOR + 5,
+                        LAID_Z + 1,
+                        LAID_Z + 19,
+                        LayerBlocks.PACKED_SHALE);
             }
             expect(
                     helper,
@@ -709,7 +740,7 @@ public class TowTightBoreTest {
             if (++ready[0] < chunks.size()) {
                 return;
             }
-            RoomCarver.carve(level, X, X + 24, floor - 1, floor + 6, z, z + 20, Blocks.STONE);
+            RoomCarver.carve(level, X, X + 24, floor - 1, floor + 6, z, z + 20, LayerBlocks.PACKED_SHALE);
             RoomCarver.carve(level, X + 1, wall - 1, floor, floor + 5, z + 1, z + 19, Blocks.AIR);
             RoomCarver.carve(level, wall + 2, X + 23, floor, floor + 2, z + 1, z + 19, Blocks.AIR);
             hookAWreck(helper, level, pods, start, lies, pilot);
