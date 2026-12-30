@@ -813,8 +813,11 @@ public class WreckLocatorTest {
                 || ((ChunkMapAccess) chunks).deepcharter$pendingUnloads().containsKey(chunk.pack());
     }
 
-    /** A chunk that generates while its saved data is still being read is finished, whatever the read says. */
-    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40)
+    /**
+     * A chunk that generates while its saved data is still being read is finished, whatever the read says. In an
+     * environment of its own: its getChunk also works off the chunks a batch has waiting, and holds them all up.
+     */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 40, environment = "deepcharter-test:isolated_wreck_read")
     public void aChunkThatGeneratesWhileItIsBeingReadIsFinished(GameTestHelper helper) {
         ServerLevel level = TestLayers.level(helper, 1);
         ChunkPos chunk = new ChunkPos(-1900, -1900);
