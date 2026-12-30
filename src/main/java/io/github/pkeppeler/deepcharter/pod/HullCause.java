@@ -13,6 +13,7 @@ public enum HullCause {
     CRUST_BORE("boring floor crust"),
     CUTTER_HEAT("rock cutter heat"),
     HOT_ROCK("boring hot rock"),
+    BEAT("the beat in the bone"),
     SPORES("drifter spores"),
     CHARGE("charge blast"),
     HUSH("the Hush's grip"),

@@ -82,6 +82,7 @@ final class Dives {
                 aboard,
                 aboard,
                 new PlayLogData.Burn(0, FuelPump.litres(pod), pod.stranded()),
+                Map.of(),
                 Map.of());
         keep(server, state, dive);
         look(server, state, dive);
@@ -258,6 +259,17 @@ final class Dives {
                         }));
     }
 
+    /** {@code pod}'s drill has met a beat of layer 7: it was jarred, or its pilot let go in time. */
+    static void beatMet(PodEntity pod, boolean jarred) {
+        if (!(pod.level() instanceof ServerLevel level)) {
+            return;
+        }
+        PlayLog.state(level.getServer())
+                .ifPresent(state -> of(state, pod)
+                        .filter(dive -> !dive.arrived())
+                        .ifPresent(dive -> keep(level.getServer(), state, dive.met(jarred))));
+    }
+
     /** {@code pod} is lost: ends its dive, on its own pilot's clock whoever had the controls. */
     static void wrecked(MinecraftServer server, PlayLogData.State state, PodEntity pod) {
         of(state, pod).ifPresent(open -> {
@@ -314,6 +326,7 @@ final class Dives {
                 dive.reach().depth(),
                 PlayLog.tenths(dive.burn().litres()),
                 hull,
+                dive.beats(),
                 ores,
                 dollars,
                 carried,

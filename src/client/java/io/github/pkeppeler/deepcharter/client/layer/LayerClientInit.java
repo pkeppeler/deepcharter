@@ -10,5 +10,7 @@ public final class LayerClientInit {
     public static void init() {
         LayerClientRegistry.register();
         RiverLook.init();
+        WatchingEyeModel.init();
+        BeatCue.init();
     }
 }

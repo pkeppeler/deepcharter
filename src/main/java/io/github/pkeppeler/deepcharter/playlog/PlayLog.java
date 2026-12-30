@@ -103,6 +103,7 @@ public final class PlayLog {
 
     private static void dives() {
         PodEvents.HULL_LOST.register((pod, cause, amount) -> guard("hull", () -> Dives.hullLost(pod, cause, amount)));
+        PodEvents.BEAT_MET.register((pod, jarred) -> guard("beat", () -> Dives.beatMet(pod, jarred)));
         MarketEvents.SELLING.register((server, pods) -> guard("sale", () -> Dives.selling(server, pods)));
         MarketEvents.TAKEN.register(
                 (server, pods, why, paid) -> guard("taken", () -> Dives.taken(server, pods, why, paid)));

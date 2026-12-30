@@ -171,6 +171,17 @@
           "type": "minecraft:block",
           "result_state": "deepcharter:breach_crust"
         }
+      },
+      {
+        "min_y": -1789,
+        "then_run": "deepcharter:phosphorite_top_strata"
+      },
+      {
+        "min_y": -1792,
+        "then_run": {
+          "type": "minecraft:block",
+          "result_state": "deepcharter:breach_crust"
+        }
       }
     ]
   },
@@ -1428,11 +1439,144 @@
                           "outside": -1000.0
                         },
                         "right": {
-                          "type": "deepcharter:y_band",
-                          "input": 4.0,
-                          "min_inclusive": -2032,
-                          "max_exclusive": -1536,
-                          "outside": -1000.0
+                          "type": "minecraft:max",
+                          "left": {
+                            "type": "deepcharter:y_band",
+                            "input": {
+                              "type": "minecraft:max",
+                              "left": {
+                                "type": "minecraft:max",
+                                "left": {
+                                  "type": "minecraft:gradient",
+                                  "axis": "y",
+                                  "from_coordinate": -1556,
+                                  "from_value": -4.0,
+                                  "to_coordinate": -1542,
+                                  "to_value": 4.0
+                                },
+                                "right": {
+                                  "type": "minecraft:gradient",
+                                  "axis": "y",
+                                  "from_coordinate": -1788,
+                                  "from_value": 4.0,
+                                  "to_coordinate": -1778,
+                                  "to_value": -4.0
+                                }
+                              },
+                              "right": {
+                                "type": "minecraft:min",
+                                "left": {
+                                  "type": "deepcharter:y_band",
+                                  "input": {
+                                    "type": "minecraft:mul",
+                                    "left": {
+                                      "type": "minecraft:add",
+                                      "left": {
+                                        "type": "minecraft:add",
+                                        "left": {
+                                          "type": "minecraft:square",
+                                          "input": {
+                                            "type": "minecraft:mul",
+                                            "left": {
+                                              "type": "minecraft:noise",
+                                              "noise": "deepcharter:marrow_a",
+                                              "xz_scale": 1.0,
+                                              "y_scale": 0.8
+                                            },
+                                            "right": 5.8
+                                          }
+                                        },
+                                        "right": {
+                                          "type": "minecraft:square",
+                                          "input": {
+                                            "type": "minecraft:mul",
+                                            "left": {
+                                              "type": "minecraft:noise",
+                                              "noise": "deepcharter:marrow_b",
+                                              "xz_scale": 1.0,
+                                              "y_scale": 0.8
+                                            },
+                                            "right": 5.8
+                                          }
+                                        }
+                                      },
+                                      "right": -1.0
+                                    },
+                                    "right": 2.0
+                                  },
+                                  "min_inclusive": -1728,
+                                  "max_exclusive": -1544,
+                                  "outside": 4.0
+                                },
+                                "right": {
+                                  "type": "deepcharter:y_band",
+                                  "input": {
+                                    "type": "minecraft:mul",
+                                    "left": {
+                                      "type": "minecraft:max",
+                                      "left": {
+                                        "type": "minecraft:add",
+                                        "left": {
+                                          "type": "minecraft:add",
+                                          "left": {
+                                            "type": "minecraft:square",
+                                            "input": {
+                                              "type": "minecraft:mul",
+                                              "left": {
+                                                "type": "minecraft:add",
+                                                "left": "minecraft:y",
+                                                "right": 1762.0
+                                              },
+                                              "right": 0.095
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "minecraft:mul",
+                                            "left": {
+                                              "type": "minecraft:noise",
+                                              "noise": "deepcharter:bone_floor",
+                                              "xz_scale": 1.0,
+                                              "y_scale": 0.0
+                                            },
+                                            "right": 1.7
+                                          }
+                                        },
+                                        "right": -0.75
+                                      },
+                                      "right": {
+                                        "type": "minecraft:add",
+                                        "left": {
+                                          "type": "minecraft:mul",
+                                          "left": {
+                                            "type": "minecraft:noise",
+                                            "noise": "deepcharter:bone_pillars",
+                                            "xz_scale": 1.0,
+                                            "y_scale": 0.0
+                                          },
+                                          "right": 2.2
+                                        },
+                                        "right": -1.05
+                                      }
+                                    },
+                                    "right": 3.0
+                                  },
+                                  "min_inclusive": -1784,
+                                  "max_exclusive": -1736,
+                                  "outside": 4.0
+                                }
+                              }
+                            },
+                            "min_inclusive": -1792,
+                            "max_exclusive": -1536,
+                            "outside": -1000.0
+                          },
+                          "right": {
+                            "type": "deepcharter:y_band",
+                            "input": 4.0,
+                            "min_inclusive": -2032,
+                            "max_exclusive": -1792,
+                            "outside": -1000.0
+                          }
                         }
                       }
                     }

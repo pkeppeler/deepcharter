@@ -578,6 +578,38 @@ public class BalanceModelTest {
     }
 
     /**
+     * The beat (#2813, ADR 0339) asks for the second breach brace: the layer's own pod with every other part it
+     * takes is not ready for layer 7 without a brace or with the first, and it is with the second and the third, for a
+     * pilot who misses the beats we assume ({@code BEATS_MISSED}).
+     */
+    @GameTest
+    public void boneAsksForABetterBrace(GameTestHelper helper) {
+        for (double missed : new double[] {0, 0.5, 1, 2}) {
+            for (int brace = 0; brace <= ComponentTrack.BRACE.maxTier(); brace++) {
+                Dives.Bone bone = Dives.inBone(brace, missed);
+                LOGGER.info(
+                        "[balance] bone, brace {}, {} times the beats missed: ready {}, haul {}, spare {}, wreck {}, {} hull a dive, ${} a minute",
+                        brace,
+                        missed,
+                        bone.ready(),
+                        String.format("%.2f", bone.haul()),
+                        String.format("%.2f", bone.spare()),
+                        String.format("%.3f", bone.wreck()),
+                        Math.round(bone.harm()),
+                        Math.round(bone.net()));
+            }
+        }
+        expect(helper, !Dives.inBone(0, 1).ready(), "a pod with no brace is ready for layer 7");
+        expect(helper, !Dives.inBone(1, 1).ready(), "a pod with the first brace is ready for layer 7");
+        expect(helper, Dives.inBone(2, 1).ready(), "a pod with the second brace is not ready for layer 7");
+        expect(
+                helper,
+                Dives.inBone(ComponentTrack.BRACE.maxTier(), 1).ready(),
+                "a pod with the best brace is not ready for layer 7");
+        helper.succeed();
+    }
+
+    /**
      * Listeners (#928) cost a dive in the Lattice a little of its time: always something under a plain head and never a
      * tenth of a minute's pay, each against the same pod in a Lattice that has none. Under a damped head none wakes in
      * the Halls, so there it is nothing at all.

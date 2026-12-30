@@ -512,6 +512,7 @@ final class TestSiteTable {
         claim("OldChunkFloorTest", 5, 33427, 33437, 33395, 33405);
         claim("OldChunkFloorTest", 5, 33456, 33487, 33392, 33407);
         row("OldChunkFloorTest", 5, 33523, 33533, 32, 2, 33395, 33405);
+        row("BeatTest", 7, 39994, 40006, 32, 18, 39994, 40006);
         // The last floor is layer 6's (#2717).
         claim("OldChunkFloorTest", 6, 33427, 33437, 33395, 33405);
         claim("OldChunkFloorTest", 6, 33456, 33487, 33392, 33407);

@@ -1,0 +1,673 @@
+{
+  "recipes": {
+    "block/vault_bone_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bone_marrow.0",
+            "b": "bone_marrow.1",
+            "c": "bone_marrow.3",
+            "d": "bone_marrow.4",
+            "e": "bone_marrow.5"
+          },
+          "rows": [
+            "dcdaadddcadcddde",
+            "cddaabdccabcdcdd",
+            "ddcbbedddabedaac",
+            "ddccbedddabedaab",
+            "dcddeeabcbbedbbe",
+            "ddcdddabececbdee",
+            "cdddddbbddeabecd",
+            "aabddddedcdabecc",
+            "aabedddaabcdeddc",
+            "aabedcdaabecedcc",
+            "bbedddddbedadddd",
+            "ceeddabddeaabcad",
+            "dddddabdddbbbdad",
+            "cddddabdddceedae",
+            "dccdddedddcdcdbe",
+            "ddddadddddcddcbe"
+          ]
+        }
+      ]
+    },
+    "block/vault_bone_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bone_marrow.0",
+            "b": "bone_marrow.1",
+            "c": "bone_marrow.3",
+            "d": "bone_marrow.4",
+            "e": "bone_marrow.5"
+          },
+          "rows": [
+            "beaabdabeaabcddb",
+            "eddbecbbeaabdddc",
+            "ebdeeddecdbbdadd",
+            "abecdcdcddbedabc",
+            "abecbcddccdecabd",
+            "cbeabedcdcccdbed",
+            "dedabedddcdcddec",
+            "bddcbeddabddddda",
+            "bedceccaabedddaa",
+            "beddccdcbbeaacdb",
+            "ecdaabddbeeaaedd",
+            "dddaabeddecbbeda",
+            "bccbbbedddcdeeca",
+            "becdcecbcccdccda",
+            "bedaddabddadccda",
+            "beaaddabedabdddb"
+          ]
+        }
+      ]
+    },
+    "block/vault_bone_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bone_marrow.0",
+            "b": "bone_marrow.1",
+            "c": "bone_marrow.3",
+            "d": "bone_marrow.4",
+            "e": "bone_marrow.5"
+          },
+          "rows": [
+            "ddddedcbeaabedde",
+            "dacdcddecdbbedcc",
+            "dabdcdcacddeeadd",
+            "dabddcdadcdeaadd",
+            "cabdddaaedddaaed",
+            "dbbcddaaedddcbed",
+            "cbecdcdbeddddecd",
+            "ddeaabdecdcdddab",
+            "ccdaabeedacdddab",
+            "eddcbecdaadddaab",
+            "eddcedddaaeddcbb",
+            "edddcdcddbedddde",
+            "dcdabdcccecdddde",
+            "dcdabecadcddcdab",
+            "dddbbedaddddcaab",
+            "dddceedaedabddbb"
+          ]
+        }
+      ]
+    },
+    "block/vault_bone_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bone_marrow.0",
+            "b": "bone_marrow.1",
+            "c": "bone_marrow.3",
+            "d": "bone_marrow.4",
+            "e": "bone_marrow.5"
+          },
+          "rows": [
+            "edabecaadddedcbb",
+            "ccabedaaeddddcce",
+            "cdbbecbbecabdcda",
+            "bddeedceddabedca",
+            "bddedcddddabedca",
+            "bcdcdccccdbbecda",
+            "eddcddddcccecddb",
+            "ecdddddddccedddc",
+            "dddaddaaddddabdd",
+            "dddadcaacdddabdd",
+            "ccaabcaabcdcabec",
+            "dcaaedaaedddabed",
+            "cddbedbbeddcbbed",
+            "dcceecdeedabdecc",
+            "ddcecdddddabeeab",
+            "ecabdddddcbbeaab"
+          ]
+        }
+      ]
+    },
+    "block/vault_bone_end": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bone_marrow.1",
+            "b": "bone_marrow.2",
+            "c": "bone_marrow.3",
+            "d": "bone_marrow.4",
+            "e": "bone_marrow.5"
+          },
+          "rows": [
+            "bbeddddaaddddadc",
+            "cdddddaaaaddaadd",
+            "dddaadbbbeddbbed",
+            "dddaaedeeedddedd",
+            "ddddeeddddaadddd",
+            "ddddddddddbbeddd",
+            "ddaaddddddeedddd",
+            "ddbbeddddddddddd",
+            "dddecddddddddddd",
+            "ddddcdddddddddaa",
+            "dddddddccdaaddbe",
+            "ddddddaaacbeeddd",
+            "dddddaaaaeeddddd",
+            "ddddddbbeccaaddd",
+            "aaadddeeecdbbedd",
+            "bbbedddccddeeedc"
+          ]
+        }
+      ]
+    },
+    "block/cold_bronze_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
+          },
+          "rows": [
+            "bbbbbbbbbbbbbbbb",
+            "bbbbbbbdbbbbbbbb",
+            "bbbdbbbbcbbbddbb",
+            "aabbcbbbbceeeccb",
+            "aabbbcbbeeeeebcc",
+            "dbbbbbbbbbeeeebb",
+            "bcbbbbbbbbbeeeeb",
+            "ebbbaaaabbbeeeee",
+            "ebbbaaaaabbeeeee",
+            "bbbbaaaabbbeeeee",
+            "bbbaaabbbbbbbbbb",
+            "aaaaaabbbbbbbbba",
+            "aaaaaabbebbbbbaa",
+            "aaaaaabbebbbbbaa",
+            "bbbbbbbbbbbbbbbb",
+            "bbbbbbbbbbbbbbbb"
+          ]
+        }
+      ]
+    },
+    "block/cold_bronze_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
+          },
+          "rows": [
+            "aaabbbbaaaadaaaa",
+            "aaabbbbbbaaacaaa",
+            "aaabbbbbbbbaacaa",
+            "aadbbbbbbbbbbbaa",
+            "abbceebbbbbbbbba",
+            "bbbbebbbbbbbbbbb",
+            "bbbbbbbbbbbbbbbb",
+            "ebbbbbbaaabbbbbb",
+            "eebbbbaaaabbbbbe",
+            "eebbbbaaaabbbbbe",
+            "ebbbaabbbbbbbbbb",
+            "bbbaaabbbbbbabbb",
+            "bbbaaabbbbbaaabb",
+            "bbaaaaabbbbaaaab",
+            "aaaaaaabbbaaadaa",
+            "aaaabaabbadaaaca"
+          ]
+        }
+      ]
+    },
+    "block/cold_bronze_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
+          },
+          "rows": [
+            "eebaaaaaaaabeeee",
+            "eebaaaaaaaabeeee",
+            "bbbaaaaaaaabbbbb",
+            "bbaaadaaaabbbbbb",
+            "baaaaacbbbbbbbbb",
+            "bbbaaabbbbbbbbbb",
+            "ebbbaabbebbbbbbb",
+            "eebbabbeeebbbbee",
+            "eeebbbbeeebbbbee",
+            "eeebbbbeeebbbbee",
+            "eeeebbbeeedbbeee",
+            "eeeeeebbbbeceeee",
+            "eeeeedbbbbbeceee",
+            "eeeeebcbbdbeedee",
+            "eebbbbacaacbeeee",
+            "eebbaaaadaaceeee"
+          ]
+        }
+      ]
+    },
+    "block/cold_bronze_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bronze_black.2",
+            "b": "bronze_black.3",
+            "c": "bronze_dull.4",
+            "d": "bronze_dull.5",
+            "e": "iron.4"
+          },
+          "rows": [
+            "eeeeeeeeeebaaabe",
+            "eeeeeeeeeebaaabb",
+            "bbbbbbeeebbaaabb",
+            "bbbbbbbbbbaaaaab",
+            "bbbbbbbbbbaaaaab",
+            "bbbaaaaaaaaaaaad",
+            "caaaaaaaaaaaaaaa",
+            "acaaaaaaaaaaaaaa",
+            "aadaaaaaaaaaaaaa",
+            "aaacaaaaaaaaaaaa",
+            "aaaaaaaaadaaaaaa",
+            "adaaaadbbbcaaaaa",
+            "aacaaaacbbbbaaaa",
+            "aaacaabbcbbbaaaa",
+            "bbbbbbbeedbbaabb",
+            "eeeeeeeeeebaaabb"
+          ]
+        }
+      ]
+    },
+    "block/mask_heap_0": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bronze_black.0",
+            "b": "bronze_black.2",
+            "c": "bronze_dull.5",
+            "d": "iron.4"
+          },
+          "rows": [
+            "aabaaaaaaaaaaaaa",
+            "adbaccccccccaaaa",
+            "dbacddddddddbaaa",
+            "bacddddddddddbaa",
+            "aacdbbddddbbdbaa",
+            "aacaaaddddaaabaa",
+            "aacddddcdddddbaa",
+            "aacddddcdddddbaa",
+            "aacddddcbddddbaa",
+            "aacaddddddddabcc",
+            "aacaaddddddaabdd",
+            "aacdaaaaaaaadbdd",
+            "aaacddaaaaddbbdd",
+            "aaaacddddddbaadd",
+            "aaaaabbbbbbddddc",
+            "aaaaaaaaaacddddc"
+          ]
+        }
+      ]
+    },
+    "block/mask_heap_1": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "bronze_black.0",
+            "b": "bronze_black.2",
+            "c": "bronze_dull.5",
+            "d": "iron.4"
+          },
+          "rows": [
+            "aaaaccccccccaddd",
+            "aaacddddddddbadd",
+            "aacddddddddddbaa",
+            "aacdbbddddbbdbda",
+            "aacaaaddddaaabdd",
+            "aacddddcdddddbbb",
+            "aacddddcdddddbaa",
+            "aacddddcbddddbaa",
+            "aacaddddddddabaa",
+            "cccaaddddddaabaa",
+            "ddcdaaaaaaaadbaa",
+            "dddcddaaaaddbaaa",
+            "bbdbcddddddbaaaa",
+            "aaababbbbbbaaaaa",
+            "dddbaaaaaaaaaaaa",
+            "dddbaaaaaaaaaaaa"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_0": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "eye_slit.2",
+            "c": "eye_slit.3",
+            "d": "eye_slit.4",
+            "e": "void"
+          },
+          "rows": [
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "....aaaeeaaa....",
+            "..aabbdeecbbaa..",
+            ".aaaacceeccbbaa.",
+            ".aabbcceecdaaaa.",
+            "..abbbceecdbba..",
+            "...aabbeebbba...",
+            "......beea......",
+            "................",
+            "................",
+            "................",
+            "................"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_1": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1"
+          },
+          "rows": [
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "..............aa"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_2": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "void"
+          },
+          "rows": [
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            ".aaaaaabbaaaaaa.",
+            "aaaaaaabbaaaaaaa"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_3": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1"
+          },
+          "rows": [
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "aa.............."
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_4": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "eye_slit.2",
+            "c": "eye_slit.4"
+          },
+          "rows": [
+            "............aaaa",
+            "..........aaaaaa",
+            ".........aaaaabb",
+            ".......aaaabbbaa",
+            "......aaaabbbbbb",
+            ".....aaaaabbbbbb",
+            "....aaaaaaaaaabb",
+            "....aaaaaabbbbcc",
+            "...aaaaaaabbbbbb",
+            "...aaaaaaabbbbbb",
+            "...aaaaaaabbbacc",
+            "....aaaaaaaaabbb",
+            ".....aaaaabbbbbb",
+            "......aaaabbbbbb",
+            "........aaabbbaa",
+            ".........aabaabb"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_5": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "eye_slit.2",
+            "c": "eye_slit.3",
+            "d": "eye_slit.4",
+            "e": "void"
+          },
+          "rows": [
+            "aaaabdeeeebdaaaa",
+            "bbdbbdeeeecdbbba",
+            "bbbccceeeecccbdb",
+            "bbcdcceeeedccdbb",
+            "dcccddeeeeccdccb",
+            "bcdcddeeeecdcccd",
+            "ccccceeeeeeccdcc",
+            "ddccceeeeeedcccc",
+            "ccccceeeeeeccddd",
+            "ccccdeeeeeecccdd",
+            "dcccceeeeeedcccc",
+            "cccdceeeeeeccddc",
+            "bcdccdeeeecdcccd",
+            "dbccdceeeeccdcbb",
+            "bbcdcceeeedccdbb",
+            "bbdbcceeeeccbbdb"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_6": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "eye_slit.2",
+            "c": "eye_slit.4"
+          },
+          "rows": [
+            "aaaa............",
+            "aaaaaa..........",
+            "bbbaaaa.........",
+            "bbbaaaaaa.......",
+            "baaabbaaaa......",
+            "cbbbbbaaaaa.....",
+            "bbbbbbaaaaaa....",
+            "bbbbbbaaaaaa....",
+            "ccaaaaaaaaaaa...",
+            "ccaaaaaaaaaaa...",
+            "bbbbbbaaaaaaa...",
+            "bbbbbbaaaaaa....",
+            "cbbbbbaaaaa.....",
+            "baaabbaaaa......",
+            "bbbaaaaa........",
+            "bbbbbaa........."
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_7": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "eye_slit.2"
+          },
+          "rows": [
+            "...........aabbb",
+            "..............bb",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_8": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "eye_slit.2",
+            "c": "eye_slit.4",
+            "d": "void"
+          },
+          "rows": [
+            "bbcbbcddddbcbbba",
+            "babbbcbddbbbbbbb",
+            ".bbbbcbddbbbabb.",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................"
+          ]
+        }
+      ]
+    },
+    "block/eye_ball_9": {
+      "kind": "cutout",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "a": "eye_slit.1",
+            "b": "eye_slit.2"
+          },
+          "rows": [
+            "bbbba...........",
+            "aa..............",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................",
+            "................"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -33,7 +33,7 @@ public enum ComponentTrack implements StringRepresentable {
     BRICK_PRESS("brick_press", 1),
     LINER("liner", 2),
     SOUNDER("sounder", 2),
-    BRACE("brace", 1),
+    BRACE("brace", 3),
     HEAT_SHIELD("heat_shield", 3),
     COOLANT("coolant", 3),
     CONSOLE("console", 3),

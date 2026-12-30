@@ -185,6 +185,16 @@
             "deepcharter:arteries",
             "deepcharter:checkpoint"
           ]
+        },
+        {
+          "min_y": -1792,
+          "height": 256,
+          "biomes": [
+            "deepcharter:rib_vaults",
+            "deepcharter:old_furnaces",
+            "deepcharter:watching_wall",
+            "deepcharter:floor_of_bones"
+          ]
         }
       ],
       "unbuilt": "deepcharter:unbuilt_depth"

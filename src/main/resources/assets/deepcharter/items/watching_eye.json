@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "deepcharter:block/watching_eye_shut_0",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": 11841176
+      }
+    ]
+  }
+}

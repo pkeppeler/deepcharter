@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/hearth_soot_0"
+      },
+      {
+        "model": "deepcharter:block/hearth_soot_1"
+      },
+      {
+        "model": "deepcharter:block/hearth_soot_2"
+      },
+      {
+        "model": "deepcharter:block/hearth_soot_3"
+      }
+    ]
+  }
+}

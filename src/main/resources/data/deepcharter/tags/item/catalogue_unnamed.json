@@ -61,6 +61,12 @@
     "minecraft:stone_pressure_plate",
     "minecraft:stone_slab",
     "minecraft:stone_stairs",
-    "minecraft:stonecutter"
+    "minecraft:stonecutter",
+    "deepcharter:phosphorite",
+    "deepcharter:vault_bone",
+    "deepcharter:cold_bronze",
+    "deepcharter:mask_heap",
+    "deepcharter:hearth_soot",
+    "deepcharter:watching_eye"
   ]
 }

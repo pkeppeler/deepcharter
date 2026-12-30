@@ -97,6 +97,11 @@
     "deepcharter:fungal_felt",
     "deepcharter:lander_hull",
     "deepcharter:lander_strut",
-    "deepcharter:lander_canopy"
+    "deepcharter:lander_canopy",
+    "deepcharter:vault_bone",
+    "deepcharter:cold_bronze",
+    "deepcharter:mask_heap",
+    "deepcharter:hearth_soot",
+    "deepcharter:watching_eye"
   ]
 }

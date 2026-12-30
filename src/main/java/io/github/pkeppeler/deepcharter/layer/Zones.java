@@ -25,7 +25,8 @@ public final class Zones {
             List.of("garden", "spore_fields", "quiet"),
             List.of("seep", "drowned_road", "black_water", "basin"),
             List.of("geode_fields", "singing_halls", "switchboard"),
-            List.of("cinder_crust", "arteries", "checkpoint"));
+            List.of("cinder_crust", "arteries", "checkpoint"),
+            List.of("rib_vaults", "old_furnaces", "watching_wall", "floor_of_bones"));
 
     private Zones() {}
 

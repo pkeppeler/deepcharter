@@ -367,6 +367,79 @@ again checkpoint ore emerald 4
 again checkpoint ore ruby 2
 again checkpoint ore rutherfordium 1
 again checkpoint ore dubnium 2
+again rib_vaults rows 5120
+again rib_vaults bored 4360
+again rib_vaults caves 61
+again rib_vaults flown 13835
+again rib_vaults gas bored 491
+again rib_vaults gas taking 0
+again rib_vaults lava bored 0
+again rib_vaults lava taking 0
+again rib_vaults lava blocks bored 0
+again rib_vaults lava blocks taking 0
+again rib_vaults slabs taking 3885
+again rib_vaults falls 52
+again rib_vaults fallen 1457
+again rib_vaults ore nobelium 1480
+again rib_vaults ore lawrencium 620
+again rib_vaults ore emerald 402
+again rib_vaults ore ruby 307
+again rib_vaults ore rutherfordium 62
+again rib_vaults ore dubnium 64
+again old_furnaces rows 5120
+again old_furnaces bored 708
+again old_furnaces caves 80
+again old_furnaces flown 16812
+again old_furnaces gas bored 14
+again old_furnaces gas taking 0
+again old_furnaces lava bored 0
+again old_furnaces lava taking 0
+again old_furnaces lava blocks bored 0
+again old_furnaces lava blocks taking 0
+again old_furnaces slabs taking 4687
+again old_furnaces falls 80
+again old_furnaces fallen 4185
+again old_furnaces ore nobelium 2333
+again old_furnaces ore lawrencium 1035
+again old_furnaces ore emerald 444
+again old_furnaces ore ruby 235
+again old_furnaces ore rutherfordium 122
+again old_furnaces ore dubnium 48
+again watching_wall rows 5120
+again watching_wall bored 4883
+again watching_wall caves 18
+again watching_wall flown 741
+again watching_wall gas bored 646
+again watching_wall gas taking 6
+again watching_wall lava bored 0
+again watching_wall lava taking 0
+again watching_wall lava blocks bored 0
+again watching_wall lava blocks taking 0
+again watching_wall slabs taking 407
+again watching_wall falls 2
+again watching_wall fallen 11
+again watching_wall ore lawrencium 128
+again watching_wall ore emerald 90
+again watching_wall ore ruby 38
+again watching_wall ore rutherfordium 24
+again watching_wall ore dubnium 6
+again floor_of_bones rows 4880
+again floor_of_bones bored 3853
+again floor_of_bones caves 61
+again floor_of_bones flown 20719
+again floor_of_bones gas bored 405
+again floor_of_bones gas taking 0
+again floor_of_bones lava bored 0
+again floor_of_bones lava taking 0
+again floor_of_bones lava blocks bored 0
+again floor_of_bones lava blocks taking 0
+again floor_of_bones slabs taking 6696
+again floor_of_bones falls 57
+again floor_of_bones fallen 884
+again floor_of_bones ore emerald 2632
+again floor_of_bones ore ruby 1391
+again floor_of_bones ore rutherfordium 831
+again floor_of_bones ore dubnium 329
 once topsoil_claims rows 20480
 once topsoil_claims bored 8856
 once topsoil_claims caves 329
@@ -729,6 +802,79 @@ once checkpoint ore nobelium 96
 once checkpoint ore lawrencium 47
 once checkpoint ore emerald 18
 once checkpoint ore rutherfordium 10
+once rib_vaults rows 20480
+once rib_vaults bored 18229
+once rib_vaults caves 166
+once rib_vaults flown 30070
+once rib_vaults gas bored 2124
+once rib_vaults gas taking 26
+once rib_vaults lava bored 0
+once rib_vaults lava taking 0
+once rib_vaults lava blocks bored 0
+once rib_vaults lava blocks taking 0
+once rib_vaults slabs taking 9575
+once rib_vaults falls 143
+once rib_vaults fallen 2857
+once rib_vaults ore nobelium 3882
+once rib_vaults ore lawrencium 1899
+once rib_vaults ore emerald 915
+once rib_vaults ore ruby 447
+once rib_vaults ore rutherfordium 174
+once rib_vaults ore dubnium 99
+once old_furnaces rows 20480
+once old_furnaces bored 11446
+once old_furnaces caves 214
+once old_furnaces flown 41601
+once old_furnaces gas bored 1286
+once old_furnaces gas taking 15
+once old_furnaces lava bored 0
+once old_furnaces lava taking 0
+once old_furnaces lava blocks bored 0
+once old_furnaces lava blocks taking 0
+once old_furnaces slabs taking 11419
+once old_furnaces falls 187
+once old_furnaces fallen 8574
+once old_furnaces ore nobelium 5338
+once old_furnaces ore lawrencium 2785
+once old_furnaces ore emerald 1357
+once old_furnaces ore ruby 602
+once old_furnaces ore rutherfordium 376
+once old_furnaces ore dubnium 184
+once watching_wall rows 20480
+once watching_wall bored 19570
+once watching_wall caves 99
+once watching_wall flown 15490
+once watching_wall gas bored 2470
+once watching_wall gas taking 9
+once watching_wall lava bored 0
+once watching_wall lava taking 0
+once watching_wall lava blocks bored 0
+once watching_wall lava blocks taking 0
+once watching_wall slabs taking 5715
+once watching_wall falls 57
+once watching_wall fallen 634
+once watching_wall ore lawrencium 2200
+once watching_wall ore emerald 1067
+once watching_wall ore ruby 554
+once watching_wall ore rutherfordium 322
+once watching_wall ore dubnium 147
+once floor_of_bones rows 19520
+once floor_of_bones bored 15617
+once floor_of_bones caves 252
+once floor_of_bones flown 83486
+once floor_of_bones gas bored 1817
+once floor_of_bones gas taking 1
+once floor_of_bones lava bored 0
+once floor_of_bones lava taking 0
+once floor_of_bones lava blocks bored 0
+once floor_of_bones lava blocks taking 0
+once floor_of_bones slabs taking 27834
+once floor_of_bones falls 241
+once floor_of_bones fallen 3261
+once floor_of_bones ore emerald 11679
+once floor_of_bones ore ruby 5986
+once floor_of_bones ore rutherfordium 3024
+once floor_of_bones ore dubnium 1428
 once deep_claim ore platinium 4
 once checkpoint ore ruby 5
 once checkpoint ore dubnium 2

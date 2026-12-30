@@ -18,6 +18,7 @@ public final class PodClientInit {
         FrontCameraFeed.init();
         LowFuelBeep.init();
         HullAlarmCue.init();
+        BeatFeel.init();
         SignalDecayCue.init();
         PilotFire.init();
         LiningKeys.register();

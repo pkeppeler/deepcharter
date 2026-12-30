@@ -232,6 +232,7 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
         if (cameraRides(pod)) {
             state.shake = 0f;
         }
+        state.jolt = BeatFeel.jolt(pod, partialTick);
         // The server steers the pod, so the model faces the entity's yaw.
         state.addGeckolibData(DataTickets.ENTITY_BODY_YAW, state.heading);
         state.beam = PodBeams.beamFor(pod, state);
@@ -274,6 +275,9 @@ public final class PodGeoRenderer extends GeoReplacedEntityRenderer<PodGeoAnimat
                             reach * Mth.sin(state.ageInTicks * SHAKE_SIDEWAYS_RATE),
                             reach * Mth.sin(state.ageInTicks * SHAKE_UP_RATE),
                             0f);
+        }
+        if (state.jolt != 0f) {
+            renderPassInfo.poseStack().translate(state.jolt * 0.5f, state.jolt, 0f);
         }
     }
 

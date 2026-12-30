@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/tinted_cube_column",
+  "textures": {
+    "side": "deepcharter:block/phosphorite_5",
+    "end": "deepcharter:block/phosphorite_end_1"
+  }
+}

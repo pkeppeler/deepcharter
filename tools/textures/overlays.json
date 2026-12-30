@@ -8,7 +8,8 @@
     "black_shale": "black_shale",
     "siltstone": "siltstone",
     "hornfels": "hornfels",
-    "scoria": "scoria"
+    "scoria": "scoria",
+    "phosphorite": "phosphorite"
   },
   "variants": 10,
   "ends": 4,

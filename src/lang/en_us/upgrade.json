@@ -179,6 +179,7 @@
   "screen.deepcharter.upgrade.scan_all_round.tip": "Scans all round the pod. Map above shows it from above and from both sides; Map memory alone shows only the way the pod faces.",
   "screen.deepcharter.upgrade.short.tip": "$%s short. Sell more ore at the ore processor.",
   "screen.deepcharter.upgrade.short_narrow": "T%s  $%s  SHORT $%s",
+  "screen.deepcharter.upgrade.stat.brace_beat": "HULL PER BEAT",
   "screen.deepcharter.upgrade.stat.brace_patch": "HULL PER ORE",
   "screen.deepcharter.upgrade.stat.brick_hull": "HULL PER BRICK",
   "screen.deepcharter.upgrade.stat.burst_reach": "STUNS LISTENERS WITHIN",

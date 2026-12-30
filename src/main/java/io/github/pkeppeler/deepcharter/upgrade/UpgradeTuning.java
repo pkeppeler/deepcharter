@@ -189,9 +189,11 @@ public record UpgradeTuning(
         // Invented (#373): the seep sounder has no stock part. Its value is the tier number; what each tier does is in
         // PodSounderTuning. Both tiers fit a Mole (cap 2).
         tracks.put(ComponentTrack.SOUNDER, new Tiers(List.of(0f, 1f, 2f), List.of(0L, 800L, 2000L)));
-        // Invented (#378): the breach brace has no stock part. One tier, 1 for "fitted"; what it does is in
-        // PodBraceTuning. The crust it answers ends layer 1, so it is a layer 1 buy.
-        tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f), List.of(0L, 400L)));
+        // Invented (#378): the breach brace has no stock part. Its value is the tier number; what it does is in
+        // PodBraceTuning. The crust it answers ends layer 1, so tier 1 is a layer 1 buy.
+        // (A) Tier 2 is what the beat of layer 7 asks for (#2813, BeatTuning): an hour of layer 6. Tier 3 is paid with
+        // layer 7's own money.
+        tracks.put(ComponentTrack.BRACE, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 400L, 750_000L, 1_500_000L)));
         // Invented (#482, #712): the heat shield has no stock part. Its value is the tier number; what each tier does
         // is in PodHeatShieldTuning. Tier 2 is the best a Mole takes; tier 3 is a Prospector's.
         tracks.put(ComponentTrack.HEAT_SHIELD, new Tiers(List.of(0f, 1f, 2f, 3f), List.of(0L, 1500L, 3000L, 6000L)));

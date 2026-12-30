@@ -1,5 +1,6 @@
 package io.github.pkeppeler.deepcharter.test.support.balance;
 
+import io.github.pkeppeler.deepcharter.layer.Beat;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
@@ -117,7 +118,7 @@ public final class Questions {
                 best.merge(
                         buy,
                         new Payoff(
-                                bought.layer(),
+                                usedIn(bought),
                                 buy instanceof Buy.Part part
                                         ? atItsBest(part, bought, last)
                                         : Effect.of(
@@ -135,12 +136,22 @@ public final class Questions {
     }
 
     /**
+     * The layer that a buy is judged in: the one it was bought in, but for a better breach brace, which is bought to go
+     * down to the beat and does nothing above it (#2813).
+     */
+    private static int usedIn(ProgressionModel.Bought bought) {
+        return bought.buy() instanceof Buy.Part part && part.track() == ComponentTrack.BRACE && part.tier() > 1
+                ? Math.max(Beat.LAYER, bought.layer())
+                : bought.layer();
+    }
+
+    /**
      * What {@code part} does at its best: for the pod it is {@code bought} for, for the {@code finished} pod of that
      * layer when it is taken off again (a hopper feeds a liner that comes later), and alone on the layer's own pod (a
      * shield has little left to do beside coolant, which {@link Report} tells and is no fault of the shield).
      */
     private Effect atItsBest(Buy.Part part, ProgressionModel.Bought bought, RealPods.Fit finished) {
-        Digging.Ground ground = ground(bought.layer());
+        Digging.Ground ground = ground(usedIn(bought));
         Effect effect = Effect.of(bought.before(), after(bought.before(), part), ground);
         if (finished.tiers().getOrDefault(part.track(), 0) == part.tier()) {
             effect = effect.orBetter(Effect.of(finished.with(part.track(), part.tier() - 1), finished, ground));
@@ -335,6 +346,9 @@ public final class Questions {
     public Map<String, Miss> misses() {
         Map<String, Miss> misses = new LinkedHashMap<>();
         pace(misses);
+        for (int layer = 3; layer <= CampaignBands.lastLayer(); layer++) {
+            paceBelow(layer, misses);
+        }
         payoff(misses);
         steps().forEach(step -> deeper(step, misses));
         for (int layer = 1; layer <= CampaignBands.lastLayer(); layer++) {
@@ -466,6 +480,33 @@ public final class Questions {
                             false,
                             pace + " Layer 1 pays too badly, its parts are too dear or layer 2 is too harsh."
                                     + ADD_NOTHING));
+        }
+    }
+
+    /**
+     * Minutes under which a layer is ready together with the one above it: nothing in it asks for anything (#2813). No
+     * limit of the user's: how long a layer lasts is theirs, and that it lasts at all is what this holds.
+     */
+    private static final double TOGETHER = 10;
+
+    private void paceBelow(int layer, Map<String, Miss> misses) {
+        double above = solo.readyFor(layer - 1, 0).orElse(Double.POSITIVE_INFINITY);
+        double ready = solo.readyFor(layer, 0).orElse(Double.POSITIVE_INFINITY);
+        if (Double.isInfinite(above)) {
+            return;
+        }
+        if (Double.isInfinite(ready)) {
+            misses.put(
+                    "pace layer " + layer + ", never",
+                    new Miss(ready, false, "one player is never ready for layer %d.%s".formatted(layer, ADD_NOTHING)));
+        } else if (ready - above < TOGETHER) {
+            misses.put(
+                    "pace layer " + layer + ", with the one above",
+                    new Miss(
+                            ready - above,
+                            true,
+                            "one player is ready for layer %d %.0f minutes after layer %d: it asks for nothing new.%s"
+                                    .formatted(layer, ready - above, layer - 1, ADD_NOTHING)));
         }
     }
 

@@ -202,6 +202,32 @@ def layer_6_pulse_loop():
     return _furnace(25.0, 2718, beats=5)
 
 
+def layer_7_beat():
+    """One beat in the bone: four knocks half a second apart, each harder, over a hum that climbs for two seconds, then two strokes, the
+    first the hard one. A pilot can keep time with their eyes shut: the stroke is where the fifth knock would fall. The hum and the knocks
+    sit over the drill's rumble (300 Hz and up). Two seconds is BeatTuning's swell, and four are the bars of the BEAT plate."""
+    swell = 2.0
+    mix = [0.0] * dsp.seconds(swell + 1.6)
+    rng = random.Random(2813)
+    count = dsp.seconds(swell)
+    rise = [0.3 + 0.7 * math.pow(i / count, 1.6) for i in range(count)]
+    pitch = [210.0 * math.pow(2.0, i / count) for i in range(count)]
+    for partial, gain in ((1.0, 0.30), (2.01, 0.22), (3.02, 0.12)):
+        hum = [math.sin(partial * p) for p in dsp.phase_of(pitch)]
+        _put(mix, 0.0, dsp.times(dsp.times(hum, rise), _soft(count, 0.08)), gain)
+    breath = dsp.filt(dsp.noise(rng, count), "bp", dsp.ramp(count, 300, 900), 1.2)
+    _put(mix, 0.0, dsp.times(breath, rise), 0.5)
+    for knock in range(4):
+        hard = 0.65 + 0.12 * knock
+        _put(mix, 0.5 * knock, _stone(rng, 430, 0.055), hard)
+        _put(mix, 0.5 * knock, _sub(dsp.seconds(0.4), 120, 70, 0.08, 0.004), 0.7 * hard)
+    for at, gain in ((swell, 1.0), (swell + 0.32, 0.55)):
+        _put(mix, at, _sub(dsp.seconds(1.2), 74, 38, 0.22, 0.008), gain)
+        _put(mix, at, _hit(dsp.filt(dsp.noise(rng, dsp.seconds(0.4)), "lp", 420, 0.7), 0.06, 0.004), 2.2 * gain)
+    roomed = dsp.reverb(dsp.filt(mix, "lp", 2400, 0.7), 1.0, 0.18)
+    return dsp.normalize(dsp.widen(dsp.fade(roomed, 0.0, 0.5), 23), 0.8)
+
+
 def _creak(seed, length, freqs, rates, q, mono=False):
     """A creak: sparse stick-slip pulses, rung by a narrow band that slides, swelling and fading. A `mono` one is also played at a place
     (MONO below)."""
@@ -2301,6 +2327,7 @@ RECIPES = {
     "ambient/layer_5_chime": layer_5_chime,
     "ambient/layer_6_loop": layer_6_loop,
     "ambient/layer_6_pulse_loop": layer_6_pulse_loop,
+    "ambient/layer_7_beat": layer_7_beat,
     "hymn/colony": hymn_colony,
     "hymn/layer_1": hymn_layer_1,
     "hymn/layer_2": hymn_layer_2,

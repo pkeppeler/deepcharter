@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.theme.ScannerLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
+import io.github.pkeppeler.deepcharter.layer.Beat;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.wreck.WreckHold;
 import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
@@ -183,6 +184,15 @@ public final class WreckLocatorHud {
         if (seated.isPresent()) {
             right = ScannerHud.hasMap() ? seated.get().cap().left(guiWidth) - look.gap() : guiWidth - look.gap();
             top = seated.get().cap().top(guiHeight) + look.cockpitDrop();
+            // On a narrow screen the open panel reaches under the band's middle, where the BEAT plate hangs in layer 7.
+            // It stays lower there throughout, so that it does not jump as the plate comes and goes with each slab.
+            if (expanded() && Beat.at(pod.level(), pod.getBlockY()).isPresent()) {
+                CockpitHud.Box beat =
+                        CockpitHud.beatBox(font, seated.get(), CockpitLook.current(), guiWidth, guiHeight);
+                if (right - seated.get().cap().width() < beat.left() + beat.width()) {
+                    top = Math.max(top, beat.top() + beat.height() + look.gap());
+                }
+            }
         } else {
             Optional<HudKeepClear.Rect> scanner = ScannerHud.plainBox(client, guiWidth, guiHeight);
             int margin = ScannerLook.current().margin();

@@ -118,6 +118,12 @@
     "deepcharter:lume_band",
     "deepcharter:lander_hull",
     "deepcharter:lander_strut",
-    "deepcharter:lander_canopy"
+    "deepcharter:lander_canopy",
+    "deepcharter:phosphorite",
+    "deepcharter:vault_bone",
+    "deepcharter:cold_bronze",
+    "deepcharter:mask_heap",
+    "deepcharter:hearth_soot",
+    "deepcharter:watching_eye"
   ]
 }

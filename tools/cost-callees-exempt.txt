@@ -23,6 +23,7 @@ src/main/java/io/github/pkeppeler/deepcharter/layer/LayerBlocks.java  the layer'
 src/main/java/io/github/pkeppeler/deepcharter/layer/LightSync.java  LayerStructures.java:197 calls holdSendUntilLit, which only holds the drawn chunk's send until its light is done: when it reaches players, not what it costs to make
 src/main/java/io/github/pkeppeler/deepcharter/layer/LymphiumNodeBlock.java  a block type: underWater returns its state, and LymphiumNodeFeature sets it once in a world
 src/main/java/io/github/pkeppeler/deepcharter/layer/PendingStructures.java  saved data of the chunks held for the Conduit: a set add or remove per chunk
+src/main/java/io/github/pkeppeler/deepcharter/layer/WatchingEyeBlock.java  a block type: WatchingWallFeature sets two properties on its state
 src/main/java/io/github/pkeppeler/deepcharter/ore/CompanyRockBlock.java  a block type: in() sets one property on its state; its hooks run at play time
 src/main/java/io/github/pkeppeler/deepcharter/ore/FindRegistry.java  a block holder: the features read its finds tag and states
 src/main/java/io/github/pkeppeler/deepcharter/ore/HazardBlocks.java  a block holder: the features read its tags and states

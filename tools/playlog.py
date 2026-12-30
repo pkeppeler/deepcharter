@@ -40,7 +40,7 @@ FIELDS = {
     "start": {"stage": str, "crew": int, "model_minutes": int},
 }
 # Keys a kind has gained since it was first written, which an old log's lines lack.
-ADDED = {"dive": {"in": dict, "out": dict}}
+ADDED = {"dive": {"in": dict, "out": dict, "beats": dict}}
 # A charge no terminal action claimed names no player and no time.
 OPTIONAL = {
     "dive": {"ended": str},
@@ -238,6 +238,19 @@ def causes(dives: list[dict]) -> str:
     return ", ".join(f"{cause} {amount:.0f}" for cause, amount in lost.most_common()) or "none"
 
 
+def beat_lines(dives: list[dict]) -> list[str]:
+    """How many of the beats of layer 7 a drill met were missed: the balance model's `beats_missed`, by breach brace."""
+    met: dict[int, Counter] = {}
+    for dive in dives:
+        if dive.get("beats"):
+            met.setdefault(dive["parts"].get("brace", 0), Counter()).update(dive["beats"])
+    out = ["## Beats of the bone"]
+    for brace, beats in sorted(met.items()):
+        share = beats["jarred"] / beats.total()
+        out.append(f"brace {brace}: {beats['jarred']} of {beats.total()} beats missed, {share:.0%}")
+    return out if met else [*out, "none met"]
+
+
 def hull_lines(dives: list[dict]) -> list[str]:
     out = ["## Hull lost, by cause"]
     out += [f"{name}: {causes(found)}" for name, found in by_player(dives)]
@@ -369,7 +382,7 @@ def report(log: Path, snapshot: Path) -> str:
         out.append("the log was rotated and has no start line: if this world was started late, its minutes below are"
                    " too low, and they count from the first dive still in the log")
     for part in (upgrade_lines(bought, upgrades, ahead), between_lines(bought), dive_lines(dives, zones), hull_lines(dives),
-                 loss_lines(lines, dives), money_lines(lines), ore_lines(lines), pod_lines(lines),
+                 beat_lines(dives), loss_lines(lines, dives), money_lines(lines), ore_lines(lines), pod_lines(lines),
                  session_lines(lines, prices)):
         out += ["", *part]
     return "\n".join(out)

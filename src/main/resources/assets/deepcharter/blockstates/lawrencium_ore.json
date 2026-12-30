@@ -255,6 +255,38 @@
       {
         "model": "deepcharter:block/lawrencium_ore_scoria_9"
       }
+    ],
+    "host=phosphorite": [
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_0"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_1"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_2"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_3"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_4"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_5"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_6"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_7"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_8"
+      },
+      {
+        "model": "deepcharter:block/lawrencium_ore_phosphorite_9"
+      }
     ]
   }
 }

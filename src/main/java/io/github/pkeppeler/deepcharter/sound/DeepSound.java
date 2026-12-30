@@ -200,6 +200,8 @@ public enum DeepSound {
     AMBIENT_LAYER_5_CHIME("ambient.layer_5_chime"),
     AMBIENT_LAYER_6_LOOP("ambient.layer_6_loop"),
     AMBIENT_LAYER_6_PULSE_LOOP("ambient.layer_6_pulse_loop"),
+    /** The beat in the bone of layer 7 (#2813): it swells for {@code BeatTuning.swell} and then strikes. */
+    AMBIENT_LAYER_7_BEAT("ambient.layer_7_beat"),
     HYMN_COLONY("hymn.colony"),
     HYMN_LAYER_1("hymn.layer_1"),
     HYMN_LAYER_2("hymn.layer_2"),

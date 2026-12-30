@@ -45,6 +45,16 @@
       "palettes": [],
       "recipes": ["tools/textures/variants/tow_braid/recipes"],
       "pack": "src/gametest/resources/resourcepacks/tow_cable_braid"
+    },
+    "ossuary_b": {
+      "palettes": [],
+      "recipes": ["tools/textures/variants/ossuary_b/recipes"],
+      "pack": "src/gametest/resources/resourcepacks/ossuary_b"
+    },
+    "ossuary_c": {
+      "palettes": [],
+      "recipes": ["tools/textures/variants/ossuary_c/recipes"],
+      "pack": "src/gametest/resources/resourcepacks/ossuary_c"
     }
   }
 }

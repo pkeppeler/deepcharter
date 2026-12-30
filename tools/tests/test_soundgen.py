@@ -625,6 +625,26 @@ class OwnCuesTest(unittest.TestCase):
         self.assertGreater(chime, max(self.loudest(loop) for loop in self.ENGINES))
         self.assertLess(chime, min(self.as_called(alarm) for alarm in (self.HULL_ALARM, *self.FUEL_ALARMS)))
 
+    def test_the_beat_of_the_bone_is_heard_coming_over_the_drill(self):
+        # Four knocks and a hum that climbs for two seconds: a pilot keeps time by them, so each half second is heard over the drill, louder
+        # than the one before, and the whole stays under the hull alarm that follows a jar.
+        drill = max(self.loudest(loop) for loop in self.DRILLS)
+        [entry] = self.entries("ambient.layer_7_beat")
+        volume = 20 * math.log10(ui_volumes()["ambient.layer_7_beat"] * entry.get("volume", 1.0))
+        heard = []
+        for start in (0.0, 0.5, 1.0, 1.5):
+            chain = f"atrim={start}:{start + 0.5},asetpts=PTS-STARTPTS,aresample=48000,adelay=500:all=1,apad=pad_dur=0.6,ebur128"
+            report = subprocess.run(
+                ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(soundgen.OUT / f"{self.name(entry)}.ogg"), "-af", chain, "-f", "null", "-"],
+                check=True, capture_output=True, text=True,
+            ).stderr
+            heard.append(max(float(m) for m in re.findall(r" M:\s*(-?[\d.]+)", report)) + volume)
+        self.assertEqual(sorted(heard), heard)
+        self.assertGreater(heard[0], drill - 1)
+        self.assertGreater(heard[2], drill + 2)
+        self.assertGreater(heard[3], drill + 4)
+        self.assertLess(self.as_called("ambient.layer_7_beat"), self.as_called(self.HULL_ALARM))
+
     def test_the_heat_shields_crackle_is_heard_through_the_drill(self):
         self.assertGreaterEqual(self.as_called("pod.glaze_burn"), max(self.loudest(loop) for loop in self.DRILLS))
 

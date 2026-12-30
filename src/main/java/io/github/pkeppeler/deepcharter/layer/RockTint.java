@@ -81,6 +81,15 @@ public final class RockTint {
     /** Checkpoint: a warm grey, as approved with Dubnium. */
     static final int CHECKPOINT = 0x9C9284;
 
+    /** The Rib Vaults' phosphorite: a dim grey-brown, darker than the ribs that stand out of it; its home colour. */
+    static final int RIB_VAULTS = 0x98917F;
+    /** The Old Furnaces: the grey of cold ash. */
+    static final int OLD_FURNACES = 0x96918A;
+    /** The Watching Wall: old bone, the look Seaborgium was approved on (docs/design/ore-looks/). */
+    static final int WATCHING_WALL = 0xB4AE98;
+    /** The Floor of Bones: a faint flush in the bone, as approved with Amazonite. */
+    static final int FLOOR_OF_BONES = 0xC89A8A;
+
     /**
      * One zone contact of a layer's tint: its style, the rows it spans ({@code 0} for a sharp one) and its centre's
      * rows under the upper zone's lower edge.
@@ -190,7 +199,15 @@ public final class RockTint {
                     CampaignBands.LAYER_6,
                     List.of(LayerBlocks.SCORIA),
                     List.of(CINDER_CRUST, ARTERIES, CHECKPOINT),
-                    List.of(new Contact(Style.SHORT_GRADIENT, 16, 0), new Contact(Style.SHORT_GRADIENT, 16, 0))));
+                    List.of(new Contact(Style.SHORT_GRADIENT, 16, 0), new Contact(Style.SHORT_GRADIENT, 16, 0))),
+            new Profile(
+                    CampaignBands.LAYER_7,
+                    List.of(LayerBlocks.PHOSPHORITE),
+                    List.of(RIB_VAULTS, OLD_FURNACES, WATCHING_WALL, FLOOR_OF_BONES),
+                    List.of(
+                            new Contact(Style.SHORT_GRADIENT, 12, 0),
+                            new Contact(Style.SHORT_GRADIENT, 12, 0),
+                            new Contact(Style.SHORT_GRADIENT, 12, 0))));
 
     /** {@link #columnCast} by row of layer 3: a section's mesh asks for it once an open block. */
     private static final int[] COLUMN_CASTS = columnCasts();
@@ -284,6 +301,9 @@ public final class RockTint {
 
     /** The rock of a block: an ore's host, and any other block itself. */
     static Block rockOf(BlockState state) {
+        if (state.is(LayerBlocks.WATCHING_EYE)) {
+            return LayerBlocks.PHOSPHORITE;
+        }
         return state.getBlock() instanceof OreBlock
                 ? state.getValue(OreBlock.HOST).rock()
                 : state.getBlock();

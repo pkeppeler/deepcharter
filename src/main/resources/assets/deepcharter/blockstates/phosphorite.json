@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/phosphorite_0"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_1"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_2"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_3"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_4"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_5"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_6"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_7"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_8"
+      },
+      {
+        "model": "deepcharter:block/phosphorite_9"
+      }
+    ]
+  }
+}

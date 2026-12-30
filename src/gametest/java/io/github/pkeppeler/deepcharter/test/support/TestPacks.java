@@ -37,6 +37,10 @@ public final class TestPacks implements ModInitializer {
     public static final String LAYER_CONCEPT_FORM_2 = "layer_concept_form_2";
     /** The Company Rock and breach crust of layer 3, Columnar. */
     public static final String LAYER_CONCEPT_FORM_3 = "layer_concept_form_3";
+    /** Layer 7 with spongy bone, black bronze and slit eyes (#2813), another look for the user to pick from. */
+    public static final String OSSUARY_B = "ossuary_b";
+    /** Layer 7 with bone stained dark, dull bronze and blind eyes (#2813). */
+    public static final String OSSUARY_C = "ossuary_c";
     /** The cockpit HUD is off ({@code theme/cockpit.json}'s {@code enabled} 0): the plain HUD shows while seated. The Ribbon is the mod's own look (#247). */
     public static final String COCKPIT_OFF = "cockpit_off";
     /** The front camera is on the pod (#448): a stand-in for the part, which a later build buys at the upgrade terminal. */
@@ -74,6 +78,8 @@ public final class TestPacks implements ModInitializer {
             LAYER_CONCEPT_FORM_1,
             LAYER_CONCEPT_FORM_2,
             LAYER_CONCEPT_FORM_3,
+            OSSUARY_B,
+            OSSUARY_C,
             COCKPIT_OFF,
             COCKPIT_CAMERA,
             COCKPIT_CAMERA_HOLD,

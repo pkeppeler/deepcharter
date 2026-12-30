@@ -2,6 +2,7 @@ package io.github.pkeppeler.deepcharter.upgrade;
 
 import io.github.pkeppeler.deepcharter.creature.listener.ListenerTuning;
 import io.github.pkeppeler.deepcharter.fuel.FuelTuning;
+import io.github.pkeppeler.deepcharter.layer.BeatTuning;
 import io.github.pkeppeler.deepcharter.pod.ListeningTuning;
 import io.github.pkeppeler.deepcharter.pod.PartAxis;
 import io.github.pkeppeler.deepcharter.pod.PodBraceTuning;
@@ -83,6 +84,8 @@ public enum UpgradeStat {
     SOUNDER_DEPTH(ComponentTrack.SOUNDER, Shown.CHANGE, Unit.SLABS, tier ->
             (float) PodSounderTuning.DEFAULT.tier(tier).slabsBelow()),
     BRACE_PATCH(ComponentTrack.BRACE, Shown.CHANGE, Unit.HP, tier -> PodBraceTuning.DEFAULT.hullPerOre()),
+    /** The hull that a beat of layer 7 takes from a drill that turns in it (#2813), of the thickest hull. */
+    BRACE_BEAT(ComponentTrack.BRACE, Shown.CHANGE, Unit.SHARE, tier -> BeatTuning.DEFAULT.share(tier)),
     BRICK_HULL(
             ComponentTrack.HEAT_SHIELD,
             Shown.CHANGE,

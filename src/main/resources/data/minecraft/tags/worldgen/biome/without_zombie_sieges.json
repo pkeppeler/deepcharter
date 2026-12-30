@@ -9,12 +9,15 @@
     "deepcharter:cinder_crust",
     "deepcharter:deep_claim",
     "deepcharter:drowned_road",
+    "deepcharter:floor_of_bones",
     "deepcharter:garden",
     "deepcharter:geode_fields",
     "deepcharter:mesa_country",
+    "deepcharter:old_furnaces",
     "deepcharter:prospectors_run",
     "deepcharter:quiet",
     "deepcharter:regolith_plains",
+    "deepcharter:rib_vaults",
     "deepcharter:salvage_yard",
     "deepcharter:seep",
     "deepcharter:shift_change",
@@ -24,6 +27,7 @@
     "deepcharter:switchboard",
     "deepcharter:topsoil_claims",
     "deepcharter:unbuilt_depth",
-    "deepcharter:upper_levels"
+    "deepcharter:upper_levels",
+    "deepcharter:watching_wall"
   ]
 }

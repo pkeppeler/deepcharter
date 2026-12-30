@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "": [
+      {
+        "model": "deepcharter:block/mask_heap_0"
+      },
+      {
+        "model": "deepcharter:block/mask_heap_1"
+      }
+    ]
+  }
+}

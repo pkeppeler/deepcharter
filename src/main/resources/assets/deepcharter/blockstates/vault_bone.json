@@ -1,0 +1,58 @@
+{
+  "variants": {
+    "axis=y": [
+      {
+        "model": "deepcharter:block/vault_bone_0"
+      },
+      {
+        "model": "deepcharter:block/vault_bone_1"
+      },
+      {
+        "model": "deepcharter:block/vault_bone_2"
+      },
+      {
+        "model": "deepcharter:block/vault_bone_3"
+      }
+    ],
+    "axis=z": [
+      {
+        "model": "deepcharter:block/vault_bone_0",
+        "x": 90
+      },
+      {
+        "model": "deepcharter:block/vault_bone_1",
+        "x": 90
+      },
+      {
+        "model": "deepcharter:block/vault_bone_2",
+        "x": 90
+      },
+      {
+        "model": "deepcharter:block/vault_bone_3",
+        "x": 90
+      }
+    ],
+    "axis=x": [
+      {
+        "model": "deepcharter:block/vault_bone_0",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/vault_bone_1",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/vault_bone_2",
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/vault_bone_3",
+        "x": 90,
+        "y": 90
+      }
+    ]
+  }
+}

@@ -106,6 +106,9 @@ record Effect(double haul, double reach, double survive) {
                 // A tier 2 rack quenches all the lava that a dive here opens. In the bore bot some got past it, and
                 // almost none past tier 3, which looks two slabs further.
                 Optional.of("lava past the next slab");
+            // It patches a hull for the crust, and no dive here crosses one. The better ones are for the beat (#2813).
+            case Buy.Part part
+            when part.track() == ComponentTrack.BRACE && part.tier() == 1 -> Optional.of("the breach crust");
             case Buy.Part part ->
                 switch (part.track()) {
                     case MAP_MEMORY,
@@ -123,8 +126,6 @@ record Effect(double haul, double reach, double survive) {
                     case STRONGBOX -> Optional.of("keeping");
                     // It feeds a liner and a shield here, and the pilot's own lining and building, which are not.
                     case SPOIL_HOPPER -> Optional.of("slag brick");
-                    // It patches a hull for the crust, and no dive here crosses one.
-                    case BRACE -> Optional.of("the breach crust");
                     // It drills crystal slower so that less of it is heard. The model's pilot waits a Listener out in
                     // silence either way, and what it reads as safety is only the rock a slower drill never meets.
                     case DAMPED_HEAD -> Optional.of("quiet");
@@ -132,6 +133,7 @@ record Effect(double haul, double reach, double survive) {
                     case SONAR_BURST -> Optional.of("a crew's safety");
                     case DRILL,
                             HULL,
+                            BRACE,
                             ENGINE,
                             FUEL_TANK,
                             RADIATOR,

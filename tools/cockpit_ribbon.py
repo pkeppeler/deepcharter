@@ -142,6 +142,9 @@ SHARED = {
     # sinkShowShare of the buffer. The bar's limit mark is after sinkLimit of its segments; it turns ribbonWarn from sinkWarnShare of the buffer and lowColor past
     # it, and stays sinkHoldTicks after the sink.
     "ribbonWarn": "#FFB02E", "sinkShowShare": 0.6, "sinkWarnShare": 0.75, "sinkBarW": 12, "sinkBarH": 5, "sinkSegments": 4, "sinkLimit": 3, "sinkBarGap": 1, "sinkHoldTicks": 20,
+    # The beat of layer 7 (#2813): four bars over the crosshair, and what a jar does to the cab and the HULL gauge.
+    "beatBarsW": 44, "beatBarsH": 4, "beatBarsAbove": 14, "beatBackColor": "#A0050707", "beatJoltBlocks": 0.16, "beatJoltTicks": 14,
+    "beatFlashShare": 0.02, "beatFlashTicks": 30,
 }
 # The width of the SINK readout's title, "SINK", as the game's font measures it: its I is narrower than FONT_W.
 SINK_TITLE_W = 22
