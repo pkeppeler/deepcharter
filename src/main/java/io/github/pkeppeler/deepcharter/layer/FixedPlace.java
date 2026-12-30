@@ -32,6 +32,10 @@ public enum FixedPlace {
     private final int reachZ;
     private final String file;
 
+    /**
+     * @param reachX blocks from its middle to the outside of its rock, east and west
+     * @param reachZ the same, north and south
+     */
     FixedPlace(int layer, int zone, int floor, long salt, int reachX, int reachZ, String file) {
         this.layer = layer;
         this.zone = zone;
@@ -44,16 +48,6 @@ public enum FixedPlace {
 
     public int layer() {
         return layer;
-    }
-
-    /** Blocks from its middle to the outside of its rock, east and west. */
-    public int reachX() {
-        return reachX;
-    }
-
-    /** Blocks from its middle to the outside of its rock, north and south. */
-    public int reachZ() {
-        return reachZ;
     }
 
     /** The name of the record that a world keeps its site in. */

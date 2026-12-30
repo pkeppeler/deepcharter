@@ -243,7 +243,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
     /** The great eye nearest the middle of the wall, from close by and with a lamp on it. */
     private static Shot lids(ServerLevel level) {
         CarvedPlace place = WatchingWallFeature.at(level.getSeed(), COLUMN, COLUMN);
-        BlockPos middle = place.middle().above(20).relative(place.across(), -8);
+        BlockPos middle = place.middle().above(20).relative(across(place), -8);
         BlockPos eye = StreamSupport.stream(BlockPos.withinManhattan(middle, 20).spliterator(), false)
                 .filter(pos -> level.getBlockState(pos).is(LayerBlocks.WATCHING_EYE)
                         && level.getBlockState(pos).getValue(WatchingEyeBlock.PART) == 5)
@@ -255,10 +255,15 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 at(at, -3, 0, 7), at(at, 1, 0, 0), at(at, 10, -2, 6), at(at, 14, 0, 0), List.of(at(at, -1, 3, 5)));
     }
 
+    /** The way across a place: to the Watching Wall's rough side, away from the eyes. */
+    private static Direction across(CarvedPlace place) {
+        return place.along() == Direction.EAST ? Direction.SOUTH : Direction.EAST;
+    }
+
     private static Vec3 at(CarvedPlace place, int along, int up, int across) {
         return Vec3.atCenterOf(place.middle()
                 .relative(place.along(), along)
-                .relative(place.across(), across)
+                .relative(across(place), across)
                 .above(up));
     }
 

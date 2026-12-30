@@ -44,6 +44,7 @@ public final class WatchingEyeBlock extends HorizontalDirectionalBlock {
     }
 
     /** Whether the eye {@code state} at {@code pos} is open: no light of anybody's falls on it. */
+    @ReadsLight
     public static boolean isOpen(BlockAndLightGetter level, BlockPos pos, BlockState state) {
         return level.getBrightness(LightLayer.BLOCK, pos.relative(state.getValue(FACING))) == 0;
     }

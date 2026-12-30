@@ -9,11 +9,13 @@ import io.github.pkeppeler.deepcharter.layer.gen.SurveyBayFeature;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
+import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -65,14 +67,15 @@ public class OssuaryPlacesTest {
         BlockPos first = place.sites(level.getSeed(), TestLayers.band(level, place.layer()))
                 .getFirst();
         expect(helper, middle.equals(first), "a new world put %s at %s, not at its first site", place, middle);
+        List<ChunkPos> chunks = place.chunks(middle);
         FarChunks.whenBlocksLoaded(
                 helper,
                 FarChunks.overBlocks(
                         level,
-                        middle.getX() - place.reachX(),
-                        middle.getZ() - place.reachZ(),
-                        middle.getX() + place.reachX(),
-                        middle.getZ() + place.reachZ()),
+                        chunks.getFirst().getMinBlockX(),
+                        chunks.getFirst().getMinBlockZ(),
+                        chunks.getLast().getMaxBlockX(),
+                        chunks.getLast().getMaxBlockZ()),
                 () -> {
                     look.accept(middle);
                     helper.succeed();

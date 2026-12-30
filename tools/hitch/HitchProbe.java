@@ -679,6 +679,7 @@ public final class HitchProbe implements ModInitializer {
                         case LAYER_4 -> CampaignBands.LAYER_3.minY();
                         case LAYER_5 -> CampaignBands.LAYER_4.minY();
                         case LAYER_6 -> CampaignBands.LAYER_5.minY();
+                        case LAYER_7 -> CampaignBands.LAYER_6.minY();
                         case LAYER_4_BOTTOM -> CampaignBands.LAYER_4.minY() + 60;
                     }
                     + 4;
