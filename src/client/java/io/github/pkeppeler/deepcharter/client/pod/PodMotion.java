@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.client.pod;
 
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -146,7 +147,7 @@ public final class PodMotion {
         state.shake = shake;
         state.flying = pod.flying();
         state.drilling = drilling;
-        state.lit = powered;
+        state.lit = powered && !PodLights.switchedOff(pod);
     }
 
     /**

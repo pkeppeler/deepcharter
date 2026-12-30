@@ -21,6 +21,7 @@ import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
@@ -91,6 +92,11 @@ public final class PodStatusHud {
                 Component.translatable(
                         "hud.deepcharter.pod.depth", Altimeter.readingNumber(pod.level(), pod.getBlockY())),
                 look.podStatusColor()));
+        // Small and steady, so a dark pod the crew chose is not taken for a broken one (#2820). First of the notes, so
+        // it is the last of them to give way.
+        if (PodLights.lamps(pod) == PodLights.Lamps.OFF) {
+            lines.add(new Line(Component.translatable("hud.deepcharter.pod.lights_off"), look.podStatusColor()));
+        }
         float soot = EngineSoot.soot(pod);
         long slower = Math.round((1 - EngineSoot.output(soot)) * 100);
         if (EngineSoot.isLimp(soot)) {
@@ -731,6 +737,7 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.burns_pump", Kind.BASE),
             Map.entry("hud.deepcharter.pod.burns_solid", Kind.BASE),
             Map.entry("hud.deepcharter.pod.tally_cargo", Kind.BASE),
+            Map.entry("hud.deepcharter.pod.lights_off", Kind.INFO),
             Map.entry("hud.deepcharter.pod.spoil", Kind.INFO),
             Map.entry("hud.deepcharter.pod.liner", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_crack", Kind.INFO),

@@ -6,7 +6,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.client.beam.PodBeams;
+import io.github.pkeppeler.deepcharter.client.pod.PodGeoAnimatable;
+import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderState;
+import io.github.pkeppeler.deepcharter.client.pod.PodGeoRenderer;
 import io.github.pkeppeler.deepcharter.client.pod.PodScreen;
+import io.github.pkeppeler.deepcharter.client.pod.PodStatusHud;
+import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
+import io.github.pkeppeler.deepcharter.client.ui.CrtText;
 import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.ore.OreEncumbrance;
 import io.github.pkeppeler.deepcharter.ore.OreRegistry;
@@ -14,6 +21,7 @@ import io.github.pkeppeler.deepcharter.ore.OreType;
 import io.github.pkeppeler.deepcharter.pod.HoldReason;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodLiningTuning;
 import io.github.pkeppeler.deepcharter.pod.PodMenu;
@@ -26,6 +34,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.ContainerScreenFields;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
 import io.github.pkeppeler.deepcharter.test.support.FittedPods;
+import io.github.pkeppeler.deepcharter.test.support.LightsButton;
 import io.github.pkeppeler.deepcharter.test.support.RealInput;
 import io.github.pkeppeler.deepcharter.test.support.SlotClicks;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -39,6 +48,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -53,8 +64,10 @@ import net.minecraft.world.item.Items;
  * key in the seat; the screen shows the hold's ore and mass; a shift-clicked drill unit is fitted and shows its tier; a
  * hull unit dropped on the scanner slot is refused on screen; dirt dropped on a hold slot lands in it and shift-clicks
  * back; shift-clicked coal fills the fuel slot and the gauge rises as it feeds the tank; the readouts show the brick
- * rack (#1649); torches move into and out of the offhand slot by click, shift-click and the swap-hands key (#1670); and
- * Escape closes the screen.
+ * rack (#1649); torches move into and out of the offhand slot by click, shift-click and the swap-hands key (#1670); the
+ * LIGHTS switch is turned off and on (#2820), with the beam and the readout's LIGHTS OFF following it, a pod with no
+ * power says so and takes no press, and every label it can have fits it at both GUI widths; and Escape closes the
+ * screen.
  */
 public class PodScreenClientTest implements FabricClientGameTest {
     /** A goldium (10) and an einsteinium (20) in the hold, in tenths. */
@@ -114,6 +127,7 @@ public class PodScreenClientTest implements FabricClientGameTest {
             weighsTheStrongbox(context, singleplayer, screen);
             movesThroughTheOffhand(context, singleplayer, screen);
             movesDirtThroughTheHopper(context, singleplayer, screen);
+            switchesTheLamps(context, singleplayer, screen);
             context.takeScreenshot("pod-screen-client");
 
             RealInput.key(context, InputConstants.KEY_ESCAPE, 0);
@@ -137,6 +151,109 @@ public class PodScreenClientTest implements FabricClientGameTest {
             theFramedArrowSaysWhy(context, singleplayer, badgerScreen, badger);
             PodScreenLayoutClientTest.close(context);
         }
+    }
+
+    private static void switchesTheLamps(
+            ClientGameTestContext context, TestSingleplayerContext singleplayer, PodScreen screen) {
+        // A pod switched off stays dark with no lights part in it, as it does once its part is pulled.
+        require(context.computeOnClient(client -> glows(client)), "a pod with power should glow");
+        singleplayer
+                .getServer()
+                .runOnServer(
+                        server -> pod(server).setAttached(PodLights.SWITCH, Versioned.of(new PodLights.Switch(true))));
+        ClientWait.until(context, "the switched-off pod with no part to stop glowing", client -> !glows(client));
+        singleplayer
+                .getServer()
+                .runOnServer(server -> pod(server).setAttached(PodLights.SWITCH, Versioned.of(PodLights.Switch.ON)));
+        ClientWait.until(context, "it to glow again", client -> glows(client));
+        singleplayer.getServer().runOnServer(server -> {
+            PodEntity pod = pod(server);
+            CharterId charter = PodComponents.registration(pod).orElseThrow().owner();
+            PodComponents.install(pod, ComponentItems.mint(server, ComponentTrack.LIGHTS, 2, charter));
+        });
+        expectSwitch(context, screen, PodLights.Lamps.ON, true);
+        switchLabelsFit(context, screen);
+        require(context.computeOnClient(client -> beam(client) > 0), "a lit pod should have a beam");
+        require(!context.computeOnClient(client -> readoutSaysOff(client)), "a lit pod should not say LIGHTS OFF");
+
+        LightsButton.click(context, screen);
+        expectSwitch(context, screen, PodLights.Lamps.OFF, true);
+        require(context.computeOnClient(client -> beam(client) == 0), "the beam should be out");
+        require(context.computeOnClient(client -> readoutSaysOff(client)), "the readout should say LIGHTS OFF");
+        require(!context.computeOnClient(client -> glows(client)), "the lamp lenses should be dark");
+
+        LightsButton.click(context, screen);
+        expectSwitch(context, screen, PodLights.Lamps.ON, true);
+        require(context.computeOnClient(client -> beam(client) > 0), "the beam should be back");
+        require(context.computeOnClient(client -> glows(client)), "the lamp lenses should be lit again");
+
+        singleplayer.getServer().runOnServer(server -> pod(server).setStranded(true));
+        expectSwitch(context, screen, PodLights.Lamps.NO_POWER, false);
+        singleplayer.getServer().runOnServer(server -> pod(server).setStranded(false));
+        expectSwitch(context, screen, PodLights.Lamps.ON, true);
+    }
+
+    /** Whether the pod the player rides is drawn with its lamps on. */
+    private static boolean glows(Minecraft client) {
+        PodEntity pod = vehicle(client);
+        PodGeoRenderer renderer =
+                (PodGeoRenderer) (Object) client.getEntityRenderDispatcher().getRenderer(pod);
+        PodGeoRenderState state = renderer.createRenderState(new PodGeoAnimatable(), pod);
+        renderer.addRenderData(new PodGeoAnimatable(), pod, state, 0f);
+        return state.lit;
+    }
+
+    private static double beam(Minecraft client) {
+        return PodBeams.reach(vehicle(client));
+    }
+
+    private static PodEntity vehicle(Minecraft client) {
+        if (ClientSession.player(client).getVehicle() instanceof PodEntity pod) {
+            return pod;
+        }
+        throw new AssertionError("the pilot is in no pod");
+    }
+
+    private static boolean readoutSaysOff(Minecraft client) {
+        String off = Component.translatable("hud.deepcharter.pod.lights_off").getString();
+        return PodStatusHud.readout(ClientSession.player(client), vehicle(client)).stream()
+                .anyMatch(line -> line.text().getString().equals(off));
+    }
+
+    private static void expectSwitch(
+            ClientGameTestContext context, PodScreen screen, PodLights.Lamps lamps, boolean active) {
+        ClientWait.until(
+                context,
+                "the lights switch to read " + lamps,
+                client -> LightsButton.of(screen).getMessage().getString().equals(LightsButton.label(lamps))
+                        && LightsButton.of(screen).active == active,
+                client -> "it reads " + LightsButton.of(screen).getMessage().getString() + ", active "
+                        + LightsButton.of(screen).active);
+    }
+
+    private static void switchLabelsFit(ClientGameTestContext context, PodScreen screen) {
+        context.runOnClient(client -> {
+            int width = screen.width;
+            int height = screen.height;
+            for (int gui : new int[] {427, 320}) {
+                screen.resize(gui, 240);
+                AbstractWidget button = LightsButton.of(screen);
+                PanelLook panel = PanelLook.current();
+                for (PodLights.Lamps lamps : PodLights.Lamps.values()) {
+                    String label = LightsButton.label(lamps);
+                    // On the panel the label is in the terminal font, and a knob that no longer fits one button
+                    // leaves every button of the screen.
+                    int wide = panel.fits(gui, 240) ? CrtText.width(client.font, label) : client.font.width(label);
+                    require(
+                            wide + 2 * panel.buttonPad() <= button.getWidth(),
+                            "'" + label + "' is " + wide + " wide, the switch " + button.getWidth() + " at " + gui);
+                    require(
+                            gui < 427 || panel.showsPip(button.getWidth(), wide),
+                            "'" + label + "' leaves no room for the panel's knob at " + gui);
+                }
+            }
+            screen.resize(width, height);
+        });
     }
 
     /**

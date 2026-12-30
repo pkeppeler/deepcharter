@@ -10,6 +10,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
@@ -21,6 +22,7 @@ import io.github.pkeppeler.deepcharter.creature.LamplessFigures;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodLights;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.BlockLightOracle;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
@@ -109,6 +111,7 @@ public class RetainedTest {
 
     private static final String GRAB_KEY = "creature.deepcharter.grab";
     private static final String APPROACH_KEY = "creature.deepcharter.approach";
+    private static final String APPROACH_SWITCHED_OFF_KEY = "creature.deepcharter.approach_switched_off";
     private static final String BITTEN_KEY = "creature.deepcharter.bitten";
     private static final String DEAD_KEY = "creature.deepcharter.dead";
 
@@ -422,6 +425,27 @@ public class RetainedTest {
             helper.succeed();
         });
         FarChunks.awaitEntityTicking(helper, level, origin, () -> made[0] = Arena.build(helper, level, origin, true));
+    }
+
+    /** A pod that is dark by its own switch is told of the switch (#2820). */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + 400)
+    public void aPodSwitchedDarkIsToldOfItsSwitch(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = slot(17);
+        Arena[] made = {null};
+        TestTicks.each(helper, () -> {
+            Arena arena = made[0];
+            if (arena == null || told(arena, APPROACH_SWITCHED_OFF_KEY) == 0) {
+                return;
+            }
+            expect(helper, told(arena, APPROACH_KEY) == 0, "the pilot was told to light the pod and not how");
+            arena.clear();
+            helper.succeed();
+        });
+        FarChunks.awaitEntityTicking(helper, level, origin, () -> {
+            made[0] = Arena.build(helper, level, origin, true);
+            made[0].pod.setAttached(PodLights.SWITCH, Versioned.of(new PodLights.Switch(true)));
+        });
     }
 
     @GameTest

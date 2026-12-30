@@ -253,5 +253,7 @@
   "hud.deepcharter.pod.undertow_dry": "NO POWER: CRUSHED TILL IT LETS GO",
   "hud.deepcharter.pod.undertow_gathers": "THROWN IN %s S: GET BEHIND ROCK",
   "hud.deepcharter.pod.undertow_throws": "THE WATER THROWS THE POD",
-  "hud.deepcharter.operator.coils": "COILS ON THE HULL: %s"
+  "hud.deepcharter.operator.coils": "COILS ON THE HULL: %s",
+  "hud.deepcharter.pod.lights_off": "LIGHTS OFF",
+  "deepcharter.pod.lights.dark": "Lamps out. Down here the dark draws what light keeps off."
 }

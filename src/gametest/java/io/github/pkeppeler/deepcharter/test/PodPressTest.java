@@ -119,7 +119,7 @@ public class PodPressTest {
     /** Presses the button and closes the screen; the refusal it showed, if any. */
     private static Optional<Component> press(GameTestHelper helper, Rig rig, MockPlayer who) {
         PodMenu menu = screen(helper, rig, who);
-        menu.clickMenuButton(who.player(), PodMenu.PRESS_BRICK);
+        menu.clickMenuButton(who.player(), PodMenu.MenuButton.PRESS_BRICK.id());
         Optional<Component> refusal = menu.refusal();
         who.player().closeContainer();
         return refusal;

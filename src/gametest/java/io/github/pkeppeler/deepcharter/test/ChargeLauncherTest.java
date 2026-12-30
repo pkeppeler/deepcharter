@@ -1101,7 +1101,7 @@ public class ChargeLauncherTest {
     private static void press(GameTestHelper helper, PodEntity pod, ServerPlayer rider) {
         expect(helper, PodMenu.open(rider, pod).isEmpty(), "the rider's pod screen should open");
         expect(helper, rider.containerMenu instanceof PodMenu, "the pod's screen is open");
-        rider.containerMenu.clickMenuButton(rider, PodMenu.SWAP_SEAT);
+        rider.containerMenu.clickMenuButton(rider, PodMenu.MenuButton.SWAP_SEAT.id());
     }
 
     private static void expectSeat(GameTestHelper helper, PodEntity pod, ServerPlayer rider, PodSeat seat) {

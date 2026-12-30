@@ -1,18 +1,37 @@
 package io.github.pkeppeler.deepcharter.pod;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
+import io.github.pkeppeler.deepcharter.layer.BreachEvents;
+import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.scanner.LoadedBlocks;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradeTuning;
+import io.netty.buffer.ByteBuf;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -20,7 +39,10 @@ import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
-/** A powered pod with a lights part holds one vanilla light block in its own column and moves it with the pod; a ledger sweep removes the ones a crash leaves (ADR 0024). */
+/**
+ * A powered pod with a lights part, its lamps not switched off (#2820), holds one vanilla light block in its own column
+ * and moves it with the pod; a ledger sweep removes the ones a crash leaves (ADR 0024).
+ */
 public final class PodLights {
     /** Where a pod's light is, and in what dimension. */
     private record Lit(ServerLevel level, BlockPos pos, int lightLevel) {
@@ -32,6 +54,37 @@ public final class PodLights {
     /** The light each pod holds now. Server thread only; weak, so a pod that vanished without an event does not leak. */
     private static final Map<PodEntity, Lit> LIT = new WeakHashMap<>();
 
+    public static final int VERSION = 1;
+
+    /** How the crew has left the switch on the pod's screen (#2820). */
+    public record Switch(boolean off) {
+        public static final Switch ON = new Switch(false);
+        public static final MapCodec<Switch> BODY = RecordCodecBuilder.mapCodec(instance ->
+                instance.group(Codec.BOOL.fieldOf("off").forGetter(Switch::off)).apply(instance, Switch::new));
+        public static final StreamCodec<ByteBuf, Switch> STREAM = ByteBufCodecs.BOOL.map(Switch::new, Switch::off);
+    }
+
+    /** The switch's saved state, synced so the client draws the dark too. A pod with none has its lamps on. */
+    public static final AttachmentType<Versioned<Switch>> SWITCH = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "pod_light_switch"),
+            builder -> builder.persistent(Versioned.codec(VERSION, Switch.BODY))
+                    .initializer(() -> Versioned.of(Switch.ON))
+                    .syncWith(Versioned.streamCodec(VERSION, Switch.STREAM), AttachmentSyncPredicate.all()));
+
+    /** What the pod's lamps do now, and if they cannot be switched, why. */
+    public enum Lamps {
+        ON,
+        OFF,
+        NO_PART,
+        NO_POWER,
+        /** The saved switch is of another version: the lamps shine, and the switch turns nothing. */
+        UNREADABLE
+    }
+
+    /** The read mark of the one line on the dark a crew chose below the surface (the player's {@code ReadMarks}). */
+    public static final Identifier DARK_MARK =
+            Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "hint/first_lights_off");
+
     private PodLights() {}
 
     public static void init() {
@@ -39,6 +92,7 @@ public final class PodLights {
         ServerEntityEvents.ENTITY_UNLOAD.register(PodLights::onUnload);
         ServerTickEvents.END_LEVEL_TICK.register(PodLights::sweep);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> releaseAll());
+        BreachEvents.CROSSED.register(PodLights::onCrossed);
     }
 
     private static void afterTick(PodEntity pod) {
@@ -59,19 +113,103 @@ public final class PodLights {
         }
     }
 
-    /** Whether the pod shines: powered, with a lights part that counts. A dark pod draws the Retained (ADR 0046). */
+    /**
+     * Server only: a press of the screen's switch that asks for the lamps {@code on}, by {@code presser}, whom the
+     * screen lets work the pod. It asks for a side and not for the other one, so two who press the same label turn the
+     * switch once. It turns nothing without a lights part, power or a readable switch. Returns the line on the dark
+     * when this press is the first time {@code presser} hears it, to show on the screen too.
+     */
+    static Optional<Component> turn(PodEntity pod, ServerPlayer presser, boolean on) {
+        Lamps lamps = lamps(pod);
+        if (lamps != (on ? Lamps.OFF : Lamps.ON)) {
+            return Optional.empty();
+        }
+        pod.setAttached(SWITCH, Versioned.of(new Switch(!on)));
+        if (on || LayerChain.layerAt(pod.level(), pod.getBlockY()).isEmpty()) {
+            return Optional.empty();
+        }
+        Set<ServerPlayer> crew = new LinkedHashSet<>();
+        crew.add(presser);
+        for (Entity rider : pod.getPassengers()) {
+            if (rider instanceof ServerPlayer player) {
+                crew.add(player);
+            }
+        }
+        Optional<Component> toPresser = Optional.empty();
+        for (ServerPlayer player : crew) {
+            Optional<Component> said = sayWhatTheDarkBrings(player);
+            if (player == presser) {
+                toPresser = said;
+            }
+        }
+        return toPresser;
+    }
+
+    /** The one line on the dark to {@code player}, kept as a read mark: empty when heard before or unreadable. */
+    private static Optional<Component> sayWhatTheDarkBrings(ServerPlayer player) {
+        if (!ReadMarks.isReadable(player) || ReadMarks.isRead(player, DARK_MARK)) {
+            return Optional.empty();
+        }
+        ReadMarks.mark(player, DARK_MARK);
+        Component line = Component.translatable("deepcharter.pod.lights.dark");
+        player.sendSystemMessage(line);
+        return Optional.of(line);
+    }
+
+    /** A crew that switched off on the surface hears the line at the first layer it goes down into dark. */
+    private static void onCrossed(Entity crossed, ServerLevel from, ServerLevel to, int fromLayer, int toLayer) {
+        if (toLayer > LayerChain.SURFACE
+                && crossed instanceof ServerPlayer player
+                && player.getVehicle() instanceof PodEntity pod
+                && lamps(pod) == Lamps.OFF) {
+            sayWhatTheDarkBrings(player);
+        }
+    }
+
+    /** Whether the switch is off, with a lights part or without one. An unreadable switch is not. */
+    public static boolean switchedOff(PodEntity pod) {
+        return Versioned.readable(pod, SWITCH).map(Switch::off).orElse(false);
+    }
+
+    /** Server only: turns the switch on, for a charter that restores a wreck that was not its own. */
+    public static void lightAgain(PodEntity pod) {
+        if (switchedOff(pod)) {
+            pod.setAttached(SWITCH, Versioned.of(Switch.ON));
+        }
+    }
+
+    /** What the lamps do now, the parts asked before the power. It reads only synced state, so the client agrees. */
+    public static Lamps lamps(PodEntity pod) {
+        if (partLevel(pod) <= 0) {
+            return Lamps.NO_PART;
+        }
+        if (!PodEvents.isPowered(pod)) {
+            return Lamps.NO_POWER;
+        }
+        return Versioned.readable(pod, SWITCH)
+                .map(state -> state.off() ? Lamps.OFF : Lamps.ON)
+                .orElse(Lamps.UNREADABLE);
+    }
+
+    /**
+     * Whether the pod shines: powered, with a lights part that counts and its lamps not switched off. A dark pod draws
+     * the Retained (ADR 0046).
+     */
     public static boolean isLit(PodEntity pod) {
         return lightLevel(pod) > 0;
     }
 
-    /** 0 when the pod is dark: unpowered, or no lights part that counts. */
-    private static int lightLevel(PodEntity pod) {
-        return PodEvents.isPowered(pod) ? partLevel(pod) : 0;
+    /** The block light the pod gives now, 0 when it is dark. The client draws the fake beam of #248 from it. */
+    public static int lightLevel(PodEntity pod) {
+        return switch (lamps(pod)) {
+            case ON, UNREADABLE -> partLevel(pod);
+            case OFF, NO_PART, NO_POWER -> 0;
+        };
     }
 
     /**
-     * The block light the pod's lights part gives while the pod has power, 0 with no part that counts. It reads only the fitted parts,
-     * which the client has too, so the client draws the fake beam of #248 from it.
+     * The block light the pod's lights part gives while the pod has power and its lamps are on, 0 with no part that
+     * counts. It says nothing of whether they are on now: {@link #lightLevel} does.
      */
     public static int partLevel(PodEntity pod) {
         int tier = PodComponents.effectiveTier(pod, ComponentTrack.LIGHTS);
