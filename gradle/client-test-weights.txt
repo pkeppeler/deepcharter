@@ -91,7 +91,7 @@ LaterStartLayerFiveCrewClientTest 102
 LaterStartLayerFiveSoloClientTest 46
 LaterStartLayerFourCrewClientTest 87
 LaterStartLayerFourSoloClientTest 56
-LaterStartLayerSixCrewClientTest 74 # measured in batches #2810 #2819 #2826
+LaterStartLayerSixCrewClientTest 77
 LaterStartLayerSixSoloClientTest 51
 LaterStartLayerThreeCrewClientTest 63
 LaterStartLayerThreeSoloClientTest 26
@@ -123,6 +123,7 @@ PartTooltipClientTest 12
 PartsCatalogueClientTest 41
 PayOfficeClientTest 20
 PencilSheetClientTest 1
+PlacedNotesClientTest 34 # measured in batches #2827
 PlacementReadoutClientTest 20
 PlainReadoutClearsChatClientTest 45
 PodAttachmentClientTest 14

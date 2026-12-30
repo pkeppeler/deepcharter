@@ -105,9 +105,9 @@ DriveJudgeTest 1
 DroppedChargeTest 28
 DrownedDeepOrderTest 18
 DrownedDeepTest 6
-DrownedShaftCurrentTest 27 # first guess, no batch yet
-DrownedShaftLinesTest 32 # first guess, no batch yet
-DrownedShaftTest 52 # first guess, no batch yet
+DrownedShaftCurrentTest 14 # measured in batches #2827
+DrownedShaftLinesTest 21 # measured in batches #2827
+DrownedShaftTest 49 # measured in batches #2827
 EconomyAffordabilityTest 1
 EconomyBalanceTest 8
 EconomyTest 1
@@ -145,9 +145,9 @@ GrainedCrustDecoyTest 11
 GrainedCrustTest 39
 GreatListenerBodyTest 10
 GreatListenerCallTest 1
-GreatListenerCrewTest 52 # measured in batches #2803 #2806 #2810 #2819 #2826
-GreatListenerFightTest 69 # measured in batches #2803 #2806 #2810 #2819 #2826
-GreatListenerLairTest 63 # measured in batches #2803 #2806 #2810 #2819 #2826
+GreatListenerCrewTest 52
+GreatListenerFightTest 70 # measured in batches #2803 #2806 #2810 #2819 #2826 #2827
+GreatListenerLairTest 65 # measured in batches #2803 #2806 #2810 #2819 #2826 #2827
 HandBreakTest 30
 HandChargeTest 27
 HandDepthTest 14
@@ -195,7 +195,7 @@ LayerTerrainTest 24
 LeftoverGuardTest 2
 LightSyncRingHoldTest 20
 LightSyncSafetyNetTest 38
-LightTowerCrewTest 77 # measured in batches #2803 #2806 #2810 #2819 #2826
+LightTowerCrewTest 77 # measured in batches #2803 #2806 #2810 #2819 #2826 #2827
 LightTowerTest 104
 LightWatchReportTest 8
 LimpetTest 96
@@ -256,11 +256,11 @@ PartRetuneTest 1
 PencilPathsTest 3
 PendingSequencesTest 1
 PhonographTest 2
-PlacedNotesCrewTest 31 # first guess, no batch yet
-PlacedNotesExplorerTest 42 # first guess, no batch yet
-PlacedNotesKnownGroundTest 31 # first guess, no batch yet
-PlacedNotesMoleTest 47 # first guess, no batch yet
-PlacedNotesTest 65 # first guess, no batch yet
+PlacedNotesCrewTest 42 # measured in batches #2827
+PlacedNotesExplorerTest 25 # measured in batches #2827
+PlacedNotesKnownGroundTest 25 # measured in batches #2827
+PlacedNotesMoleTest 29 # measured in batches #2827
+PlacedNotesTest 71 # measured in batches #2827
 PlayLogTest 24
 PodAttachmentTest 36
 PodBraceTest 6
@@ -369,6 +369,7 @@ SpawnTest 8
 SpecSheetsTest 1
 StalkCollapseTest 4
 StalkPiecesTest 1
+StoneInShaftTest 1 # measured in batches #2827
 StrataPrefillTest 7
 StrataTransitionsTest 1
 StructureLightBorderTest 14
@@ -407,11 +408,11 @@ TowCableCraftableTest 1
 TowCableOnFootTest 3
 TowChainTest 3
 TowJobTest 35
-TowNeverJumpsTest 34 # measured in batches #2826
+TowNeverJumpsTest 39 # measured in batches #2826 #2827
 TowOutOfSightTest 10
 TowRescueHintTest 15
-TowThroughRealRockTest 39 # measured in batches #2826
-TowTightBoreTest 69 # measured in batches #2803 #2806 #2810 #2819 #2826
+TowThroughRealRockTest 28 # measured in batches #2826 #2827
+TowTightBoreTest 69 # measured in batches #2803 #2806 #2810 #2819 #2826 #2827
 TowingTest 40
 TownBayGuardTest 7
 TownPowerTest 4

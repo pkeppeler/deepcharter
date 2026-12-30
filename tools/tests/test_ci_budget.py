@@ -80,8 +80,16 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
         if not re.search(rf"-o {re.escape(option)}=\d+", net):
             found.append(f"$net has no {option}")
     seconds = 0
-    shortest = None
+    shortest = float("inf")
     for line in calls:
+        # One `timeout` over a `sh -c` bounds every call in its string together, so it counts once.
+        group = re.search(r'\btimeout -k (\d+) (\d+) sh -c "([^"]*)"', line)
+        if group:
+            seconds += int(group[1]) + int(group[2])
+            shortest = min(shortest, int(group[2]))
+            if re.search(rf"{APT_GET}(?! \$net\b)", group[3]):
+                found.append(f"apt-get without $net under a shared `timeout`: {line.strip()}")
+            line = line[: group.start()] + line[group.end() :]
         for call in re.split(r"&&|\|\|", line):
             if re.search(GL_FETCH, call):
                 fetch = re.search(rf"\btimeout -k (\d+) (\d+) {GL_FETCH}", call)
@@ -99,11 +107,11 @@ def unbounded_setup(action: str, deadline: int, start: int) -> list[str]:
                 bound = re.search(rf"\btimeout -k (\d+) (\d+) {APT_GET} \$net\b", call)
                 if bound:
                     seconds += int(bound[1]) + int(bound[2])
-                    shortest = int(bound[2]) if shortest is None else min(shortest, int(bound[2]))
+                    shortest = min(shortest, int(bound[2]))
                 else:
                     found.append(f"apt-get without its own `timeout -k <s> <s>` and $net: {call.strip()}")
     lock = re.search(r"DPkg::Lock::Timeout=(\d+)", net)
-    if lock and shortest is not None and int(lock[1]) >= shortest:
+    if lock and int(lock[1]) >= shortest:
         found.append(f"the dpkg lock wait ({lock[1]} s) is not inside the {shortest} s apt-get timeout")
     if start + seconds >= deadline:
         found.append(
@@ -240,8 +248,22 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
             "the update does not take tools/ci-gl-sources.sh's options, has no retry from archive.ubuntu.com whose index the fetch and"
             " the install then read, or the install after it does not take the fetched files with --no-download",
         )
-        retry = re.search(r"dpkg --configure -a \\\n\s*&& sudo timeout -k \d+ \d+ apt-get \$net \$opts install ", action)
+        retry = re.search(r"finish_unpacked \\\n\s*&& sudo timeout -k (\d+) (\d+) sh -c \"[^\n]*apt-get \$net \$opts install ", action)
         self.assertTrue(retry, "the GL install has no fallback after the post-update install")
+        # The wait for a cut-off install's lock (#2815) ends at a time from the job's start, so the sum above does not hold
+        # it: the dpkg and apt-get calls after it still end under the deadline at their bounds, and at their measured cost
+        # the client still starts and a full shard's tests still fit.
+        lock = int(re.search(r"^\s+lock_deadline=(\d+)$", action, re.M)[1])
+        dpkg = re.search(rf"timeout -k (\d+) (\d+) {DPKG}", script)
+        after = sum(map(int, dpkg.groups())) + sum(map(int, retry.groups()))
+        deadline = budget["client-deadline-seconds"]
+        self.assertLess(lock + after, deadline, f"a lock wait to {lock} s leaves no room for the {after} s of calls after it")
+        rest = ("client-gl-repair-seconds", "client-start-up-seconds", "client-shard-seconds")
+        self.assertLess(
+            lock + sum(budget[key] for key in rest),
+            deadline,
+            f"a lock wait to {lock} s plus {' + '.join(rest)} passes the {deadline} s deadline: lower lock_deadline",
+        )
 
     BOUNDED = (
         '          net="-o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 -o DPkg::Lock::Timeout=20"\n'
@@ -275,6 +297,11 @@ class ShardsFitTheBudgetTest(unittest.TestCase):
         self.assertIn("end 44 + 275 = 319 s", unbounded_setup(self.BOUNDED + fetch, 270, 44)[0])
         unbounded = unbounded_setup(self.BOUNDED + fetch.replace("timeout -k 5 60 ", ""), 270, 44)
         self.assertTrue(any("the GL fetch without" in f for f in unbounded), unbounded)
+        # Calls that share one `timeout` count its bound once, and each still takes $net.
+        shared = '        sudo timeout -k 5 30 sh -c "apt-get $net install -y a && apt-get $net install -y b"\n'
+        self.assertIn("end 44 + 245 = 289 s", unbounded_setup(self.BOUNDED + shared, 270, 44)[0])
+        found = unbounded_setup(self.BOUNDED + shared.replace("&& apt-get $net", "&& apt-get"), 320, 44)
+        self.assertTrue(any("under a shared" in f for f in found), found)
         # A dpkg-query or apt-get-like name is not a call the scan bounds.
         self.assertEqual([], unbounded_setup(self.BOUNDED + "        dpkg-query -W libegl1\n", 270, 44))
 
