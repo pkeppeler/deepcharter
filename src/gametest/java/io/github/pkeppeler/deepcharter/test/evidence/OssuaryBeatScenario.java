@@ -55,13 +55,15 @@ public class OssuaryBeatScenario extends EvidenceScenario {
             EvidenceWorld.pin(context, world);
             board(context, world);
             // The first slab brings Hal's word on it, and the steps done till now: both are over before the film.
-            ClientWait.until(
-                    context, "a while without a beat", client -> beat(client).until() >= 200);
+            ClientWait.until(context, "a while without a beat", client -> {
+                int until = beat(client).until();
+                return until > 120 && until < 200;
+            });
             context.getInput().holdKey(options -> options.keySprint);
             context.waitTicks(60); // tick-wait: a slab is bored
             context.getInput().releaseKey(options -> options.keySprint);
             // tick-wait: what the slab brought is shown and put away
-            context.waitTicks(500);
+            context.waitTicks(340);
             context.runOnClient(client -> {
                 client.gui.hud.getChat().clearMessages(false);
                 TransmissionOverlay.reset();
@@ -154,7 +156,7 @@ public class OssuaryBeatScenario extends EvidenceScenario {
                 "the pilot in the Hauler",
                 client -> client.player != null && client.player.getVehicle() instanceof PodEntity);
         // tick-wait: what the boarding brings (steps done, hints, a transmission) is said and put away first
-        context.waitTicks(300);
+        context.waitTicks(60);
         context.runOnClient(client -> {
             client.gui.hud.getChat().clearMessages(false);
             TransmissionOverlay.reset();

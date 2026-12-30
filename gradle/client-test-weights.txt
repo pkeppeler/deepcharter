@@ -92,7 +92,9 @@ LaterStartLayerFiveSoloClientTest 46
 LaterStartLayerFourCrewClientTest 87
 LaterStartLayerFourSoloClientTest 56
 LaterStartLayerSixCrewClientTest 83 # measured in batches #2810
+LaterStartLayerSevenCrewClientTest 83 # as LayerSix, not measured
 LaterStartLayerSixSoloClientTest 62 # measured in batches #2810
+LaterStartLayerSevenSoloClientTest 62 # as LayerSix, not measured
 LaterStartLayerThreeCrewClientTest 63
 LaterStartLayerThreeSoloClientTest 26
 LaterStartLayerTwoCrewClientTest 71
