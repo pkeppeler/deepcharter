@@ -3810,7 +3810,7 @@ That last share is over all dives: on a radiator 4 dive that does draw a pair, a
 
 Four in one pod lose what one pilot does. Four pods in one level share the room for three pairs, so no pod is worse off for the others (worked out from the cap, not flown).
 
-**Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabDrawTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab.py`.
+**Knobs.** `ScabTuning`: `Crust`, `Push`, `Place`, `Draw`. **Tests:** `ScabsTest`, `ScabWaysTest`, `ScabAnswersTest`, `ScabDrawTest`, `ScabCrustTest`, `PodCrustPushTest`, `tools/tests/test_scab.py`.
 
 ## Suit timer and habitable outposts (#993, A)
 

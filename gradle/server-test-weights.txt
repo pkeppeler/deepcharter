@@ -325,6 +325,10 @@ RoomCarverSendTest 16
 SalvageBootstrapTest 39
 SalvageLotsTest 11
 SalvageRenewalTest 1
+ScabAnswersTest 40 # first guess, no batch yet
+ScabCrustTest 81 # first guess, no batch yet
+ScabWaysTest 44 # first guess, no batch yet
+ScabsTest 43 # first guess, no batch yet
 ScanSliceTest 1
 ScannerFittingTest 1
 ScannerGrainTest 1
