@@ -1,6 +1,7 @@
 package io.github.pkeppeler.deepcharter.test;
 
 import io.github.pkeppeler.deepcharter.DeepCharter;
+import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.theme.CockpitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
@@ -135,6 +136,8 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
             }
             expectClear(context, true);
 
+            checkHalsMole(context);
+
             // Tier 2 on nobody's wreck: the two widest item names there are at once, and a third kind.
             List<Item> widest = context.computeOnClient(client -> BuiltInRegistries.ITEM.stream()
                     .filter(item -> item != Items.STICK && new ItemStack(item).getMaxStackSize() == 64)
@@ -186,6 +189,28 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
         }
     }
 
+    /** MOLE-0117 (#2760) goes by its name, on the smallest GUI with the longest numbers a locator gives. */
+    private static void checkHalsMole(ClientGameTestContext context) {
+        WreckLocator.Reading longest = new WreckLocator.Reading(
+                true, -180, -181, -180, false, WreckLocator.Whose.MOLE_0117, Optional.empty(), Optional.empty());
+        // The pod takes a reading of its own each second: the panel is read between two.
+        String named = context.computeOnClient(client -> {
+            PodEntity pod = (PodEntity)
+                    Objects.requireNonNull(ClientSession.player(client).getVehicle(), "the player's pod");
+            pod.setAttached(WreckLocator.STATE, Versioned.of(longest));
+            expectClear(client, true);
+            return text(client);
+        });
+        for (String wanted : List.of("MOLE-0117", "NW 255 m", "DOWN 181 m")) {
+            if (!named.contains(wanted)) {
+                throw new AssertionError("the panel reads " + wanted + ", it reads: " + named);
+            }
+        }
+        if (named.contains("UNOWNED")) {
+            throw new AssertionError("MOLE-0117 is nobody's to take, and is not called unowned: " + named);
+        }
+    }
+
     private static String text(Minecraft client) {
         return WreckLocatorHud.lines(client).stream().map(Component::getString).collect(Collectors.joining(" | "));
     }
@@ -195,40 +220,41 @@ public class WreckLocatorClientTest implements FabricClientGameTest {
      * clear of, no bigger than the scanner's bezel. Returns its height on the smallest.
      */
     private static int expectClear(ClientGameTestContext context, boolean open) {
-        return context.computeOnClient(client -> {
-            int smallest = -1;
-            for (int[] gui : GUIS) {
-                Optional<HudKeepClear.Rect> panel = WreckLocatorHud.box(client, gui[0], gui[1]);
-                if (panel.isEmpty()) {
-                    throw new AssertionError("the panel shows on " + gui[0] + " x " + gui[1]);
-                }
-                HudKeepClear.Rect box = panel.get();
-                if (box.x() < 0 || box.y() < 0 || box.right() > gui[0] || box.bottom() > gui[1]) {
-                    throw new AssertionError("the panel " + box + " leaves the GUI " + gui[0] + " x " + gui[1]);
-                }
-                // The vanilla crosshair is 15 pixels square in the middle of the GUI.
-                if (box.bottom() > gui[1] / 2 - 7 && box.x() < gui[0] / 2 + 8 && box.right() > gui[0] / 2 - 7) {
-                    throw new AssertionError(
-                            "the panel " + box + " covers the crosshair of " + gui[0] + " x " + gui[1]);
-                }
-                for (HudKeepClear.Rect other : HudKeepClear.rects(client, gui[0], gui[1])) {
-                    if (!other.what().equals(box.what()) && other.overlaps(box)) {
-                        throw new AssertionError("the " + (open ? "open" : "folded") + " panel " + box + " covers the "
-                                + other.what() + " " + other + " on " + gui[0] + " x " + gui[1]);
-                    }
-                }
-                CockpitLook look = CockpitLook.current();
-                if (box.width() > look.ribbon().cap().width()
-                        || box.height() > look.ribbon().cap().height()) {
-                    throw new AssertionError("the panel " + box + " is bigger than the scanner's bezel "
-                            + look.ribbon().cap().width() + " x "
-                            + look.ribbon().cap().height());
-                }
-                if (smallest < 0) {
-                    smallest = box.height();
+        return context.computeOnClient(client -> expectClear(client, open));
+    }
+
+    private static int expectClear(Minecraft client, boolean open) {
+        int smallest = -1;
+        for (int[] gui : GUIS) {
+            Optional<HudKeepClear.Rect> panel = WreckLocatorHud.box(client, gui[0], gui[1]);
+            if (panel.isEmpty()) {
+                throw new AssertionError("the panel shows on " + gui[0] + " x " + gui[1]);
+            }
+            HudKeepClear.Rect box = panel.get();
+            if (box.x() < 0 || box.y() < 0 || box.right() > gui[0] || box.bottom() > gui[1]) {
+                throw new AssertionError("the panel " + box + " leaves the GUI " + gui[0] + " x " + gui[1]);
+            }
+            // The vanilla crosshair is 15 pixels square in the middle of the GUI.
+            if (box.bottom() > gui[1] / 2 - 7 && box.x() < gui[0] / 2 + 8 && box.right() > gui[0] / 2 - 7) {
+                throw new AssertionError("the panel " + box + " covers the crosshair of " + gui[0] + " x " + gui[1]);
+            }
+            for (HudKeepClear.Rect other : HudKeepClear.rects(client, gui[0], gui[1])) {
+                if (!other.what().equals(box.what()) && other.overlaps(box)) {
+                    throw new AssertionError("the " + (open ? "open" : "folded") + " panel " + box + " covers the "
+                            + other.what() + " " + other + " on " + gui[0] + " x " + gui[1]);
                 }
             }
-            return smallest;
-        });
+            CockpitLook look = CockpitLook.current();
+            if (box.width() > look.ribbon().cap().width()
+                    || box.height() > look.ribbon().cap().height()) {
+                throw new AssertionError("the panel " + box + " is bigger than the scanner's bezel "
+                        + look.ribbon().cap().width() + " x "
+                        + look.ribbon().cap().height());
+            }
+            if (smallest < 0) {
+                smallest = box.height();
+            }
+        }
+        return smallest;
     }
 }

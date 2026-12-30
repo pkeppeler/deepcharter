@@ -52,6 +52,19 @@ final class TestSiteTable {
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
         claim("CrawlerWreckTest", 6, -208, 207, -208, 207);
         claim("SiphonChalkTest", 6, 33980, 34240, 35980, 36020);
+        // Two rows of up to 24 crews' ways down, each with what a walk and a look reach round it.
+        for (int layer = 2; layer <= LAST; layer++) {
+            row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 59_888, 60_127);
+            row("PlacedNotesExplorerTest", layer, 59_888, 60_127, 2_000, 24, 61_888, 62_127);
+        }
+        for (int layer = 2; layer <= LAST; layer++) {
+            // The halls, in a row, and the one clearing that is looked for near the ninth.
+            row("PlacedNotesTest", layer, 119_968, 120_047, 320, 9, 59_968, 60_047);
+            claim("PlacedNotesTest", layer, 122_752, 123_103, 59_840, 60_191);
+            row("PlacedNotesTest", layer, 126_368, 126_447, 320, 6, 59_968, 60_047);
+            row("PlacedNotesMoleTest", layer, 132_768, 132_847, 320, 9, 59_968, 60_047);
+            row("PlacedNotesKnownGroundTest", layer, 135_968, 136_047, 320, 9, 59_968, 60_047);
+        }
         exempt("HaulerChassisTest", "only in the test structure");
         exempt("CrawlerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.

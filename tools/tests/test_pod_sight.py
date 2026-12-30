@@ -37,7 +37,9 @@ class Flickers(unittest.TestCase):
                 self.assertEqual([], ps.flickers(pod(name)), "set one of each two a pod_concepts.HAIR off the other's plane")
 
     def test_no_two_faces_of_a_drowned_pod_flicker(self):
-        self.assertEqual([], ps.flickers(convoy_models.drowned()))
+        for made in (convoy_models.drowned, convoy_models.mole_0117):
+            with self.subTest(pod=made.__name__):
+                self.assertEqual([], ps.flickers(made()))
 
     def test_two_boxes_that_end_in_one_plane_flicker_until_they_are_set_apart(self):
         for off, found in ((0, 1), (pc.HAIR, 0), (-pc.HAIR, 0)):

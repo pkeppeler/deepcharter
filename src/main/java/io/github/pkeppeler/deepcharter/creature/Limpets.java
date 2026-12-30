@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.creature;
 import com.google.common.collect.MapMaker;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
+import io.github.pkeppeler.deepcharter.handbook.placed.NotePlacer;
 import io.github.pkeppeler.deepcharter.layer.ConvoyNine;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.LayerChain.Band;
@@ -54,8 +55,8 @@ import net.minecraft.world.phys.Vec3;
  * What brings limpets (#921): heat in layer 4's water, a pod's drill or a block dug by hand. Each pod and each person
  * counts their own ticks of drilling under water, and every {@link LimpetTuning#checkTicks()} of them rolls once, so
  * the work grows with what is drilled and not with who is about, and a pod that waits or passes draws nothing. What
- * comes appears on a rock face near the drill, in the {@link #WATERS} biomes only. Nothing hunts near the dead: none
- * comes or takes hold near the wrecks of Convoy Nine ({@link #keptOff}).
+ * comes appears on a rock face near the drill, in the {@link #WATERS} biomes only. Nothing hunts near the convoy's
+ * wrecks or Hal's Mole: none comes or takes hold there ({@link #keptOff}).
  *
  * <p>The grips themselves are the pod's ({@link PodLimpets}) and the suit's ({@link SuitLimpet}); this gives each its
  * body in the world, a new one where the last did not cross, load or stay.
@@ -309,7 +310,7 @@ public final class Limpets {
 
     /**
      * The places in {@code level} where no limpet is set out or takes hold: within {@link LimpetTuning#convoyBlocks}
-     * across of a wreck of Convoy Nine, at any height of its zone. Where Hal's Mole lies belongs here too (#2760). A
+     * across of a wreck of Convoy Nine, at any height of its zone, and of MOLE-0117 (#2760) in the same way. A
      * limpet that is on a hull already keeps its hold there.
      */
     static Predicate<BlockPos> keptOff(ServerLevel level) {
@@ -320,11 +321,12 @@ public final class Limpets {
         Zones.Span road = Zones.span(band.get(), ConvoyNine.ROAD_ZONE);
         List<ConvoyNine.Stop> wrecks = ConvoyNine.line(level).stops();
         double near = LimpetTuning.DEFAULT.convoyBlocks();
-        return pos -> pos.getY() >= road.low()
+        Predicate<BlockPos> byMole = NotePlacer.byMole(level, near);
+        return byMole.or(pos -> pos.getY() >= road.low()
                 && pos.getY() <= road.high()
                 && wrecks.stream()
                         .anyMatch(wreck ->
-                                Math.hypot(pos.getX() + 0.5 - wreck.x(), pos.getZ() + 0.5 - wreck.z()) <= near);
+                                Math.hypot(pos.getX() + 0.5 - wreck.x(), pos.getZ() + 0.5 - wreck.z()) <= near));
     }
 
     /** Whether one may be put into {@code cell}: water of theirs, where entities tick. */

@@ -1,4 +1,5 @@
 """tools/convoy_models.py (#2550): the committed drowned pod is what it makes, on any platform, and its crew sit whole and at rest."""
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -26,9 +27,17 @@ class ConvoyModelsTest(unittest.TestCase):
             self.assertGreaterEqual(cube.origin[1], pc.PROSPECTOR_SILL, "a face is over the sill")
             self.assertLessEqual(cube.origin[1] + cube.size[1], pc.PROSPECTOR_DECK, "and under the deck")
 
+    def test_one_lamp_burns_on_hals_mole(self):
+        hull = json.loads((convoy_models.MODELS / "mole_0117_hull.json").read_text())
+        lit = [box for box in hull["elements"] if "light_emission" in box]
+        self.assertEqual(1, len(lit))
+        # Mole0117Block.LAMP is its middle, from the block's middle, in blocks.
+        middle = [(low + high) / 32 - 0.5 for low, high in zip(lit[0]["from"], lit[0]["to"])]
+        self.assertEqual([0.5, 1.3125, 0.8125], middle)
+
     def test_a_box_past_a_block_models_reach_is_refused(self):
         with self.assertRaises(SystemExit):
-            convoy_models.element(pc.Cube((0, 0, 0), (40, 1, 1), "paint"), (0, 0, 0), 512)
+            convoy_models.element(pc.Cube((0, 0, 0), (40, 1, 1), "paint"), (0, 0, 0), 512, False)
 
 
 if __name__ == "__main__":
