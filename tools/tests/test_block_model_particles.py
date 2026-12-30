@@ -18,6 +18,7 @@ WATCHING_EYE = "deepcharter:watching_eye"
 # The vanilla parents our models use, with the textures they define, from the 26.3 jar.
 VANILLA = {
     "minecraft:block/block": {},
+    "minecraft:block/cube": {},
     "minecraft:block/cube_all": {"particle": "#all"},
     "minecraft:block/cube_column": {"particle": "#side"},
     "minecraft:block/cube_bottom_top": {"particle": "#side"},

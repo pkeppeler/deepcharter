@@ -1,0 +1,7 @@
+{
+  "parent": "deepcharter:block/glow_low",
+  "textures": {
+    "side": "deepcharter:block/cold_bronze_1",
+    "end": "deepcharter:block/cold_bronze_1"
+  }
+}

@@ -1,5 +1,9 @@
 {
   "values": [
+    "deepcharter:basalt_core",
+    "deepcharter:chalcedony",
+    "deepcharter:columnar_basalt",
+    "deepcharter:damped_crystal",
     "deepcharter:hornfels",
     "deepcharter:scoria"
   ]

@@ -61,7 +61,7 @@ public record SettlingTuning(
      * no Retained there, and 3 a day per unit of noise ruins a heard hall of colony planks in a few weeks
      * ({@code SleeperSettlingPacingTest}). The Recovery come with #1006, so their rate stays 0 until it sets it.
      * Layer 5, the Lattice, has the same (#928): the Listeners come to a machine that rings. Layer 4 (#2162) has none:
-     * nothing there hunts by ear.
+     * nothing there hunts by ear, and nor does anything in layers 6 and 7.
      */
     public static final SettlingTuning DEFAULT = new SettlingTuning(
             1200,
@@ -83,6 +83,7 @@ public record SettlingTuning(
                     new LayerRates(0, 3.0, 0),
                     LayerRates.NONE,
                     new LayerRates(0, 3.0, 0),
+                    LayerRates.NONE,
                     LayerRates.NONE));
 
     public SettlingTuning {

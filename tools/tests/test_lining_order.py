@@ -29,6 +29,7 @@ HARMLESS = {
     ("line_lattice", "crate_caves"): EDGE,
     ("line_magma", "lava_blisters"): "turns rock into lava, both closed, inside its own chunk",
     ("line_magma", "magma_crate_caves"): EDGE,
+    ("line_ossuary", "ossuary_crate_caves"): EDGE,
 }
 
 

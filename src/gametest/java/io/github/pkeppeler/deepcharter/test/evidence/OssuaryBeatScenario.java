@@ -1,9 +1,12 @@
 package io.github.pkeppeler.deepcharter.test.evidence;
 
+import io.github.pkeppeler.deepcharter.client.handbook.ObjectiveHud;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionOverlay;
 import io.github.pkeppeler.deepcharter.layer.Beat;
+import io.github.pkeppeler.deepcharter.layer.BeatTuning;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
@@ -27,14 +30,15 @@ import net.minecraft.world.level.block.Blocks;
 
 /**
  * Evidence scenario "ossuary-beat" (#2813, ADR 0339): a pilot digs down through the bone of the Rib Vaults with the
- * game's own keys. At the first beat they hold the drill down and the hull is jarred; at the next they let go as the
- * BEAT plate fills, pay nothing and dig on in the same slab.
+ * game's own keys. At the first beat they hold the drill down and the hull is jarred; for the next two they
+ * let go as the bars fill, pay nothing and dig on in the same slab.
  */
 public class OssuaryBeatScenario extends EvidenceScenario {
     private static final int COLUMN = 1000;
     private static final int FLOOR = CampaignBands.LAYER_7.maxY() - 20;
     private static final int ROOM = 4;
-    private static final int BED = 24;
+    private static final int BED = 60;
+    private static final int PERIOD = BeatTuning.DEFAULT.periods().getFirst();
 
     @Override
     protected String name() {
@@ -50,53 +54,57 @@ public class OssuaryBeatScenario extends EvidenceScenario {
             awaitWorld(context);
             EvidenceWorld.pin(context, world);
             board(context, world);
-            // Through the first beat with the drill held down.
-            filmTo(context, beat -> beat.until() <= 80);
-            context.getInput().holdKey(options -> options.keySprint);
-            filmTo(context, beat -> beat.until() <= 14);
-            screenshot(context, "swelling");
-            filmTo(context, Beat::strikes);
-            film(context, 4);
-            screenshot(context, "jarred");
-            film(context, 24);
-            screenshot(context, "jarred-first-line");
-            context.getInput().releaseKey(options -> options.keySprint);
-            // Let go for the next, and on in the same slab.
+            // The first slab brings Hal's word on it, and the steps done till now: both are over before the film.
             ClientWait.until(
-                    context, "the next beat near", client -> beat(client).until() <= 90);
-            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+                    context, "a while without a beat", client -> beat(client).until() >= 200);
             context.getInput().holdKey(options -> options.keySprint);
-            filmTo(context, beat -> beat.until() <= 10);
+            context.waitTicks(60); // tick-wait: a slab is bored
             context.getInput().releaseKey(options -> options.keySprint);
-            screenshot(context, "let-go");
-            filmTo(context, Beat::strikes);
-            film(context, 4);
-            screenshot(context, "the-beat-passes");
-            filmTo(context, beat -> !beat.strikes());
+            // tick-wait: what the slab brought is shown and put away
+            context.waitTicks(500);
+            context.runOnClient(client -> {
+                client.gui.hud.getChat().clearMessages(false);
+                TransmissionOverlay.reset();
+            });
+            // One uncut stretch at the speed of play: the drill is held through the first beat, and let go for the
+            // next two.
+            ClientWait.until(
+                    context, "the first beat near", client -> beat(client).until() <= 80);
+            long first = context.computeOnClient(client -> beat(client).number()) + 1;
             context.getInput().holdKey(options -> options.keySprint);
-            film(context, 50);
+            filmAtSpeed(context, 2 * PERIOD + 140, () -> {
+                Beat beat = context.computeOnClient(OssuaryBeatScenario::beat);
+                boolean rests = (beat.until() <= 5 && beat.number() >= first)
+                        || (beat.number() > first && beat.since() < BeatTuning.DEFAULT.stroke() + 2);
+                if (rests) {
+                    context.getInput().releaseKey(options -> options.keySprint);
+                } else {
+                    context.getInput().holdKey(options -> options.keySprint);
+                }
+            });
+            // The stills, over two more beats: one kept, one that jars.
+            context.runOnClient(client -> client.gui.hud.getChat().clearMessages(false));
+            still(context, "let-go", beat -> beat.until() <= 10, false);
+            still(context, "the-beat-passes", Beat::strikes, false);
+            still(context, "swelling", beat -> !beat.strikes() && beat.until() <= 14, true);
+            still(context, "jarred", beat -> beat.strikes() && beat.since() > 5, true);
             context.getInput().releaseKey(options -> options.keySprint);
             // The smallest screen, as the next one swells.
             context.getInput().resizeWindow(640, 480);
-            ClientWait.until(
-                    context, "the third beat near", client -> beat(client).until() <= 16);
+            ClientWait.until(context, "the beat near", client -> beat(client).until() <= 16);
             resizedStill(context, "swelling-320x240");
             context.getInput().resizeWindow(854, 480);
         }
     }
 
-    private void film(ClientGameTestContext context, int frames) {
-        for (int i = 0; i < frames; i++) {
-            frame(context);
+    private void still(ClientGameTestContext context, String name, Predicate<Beat> asked, boolean drills) {
+        if (drills) {
+            context.getInput().holdKey(options -> options.keySprint);
+        } else {
+            context.getInput().releaseKey(options -> options.keySprint);
         }
-    }
-
-    /** Films until the beat, as the client reads it, is as {@code asked}. */
-    private void filmTo(ClientGameTestContext context, Predicate<Beat> asked) {
-        while (!context.computeOnClient(client -> asked.test(beat(client)))) {
-            frame(context);
-            context.waitTick(); // tick-wait: a frame every few ticks, which is the pace of the film
-        }
+        ClientWait.until(context, name, client -> asked.test(beat(client)));
+        screenshot(context, name);
     }
 
     private static Beat beat(Minecraft client) {
@@ -134,6 +142,7 @@ public class OssuaryBeatScenario extends EvidenceScenario {
                     ScannerPods.fit(server, player, hauler, track, Math.min(track.maxTier(), 4));
                 }
             }
+            PodCoolant.setQuenches(hauler, PodCoolant.capacity(hauler));
             hauler.setFuel(100f);
             hauler.setHull(hauler.maxHull());
             if (!player.startRiding(hauler)) {
@@ -149,6 +158,8 @@ public class OssuaryBeatScenario extends EvidenceScenario {
         context.runOnClient(client -> {
             client.gui.hud.getChat().clearMessages(false);
             TransmissionOverlay.reset();
+            // A pilot this deep has no first steps left to be told.
+            ObjectiveHud.toggle();
             ClientSession.player(client).setXRot(25f);
         });
     }

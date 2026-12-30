@@ -265,6 +265,34 @@ public abstract class EvidenceScenario implements FabricClientGameTest {
     }
 
     /**
+     * Records {@code ticks} ticks at the speed of play: fifteen frames a second, the pace {@code record-evidence.sh}
+     * plays them at, which is three in four ticks. {@code eachTick} runs before each tick and may press a key; it must
+     * not wait.
+     */
+    protected final void filmAtSpeed(ClientGameTestContext context, int ticks, Runnable eachTick) {
+        requireDefaultWindow(context);
+        AtomicInteger pending = new AtomicInteger();
+        for (int tick = 0; tick < ticks; tick++) {
+            eachTick.run();
+            context.waitTick(); // tick-wait: the film's own pace
+            if (tick % 4 == 3) {
+                continue;
+            }
+            Path file = framesDir().resolve(String.format("frame-%04d.png", ++frame));
+            pending.incrementAndGet();
+            context.runOnClient(client -> draw(client, new PartialTick(1), image -> {
+                try (image) {
+                    image.writeToFile(file);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                pending.decrementAndGet();
+            }));
+        }
+        ClientWait.until(context, "every frame written", _ -> pending.get() == 0);
+    }
+
+    /**
      * Draws one frame without running a tick, as Fabric's screenshot does, and hands its image over when it is read.
      */
     private static void draw(Minecraft client, DeltaTracker time, Consumer<NativeImage> then) {

@@ -1,6 +1,6 @@
 {
   "variants": {
-    "": [
+    "worn=false": [
       {
         "model": "deepcharter:block/cold_bronze_0"
       },
@@ -12,6 +12,20 @@
       },
       {
         "model": "deepcharter:block/cold_bronze_3"
+      }
+    ],
+    "worn=true": [
+      {
+        "model": "deepcharter:block/cold_bronze_worn_0"
+      },
+      {
+        "model": "deepcharter:block/cold_bronze_worn_1"
+      },
+      {
+        "model": "deepcharter:block/cold_bronze_worn_2"
+      },
+      {
+        "model": "deepcharter:block/cold_bronze_worn_3"
       }
     ]
   }

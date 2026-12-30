@@ -69,6 +69,7 @@ public class OreHostTest {
             case 4 -> Host.SILTSTONE;
             case 5 -> Host.HORNFELS;
             case 6 -> Host.SCORIA;
+            case 7 -> Host.PHOSPHORITE;
             default -> throw new IllegalArgumentException("layer " + layer + " has no host rock in OreHostTest");
         };
     }
@@ -85,6 +86,7 @@ public class OreHostTest {
             case 4 -> Set.of(Host.SILTSTONE, Host.BASALT_CORE);
             case 5 -> Set.of(Host.HORNFELS, Host.SILTSTONE);
             case 6 -> Set.of(Host.SCORIA, Host.HORNFELS);
+            case 7 -> Set.of(Host.PHOSPHORITE, Host.SCORIA);
             default -> Set.of(expectedHost(layer));
         };
     }
@@ -114,7 +116,8 @@ public class OreHostTest {
                 "black_shale",
                 "siltstone",
                 "hornfels",
-                "scoria"))) {
+                "scoria",
+                "phosphorite"))) {
             throw helper.assertionException("the host names are %s", names);
         }
         helper.succeed();

@@ -61,7 +61,8 @@
     [
       "deepcharter:fill_floor_of_bones",
       "deepcharter:line_ossuary",
-      "deepcharter:survey_bay"
+      "deepcharter:survey_bay",
+      "deepcharter:ossuary_crate_caves"
     ]
   ],
   "has_precipitation": false,

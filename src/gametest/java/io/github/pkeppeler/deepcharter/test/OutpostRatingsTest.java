@@ -136,12 +136,14 @@ public class OutpostRatingsTest {
         expectRatings(helper, LayerBlocks.COLUMNAR_BASALT, all(3));
         expectRatings(helper, LayerBlocks.GLOWCAP, Ratings.NONE);
         // Layer 4 (#2162) asks pressure 3 and layer 5 (#2563) pressure 4 and quake 3: slag brick and the Company kit
-        // hold both, and the heat 3 of layer 6 (#2717); each layer's own rock holds in it, and shale holds in neither.
+        // hold both, the heat 3 of layer 6 (#2717) and the quake 4 of layer 7 (#2813); each layer's own rock holds in
+        // it, and shale holds in neither.
         expectRatings(helper, LayerBlocks.HORNFELS, new Ratings(2, 4, 2, 3));
         expectRatings(helper, LayerBlocks.SCORIA, new Ratings(3, 4, 2, 3));
+        expectRatings(helper, LayerBlocks.PHOSPHORITE, new Ratings(3, 4, 2, 4));
         expectRatings(helper, LayerBlocks.SILTSTONE, new Ratings(2, 3, 2, 2));
-        expectRatings(helper, SlagBrick.BLOCK, new Ratings(3, 4, 2, 3));
-        expectRatings(helper, ColonyKit.RIVETED_PLATE, new Ratings(3, 4, 2, 3));
+        expectRatings(helper, SlagBrick.BLOCK, new Ratings(3, 4, 2, 4));
+        expectRatings(helper, ColonyKit.RIVETED_PLATE, new Ratings(3, 4, 2, 4));
         // Glass and grating hold some axes and not others, so the axes are not one number.
         expectRatings(helper, ColonyKit.WINDOW_GLASS, new Ratings(2, 0, 2, 0));
         expectRatings(helper, ColonyKit.GRATING, new Ratings(3, 0, 0, 2));

@@ -57,6 +57,7 @@ public class AssetCompletenessTest {
     private static final String CONNECTED = DeepCharter.MOD_ID + ":connected";
     private static final String COLUMN_FACES = DeepCharter.MOD_ID + ":column_faces";
     private static final String ZONE_LOOK = DeepCharter.MOD_ID + ":zone_look";
+    private static final String WATCHING_EYE = "deepcharter:watching_eye";
     private static final List<String> CONNECTED_TILES = List.of("alone", "horizontal", "vertical", "corner", "centre");
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
@@ -194,6 +195,16 @@ public class AssetCompletenessTest {
                     }
                     for (var look : object.entrySet()) {
                         collectRefs(problems, owner, look.getValue(), models, textures);
+                    }
+                    return;
+                }
+                if (type.equals(WATCHING_EYE)) {
+                    for (String look : List.of("shut", "open")) {
+                        if (object.has(look)) {
+                            collectRefs(problems, owner, object.get(look), models, textures);
+                        } else {
+                            problems.add(owner + ": the watching eye has no " + look + " look");
+                        }
                     }
                     return;
                 }

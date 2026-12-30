@@ -244,7 +244,7 @@ public class BalanceModelTest {
             Climb climb = ProgressionModel.climb(crew, Pilot.TYPICAL, Shopper.EVERYTHING);
             for (Stage stage : Stage.values()) {
                 double begins = switch (stage) {
-                    case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6 ->
+                    case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6, LAYER_7 ->
                         Objects.requireNonNull(climb.wentTo().get(stage.layer()), "nobody went there") / 60;
                     case WRECK_FOUND -> climb.first("prospector restore").orElseThrow();
                     case LAYER_4_BOTTOM -> climb.first("hauler restore").orElseThrow();

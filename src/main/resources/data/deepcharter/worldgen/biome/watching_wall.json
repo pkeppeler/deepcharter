@@ -61,7 +61,8 @@
     [
       "deepcharter:fill_watching_wall",
       "deepcharter:line_ossuary",
-      "deepcharter:watching_wall"
+      "deepcharter:watching_wall",
+      "deepcharter:ossuary_crate_caves"
     ]
   ],
   "has_precipitation": false,

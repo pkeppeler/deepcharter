@@ -5,7 +5,61 @@
         "model": "deepcharter:block/mask_heap_0"
       },
       {
+        "model": "deepcharter:block/mask_heap_0",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/mask_heap_0",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/mask_heap_0",
+        "y": 270
+      },
+      {
         "model": "deepcharter:block/mask_heap_1"
+      },
+      {
+        "model": "deepcharter:block/mask_heap_1",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/mask_heap_1",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/mask_heap_1",
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/mask_heap_2"
+      },
+      {
+        "model": "deepcharter:block/mask_heap_2",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/mask_heap_2",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/mask_heap_2",
+        "y": 270
+      },
+      {
+        "model": "deepcharter:block/mask_heap_3"
+      },
+      {
+        "model": "deepcharter:block/mask_heap_3",
+        "y": 90
+      },
+      {
+        "model": "deepcharter:block/mask_heap_3",
+        "y": 180
+      },
+      {
+        "model": "deepcharter:block/mask_heap_3",
+        "y": 270
       }
     ]
   }

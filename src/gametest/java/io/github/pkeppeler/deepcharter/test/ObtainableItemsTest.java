@@ -1219,6 +1219,13 @@ public class ObtainableItemsTest {
             // The Magma Belt's pillars (#2717), in layer 6 only.
             Map.entry("deepcharter:still_rivers", List.of(LayerBlocks.ARTERY, ColonyKit.PIPE, ColonyKit.PIPE_BRASS)),
             Map.entry("deepcharter:lava_blisters", List.of()),
+            // The Ossuary's places (#2813), in layer 7 only.
+            Map.entry("deepcharter:rib_vaults", List.of(LayerBlocks.VAULT_BONE)),
+            Map.entry(
+                    "deepcharter:old_furnaces",
+                    List.of(LayerBlocks.COLD_BRONZE, LayerBlocks.MASK_HEAP, LayerBlocks.HEARTH_SOOT)),
+            Map.entry("deepcharter:watching_wall", List.of(LayerBlocks.WATCHING_EYE, LayerBlocks.PHOSPHORITE)),
+            Map.entry("deepcharter:survey_bay", List.of(LayerBlocks.PHOSPHORITE, LayerBlocks.VAULT_BONE)),
             // The gate hall and its booths, of layer rock and the colony's kit.
             Map.entry(
                     "deepcharter:checkpoint",

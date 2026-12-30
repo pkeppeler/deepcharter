@@ -193,7 +193,7 @@ public class LaterStartKitTest {
 
     /** The stage ids that worlds have been saved with: none is ever taken out of here. */
     private static final List<String> SAVED_IDS =
-            List.of("layer_2", "wreck_found", "layer_3", "layer_4", "layer_4_bottom", "layer_5", "layer_6");
+            List.of("layer_2", "wreck_found", "layer_3", "layer_4", "layer_4_bottom", "layer_5", "layer_6", "layer_7");
 
     /**
      * A world saved at each stage goes on: its data reads, whoever joins it later gets a kit, and a shaft that was
@@ -227,7 +227,7 @@ public class LaterStartKitTest {
             int was = switch (started.stage()) {
                 case LAYER_2, WRECK_FOUND -> 2;
                 case LAYER_3 -> 3;
-                case LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6 -> 4;
+                case LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6, LAYER_7 -> 4;
             };
             expect(helper, width == was, "at %s the shaft was %s wide and goes on %s wide", id, was, width);
         }

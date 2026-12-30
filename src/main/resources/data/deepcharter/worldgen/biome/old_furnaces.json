@@ -61,7 +61,8 @@
     [
       "deepcharter:fill_old_furnaces",
       "deepcharter:line_ossuary",
-      "deepcharter:old_furnaces"
+      "deepcharter:old_furnaces",
+      "deepcharter:ossuary_crate_caves"
     ]
   ],
   "has_precipitation": false,

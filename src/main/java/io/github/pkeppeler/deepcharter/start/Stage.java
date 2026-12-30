@@ -23,7 +23,9 @@ public enum Stage implements StringRepresentable {
     /** The Hauler is about to breach into layer 5. */
     LAYER_5("layer_5", 5, false),
     /** The Hauler, with the radiator that hot rock asks for, is about to breach into layer 6. */
-    LAYER_6("layer_6", 6, false);
+    LAYER_6("layer_6", 6, false),
+    /** The Hauler, with the breach brace that the beat asks for, is about to breach into layer 7. */
+    LAYER_7("layer_7", 7, false);
 
     public static final Codec<Stage> CODEC = StringRepresentable.fromEnum(Stage::values);
 

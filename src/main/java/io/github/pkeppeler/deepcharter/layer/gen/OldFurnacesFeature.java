@@ -3,6 +3,7 @@ package io.github.pkeppeler.deepcharter.layer.gen;
 import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.ColdBronzeBlock;
 import io.github.pkeppeler.deepcharter.layer.FixedPlace;
 import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
@@ -41,6 +42,9 @@ public record OldFurnacesFeature() implements Carving {
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState BRONZE = LayerBlocks.COLD_BRONZE.defaultBlockState();
+    /** The arms, the hands and the rim of the mouth. */
+    private static final BlockState WORN = BRONZE.setValue(ColdBronzeBlock.WORN, true);
+
     private static final BlockState SOOT = LayerBlocks.HEARTH_SOOT.defaultBlockState();
     private static final BlockState MASKS = LayerBlocks.MASK_HEAP.defaultBlockState();
 
@@ -144,21 +148,21 @@ public record OldFurnacesFeature() implements Carving {
         int palm = rise + (half > 3 ? 1 : 0);
         boolean plate = Math.abs(v) <= half && u >= -half && u <= half;
         if (plate && h >= rise && h <= palm) {
-            return BRONZE;
+            return WORN;
         }
         // The heel and wrist sink away into the floor behind it.
         if (Math.abs(v) <= half - 1 && u < -half && u >= -half - 3 && h <= palm + (u + half + 1)) {
-            return BRONZE;
+            return WORN;
         }
         // Four fingers, a gap between each, curled up at their ends.
         int length = half + 1 + (Math.abs(v) < half - 1 ? 1 : 0);
         boolean finger = Math.floorMod(v + half, half > 3 ? 3 : 2) != (half > 3 ? 2 : 1) && Math.abs(v) <= half;
         if (finger && u > half && u <= half + length) {
             int curl = Math.max(0, u - half - length / 2);
-            return h >= rise + curl && h <= palm + curl ? BRONZE : null;
+            return h >= rise + curl && h <= palm + curl ? WORN : null;
         }
         // The thumb stands up at the side.
-        return v == half + 1 && u >= -1 && u <= 1 && h >= rise && h <= palm + 1 + u ? BRONZE : null;
+        return v == half + 1 && u >= -1 && u <= 1 && h >= rise && h <= palm + 1 + u ? WORN : null;
     }
 
     private static @Nullable BlockState great(int u, int h, int v) {
@@ -192,7 +196,9 @@ public record OldFurnacesFeature() implements Carving {
             }
             double broad = h < 13 ? 8 + h * 0.12 : 9.6 - sq(h - 13) * 0.45;
             if (h <= 17 && side <= broad && u <= -11 - (int) (side * side * 0.05)) {
-                return BRONZE;
+                // The rim of the mouth, a block wide, on the chest's face.
+                boolean rim = u >= -13 && side <= 5 && h >= 1 && h <= 10 - side / 2;
+                return rim ? WORN : BRONZE;
             }
         }
         if (sq((u + 16) / 4.2) + sq((h - 21) / 5.4) + sq(v / 4.2) < 1) {
@@ -203,7 +209,7 @@ public record OldFurnacesFeature() implements Carving {
         double armSide = 10 + 5 * Math.sin(way * Math.PI / 2);
         double armHeight = 12.5 - 9 * way;
         if (u >= -15 && u <= 1 && sq(side - armSide) + sq(h - armHeight) < sq(2.9 - 0.6 * way)) {
-            return BRONZE;
+            return WORN;
         }
         return hand(u - 5, h, side - 15, 5, 3);
     }

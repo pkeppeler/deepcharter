@@ -320,6 +320,14 @@ public class OssuaryLooksScenario extends EvidenceScenario {
             ClientSession.player(client).setXRot(aim.pitch());
         });
         settled(by, context, name + "-cab");
+        if (name.equals("great-furnace")) {
+            // The heap of masks fills the window here: once more, large enough to see each face.
+            context.getInput().resizeWindow(1280, 720);
+            ClientWait.until(context, "the large window drawn", ClientWait::isWorldDrawn);
+            context.waitTicks(10); // tick-wait: the new size is drawn over a few frames
+            by.resizedStill(context, name + "-cab-1280");
+            context.getInput().resizeWindow(854, 480);
+        }
     }
 
     private static void settled(EvidenceScenario by, ClientGameTestContext context, String name) {

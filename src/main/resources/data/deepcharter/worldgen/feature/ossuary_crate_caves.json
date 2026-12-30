@@ -1,0 +1,55 @@
+{
+  "type": "deepcharter:crate_cave",
+  "caves": [
+    {
+      "layer": 7,
+      "min_row": 8,
+      "max_row": 60,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.45,
+      "tries": 8,
+      "half_width": 2,
+      "half_height": 1
+    },
+    {
+      "layer": 7,
+      "min_row": 68,
+      "max_row": 124,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.45,
+      "tries": 16,
+      "half_width": 2,
+      "half_height": 1
+    },
+    {
+      "layer": 7,
+      "min_row": 132,
+      "max_row": 188,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.45,
+      "tries": 16,
+      "half_width": 2,
+      "half_height": 1
+    },
+    {
+      "layer": 7,
+      "min_row": 196,
+      "max_row": 247,
+      "min_crates": 2,
+      "max_crates": 3,
+      "chance": 0.45,
+      "tries": 8,
+      "half_width": 2,
+      "half_height": 1
+    }
+  ],
+  "clear_of": [
+    "deepcharter:rib_vaults",
+    "deepcharter:old_furnaces",
+    "deepcharter:watching_wall",
+    "deepcharter:survey_bay"
+  ]
+}

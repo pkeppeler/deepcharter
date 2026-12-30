@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "deepcharter:block/mask_heap_0",
+    "north": "deepcharter:block/mask_heap_3",
+    "east": "deepcharter:block/mask_heap_0",
+    "south": "deepcharter:block/mask_heap_5",
+    "west": "deepcharter:block/mask_heap_1",
+    "up": "deepcharter:block/mask_heap_2",
+    "down": "deepcharter:block/mask_heap_3"
+  }
+}

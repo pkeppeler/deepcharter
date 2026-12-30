@@ -303,28 +303,30 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "brass.5",
-            "b": "bronze_dull.0",
-            "c": "bronze_dull.2",
-            "d": "bronze_dull.4"
+            "k": "bronze_dull.0",
+            "a": "bronze_dull.1",
+            "b": "bronze_dull.2",
+            "g": "bronze_dull.3",
+            "c": "bronze_dull.4",
+            "d": "brass.5"
           },
           "rows": [
-            "bbcbbbbbbbbbbbbb",
-            "bdcbaaaaaaaabbbb",
-            "dcbaddddddddcbbb",
-            "cbaddddddddddcbb",
-            "bbadccddddccdcbb",
-            "bbabbbddddbbbcbb",
-            "bbaddddadddddcbb",
-            "bbaddddadddddcbb",
-            "bbaddddacddddcbb",
-            "bbabddddddddbcaa",
-            "bbabbddddddbbcdd",
-            "bbadbbbbbbbbdcdd",
-            "bbbaddbbbbddccdd",
-            "bbbbaddddddcbbdd",
-            "bbbbbccccccdddda",
-            "bbbbbbbbbbadddda"
+            "kddddddddddddddk",
+            "dccccccccccccccb",
+            "dccccccccccccccb",
+            "dddddccccccddddb",
+            "dbbbbbddccbbbbbb",
+            "dckkkkcdbckkkkcb",
+            "dckkkkcdbckkkkcb",
+            "dckkkkcdbckkkkcb",
+            "dccggccdbcccgccb",
+            "dcagccckkccccacb",
+            "dcabbbbbbbbbbacb",
+            "dcakddkddkddkacb",
+            "dcakkkkkkkkkkacb",
+            "dcakdkddkddkkacb",
+            "kbccccccccccccbk",
+            "kkbbbbbbbbbbbbkk"
           ]
         }
       ]
@@ -335,28 +337,166 @@
         {
           "op": "pixels",
           "legend": {
-            "a": "brass.5",
-            "b": "bronze_dull.0",
-            "c": "bronze_dull.2",
-            "d": "bronze_dull.4"
+            "k": "bronze_dull.0",
+            "a": "bronze_dull.1",
+            "b": "bronze_dull.2",
+            "g": "bronze_dull.3",
+            "c": "bronze_dull.4",
+            "d": "brass.5"
           },
           "rows": [
-            "bbbbaaaaaaaabddd",
-            "bbbaddddddddcbdd",
-            "bbaddddddddddcbb",
-            "bbadccddddccdcdb",
-            "bbabbbddddbbbcdd",
-            "bbaddddadddddccc",
-            "bbaddddadddddcbb",
-            "bbaddddacddddcbb",
-            "bbabddddddddbcbb",
-            "aaabbddddddbbcbb",
-            "ddadbbbbbbbbdcbb",
-            "dddaddbbbbddcbbb",
-            "ccdcaddddddcbbbb",
-            "bbbcbccccccbbbbb",
-            "dddcbbbbbbbbbbbb",
-            "dddcbbbbbbbbbbbb"
+            "kkddddddddddddkk",
+            "kdccccccccccacbk",
+            "dcccccccccccaccb",
+            "dddddcccccacdddb",
+            "dbbkkdcccbdkkbbb",
+            "dckkkkcdbckkkkcb",
+            "dckkkkcdbckkkkcb",
+            "dcckkccdbcckkccb",
+            "dccgcccccccgcccb",
+            "dccgcbbbbbbbgccb",
+            "kdcakkkkkkkkaccb",
+            "kdcakkkkkkkkacbk",
+            "kdcakkkkkkkkacbk",
+            "kkdckkkkkkkkcbkk",
+            "kkkdcddkkddccbkk",
+            "kkkkbbbbbbbbbkkk"
+          ]
+        }
+      ]
+    },
+    "block/mask_heap_2": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "k": "bronze_dull.0",
+            "a": "bronze_dull.1",
+            "b": "bronze_dull.2",
+            "g": "bronze_dull.3",
+            "c": "bronze_dull.4",
+            "d": "brass.5"
+          },
+          "rows": [
+            "kkkkkkkkkkkkkkkk",
+            "kddddddddddddddk",
+            "dccccccccccccccb",
+            "dccccccccccccccb",
+            "dddddccccccddddb",
+            "dbbbbbddccbbbbbb",
+            "dckkkkcdbckkkkcb",
+            "dckkkkcdbckkkkcb",
+            "dcckkkcdbckkkccb",
+            "dcccggcdbccgcccb",
+            "dccabbbbbbbbaccb",
+            "dcakkkkkkkkkkacb",
+            "dcakkkkkkkkkkaab",
+            "akaakkkkkkkaakka",
+            "kkakkakkakkkkakk",
+            "kkkkkkkkkkkkkkkk"
+          ]
+        }
+      ]
+    },
+    "block/mask_heap_3": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "k": "bronze_dull.0",
+            "a": "bronze_dull.1",
+            "b": "bronze_dull.2",
+            "g": "bronze_dull.3",
+            "c": "bronze_dull.4",
+            "d": "brass.5"
+          },
+          "rows": [
+            "kddddddddddakkkk",
+            "dcccccccccckkkkk",
+            "dcccccccccdakkkk",
+            "dddddcccccckkkkk",
+            "dbbbbbddccakkkkk",
+            "dckkkkcdbcckkkkk",
+            "dckkkkcdbakkkkkk",
+            "dckkkkcdbkkkkkkk",
+            "dccggccdbakkkkkk",
+            "dcaccccckkkkkkkk",
+            "dcabbbbbbbakkkkk",
+            "dcakddkddkkakkkk",
+            "dcakkkkkkkkkkkkk",
+            "dcakdkddkakkkkkk",
+            "kbcccccccckkkkkk",
+            "kkbbbbbbakkkkkkk"
+          ]
+        }
+      ]
+    },
+    "block/mask_heap_4": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "k": "bronze_dull.0",
+            "a": "bronze_dull.1",
+            "b": "bronze_dull.2",
+            "g": "bronze_dull.3",
+            "c": "bronze_dull.4",
+            "d": "brass.5"
+          },
+          "rows": [
+            "kkdddddddddddddk",
+            "kbcccccccccbdccd",
+            "bcaaaaackkkbdccd",
+            "bckkkbggkkkbdccd",
+            "bcdkdbcgkkkbdccd",
+            "bckkdbcckkkbcccd",
+            "bcdkkbcccccdcccd",
+            "bcdkdbkdddddcccd",
+            "bckkdbkbbbbccccd",
+            "bcdkkbcccccccccd",
+            "bcdkdbcckkkbcccd",
+            "bckkdbcckkkbdccd",
+            "bckkkbcgkkkbdccd",
+            "bcaaaaackkkbdccd",
+            "kbcccccccccbdccd",
+            "kkbbbbbbbbbbbbbk"
+          ]
+        }
+      ]
+    },
+    "block/mask_heap_5": {
+      "kind": "opaque",
+      "layers": [
+        {
+          "op": "pixels",
+          "legend": {
+            "k": "bronze_dull.0",
+            "a": "bronze_dull.1",
+            "b": "bronze_dull.2",
+            "g": "bronze_dull.3",
+            "c": "bronze_dull.4",
+            "d": "brass.5"
+          },
+          "rows": [
+            "kkbbbbbbbbbkkkkk",
+            "kbcdbccccccbbkkk",
+            "dccdbkkccccccbbk",
+            "daadkkkkcgaaaccb",
+            "dccckkkkgbkkkkcb",
+            "dccadkkccbkkkkdb",
+            "dcccbccccbkkkkdb",
+            "dccccbbbcbkkkkkb",
+            "dccccdddcbkkkkkb",
+            "dccccccccbkkkkdb",
+            "dcccdkkccbkkkkdb",
+            "dccdkkkkcckkkkcb",
+            "dccdkkkkggaaacdk",
+            "dccdbkkccccccdkk",
+            "kdcdbcccccdddkkk",
+            "kkddddddddkkkkkk"
           ]
         }
       ]

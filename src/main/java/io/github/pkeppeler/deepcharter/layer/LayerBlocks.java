@@ -233,7 +233,7 @@ public final class LayerBlocks {
     /** The bone of the ribs that stand out of layer 7's vaults (#2813), its grain along the block's axis. */
     public static final Block VAULT_BONE = registerBlock(id("vault_bone"), LayerBlocks::vaultBone);
     /** The bronze of the figures in layer 7's Old Furnaces (#2813), long cold. */
-    public static final Block COLD_BRONZE = registerBlock(id("cold_bronze"), LayerBlocks::rock);
+    public static final Block COLD_BRONZE = registerBlock(id("cold_bronze"), LayerBlocks::coldBronze);
     /** The bronze masks heaped before a furnace of layer 7 (#2813). */
     public static final Block MASK_HEAP = registerBlock(id("mask_heap"), LayerBlocks::rubble);
     /** What the fires of the Old Furnaces left on their walls and floors (#2813). */
@@ -360,6 +360,14 @@ public final class LayerBlocks {
     /** Vanilla stone's strength and sound: the rock is the ground the pod drills and a hand mines, and only its look is the layer's. */
     private static Block rock(ResourceKey<Block> key) {
         return stone(key, 1.5F);
+    }
+
+    private static Block coldBronze(ResourceKey<Block> key) {
+        return new ColdBronzeBlock(BlockBehaviour.Properties.of()
+                .setId(key)
+                .strength(1.5F, 6.0F)
+                .sound(SoundType.STONE)
+                .requiresCorrectToolForDrops());
     }
 
     private static Block vaultBone(ResourceKey<Block> key) {

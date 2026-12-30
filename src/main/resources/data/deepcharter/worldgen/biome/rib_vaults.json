@@ -61,7 +61,8 @@
     [
       "deepcharter:fill_rib_vaults",
       "deepcharter:line_ossuary",
-      "deepcharter:rib_vaults"
+      "deepcharter:rib_vaults",
+      "deepcharter:ossuary_crate_caves"
     ]
   ],
   "has_precipitation": false,

@@ -158,7 +158,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return switch (stage) {
             case LAYER_2 -> Optional.of("handbook/first_breach/breach_workings");
             case WRECK_FOUND -> Optional.of("handbook/company_property/find_prospector");
-            case LAYER_3, LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6 -> Optional.empty();
+            case LAYER_3, LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6, LAYER_7 -> Optional.empty();
         };
     }
 
@@ -446,7 +446,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
         return switch (stage) {
             case LAYER_2 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS);
             case WRECK_FOUND, LAYER_3 -> List.of(Building.PAY_OFFICE, Building.BRICKWORKS, Building.PERSONNEL_OFFICE);
-            case LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6 -> List.of(Building.values());
+            case LAYER_4, LAYER_4_BOTTOM, LAYER_5, LAYER_6, LAYER_7 -> List.of(Building.values());
         };
     }
 
@@ -793,7 +793,7 @@ abstract class LaterStartCases implements FabricClientGameTest {
     /** The lowest open row of the shaft. */
     private int foot(ServerLevel level) {
         return switch (stage) {
-            case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6 -> over(stage.layer() - 1);
+            case LAYER_2, LAYER_3, LAYER_4, LAYER_5, LAYER_6, LAYER_7 -> over(stage.layer() - 1);
             case WRECK_FOUND ->
                 LayerStructures.prospector(level).orElseThrow().origin().getY();
             // The top row of the Basin.
