@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.test.support.DrawnSprites;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.OpenGround;
 import io.github.pkeppeler.deepcharter.test.support.PodReadout;
+import io.github.pkeppeler.deepcharter.test.support.RingPosts;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
@@ -25,6 +26,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
 
 /**
  * Client GameTest for hand lining (#313): the pilot presses the lining key from the seat and the HUD shows the stock, then the
@@ -47,6 +49,8 @@ public class PodLiningClientTest implements FabricClientGameTest {
                     throw new AssertionError("the player could not mount the new pod");
                 }
                 PodLining.modify(pod, state -> LiningStocks.state(0, RACK, 0, false, false));
+                // On open ground every side is a way out, and with no lava near the key lays nothing there (#2792).
+                RingPosts.stand(pod, Blocks.STONE.defaultBlockState());
             });
             ClientWait.until(
                     context,

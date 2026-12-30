@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Writes the drowned pods of Convoy Nine (#2550) as block models: the Prospector of tools/pod_concepts.py, worn by still water, every
-lamp lit, with its two crew at rest in their seats.
+lamp lit, with its two crew at rest in their seats. And MOLE-0117 (#2760): the Mole, worn by the same water, with one lamp left burning and nobody in it.
 
 Usage:
   tools/py tools/convoy_models.py           write models/block/drowned_pod_{hull,shell}.json and textures/convoy/drowned_pod.png, which
-                                            minecraft/atlases/blocks.json puts on the block atlas
+                                            minecraft/atlases/blocks.json puts on the block atlas, and the same of mole_0117
   tools/py tools/convoy_models.py --check   exit 1 when a committed file differs from what this file makes
 
 The pod is a cube of three blocks a side (DrownedPodBlock). A block model reaches one block past its own each way, so the whole pod hangs on
@@ -14,6 +14,7 @@ little together, hands in their laps. Standard library only.
 """
 import argparse
 import json
+import math
 import random
 import sys
 from pathlib import Path
@@ -26,8 +27,7 @@ from stable_floats import stable  # noqa: E402
 
 ASSETS = pc.ASSETS
 MODELS = ASSETS / "models/block"
-TEXTURE = ASSETS / "textures/convoy/drowned_pod.png"
-SPRITE = "deepcharter:convoy/drowned_pod"
+TEXTURES = ASSETS / "textures/convoy"
 # The lowest and highest coordinate a block model's box may have.
 REACH = (-16, 32)
 
@@ -38,6 +38,10 @@ MOUTH = (158, 100, 84)
 HAIR = ((44, 30, 24), (72, 46, 30))
 COAT = ((58, 74, 92), (112, 66, 44))
 COLLAR = (206, 196, 168)
+# The light of the lamp Hal left on his pod, as MoleLamp draws it from afar (theme/mole_lamp.json).
+OIL = (255, 170, 72)
+WICK = (255, 240, 192)
+OIL_GLASS = "oil_glass"
 # The cab's own lamp still burns, so the two in it are a little lighter than the water round the pod.
 CAB_LIGHT = {"crew_face": 8, "crew_coat": 5}
 
@@ -97,10 +101,33 @@ def drowned():
     return model
 
 
-def paint(model):
+def mole_0117():
+    """Hal's Mole with one cutter on its yoke, as a Mole has in play. Its cab is empty."""
+    model = pc.mole()
+    for bone in model.bones:
+        if pc.is_cutter(model, bone) and not bone.name.endswith("_stacked"):
+            bone.cubes = []
+    # Hal's own lamp on the masthead, over the rotor, so that no side of the Mole hides it. Its glass is Mole0117Block.LAMP.
+    lamp = model.bone("hals_lamp", "body")
+    lamp.box(-2.5, 42, 2.5, 2.5, 43, 7.5, "brass")
+    lamp.box(-2, 43, 3, 2, 47, 7, OIL_GLASS)
+    lamp.box(-2.5, 47, 2.5, 2.5, 48, 7.5, "brass")
+    return model
+
+
+def oil_glass(canvas, face):
+    """The glass of a lamp that burns oil: near white at the wick, amber to its edge, dark at the frame."""
+    for j in range(face.h):
+        for i in range(face.w):
+            out = math.hypot(i - (face.w - 1) / 2, j - (face.h - 1) / 2) / (face.w / 2)
+            canvas.set(face.x + i, face.y + j, pc.mix(WICK, OIL, min(1, stable(out) * 0.8)))
+
+
+def paint(model, lamps):
+    """The pod's texture, worn by still water. lamps is a kind of pod_concepts.wreck_glow: which of the pod's own burn."""
     pc.pack(model)
     worn, glow = pc.paint_model(model, "drowned")
-    lit = pc.wreck_glow(model, glow, "drowned")
+    lit = pc.wreck_glow(model, glow, lamps)
     for _, cube in model.cubes():
         for face in pc.faces_of(cube):
             for j in range(face.h):
@@ -112,6 +139,9 @@ def paint(model):
         if cube.material in CREW:
             for face in pc.faces_of(cube):
                 CREW[cube.material](worn, face, random.Random(f"{bone.name} {cube.material} {face.kind}"), int(bone.name[-1]))
+        if cube.material == OIL_GLASS:
+            for face in pc.faces_of(cube):
+                oil_glass(worn, face)
     return worn
 
 
@@ -126,7 +156,7 @@ def number(value):
     return int(value) if value == int(value) else value
 
 
-def element(cube, shift, size):
+def element(cube, shift, size, lit):
     """One box of a block model. shift moves the pod's space, whose middle is x = z = 0 on the ground, into the block's."""
     lo = [number(o + d) for o, d in zip(cube.origin, shift)]
     hi = [number(o + s + d) for o, s, d in zip(cube.origin, cube.size, shift)]
@@ -142,7 +172,7 @@ def element(cube, shift, size):
             # Bedrock's angles about x and z run the other way round (pod_concepts.rotate).
             angle = angle if axis == "y" else -angle
             made["rotation"] = {"origin": [number(p + d) for p, d in zip(cube.pivot, shift)], "axis": axis, "angle": number((angle + 180) % 360 - 180)}
-    if cube.material == "lens":
+    if lit:
         made["light_emission"] = 15
         made["shade"] = False
     if cube.material in CAB_LIGHT:
@@ -157,32 +187,37 @@ def element(cube, shift, size):
     return made
 
 
-def model_file(elements):
-    head = {"ambientocclusion": False, "textures": {"pod": SPRITE, "particle": "deepcharter:block/siltstone_0"}}
+def model_file(elements, sprite):
+    head = {"ambientocclusion": False, "textures": {"pod": sprite, "particle": "deepcharter:block/siltstone_0"}}
     lines = ["{"]
     lines += [f'\t"{key}": {json.dumps(value)},' for key, value in head.items()]
     lines += ['\t"elements": [', ",\n".join("\t\t" + json.dumps(e) for e in elements), "\t]", "}", ""]
     return "\n".join(lines)
 
 
-def files():
-    model = drowned()
-    texture = paint(model)
-    # The middle cell's floor is the pod's 16.
-    hull = [element(cube, (8, -16, 8), model.texture) for _, cube in model.cubes()]
+def pod_files(name, model, lamps, shift):
+    texture = paint(model, lamps)
+    burning = (OIL_GLASS, "lens") if lamps == "drowned" else (OIL_GLASS,)
+    hull = [element(cube, shift, model.texture, cube.material in burning) for _, cube in model.cubes()]
     shell = {"textures": {"particle": "deepcharter:block/siltstone_0"}}
     return {
-        MODELS / "drowned_pod_hull.json": model_file(hull).encode(),
-        MODELS / "drowned_pod_shell.json": (json.dumps(shell, indent="\t") + "\n").encode(),
-        TEXTURE: texture.png(),
+        MODELS / f"{name}_hull.json": model_file(hull, f"deepcharter:convoy/{name}").encode(),
+        MODELS / f"{name}_shell.json": (json.dumps(shell, indent="\t") + "\n").encode(),
+        TEXTURES / f"{name}.png": texture.png(),
     }
+
+
+def files():
+    # The middle cell's floor is the pod's 16. A Mole is two cells wide, so its middle is the drawing cell's south-east edge.
+    return (pod_files("drowned_pod", drowned(), "drowned", (8, -16, 8))
+            | pod_files("mole_0117", mole_0117(), "derelict", (16, -16, 16)))
 
 
 def under_the_wear(_canvas, _glow, _face, _rng):
     """The crew are painted last (paint), over what still water did to the pod."""
 
 
-pc.MATERIALS.update({name: under_the_wear for name in CREW})
+pc.MATERIALS.update({name: under_the_wear for name in (*CREW, OIL_GLASS)})
 
 
 def main(argv=None):

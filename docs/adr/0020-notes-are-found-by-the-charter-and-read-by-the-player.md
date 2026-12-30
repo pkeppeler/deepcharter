@@ -30,6 +30,6 @@ Builds on [ADR 0013](0013-handbook-chapters-are-data-and-directives-are-advancem
 ## Consequences
 
 - #79 places a Note block with `/deepcharter handbook note place <number>` in tests, and with `NoteBlock.stateOf(number)` in code.
-- Adding N12 and later: raise `Notes.SHIPPED`, add the lang keys. `Notes.MAX_NUMBER` (29) bounds the block state.
+- Adding N22 and later: raise `Notes.SHIPPED`, add the lang keys. `Notes.MAX_NUMBER` (29) bounds the block state.
 - The uncharted-layer pool (U1 to U3) is not covered. It needs its own ids and a way to pick one.
 - `NotesTest.aNotesFileFromAnOlderMinecraftLoadsUnchanged` guards the datafixer type of the saved Notes. Keep it green on every Minecraft bump.

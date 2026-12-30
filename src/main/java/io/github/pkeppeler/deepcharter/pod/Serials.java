@@ -16,7 +16,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 /**
  * The serial numbers of pods and parts, saved with the world: one counter for each prefix, so the pods are {@code MOLE-0001},
  * {@code MOLE-0002} and the drills are {@code DRILL-0001}. A serial is never reused, and the numbers of the
- * wrecks of lore ({@link #FAMOUS_PROSPECTOR}, {@link #FAMOUS_HAULER}) are never issued.
+ * wrecks of lore ({@link #FAMOUS_PROSPECTOR}, {@link #FAMOUS_HAULER}, {@link #FAMOUS_MOLE}) are never issued.
  *
  * <p>The saved form has a {@link #VERSION}. Data of another version loads as unreadable, is written back unchanged, and
  * handing out a serial then throws, so a newer world is never overwritten by an older build.
@@ -35,8 +35,12 @@ public final class Serials extends SavedData {
      */
     public static final String FAMOUS_HAULER = "HAULER-0009";
 
+    /** Hal Brennan's Mole (#2760), which lies in Black Water and is no pod: no player's is ever numbered so. */
+    // test-seam: a test counts to it
+    public static final String FAMOUS_MOLE = "MOLE-0117";
+
     /** The serials of lore, which {@link #next} never issues. */
-    private static final Set<String> LORE = Set.of(FAMOUS_PROSPECTOR, FAMOUS_HAULER);
+    private static final Set<String> LORE = Set.of(FAMOUS_PROSPECTOR, FAMOUS_HAULER, FAMOUS_MOLE);
 
     private static final String CLAIMED = "claimed:";
     private static final Identifier ID = Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "serials");

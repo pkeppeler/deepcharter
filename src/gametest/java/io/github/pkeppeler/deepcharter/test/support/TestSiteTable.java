@@ -50,6 +50,19 @@ final class TestSiteTable {
         // Convoy Nine and the node under its head: a line of layer 4 up to about 200 blocks long from a head up
         // to 192 out.
         claim("ConvoyNineTest", 4, -416, 415, -416, 415);
+        // Two rows of up to 24 crews' ways down, each with what a walk and a look reach round it.
+        for (int layer = 2; layer <= LAST; layer++) {
+            row("PlacedNotesCrewTest", layer, 59_888, 60_127, 2_000, 24, 59_888, 60_127);
+            row("PlacedNotesExplorerTest", layer, 59_888, 60_127, 2_000, 24, 61_888, 62_127);
+        }
+        for (int layer = 2; layer <= LAST; layer++) {
+            // The halls, in a row, and the one clearing that is looked for near the ninth.
+            row("PlacedNotesTest", layer, 119_968, 120_047, 320, 9, 59_968, 60_047);
+            claim("PlacedNotesTest", layer, 122_752, 123_103, 59_840, 60_191);
+            row("PlacedNotesTest", layer, 126_368, 126_447, 320, 6, 59_968, 60_047);
+            row("PlacedNotesMoleTest", layer, 132_768, 132_847, 320, 9, 59_968, 60_047);
+            row("PlacedNotesKnownGroundTest", layer, 135_968, 136_047, 320, 9, 59_968, 60_047);
+        }
         exempt("HaulerChassisTest", "only in the test structure");
         // The halls of the Hush's fights, which its tests take turns in, a chunk of rock and more between each two.
         claim("HushTest", 3, 17008, 17055, 17008, 18079);
@@ -227,6 +240,15 @@ final class TestSiteTable {
         claim("UndertowTest", 4, 18011, 18069, 18779, 18837);
         claim("UndertowTest", 4, 18011, 18069, 18971, 19029);
         claim("UndertowTest", 4, 18011, 18069, 19163, 19221);
+        // A block of rock for each case.
+        row("DrownedShaftTest", 4, 48976, 49024, 64, 20, 55976, 56024);
+        row("DrownedShaftCurrentTest", 4, 50256, 50304, 64, 9, 55976, 56024);
+        row("DrownedShaftLinesTest", 4, 50832, 50880, 64, 11, 55976, 56024);
+        // A dive's room in each row, and the shaft under it.
+        row("StoneInShaftTest", 2, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 3, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 4, 51984, 52031, 64, 48, 51984, 52031);
+        row("StoneInShaftTest", 5, 51984, 52031, 64, 48, 51984, 52031);
         claim("DrownedDeepTest", 4, 944, 1023, 944, 1023);
         // The same chunks, one layer down.
         claim("LatticeTest", 5, 944, 1023, 944, 1023);
