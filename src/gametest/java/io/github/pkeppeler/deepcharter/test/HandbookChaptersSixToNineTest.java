@@ -202,7 +202,7 @@ public class HandbookChaptersSixToNineTest {
         CANON.put(
                 base + "staying_safe.text.10",
                 "Limpets crack seals. Pull them from outside (%1$s), sprint with a radiator (%2$s+%3$s), reach dry air, or use the operator's arm (%1$s).");
-        CANON.put(base + "staying_safe.text.11", "When Scabs come, rest the drill. If it shuts, push or dig.");
+        CANON.put(base + "staying_safe.text.11", "When Scabs come, rest the drill. If the way shuts, push or dig.");
     }
 
     private static String directive(String chapter, String name) {

@@ -34,7 +34,7 @@ import net.minecraft.world.phys.Vec3;
  * What brings the Scabs (#931): the heat of a crewed pod's drill in the Magma Belt. It gathers while the drill works
  * and goes while it does not, so a crew that drills in turns with other work stays under it. A drill hot enough draws
  * a pair out of the nearest open lava, if it can walk from there to where the bore left the open ground, and the pair
- * closes the bore from there on. Ten seconds of quiet send it home. Nothing here is saved. Server thread only.
+ * closes the bore from there on. Five seconds of quiet send it home. Nothing here is saved. Server thread only.
  */
 public final class Scabs {
     /**
