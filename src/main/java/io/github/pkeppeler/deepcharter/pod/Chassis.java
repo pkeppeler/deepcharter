@@ -1,8 +1,9 @@
 package io.github.pkeppeler.deepcharter.pod;
 
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
-import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -12,23 +13,36 @@ import net.minecraft.util.Mth;
  * tall, narrow cab). The bore, the lining, the sounder, the hangar slot and the tow cable all derive from them: nothing else in the
  * game may assume a size. What cannot be derived stays per chassis: the seat count and the best part tier it takes (SPEC section 7)
  * here, the seat offsets next to its registration in {@link PodRegistry}, and the model in its look file.
+ *
+ * @param tierCap the best part tier it takes, but on a track of {@code heldTo}; {@link #cap} is what a rule asks
+ * @param heldTo  the tracks on which it takes less than that, and the best tier it takes there ({@link #holding})
  */
-public record Chassis(String id, int seats, int tierCap, float width, float height) {
+public record Chassis(
+        String id, int seats, int tierCap, Map<ComponentTrack, Integer> heldTo, float width, float height) {
     // 1.9 wide and 2.9 tall (ADR 0043) so that a 2-wide, 3-tall bore clears it: the pilot sits upright in the cab.
     public static final Chassis MOLE = new Chassis("mole", 1, 2, 1.9f, 2.9f);
     // 2.9 x 2.9 so that a 3 x 3 bore clears it. The pilot's seat, then the navigator's.
     public static final Chassis PROSPECTOR = new Chassis("prospector", 2, 3, 2.9f, 2.9f);
     /**
      * The Badger (#2164): 3.9 wide and 2.9 tall, so a 4 x 3 bore, the next rung of the bore-width ladder (ADR 0043)
-     * and under the colony's 4 x 4 doors. The pilot's seat, the navigator's, then the operator's.
+     * and under the colony's 4 x 4 doors. The pilot's seat, the navigator's, then the operator's. A heat shield over
+     * tier 3 is for the Crawler and what comes after it (#713, ADR 0314).
      */
-    public static final Chassis BADGER = new Chassis("badger", 3, 4, 3.9f, 2.9f);
+    public static final Chassis BADGER = new Chassis("badger", 3, 4, 3.9f, 2.9f).holding(ComponentTrack.HEAT_SHIELD, 3);
 
     /**
      * The Hauler (#2550): 3.9 wide and 3.9 tall, so a 4 x 4 bore: as wide as the Badger's, one row taller, and as big
-     * as the colony's 4 x 4 doors let a pod be (ADR 0043). The pilot's seat, the navigator's, then the operator's.
+     * as the colony's 4 x 4 doors let a pod be (ADR 0043). The pilot's seat, the navigator's, then the operator's. Held
+     * on the heat shield as the Badger is.
      */
-    public static final Chassis HAULER = new Chassis("hauler", 3, 5, 3.9f, 3.9f);
+    public static final Chassis HAULER = new Chassis("hauler", 3, 5, 3.9f, 3.9f).holding(ComponentTrack.HEAT_SHIELD, 3);
+
+    /**
+     * Roz's Crawler (#713), layer 6's pod: a Badger's box, for a hull that lies low under a lava hall's roof. The
+     * pilot's seat, the navigator's, the operator's, then the fitter's. It takes parts as a Hauler does, but a drill
+     * only up to tier 4 (ADR 0314).
+     */
+    public static final Chassis CRAWLER = new Chassis("crawler", 4, 5, 3.9f, 2.9f).holding(ComponentTrack.DRILL, 4);
 
     /**
      * The rescue tug (#1627, ADR 0129): one seat and no drill, sold at the hangar console to tow a wreck home. Of all
@@ -38,8 +52,23 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
      */
     public static final Chassis TUG = new Chassis("tug", 1, 3, 0.95f, 1.9f);
 
-    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR, BADGER, HAULER);
-    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, BADGER, HAULER, TUG);
+    /** The ladder, lowest first: a chassis' place in it is its {@link #rank}. */
+    private static final List<Chassis> SHIPPED = List.of(MOLE, PROSPECTOR, BADGER, HAULER, CRAWLER);
+
+    private static final List<Chassis> DRAWN = List.of(MOLE, PROSPECTOR, BADGER, HAULER, CRAWLER, TUG);
+
+    /** A chassis that takes the same best tier on every track. */
+    public Chassis(String id, int seats, int tierCap, float width, float height) {
+        this(id, seats, tierCap, Map.of(), width, height);
+    }
+
+    /** This chassis, but taking parts of {@code track} only up to {@code tier}, under its {@link #tierCap}. */
+    public Chassis holding(ComponentTrack track, int tier) {
+        Map<ComponentTrack, Integer> held = new EnumMap<>(ComponentTrack.class);
+        held.putAll(heldTo);
+        held.put(track, tier);
+        return new Chassis(id, seats, tierCap, held, width, height);
+    }
 
     /**
      * Every working chassis the game ships: the ones with a hangar price and a place in the handbook. The rescue tug
@@ -55,11 +84,24 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
         return DRAWN;
     }
 
-    /** The shipped chassis with the smallest cap that works a part of {@code tier} in full, if any does. */
-    public static Optional<Chassis> smallestTaking(int tier) {
+    /** The lowest shipped chassis on the ladder that works a part of {@code track} of {@code tier} in full, if any. */
+    public static Optional<Chassis> smallestTaking(ComponentTrack track, int tier) {
         return SHIPPED.stream()
-                .filter(chassis -> chassis.tierCap() >= tier)
-                .min(Comparator.comparingInt(Chassis::tierCap));
+                .filter(chassis -> chassis.takes(track) && chassis.cap(track) >= tier)
+                .findFirst();
+    }
+
+    /**
+     * Its place on the ladder of chassis (SPEC section 7), 1 for the Mole; 0 for one that is not on it, as the rescue
+     * tug. Which pod is the bigger one is this and not {@link #tierCap}, which two chassis may share.
+     */
+    public int rank() {
+        return SHIPPED.indexOf(this) + 1;
+    }
+
+    /** The best tier of {@code track} that it works in full: never over the track's own best. */
+    public int cap(ComponentTrack track) {
+        return Math.min(track.maxTier(), heldTo.getOrDefault(track, tierCap));
     }
 
     public Chassis {
@@ -74,6 +116,13 @@ public record Chassis(String id, int seats, int tierCap, float width, float heig
         if (tierCap < 1 || tierCap > bestTier) {
             throw new IllegalArgumentException(
                     "a chassis takes part tiers 1 to " + bestTier + ", " + id + " says " + tierCap);
+        }
+        heldTo = Map.copyOf(heldTo);
+        for (Map.Entry<ComponentTrack, Integer> held : heldTo.entrySet()) {
+            if (held.getValue() < 1 || held.getValue() >= tierCap) {
+                throw new IllegalArgumentException("a chassis is held to a tier from 1 to under its cap of " + tierCap
+                        + ", " + id + " says " + held);
+            }
         }
         if (!(width > 0f) || !(height > 0f)) {
             throw new IllegalArgumentException(

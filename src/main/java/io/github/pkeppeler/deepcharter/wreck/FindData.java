@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.attachment.SavedState;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,18 +41,38 @@ abstract class FindData extends SavedData {
                 .apply(instance, Find::new));
     }
 
-    record Body(List<CharterId> served, Map<ResourceKey<Level>, Find> set, Optional<UUID> famous) {
+    /**
+     * What a place's file holds.
+     *
+     * @param seen    the wreck of the place that each charter has seen last; only the Crawler's place asks for it
+     * @param brought the wreck of the place that each charter was the last to have on its cable; as {@code seen}
+     */
+    record Body(
+            List<CharterId> served,
+            Map<ResourceKey<Level>, Find> set,
+            Optional<UUID> famous,
+            Map<CharterId, UUID> seen,
+            Map<CharterId, UUID> brought) {
+        private static final Codec<Map<CharterId, UUID>> WRECKS =
+                Codec.unboundedMap(UUIDUtil.STRING_CODEC.xmap(CharterId::new, CharterId::value), UUIDUtil.STRING_CODEC);
         private static final MapCodec<Body> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         CharterId.CODEC.listOf().fieldOf("served").forGetter(Body::served),
                         Codec.unboundedMap(Level.RESOURCE_KEY_CODEC, Find.CODEC)
                                 .fieldOf("set")
                                 .forGetter(Body::set),
-                        UUIDUtil.STRING_CODEC.optionalFieldOf("famous").forGetter(Body::famous))
+                        UUIDUtil.STRING_CODEC.optionalFieldOf("famous").forGetter(Body::famous),
+                        WRECKS.optionalFieldOf("seen", Map.of()).forGetter(Body::seen),
+                        WRECKS.optionalFieldOf("brought", Map.of()).forGetter(Body::brought))
                 .apply(instance, Body::new));
     }
 
     /** The live state, as {@link Body}: a set and maps that change, the famous wreck under its own only key. */
-    private record Live(Set<CharterId> served, Map<ResourceKey<Level>, Find> set, Set<UUID> famous) {}
+    private record Live(
+            Set<CharterId> served,
+            Map<ResourceKey<Level>, Find> set,
+            Set<UUID> famous,
+            Map<CharterId, UUID> seen,
+            Map<CharterId, UUID> brought) {}
 
     private static final Codec<Versioned<Body>> VERSIONED_CODEC = Versioned.codec(VERSION, Body.CODEC, Map.of());
 
@@ -60,7 +81,10 @@ abstract class FindData extends SavedData {
     private final Set<ResourceKey<Level>> cramped = new HashSet<>();
 
     FindData(Identifier id) {
-        this.state = SavedState.fresh(id, VERSION, new Live(new HashSet<>(), new LinkedHashMap<>(), new HashSet<>()));
+        this.state = SavedState.fresh(
+                id,
+                VERSION,
+                new Live(new HashSet<>(), new LinkedHashMap<>(), new HashSet<>(), new HashMap<>(), new HashMap<>()));
     }
 
     FindData(Identifier id, Versioned<Body> loaded) {
@@ -71,7 +95,9 @@ abstract class FindData extends SavedData {
                 body -> new Live(
                         new HashSet<>(body.served()),
                         new LinkedHashMap<>(body.set()),
-                        body.famous().stream().collect(Collectors.toCollection(HashSet::new))));
+                        body.famous().stream().collect(Collectors.toCollection(HashSet::new)),
+                        new HashMap<>(body.seen()),
+                        new HashMap<>(body.brought())));
     }
 
     /** The codec of a place's file, which never fails to decode. */
@@ -83,7 +109,9 @@ abstract class FindData extends SavedData {
         return state.versioned(live -> new Body(
                 List.copyOf(live.served()),
                 Map.copyOf(live.set()),
-                live.famous().stream().findFirst()));
+                live.famous().stream().findFirst(),
+                Map.copyOf(live.seen()),
+                Map.copyOf(live.brought())));
     }
 
     /** False, logged once, when the file is of a version this build cannot read. Never throws. */
@@ -124,6 +152,28 @@ abstract class FindData extends SavedData {
     void setFamous(UUID wreck) {
         state.orThrow().famous().clear();
         state.orThrow().famous().add(wreck);
+        setDirty();
+    }
+
+    /** The wreck of this place that {@code charter} has seen last. */
+    Optional<UUID> seen(CharterId charter) {
+        return Optional.ofNullable(state.orThrow().seen().get(charter));
+    }
+
+    void see(CharterId charter, UUID wreck) {
+        if (!wreck.equals(state.orThrow().seen().put(charter, wreck))) {
+            setDirty();
+        }
+    }
+
+    /** The wreck of this place that {@code charter} has had on its cable, and nobody else since. */
+    Optional<UUID> brought(CharterId charter) {
+        return Optional.ofNullable(state.orThrow().brought().get(charter));
+    }
+
+    void bring(CharterId charter, UUID wreck) {
+        state.orThrow().brought().values().removeIf(wreck::equals);
+        state.orThrow().brought().put(charter, wreck);
         setDirty();
     }
 

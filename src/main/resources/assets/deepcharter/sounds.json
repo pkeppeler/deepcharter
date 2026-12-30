@@ -59,6 +59,8 @@
 	"creature.great_listener_leave": { "sounds": [{ "name": "deepcharter:creature/great_listener_leave" }], "subtitle": "subtitles.deepcharter.creature.great_listener_leave" },
 	"creature.great_listener_call": { "sounds": [{ "name": "deepcharter:creature/great_listener_call", "attenuation_distance": 64 }], "subtitle": "subtitles.deepcharter.creature.great_listener_call" },
 	"pod.sonar_burst": { "sounds": [{ "name": "deepcharter:pod/sonar_burst" }], "subtitle": "subtitles.deepcharter.pod.sonar_burst" },
+	"creature.scab_stir": { "sounds": [{ "name": "deepcharter:creature/scab_stir" }], "subtitle": "subtitles.deepcharter.creature.scab_stir" },
+	"creature.scab_lay": { "sounds": [{ "name": "deepcharter:creature/scab_lay" }], "subtitle": "subtitles.deepcharter.creature.scab_lay" },
 	"pod.arm_reach": { "sounds": [{ "name": "deepcharter:pod/arm_reach" }], "subtitle": "subtitles.deepcharter.pod.arm_reach" },
 	"suit.limpet_crack": { "sounds": [{ "name": "deepcharter:suit/limpet_crack" }], "subtitle": "subtitles.deepcharter.suit.limpet_crack" },
 	"creature.tally_take": { "sounds": [{ "name": "deepcharter:creature/tally_take" }], "subtitle": "subtitles.deepcharter.creature.tally_take" },

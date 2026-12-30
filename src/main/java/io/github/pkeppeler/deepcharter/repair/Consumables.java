@@ -165,7 +165,7 @@ final class Consumables {
         for (BlockPos cell : BlockPos.betweenClosed(low, high)) {
             BlockState state = level.getBlockState(cell);
             // Of hard rock a stick opens one slab, whatever its size.
-            if (state.is(HazardBlocks.NATURAL_ROCK)
+            if (state.is(HazardBlocks.BLASTABLE)
                     && !LastFloor.holds(level, cell)
                     && (!HardRock.is(state)
                             || HardRock.opensFrom(hull, cell, at -> HardRock.is(level.getBlockState(at))))) {

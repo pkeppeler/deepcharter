@@ -52,7 +52,7 @@ public class AssetCompletenessTest {
      * own files, checked below. Every other registered entity needs one.
      */
     private static final Set<String> ENTITIES_DRAWN_FROM_LOOK_FILES =
-            Set.of("pod", "prospector", "badger", "hauler", "rescue_tug", "thrown_kit", "drifter");
+            Set.of("pod", "prospector", "badger", "hauler", "crawler", "rescue_tug", "thrown_kit", "drifter");
 
     private static final String CONNECTED = DeepCharter.MOD_ID + ":connected";
     private static final String COLUMN_FACES = DeepCharter.MOD_ID + ":column_faces";

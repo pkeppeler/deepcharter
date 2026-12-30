@@ -15,12 +15,14 @@ import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -42,8 +44,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -698,7 +703,7 @@ public class CrewBelowTest {
                     if (operatorOnly) {
                         // A pod just spawned has not landed yet, and no pilot leaves the controls in the air.
                         pod.setOnGround(true);
-                        PodSeats.swap(pod, pilot.player());
+                        PodSeats.swap(pod, pilot.player(), PodSeat.OPERATOR);
                         if (pod.getControllingPassenger() != null || PodSeats.onWatch(pod) != pilot.player()) {
                             throw failure(helper, "the lone rider should be at the launcher");
                         }
@@ -1266,6 +1271,67 @@ public class CrewBelowTest {
                                 toldTimes(site));
                     }
                     return true;
+                });
+    }
+
+    /** The fitter's watch works by itself too (#713): lava in the floor over a crew stays. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theFittersWatchLeavesTheFloorOverACrewOpen(GameTestHelper helper) {
+        watch(helper, Plot.of(38), 1, FLOOR - 1);
+    }
+
+    /** The same beside the hull, in the row of the pod's feet, over a shaft that lies past the pod's side. */
+    @GameTest(maxTicks = FarChunks.AWAIT_BUDGET_TICKS + TICKS)
+    public void theFittersWatchLeavesARowBesideThePodOverACrewOpen(GameTestHelper helper) {
+        watch(helper, Plot.of(39), 3, FLOOR);
+    }
+
+    /**
+     * Lava {@code west} columns west of the pod, over a crew's shaft, stays under a fitter's watch while the crew is
+     * aboard, and is covered once they are not. Of the four above, the pilot and the fitter are told once.
+     */
+    private static void watch(GameTestHelper helper, Plot plot, int west, int lavaY) {
+        int x = plot.x();
+        int lavaX = x - west;
+        int down = 12;
+        int[] ticks = {0};
+        staged(
+                helper,
+                plot,
+                site -> {
+                    RoomCarver.carve(site.level, x - 2, x + 1, FLOOR, FLOOR + 3, site.z - 2, site.z + 1, Blocks.AIR);
+                    PodEntity pod = site.pod(OddPods.CREWED_TYPE, x, FLOOR, site.z);
+                    for (int seat = 0; seat < 4; seat++) {
+                        site.board(helper, pod);
+                    }
+                    crewBelow(helper, site, lavaX, down);
+                    site.lava(lavaX, lavaY);
+                    ServerPlayer fitter = site.players.get(3).player();
+                    fitter.getInventory().add(new ItemStack(SlagBrick.item(), 64));
+                    PodLining.toggle(fitter);
+                },
+                site -> {
+                    boolean lava = site.level
+                            .getFluidState(new BlockPos(lavaX, lavaY, site.z - 1))
+                            .is(FluidTags.LAVA);
+                    if (++ticks[0] < 60) {
+                        return false;
+                    }
+                    if (ticks[0] > 60) {
+                        return !lava;
+                    }
+                    for (int seat = 0; seat < 4; seat++) {
+                        List<String> told = told(site.players.get(seat)).stream()
+                                .map(line -> line.getKey() + " " + List.of(line.getArgs()))
+                                .toList();
+                        List<String> due = seat == 0 || seat == 3 ? List.of(LINE + " [" + down + "]") : List.of();
+                        if (!lava || !told.equals(due)) {
+                            throw failure(
+                                    helper, "over a crew: lava still there: %s, seat %s was told %s", lava, seat, told);
+                        }
+                    }
+                    site.players.get(4).player().stopRiding();
+                    return false;
                 });
     }
 }

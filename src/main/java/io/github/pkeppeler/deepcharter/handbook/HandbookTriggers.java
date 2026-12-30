@@ -7,6 +7,7 @@ import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonySite;
 import io.github.pkeppeler.deepcharter.colony.ColonyTuning;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabWords;
 import io.github.pkeppeler.deepcharter.fuel.FuelPump;
 import io.github.pkeppeler.deepcharter.hangar.Hangar;
 import io.github.pkeppeler.deepcharter.hangar.HangarData;
@@ -124,6 +125,7 @@ public final class HandbookTriggers {
     static final Identifier MET_LIGHT_TOWER = directive("met/light_tower");
     static final Identifier MET_RECOVERY = directive("met/recovery");
     static final Identifier MET_LIMPET = directive("met/limpet");
+    static final Identifier MET_SCABS = directive("met/scabs");
 
     /** The steps done at a terminal in town, which the objective line names to nobody below (#2202). */
     static final Set<Identifier> DONE_IN_TOWN =
@@ -315,6 +317,7 @@ public final class HandbookTriggers {
         meetOnce(player, done, MET_LIGHT_TOWER, () -> holdsTowerPart(player, riding));
         meetOnce(player, done, MET_RECOVERY, () -> inTrouble(server, player));
         meetOnce(player, done, MET_LIMPET, () -> ReadMarks.isRead(player, PodLimpets.FIRST_LIMPET_MARK));
+        meetOnce(player, done, MET_SCABS, () -> ReadMarks.isRead(player, ScabWords.FIRST_MARK));
     }
 
     private static void meetOnce(ServerPlayer player, Set<Identifier> done, Identifier event, BooleanSupplier met) {

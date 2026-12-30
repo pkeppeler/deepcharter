@@ -10,6 +10,7 @@ import static io.github.pkeppeler.deepcharter.test.support.Inputs.RIGHT;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.creature.BossFightFlag;
 import io.github.pkeppeler.deepcharter.creature.DrawSources;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.hush.HushData;
@@ -31,6 +32,7 @@ import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -416,6 +418,7 @@ public class HushTest {
         MockPlayer[] person = {null};
         MockPlayer[] second = {null};
         MockPlayer[] above = {null};
+        MockPlayer[] far = {null};
         CharterId[] charter = {null, null, null};
         HushArena.start(
                 helper,
@@ -427,6 +430,14 @@ public class HushTest {
                     charter[1] = found(second[0]);
                     above[0] = arena.personAbove("HushOther", 6, 0);
                     charter[2] = found(above[0]);
+                    // In survival: one in creative is in no fight wherever they stand.
+                    above[0].player().setGameMode(GameType.SURVIVAL);
+                    above[0].player().setNoGravity(true);
+                    above[0].player().setPermanentlyInvulnerable(true);
+                    // In the Quiet, past its hearing.
+                    far[0] = arena.person("HushFar", 100, 0);
+                    far[0].player().setNoGravity(true);
+                    far[0].player().setPermanentlyInvulnerable(true);
                     arena.wake();
                 },
                 arena -> {
@@ -434,6 +445,12 @@ public class HushTest {
                     switch (arena.ticks()) {
                         case 5 -> {
                             expect(helper, !HushData.hasBeaten(server, charter[0]), "nobody has beaten it yet");
+                            expect(
+                                    helper,
+                                    BossFightFlag.on(person[0].player()) && BossFightFlag.on(second[0].player()),
+                                    "everyone in its hearing is in the fight (#2804)");
+                            expect(helper, !BossFightFlag.on(far[0].player()), "who is out of its hearing is not");
+                            expect(helper, !BossFightFlag.on(above[0].player()), "nor who is over its zone");
                             // Up through the roof, into the Spore Fields: a towed pod passes through blocks.
                             arena.badger().setPos(arena.above(0, 0));
                         }
@@ -444,6 +461,10 @@ public class HushTest {
                                     HushData.hasBeaten(server, charter[1]),
                                     "so is the other charter that was in the fight");
                             expect(helper, !PodGrowth.of(arena.badger()).awake(), "it sleeps again");
+                            expect(
+                                    helper,
+                                    !BossFightFlag.on(person[0].player()) && !BossFightFlag.on(second[0].player()),
+                                    "nobody is in a fight that is over");
                             expect(helper, told(person[0], "hush_over"), "the crew is told");
                             expect(
                                     helper,
@@ -550,7 +571,10 @@ public class HushTest {
             GameTestHelper helper, HushArena arena, MockPlayer gunner, PodEntity pod, Consumable round) {
         ServerPlayer operator = gunner.player();
         if (arena.ticks() == 10) {
-            expect(helper, PodSeats.swap(pod, operator) == PodSeats.Swap.TO_LAUNCHER, "it takes the launcher");
+            expect(
+                    helper,
+                    PodSeats.swap(pod, operator, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER,
+                    "it takes the launcher");
         } else if (arena.ticks() == 12) {
             operator.lookAt(EntityAnchorArgument.Anchor.EYES, arena.at(ROUND_DX, LANE_DZ));
             ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, operator, round);
@@ -1770,7 +1794,7 @@ public class HushTest {
                     operator[0] = arena.person("HushOperator", 4, -10);
                     expect(helper, operator[0].player().startRiding(launcher[0]), "the operator boards");
                     launcher[0].setOnGround(true);
-                    PodSeats.Swap swap = PodSeats.swap(launcher[0], operator[0].player());
+                    PodSeats.Swap swap = PodSeats.swap(launcher[0], operator[0].player(), PodSeat.OPERATOR);
                     expect(helper, swap == PodSeats.Swap.TO_LAUNCHER, "they take the operator's seat: %s", swap);
                 },
                 arena -> {

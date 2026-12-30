@@ -8,6 +8,8 @@ import io.github.pkeppeler.deepcharter.client.theme.SuitLook;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.client.ui.HudTop;
 import io.github.pkeppeler.deepcharter.creature.DrifterAlarm;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabLid;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabWords;
 import io.github.pkeppeler.deepcharter.creature.undertow.UndertowSigns;
 import io.github.pkeppeler.deepcharter.fuel.CarriedFuel;
 import io.github.pkeppeler.deepcharter.fuel.EngineSoot;
@@ -19,6 +21,7 @@ import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodCoolantTuning;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodHeatShield;
 import io.github.pkeppeler.deepcharter.pod.PodLimpetTuning;
@@ -329,6 +332,102 @@ public final class PodStatusHud {
                 powered ? "hud.deepcharter.pod.limpets_fix_room" : "hud.deepcharter.pod.limpets_fix_refuel");
     }
 
+    /** Ticks between two looks for crust: the readout is asked for several times a frame. */
+    private static final int LID_LOOK_TICKS = 5;
+
+    private record LidLook(int pod, int look, Optional<ScabLid> lid) {}
+
+    private static @Nullable LidLook lastLid;
+
+    /**
+     * The lines shown while the Scabs' crust shuts the bore (#931): how far off, how many rows, and whether it is still
+     * hot; and for a person's first lids what gets the pod through it.
+     */
+    public static List<Component> lidLines(LocalPlayer player, PodEntity pod) {
+        int look = player.tickCount / LID_LOOK_TICKS;
+        LidLook last = lastLid;
+        if (last == null || last.pod() != pod.getId() || last.look() != look) {
+            last = new LidLook(pod.getId(), look, ScabLid.over(pod));
+            lastLid = last;
+        }
+        return last.lid()
+                .map(lid -> {
+                    List<Component> lines = new ArrayList<>(List.of(lidLine(pod, lid)));
+                    if (pod.getControllingPassenger() == player) {
+                        lidFix(pod, lid, ScabWords.isLearning(player)).ifPresent(lines::add);
+                    }
+                    return List.copyOf(lines);
+                })
+                .orElse(List.of());
+    }
+
+    /** Where {@code lid} is from the pod as it faces, how many rows, and how many of them are hot. */
+    public static Component lidLine(PodEntity pod, ScabLid lid) {
+        if (lid.way() == Direction.UP && lid.blocks() == 0) {
+            return Component.translatable("hud.deepcharter.pod.scab_overhead", lid.rows(), lid.hot());
+        }
+        return lid.way() == Direction.UP
+                ? Component.translatable("hud.deepcharter.pod.scab_shut", lid.blocks(), lid.rows(), lid.hot())
+                : Component.translatable(
+                        "hud.deepcharter.pod.scab_aside",
+                        Component.translatable("hud.deepcharter.scab_side."
+                                + sideOf(pod, lid.way()).name().toLowerCase(Locale.ROOT)),
+                        lid.blocks(),
+                        lid.rows(),
+                        lid.hot());
+    }
+
+    private enum Side {
+        AHEAD,
+        BEHIND,
+        LEFT,
+        RIGHT
+    }
+
+    private static Side sideOf(PodEntity pod, Direction way) {
+        Direction facing = Direction.fromYRot(pod.getYRot());
+        if (way == facing) {
+            return Side.AHEAD;
+        }
+        if (way == facing.getOpposite()) {
+            return Side.BEHIND;
+        }
+        return way == facing.getClockWise() ? Side.RIGHT : Side.LEFT;
+    }
+
+    /**
+     * What the one at the controls can do about {@code lid} now: how far the push is, or what stops it; and to one who
+     * is still {@code learning}, what to press.
+     */
+    public static Optional<Component> lidFix(PodEntity pod, ScabLid lid, boolean learning) {
+        String line = "hud.deepcharter.pod.scab_";
+        if (!(pod.fuel() > 0f)) {
+            return Optional.of(Component.translatable(line + "no_fuel"));
+        }
+        if (pod.pushing() > 0) {
+            return Optional.of(Component.translatable(line + "pushing", pod.pushing()));
+        }
+        if (lid.way() == Direction.UP && PodLoad.of(pod).cannotClimb()) {
+            return Optional.of(Component.translatable(line + "too_heavy"));
+        }
+        if (!learning) {
+            return Optional.empty();
+        }
+        if (lid.way() == Direction.UP) {
+            return Optional.of(Component.translatable(line + "push", Component.keybind("key.jump")));
+        }
+        return Optional.of(
+                switch (sideOf(pod, lid.way())) {
+                    case AHEAD ->
+                        // The rescue tug has no drill, and drives through.
+                        Component.translatable(
+                                line + (pod.chassis().isTug() ? "push" : "drill"), Component.keybind("key.forward"));
+                    case BEHIND -> Component.translatable(line + "push_back", Component.keybind("key.back"));
+                    case LEFT -> Component.translatable(line + "turn", Component.keybind("key.left"));
+                    case RIGHT -> Component.translatable(line + "turn", Component.keybind("key.right"));
+                });
+    }
+
     /** The depth leak's line: the lowest hull tier the chassis fits that seals {@code pressure}, or too deep. */
     public static Component depthLeakLine(PodEntity pod, int pressure) {
         OptionalInt tier = PodSeals.fittableTierSealing(pod, pressure);
@@ -399,7 +498,9 @@ public final class PodStatusHud {
                 .map(state -> Component.translatable(
                         DrifterAlarm.inLattice(pod.level(), pod.getBlockY())
                                 ? "hud.deepcharter.pod.lattice_alarm"
-                                : "hud.deepcharter.pod.drifter_alarm",
+                                : DrifterAlarm.isOfScabs(pod.level(), pod.getBlockY())
+                                        ? "hud.deepcharter.pod.lava_alarm"
+                                        : "hud.deepcharter.pod.drifter_alarm",
                         state.seconds()));
     }
 
@@ -493,13 +594,37 @@ public final class PodStatusHud {
         if (!lining.working()) {
             return Optional.empty();
         }
-        String key = switch (lining.part()) {
-            case CRACK -> "hud.deepcharter.pod.lining_crack";
-            case LID -> "hud.deepcharter.pod.lining_lid";
-            case LAVA -> "hud.deepcharter.pod.lining_lava";
-            case RING -> "hud.deepcharter.pod.lining_ring";
-        };
-        return Optional.of(Component.translatable(key, lining.used()));
+        return Optional.of(
+                switch (lining.part()) {
+                    case CRACK -> Component.translatable("hud.deepcharter.pod.lining_crack", lining.used());
+                    case LID -> Component.translatable("hud.deepcharter.pod.lining_lid", lining.used());
+                    case LAVA -> Component.translatable("hud.deepcharter.pod.lining_lava", lining.used());
+                    case RING -> Component.translatable("hud.deepcharter.pod.lining_ring", lining.used());
+                    case MOUTH ->
+                        Component.translatable(
+                                "hud.deepcharter.pod.lining_mouth",
+                                lining.used(),
+                                lining.used() + PodLining.mouth(pod).cells().size());
+                });
+    }
+
+    /**
+     * The line shown, in the lining's colour, while the fitter is on lava watch (#713), and the bricks laid on it while
+     * they cover lava: the pod is not held, so nothing else tells the pilot whether the lava beside them is seen to.
+     */
+    public static Optional<Component> fitterLine(PodEntity pod) {
+        PodFitter.State watch = PodFitter.of(pod);
+        if (watch.by().isEmpty()) {
+            return Optional.empty();
+        }
+        // Ahead of the rest: the watch lays no lid, so this lava is the pilot's to climb out of.
+        if (watch.above()) {
+            return Optional.of(Component.translatable("hud.deepcharter.pod.lava_above"));
+        }
+        return Optional.of(
+                watch.shown()
+                        ? Component.translatable("hud.deepcharter.pod.fitter_covers", watch.used())
+                        : Component.translatable("hud.deepcharter.pod.fitter_watches"));
     }
 
     /**
@@ -509,18 +634,28 @@ public final class PodStatusHud {
     public static Optional<Component> crackLine(LocalPlayer player, PodEntity pod) {
         return LiningStrain.sign(pod)
                 .filter(sign -> PodEvents.isPowered(pod))
-                .flatMap(sign -> crackLine(sign, crackReader(player, pod)));
+                .flatMap(sign -> crackLine(sign, crackReader(sign, player, pod)));
     }
 
     /** Who reads that a brick cracks, by what they can do about it. */
     public enum CrackReader {
         PILOT,
+        /** The fitter, with a brick to lay and no watch on (#713). */
+        FITTER,
+        /** Anybody in a pod whose fitter is on lava watch: it lays the brick, and the pilot's key is refused. */
+        UNDER_WATCH,
         RIDER,
         /** A rider of a pod with nobody at its controls. */
         WITHOUT_PILOT
     }
 
-    private static CrackReader crackReader(LocalPlayer player, PodEntity pod) {
+    private static CrackReader crackReader(LiningStrain.Sign sign, LocalPlayer player, PodEntity pod) {
+        if (PodFitter.of(pod).by().isPresent()) {
+            return CrackReader.UNDER_WATCH;
+        }
+        if (sign.fitter() && PodSeat.isFitter(pod, player)) {
+            return CrackReader.FITTER;
+        }
         if (pod.getControllingPassenger() == null) {
             return CrackReader.WITHOUT_PILOT;
         }
@@ -529,7 +664,8 @@ public final class PodStatusHud {
 
     /**
      * That the brick cracks, or already spits, and what the {@code reader} can do. The pilot's press lays it again, or
-     * with no brick to lay, they leave. Another rider tells the pilot, or with none aboard, lays it on foot.
+     * with no brick to lay, the fitter's, or they leave. Another rider tells who can lay it, or with nobody at the
+     * controls and no brick with a fitter, lays it on foot.
      */
     public static Optional<Component> crackLine(LiningStrain.Sign sign, CrackReader reader) {
         Optional<String> line = switch (sign.phase()) {
@@ -541,9 +677,11 @@ public final class PodStatusHud {
             case PILOT ->
                 sign.stocked()
                         ? Component.translatable(key, Component.keybind("key.deepcharter.line_slab"))
-                        : Component.translatable(key + "_dry");
-            case RIDER -> Component.translatable(key + "_seen");
-            case WITHOUT_PILOT -> Component.translatable(key + "_alone");
+                        : Component.translatable(key + (sign.fitter() ? "_ask" : "_dry"));
+            case FITTER -> Component.translatable(key, Component.keybind("key.deepcharter.line_slab"));
+            case UNDER_WATCH -> Component.translatable(key + "_watch");
+            case RIDER -> Component.translatable(key + (!sign.stocked() && sign.fitter() ? "_ask" : "_seen"));
+            case WITHOUT_PILOT -> Component.translatable(key + (sign.fitter() ? "_ask" : "_alone"));
         });
     }
 
@@ -623,8 +761,8 @@ public final class PodStatusHud {
      * Undertow's coils (#922) among it, then drowning, the limpets' cures, which say how to get out of it, the air
      * left, what holds the lava off, a brick about to let it in (#715), what the limpets have done, the leaks' causes,
      * a blow that slowing down still saves the hull from, the Undertow's throw and its pull, the ground ahead, a
-     * cracked seal that holds, gas, a tank that is running out, and what only slows the pod. A line is a warning
-     * ({@link Kind#ALERT}) by being here, so none is without a place in the order.
+     * cracked seal that holds, gas, a tank that is running out, crust that shuts the way home, and what only slows the
+     * pod. A line is a warning ({@link Kind#ALERT}) by being here, so none is without a place in the order.
      */
     public static final List<String> URGENCY = List.of(
             "hud.deepcharter.pod.burning",
@@ -634,6 +772,8 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_weeps_dry",
             "hud.deepcharter.pod.lining_weeps_seen",
             "hud.deepcharter.pod.lining_weeps_alone",
+            "hud.deepcharter.pod.lining_weeps_ask",
+            "hud.deepcharter.pod.lining_weeps_watch",
             "hud.deepcharter.pod.undertow_crushes",
             "hud.deepcharter.pod.undertow_dry",
             "hud.deepcharter.pod.undertow_coils",
@@ -653,6 +793,8 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.lining_cracks_dry",
             "hud.deepcharter.pod.lining_cracks_seen",
             "hud.deepcharter.pod.lining_cracks_alone",
+            "hud.deepcharter.pod.lining_cracks_ask",
+            "hud.deepcharter.pod.lining_cracks_watch",
             "hud.deepcharter.pod.limpets_press",
             "hud.deepcharter.pod.limpets_eaten",
             "hud.deepcharter.pod.leak_hull",
@@ -667,6 +809,7 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.undertow_pulls",
             "hud.deepcharter.pod.undertow_drifts",
             "hud.deepcharter.pod.undertow_stirs",
+            "hud.deepcharter.pod.lava_above",
             "hud.deepcharter.pod.void_below",
             "hud.deepcharter.pod.void_below_heavy",
             "hud.deepcharter.pod.crust_in_drop",
@@ -685,8 +828,19 @@ public final class PodStatusHud {
             "hud.deepcharter.pod.low_fuel_can",
             "hud.deepcharter.pod.drifter_alarm",
             "hud.deepcharter.pod.lattice_alarm",
+            "hud.deepcharter.pod.lava_alarm",
             "hud.deepcharter.pod.overloaded_falls",
             "hud.deepcharter.pod.overloaded",
+            "hud.deepcharter.pod.scab_shut",
+            "hud.deepcharter.pod.scab_overhead",
+            "hud.deepcharter.pod.scab_aside",
+            "hud.deepcharter.pod.scab_no_fuel",
+            "hud.deepcharter.pod.scab_too_heavy",
+            "hud.deepcharter.pod.scab_pushing",
+            "hud.deepcharter.pod.scab_push",
+            "hud.deepcharter.pod.scab_push_back",
+            "hud.deepcharter.pod.scab_drill",
+            "hud.deepcharter.pod.scab_turn",
             "hud.deepcharter.pod.loose",
             "hud.deepcharter.pod.soot_limp",
             "hud.deepcharter.pod.brace_dry",
@@ -737,6 +891,9 @@ public final class PodStatusHud {
             Map.entry("hud.deepcharter.pod.lining_lid", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_lava", Kind.INFO),
             Map.entry("hud.deepcharter.pod.lining_ring", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.lining_mouth", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.fitter_covers", Kind.INFO),
+            Map.entry("hud.deepcharter.pod.fitter_watches", Kind.INFO),
             Map.entry("hud.deepcharter.pod.pressing", Kind.INFO),
             Map.entry("hud.deepcharter.pod.soot", Kind.INFO),
             Map.entry("hud.deepcharter.pod.sprint", Kind.INFO),
@@ -783,6 +940,16 @@ public final class PodStatusHud {
             return kind;
         }
 
+        /** Whether {@code other} says more of the same thing, so that neither is shown without the other (#931). */
+        boolean belongsTo(Line other) {
+            return this == other || (isOfLid() && other.isOfLid());
+        }
+
+        private boolean isOfLid() {
+            return text.getContents() instanceof TranslatableContents contents
+                    && contents.getKey().startsWith("hud.deepcharter.pod.scab_");
+        }
+
         /** Whether this is a warning that costs life or hull: an {@link Kind#ALERT} that is not {@link #PATIENT}. */
         public boolean threatens() {
             return kind() == Kind.ALERT
@@ -822,6 +989,7 @@ public final class PodStatusHud {
                         new Line(line, 0).kind() == Kind.ALERT ? look.podHardLandingColor() : look.podLinerColor())));
         leakLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         limpetLines(pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
+        lidLines(player, pod).forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         airLine(player, pod).ifPresent(line -> readout.add(new Line(line, airColor(player, look))));
         glazeLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
         coolantBurnLine(pod).ifPresent(line -> readout.add(new Line(line, look.podBurningColor())));
@@ -836,6 +1004,9 @@ public final class PodStatusHud {
         crust.lines().forEach(line -> readout.add(new Line(line, look.podHardLandingColor())));
         voidBelowLine(pod, crust).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));
         liningLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
+        fitterLine(pod)
+                .ifPresent(line -> readout.add(
+                        new Line(line, PodFitter.of(pod).above() ? look.podLiningDryColor() : look.podLiningColor())));
         pressLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningColor())));
         outOfBrickLine(pod).ifPresent(line -> readout.add(new Line(line, look.podLiningDryColor())));
         hardLandingLine(pod).ifPresent(line -> readout.add(new Line(line, look.podHardLandingColor())));

@@ -311,6 +311,20 @@ public final class PodCoolant {
         return spent;
     }
 
+    /**
+     * Cools a row of fresh crust (#931) as the pod breaks through it, for {@code cost} quenches whatever its width.
+     * True when it did. Only while half the rack stays: the coolant is first of all what saves the pod from lava.
+     */
+    static boolean coolCrust(PodEntity pod, int cost) {
+        int left = quenches(pod) - cost;
+        if (tier(pod) == 0 || !isReadable(pod) || left < 0 || 2 * left < capacity(pod)) {
+            return false;
+        }
+        spend(pod, cost);
+        playQuench(pod);
+        return true;
+    }
+
     private static void playQuench(PodEntity pod) {
         pod.level()
                 .playSound(

@@ -8,6 +8,7 @@ import io.github.pkeppeler.deepcharter.attachment.Versioned;
 import io.github.pkeppeler.deepcharter.colony.Building;
 import io.github.pkeppeler.deepcharter.colony.Buildings;
 import io.github.pkeppeler.deepcharter.creature.PlayerHolds;
+import io.github.pkeppeler.deepcharter.creature.scab.FreshBores;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
@@ -57,6 +58,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -84,14 +86,15 @@ public final class PodLining {
 
     /**
      * The part of the slab a lining is laying, which the LINING readout names: a cracked brick (#715), the lid over
-     * the pod (lava above), the lava and the open cells beside it (a lining that stops once the lava is covered), or
-     * the rest of the ring.
+     * the pod (lava above), the lava and the open cells beside it (a lining that stops once the lava is covered), the
+     * rest of the ring, or in the Magma Belt the four bricks round the mouth of a bore to be (#931).
      */
     public enum Part implements StringRepresentable {
         CRACK("crack"),
         LID("lid"),
         LAVA("lava"),
-        RING("ring");
+        RING("ring"),
+        MOUTH("mouth");
 
         public static final Codec<Part> CODEC = StringRepresentable.fromEnum(Part::values);
         public static final StreamCodec<ByteBuf, Part> STREAM =
@@ -345,6 +348,11 @@ public final class PodLining {
             return new State(taken.hopper, taken.rack, used, working, false, whole, part);
         }
 
+        /** This state with a brick at hand again: it clears the out-of-brick line. */
+        State stocked() {
+            return new State(hopper, rack, used, working, false, whole, part);
+        }
+
         State begun(boolean whole, Part part) {
             return new State(hopper, rack, 0, true, false, whole, part);
         }
@@ -560,14 +568,21 @@ public final class PodLining {
     }
 
     /**
-     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. Nothing happens
-     * for a player who does not pilot a powered pod. A press with nothing to line, or no brick to line with, says so
-     * and starts nothing. With lava in reach (or over the pod) the lining covers it and stops ({@link #plan} not
-     * whole); with none, it lines the whole ring. So a second press after the lava is covered builds the rest of the
-     * ring (#1673).
+     * The pilot pressed the lining key: starts lining the pod's slab, or stops the lining in progress. The fitter's
+     * press is {@link PodFitter#toggle}, and one person lines at a time. Nothing happens for any other player. A press
+     * with nothing to line, or no brick to line with, says so and starts nothing. With lava in reach (or over the pod)
+     * the lining covers it and stops ({@link #plan} not whole); with none, it lines the whole ring. So a second press
+     * after the lava is covered builds the rest of the ring (#1673).
      */
     public static void toggle(ServerPlayer player) {
-        if (!(player.getVehicle() instanceof PodEntity pod) || pod.getControllingPassenger() != player) {
+        if (!(player.getVehicle() instanceof PodEntity pod)) {
+            return;
+        }
+        if (PodSeat.isFitter(pod, player)) {
+            PodFitter.toggle(pod, player);
+            return;
+        }
+        if (pod.getControllingPassenger() != player) {
             return;
         }
         State state = of(pod);
@@ -579,13 +594,30 @@ public final class PodLining {
                             "deepcharter.pod.lining.stopped", state.used(), available(pod, player, state)));
             return;
         }
+        if (PodFitter.of(pod).by().isPresent()) {
+            player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.fitter_works"));
+            return;
+        }
         if (!PodEvents.isPowered(pod)) {
             player.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.no_power"));
             return;
         }
         Plan all = planned(pod, HAND_REACH, Use.KEY);
+        Mouth mouth = all.lavaInReach() ? Mouth.NONE : mouth(pod);
+        if (mouth.cells().isEmpty() && mouth.overCrew() > 0) {
+            tellLeftOff(pod, player, mouth);
+            return;
+        }
+        if (!mouth.cells().isEmpty() && available(pod, player, state) > 0) {
+            modify(pod, current -> current.begun(false, Part.MOUTH));
+            return;
+        }
         boolean whole = !all.lavaInReach();
         List<Cell> plan = whole ? all.cells() : covering(all.cells());
+        if (plan.isEmpty() && mouth.cells().isEmpty() && mouth.inTunnel() > 0) {
+            tellLeftOff(pod, player, mouth);
+            return;
+        }
         if (plan.isEmpty()) {
             // Lava in reach that no brick can go over (an unloaded edge, a stranger in the cell) starts no ring either:
             // the pilot waits or moves.
@@ -614,8 +646,10 @@ public final class PodLining {
                 all.keepsWayOut() ? "deepcharter.pod.lining.no_lava" : "deepcharter.pod.lining.nothing");
     }
 
-    /** Bricks the pilot can line with now: the rack, if the pilot may use the pod's stores, and the inventory. */
-    private static int available(PodEntity pod, ServerPlayer pilot, State state) {
+    /**
+     * Bricks {@code pilot} (or the fitter) can line with now: the rack, if they may use the pod's stores, and the pack.
+     */
+    static int available(PodEntity pod, ServerPlayer pilot, State state) {
         return (mayUseStores(pod, pilot) ? state.bricks() : 0) + carried(pilot.getInventory());
     }
 
@@ -683,9 +717,15 @@ public final class PodLining {
      * lava ends once no lava is left in its reach, and says the ring is a press away.
      */
     private static void placeNext(PodEntity pod, ServerPlayer pilot, State state) {
-        List<Cell> cells = plan(pod, state.whole());
+        Mouth mouth = state.part() == Part.MOUTH ? mouth(pod) : Mouth.NONE;
+        List<Cell> cells = state.part() == Part.MOUTH ? mouth.cells() : plan(pod, state.whole());
         if (cells.isEmpty()) {
-            stop(pod, pilot, endLine(pod, pilot, state));
+            if (mouth.overCrew() + mouth.inTunnel() > 0) {
+                modify(pod, State::stopped);
+                tellLeftOff(pod, pilot, mouth);
+            } else {
+                stop(pod, pilot, endLine(pod, pilot, state));
+            }
             return;
         }
         boolean fromRack = mayUseStores(pod, pilot) && state.bricks() > 0;
@@ -698,13 +738,17 @@ public final class PodLining {
             takeCarried(pilot.getInventory());
         }
         BlockPos cell = cells.getFirst().pos();
-        ServerLevel level = (ServerLevel) pod.level();
-        setBrick(pod, cell);
-        level.playSound(null, cell, DeepSound.POD_LINING_PLACE.event(), SoundSource.BLOCKS);
+        place(pod, cell);
         State after = state.laying(cells.getFirst().part()).placed(fromRack);
         pod.setAttached(STATE, Versioned.of(after));
         pilot.sendOverlayMessage(
                 Component.translatable("deepcharter.pod.lining.progress", after.used(), available(pod, pilot, after)));
+    }
+
+    /** Puts a slag brick in a cell of a lining by hand, and is heard; the caller has taken the brick from its store. */
+    static void place(PodEntity pod, BlockPos cell) {
+        setBrick(pod, cell);
+        pod.level().playSound(null, cell, DeepSound.POD_LINING_PLACE.event(), SoundSource.BLOCKS);
     }
 
     /**
@@ -719,6 +763,10 @@ public final class PodLining {
             key = "deepcharter.pod.lining.done";
         } else if (state.part() == Part.CRACK) {
             key = "deepcharter.pod.lining.mended";
+        } else if (state.part() == Part.MOUTH) {
+            // In the open no ring waits: every side is a way out.
+            boolean ring = !planned(pod, HAND_REACH, Use.KEY).cells().isEmpty();
+            key = ring ? "deepcharter.pod.lining.mouth_ring" : "deepcharter.pod.lining.mouth";
         } else {
             Plan left = planned(pod, HAND_REACH, Use.AFTER_COVER);
             if (left.keepsWayUp()) {
@@ -750,10 +798,26 @@ public final class PodLining {
         // action-bar: deepcharter.pod.lining.covered_all deepcharter.pod.lining.covered_below
         // action-bar: deepcharter.pod.lining.stopped deepcharter.pod.lining.done deepcharter.pod.lining.covered
         // action-bar: deepcharter.pod.lining.mended deepcharter.pod.lining.lava_off
+        // action-bar: deepcharter.pod.lining.mouth deepcharter.pod.lining.mouth_ring
         pilot.sendOverlayMessage(line);
     }
 
-    private static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
+    /**
+     * In place of what a lining that ran to its end says: the bricks that a crew below, or this pod, has to pass are
+     * not there. The crew comes first: that line asks for a move.
+     */
+    private static void tellLeftOff(PodEntity pod, ServerPlayer pilot, Mouth mouth) {
+        // action-bar: deepcharter.pod.lining.mouth_left deepcharter.pod.lining.mouth_tunnel
+        pilot.sendOverlayMessage(
+                mouth.crew().isPresent()
+                        ? Component.translatable(
+                                "deepcharter.pod.lining.mouth_left",
+                                mouth.overCrew(),
+                                pod.getBlockY() - mouth.crew().getAsInt())
+                        : Component.translatable("deepcharter.pod.lining.mouth_tunnel", mouth.inTunnel()));
+    }
+
+    static void outOfBrick(PodEntity pod, ServerPlayer pilot) {
         if (PodPress.haltAtRest(pod, pilot).isEmpty()) {
             // The fix is aboard (#2508): no trip to town.
             pilot.sendOverlayMessage(
@@ -785,17 +849,103 @@ public final class PodLining {
         return whole ? cells : covering(cells);
     }
 
+    /**
+     * The bricks still due round the mouth of the bore that {@code pod} would drill where it rests (#931): one on the
+     * floor at each side of it that is open, in the Magma Belt, where the Scabs climb into a bore and no nearer than
+     * two blocks to slag brick. A side with a brick has had its own, and one that is open only over a crew below stays
+     * without ({@link #overACrew}): a brick never crumbles, and would shut them in. So does a side that this pod
+     * could drive out by and could not a row up, over the brick: a tunnel no higher than the pod.
+     */
+    public static Mouth mouth(PodEntity pod) {
+        Level level = pod.level();
+        if (!pod.onGround()
+                || !level.getNoiseBiome(pod.getBlockX() >> 2, pod.getBlockY() >> 2, pod.getBlockZ() >> 2)
+                        .is(FreshBores.MAGMA_BELT)) {
+            return Mouth.NONE;
+        }
+        LoadedBlocks blocks = new LoadedBlocks(level);
+        PodFootprint foot = PodFootprint.of(pod);
+        Function<BlockPos, OptionalInt> overACrew = overACrew(pod);
+        Map<Direction, Integer> ways = waysOut(blocks, foot);
+        List<Cell> cells = new ArrayList<>();
+        int overCrew = 0;
+        int inTunnel = 0;
+        OptionalInt crew = OptionalInt.empty();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            List<BlockPos> along = side(foot, side);
+            if (along.stream().anyMatch(pos -> blocks.getBlockState(pos).is(SlagBrick.BLOCK))) {
+                continue;
+            }
+            // The middle first, then outward: a boulder or a person at one spot leaves the next.
+            List<BlockPos> open = along.stream()
+                    .filter(pos -> blocks.canChange(pos)
+                            && needsBrick(blocks.getBlockState(pos), false)
+                            // entity-query: the cell is beside a ticking pod, and canChange refuses an unloaded one
+                            && level.getEntities(
+                                            (Entity) null,
+                                            new AABB(pos),
+                                            entity -> !entity.isSpectator() && !pod.hasPassenger(entity))
+                                    .isEmpty())
+                    .toList();
+            boolean drivesOut = ways.getOrDefault(side, Integer.MAX_VALUE) == foot.feetY();
+            if (!open.isEmpty() && drivesOut && !isWayOut(blocks, foot, 1, side)) {
+                inTunnel++;
+                continue;
+            }
+            Optional<BlockPos> brick =
+                    open.stream().filter(pos -> overACrew.apply(pos).isEmpty()).findFirst();
+            if (brick.isPresent()) {
+                cells.add(new Cell(brick.get(), Part.MOUTH));
+            } else if (!open.isEmpty()) {
+                overCrew++;
+                crew = open.stream().map(overACrew).reduce(crew, PodLining::higher);
+            }
+        }
+        return new Mouth(List.copyOf(cells), overCrew, crew, inTunnel);
+    }
+
+    /** The cells beside {@code foot} at its feet on {@code side}, from the middle of that side outward. */
+    private static List<BlockPos> side(PodFootprint foot, Direction side) {
+        int width = foot.width();
+        int middle = (width - 1) / 2;
+        List<BlockPos> cells = new ArrayList<>();
+        for (int n = 0; n < width; n++) {
+            BlockPos inside = side.getAxis() == Direction.Axis.X
+                    ? new BlockPos(foot.lowX() + (side.getStepX() > 0 ? width - 1 : 0), foot.feetY(), foot.lowZ() + n)
+                    : new BlockPos(foot.lowX() + n, foot.feetY(), foot.lowZ() + (side.getStepZ() > 0 ? width - 1 : 0));
+            cells.add(inside.relative(side));
+        }
+        cells.sort(Comparator.comparingInt((BlockPos pos) -> Math.abs(
+                        side.getAxis() == Direction.Axis.X
+                                ? pos.getZ() - foot.lowZ() - middle
+                                : pos.getX() - foot.lowX() - middle))
+                .thenComparingLong(BlockPos::asLong));
+        return cells;
+    }
+
     /** A cell of a lining's plan and the part of the slab it belongs to. */
     public record Cell(BlockPos pos, Part part) {}
 
     /** What a plan is made for. */
     private enum Use {
-        /** The lining key. */
+        /** The lining key, and the fitter's watch, which lays no more than the key would. */
         KEY,
         /** The key once its cover has ended: flowing lava drains, so only a source can still flood a cell. */
         AFTER_COVER,
         /** The liner, whose ring keeps only the cells lava can reach. */
         LINER
+    }
+
+    /**
+     * What the key lays round the mouth of a bore to be.
+     *
+     * @param cells    the bricks still due
+     * @param overCrew the sides that stay open for a crew below
+     * @param crew     the feet row of the highest crew they stay open for, empty with none
+     * @param inTunnel the sides that stay open for this pod, as a brick would shut its tunnel
+     */
+    public record Mouth(List<Cell> cells, int overCrew, OptionalInt crew, int inTunnel) {
+        private static final Mouth NONE = new Mouth(List.of(), 0, OptionalInt.empty(), 0);
     }
 
     /**
@@ -816,10 +966,36 @@ public final class PodLining {
 
     /** The cells the liner lines, {@code reach} slabs down: lava and the ring cells it can reach ({@link #planned}). */
     static List<BlockPos> linerCells(PodEntity pod, int reach) {
+        return clearOfCrews(pod, planned(pod, reach, Use.LINER).cells());
+    }
+
+    /**
+     * The cells the fitter's watch covers (#713): the lava in reach and the open cells beside it. It works by itself
+     * while the pod drives, so it closes no way out: never the lid, nor another crew's way up ({@link #overACrew}),
+     * nor, beside a pod in the air, an open passage that the pod could fly into, since no drill works from the air.
+     */
+    static List<BlockPos> watchCells(PodEntity pod) {
+        LoadedBlocks blocks = new LoadedBlocks(pod.level());
+        PodFootprint foot = PodFootprint.of(pod);
+        return clearOfCrews(
+                pod,
+                covering(planned(pod, HAND_REACH, Use.KEY).cells()).stream()
+                        .filter(cell -> cell.part() != Part.LID)
+                        .filter(cell -> pod.onGround()
+                                || blocks.getFluidState(cell.pos()).is(FluidTags.LAVA)
+                                || !inPassage(blocks, foot, cell.pos()))
+                        .toList());
+    }
+
+    /** The places of {@code planned} without those kept open for a crew below, whose lava is told of. */
+    private static List<BlockPos> clearOfCrews(PodEntity pod, List<Cell> planned) {
+        if (planned.isEmpty()) {
+            return List.of();
+        }
         Function<BlockPos, OptionalInt> overACrew = overACrew(pod);
         List<BlockPos> cells = new ArrayList<>();
         OptionalInt left = OptionalInt.empty();
-        for (Cell cell : planned(pod, reach, Use.LINER).cells()) {
+        for (Cell cell : planned) {
             OptionalInt crew = overACrew.apply(cell.pos());
             if (crew.isEmpty()) {
                 cells.add(cell.pos());
@@ -833,11 +1009,12 @@ public final class PodLining {
 
     /**
      * Whether a cell must stay open for a crew below: a pod with a player aboard, which never drills up, and what it
-     * has on its cable. Everything that puts a block down by itself asks this; the lining key is the pilot's own
-     * choice. A cell stays open when it is no lower than the feet of such a box and lies over it, however far up. It
-     * also stays open in the floor of {@code pod}, within {@link #CREW_BELOW} rows of the box's top and {@link
-     * #CREW_ASIDE} blocks across, where a shaft was dug beneath it: the crew may have gone down and then sideways. A
-     * lake of lava has a source beneath, and is lined as ever.
+     * has on its cable. Everything that puts a block down by itself asks this, and so does the mouth that the
+     * lining key lays; what else the key lays is the pilot's own choice. A cell stays open when it is no lower than
+     * the feet of such a box and lies over it, however far up. It also stays open in the floor of {@code pod},
+     * within {@link #CREW_BELOW} rows of the box's top and {@link #CREW_ASIDE} blocks across, where a shaft was dug
+     * beneath it: the crew may have gone down and then sideways. A lake of lava has a source beneath, and is lined
+     * as ever.
      *
      * <p>A cell that stays open answers with the feet row of the highest crew it is kept open for, and any other with
      * nothing. The answer is for the crews as they are now: ask anew for each job.
@@ -905,6 +1082,29 @@ public final class PodLining {
                 && cell.getZ() < foot.lowZ() + foot.width();
     }
 
+    /** Whether {@code cell}, of the ring, is in an opening beside the bore as wide and as tall as the bore itself. */
+    private static boolean inPassage(LoadedBlocks blocks, PodFootprint foot, BlockPos cell) {
+        if (inside(foot, cell)) {
+            return false;
+        }
+        boolean alongX = cell.getZ() >= foot.lowZ() && cell.getZ() < foot.lowZ() + foot.width();
+        int openRows = 0;
+        for (int y = cell.getY() - foot.height() + 1; y < cell.getY() + foot.height(); y++) {
+            boolean open = true;
+            for (int across = 0; across < foot.width() && open; across++) {
+                open = open(blocks.getBlockState(
+                        alongX
+                                ? new BlockPos(cell.getX(), y, foot.lowZ() + across)
+                                : new BlockPos(foot.lowX() + across, y, cell.getZ())));
+            }
+            openRows = open ? openRows + 1 : 0;
+            if (openRows == foot.height()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether {@code cell} is as a dug shaft leaves it: open, a lamp's light included, and no source of lava. */
     private static boolean isDug(LoadedBlocks blocks, BlockPos cell) {
         BlockState state = blocks.getBlockState(cell);
@@ -914,14 +1114,18 @@ public final class PodLining {
 
     /**
      * Tells who minds {@code pod} what became of lava over a crew whose feet are in the row {@code crewFeet}: left
-     * open by the liner, so that they do not line it by hand, or {@code boiled} off by the coolant, so that they move
-     * off. Each line comes at most once in a while. The boiled one is never held back for the other, which is held back
-     * after it: waiting costs the rack. Not over a creature's line of how to get free, which goes to chat past it.
+     * open by the liner or by the fitter's watch, whose fitter is told too, so that nobody lines it by hand; or {@code
+     * boiled} off by the coolant, so that they move off. Each line comes at most once in a while. The boiled one is
+     * never held back for the other, which is held back after it: waiting costs the rack. Not over a creature's line of
+     * how to get free, which goes to chat past it.
      */
     static void tellCrewBelow(PodEntity pod, boolean boiled, int crewFeet) {
-        if (!(PodSeats.onWatch(pod) instanceof ServerPlayer pilot)
-                || toldLately(BOILED_TOLD, pod)
-                || (!boiled && toldLately(LEFT_TOLD, pod))) {
+        List<ServerPlayer> told = pod.getPassengers().stream()
+                .filter(rider -> rider == PodSeats.onWatch(pod) || (!boiled && PodFitter.isOnWatch(pod, rider)))
+                .filter(ServerPlayer.class::isInstance)
+                .map(ServerPlayer.class::cast)
+                .toList();
+        if (told.isEmpty() || toldLately(BOILED_TOLD, pod) || (!boiled && toldLately(LEFT_TOLD, pod))) {
             return;
         }
         (boiled ? BOILED_TOLD : LEFT_TOLD).put(pod, pod.tickCount);
@@ -932,13 +1136,15 @@ public final class PodLining {
                         boiled ? "deepcharter.pod.lining.crew_below_boiled" : "deepcharter.pod.lining.crew_below", down)
                 : Component.translatable(
                         boiled ? "deepcharter.pod.lining.crew_beside_boiled" : "deepcharter.pod.lining.crew_beside");
-        if (PlayerHolds.any(pilot)) {
-            pilot.sendSystemMessage(line);
-            return;
+        for (ServerPlayer rider : told) {
+            if (PlayerHolds.any(rider)) {
+                rider.sendSystemMessage(line);
+            } else {
+                // action-bar: deepcharter.pod.lining.crew_below deepcharter.pod.lining.crew_below_boiled
+                // action-bar: deepcharter.pod.lining.crew_beside deepcharter.pod.lining.crew_beside_boiled
+                rider.sendOverlayMessage(line);
+            }
         }
-        // action-bar: deepcharter.pod.lining.crew_below deepcharter.pod.lining.crew_below_boiled
-        // action-bar: deepcharter.pod.lining.crew_beside deepcharter.pod.lining.crew_beside_boiled
-        pilot.sendOverlayMessage(line);
     }
 
     private static boolean toldLately(Map<PodEntity, Integer> told, PodEntity pod) {
@@ -1056,11 +1262,9 @@ public final class PodLining {
             if (up > 0 && !isPassable(blocks, roof.above(up - 1), foot.width(), 1)) {
                 break;
             }
-            int feet = foot.feetY() + up;
-            PodFootprint risen = new PodFootprint(foot.lowX(), foot.lowZ(), foot.width(), foot.height(), feet);
             for (Direction side : Direction.Plane.HORIZONTAL) {
-                if (isWayOut(blocks, risen.faceAhead(side))) {
-                    ways.putIfAbsent(side, feet);
+                if (isWayOut(blocks, foot, up, side)) {
+                    ways.putIfAbsent(side, foot.feetY() + up);
                 }
             }
         }
@@ -1068,10 +1272,13 @@ public final class PodLining {
     }
 
     /**
-     * Whether a pod can leave through {@code face}: it is open but for slag brick, and not all of it is brick. So the
-     * brick a lining laid there against lava does not make a wall of the rest.
+     * Whether a pod {@code up} rows over {@code foot} can leave by {@code side}: its face there is open but for slag
+     * brick, and not all of it is brick. So the brick a lining laid there against lava does not make a wall of the
+     * rest.
      */
-    private static boolean isWayOut(LoadedBlocks blocks, BlockPos[] face) {
+    private static boolean isWayOut(LoadedBlocks blocks, PodFootprint foot, int up, Direction side) {
+        BlockPos[] face = new PodFootprint(foot.lowX(), foot.lowZ(), foot.width(), foot.height(), foot.feetY() + up)
+                .faceAhead(side);
         boolean open = false;
         for (BlockPos cell : BlockPos.betweenClosed(face[0], face[1])) {
             if (isPassable(blocks, cell)) {

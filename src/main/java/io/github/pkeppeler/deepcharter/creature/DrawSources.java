@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -164,6 +165,15 @@ public final class DrawSources {
      * in a chunk that is not loaded keeps nothing off.
      */
     public static boolean litByFlare(ServerLevel level, Vec3 at) {
+        return anyFlare(level, flare -> flareReaches(flare.pos(), flare.radius(), at));
+    }
+
+    /** Whether a flare burns within {@code reach} blocks of {@code at}, whatever its own reach: for a rule of heat. */
+    public static boolean flareBurns(ServerLevel level, Vec3 at, double reach) {
+        return anyFlare(level, flare -> flareReaches(flare.pos(), reach, at));
+    }
+
+    private static boolean anyFlare(ServerLevel level, Predicate<Flare> near) {
         List<Flare> flares = FLARES.get(level.dimension());
         if (flares == null) {
             return false;
@@ -172,7 +182,7 @@ public final class DrawSources {
         LoadedBlocks blocks = new LoadedBlocks(level);
         return flares.stream()
                 .anyMatch(flare -> flare.until() > now
-                        && flareReaches(flare.pos(), flare.radius(), at)
+                        && near.test(flare)
                         && blocks.getBlockState(flare.pos()).is(flare.block()));
     }
 

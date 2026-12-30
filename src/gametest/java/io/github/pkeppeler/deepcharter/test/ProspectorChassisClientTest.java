@@ -23,8 +23,8 @@ import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TwoPlayerServer;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -185,8 +185,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
             String early = context.computeOnClient(client -> {
                 PodEntity fresh = TestEntities.create(PodRegistry.PROSPECTOR, ClientLight.clientLevel(client));
                 fresh.setAttached(
-                        PodSeats.STATE,
-                        Versioned.of(new PodSeats.State(List.of(mockId), true, Optional.empty(), false)));
+                        PodSeats.STATE, Versioned.of(new PodSeats.State(List.of(mockId), true, Map.of(), false)));
                 Player listed =
                         Objects.requireNonNull(ClientLight.clientLevel(client).getPlayerByUUID(mockId));
                 return PodSeat.showsPodStatus(fresh, listed)
@@ -219,7 +218,7 @@ public class ProspectorChassisClientTest implements FabricClientGameTest {
     /** Overwrites the seat list the client holds for its pod, as a pod tick behind the passengers would leave it. */
     private static void listSeats(ClientGameTestContext context, List<UUID> riders) {
         context.runOnClient(client -> TestEntities.vehicle(ClientSession.player(client), PodEntity.class)
-                .setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(riders, true, Optional.empty(), false))));
+                .setAttached(PodSeats.STATE, Versioned.of(new PodSeats.State(riders, true, Map.of(), false))));
     }
 
     /** Builds a closed stone room and puts both players in it. */

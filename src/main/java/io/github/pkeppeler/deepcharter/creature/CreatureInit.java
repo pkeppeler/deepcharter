@@ -3,6 +3,8 @@ package io.github.pkeppeler.deepcharter.creature;
 import io.github.pkeppeler.deepcharter.creature.greatlistener.GreatListener;
 import io.github.pkeppeler.deepcharter.creature.hush.Hush;
 import io.github.pkeppeler.deepcharter.creature.listener.Listeners;
+import io.github.pkeppeler.deepcharter.creature.scab.ScabCrust;
+import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
 import io.github.pkeppeler.deepcharter.creature.undertow.Undertow;
 
 /**
@@ -26,6 +28,9 @@ public final class CreatureInit {
         Listeners.init();
         Undertow.init();
         GreatListener.init();
+        ScabCrust.init();
+        Scabs.init();
         HeldFlag.init();
+        BossFightFlag.init();
     }
 }

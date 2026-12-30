@@ -1,10 +1,10 @@
 """The handbook stays short (#2202).
 
 Its text is held to two budgets (#2753, ADR 0208): what a charter can hold before it breaks into layer 3, and what
-comes later (revisions, Notes N12 on, the find sets from layer 3 on). The key says which. No chapter page with its margin
-note is long, and each page is bound by a step or by something the player meets (`handbook/met/`), two at most for one
-event, so the book gains it a little at a time. A revised text is data beside the one it replaces, `<key>.rev<N>`, and
-marks what it changed with ▸.
+comes later (revisions, Notes N12 on, the find sets from layer 3 on, a page bound by what only a deep layer has). The key
+says which. No chapter page with its margin note is long, and each page is bound by a step or by something the player
+meets (`handbook/met/`), two at most for one event, so the book gains it a little at a time. A revised text is data
+beside the one it replaces, `<key>.rev<N>`, and marks what it changed with ▸.
 """
 import json
 import re
@@ -25,6 +25,8 @@ FIND_KIND = re.compile(r'^    [A-Z_]+\("([a-z_]+)", (\d+),', re.MULTILINE)
 REVISED = re.compile(r"(.+)\.rev(\d+)")
 NOTE = re.compile(r"deepcharter\.handbook\.note\.n(\d+)\.[a-z]+")
 SET_NOTE = re.compile(r"deepcharter\.handbook\.note\.set_([a-z_]+)\.[a-z]+")
+# What a crew meets in layer 3 at the earliest and nothing else binds: the page it binds is later text.
+MET_LATER = {"scabs"}
 MARK = "▸"
 MOST_PAGE_WORDS = 60
 MOST_CHAPTER_WORDS = 1360
@@ -52,6 +54,8 @@ def comes_later(key: str, set_layers: dict[str, int]) -> bool:
         return int(note[1]) >= FIRST_LATER_NOTE
     if found := SET_NOTE.fullmatch(key):
         return set_layers[found[1]] >= FIRST_LATER_LAYER
+    if page := PAGE.fullmatch(key.removesuffix(".margin")):
+        return chapters()[page[1]]["pages"][int(page[2]) - 1].removeprefix(MET) in MET_LATER
     return False
 
 
@@ -163,8 +167,10 @@ class HandbookLengthTest(unittest.TestCase):
         layers = set_layers()
         later = ["deepcharter.handbook.appendix.page.2.rev2", "deepcharter.handbook.revision.2.notice",
                  "deepcharter.handbook.note.n12.text", "deepcharter.handbook.note.n29.title",
-                 "deepcharter.handbook.note.set_fossils.text"]
-        early = ["deepcharter.handbook.appendix.page.2", "deepcharter.handbook.note.n11.text",
+                 "deepcharter.handbook.note.set_fossils.text",
+                 "deepcharter.handbook.chapter.deepcharter.staying_safe.text.11"]
+        early = ["deepcharter.handbook.chapter.deepcharter.staying_safe.text.10",
+                 "deepcharter.handbook.appendix.page.2", "deepcharter.handbook.note.n11.text",
                  "deepcharter.handbook.note.set_claim_tools.text", "deepcharter.handbook.note.set_colony_relics.title"]
         self.assertEqual([key for key in later if not comes_later(key, layers)], [])
         self.assertEqual([key for key in early if comes_later(key, layers)], [])

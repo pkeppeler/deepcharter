@@ -49,7 +49,16 @@ public final class HotRock {
     public static float hullPerSlab(PodEntity pod, BlockState state) {
         return is(state)
                 ? HotRockTuning.DEFAULT.cost(PodComponents.effectiveTier(pod, ComponentTrack.RADIATOR), pod.maxHull())
+                        * PodCrawler.heatShare(pod.chassis())
                 : 0f;
+    }
+
+    /**
+     * Whether {@code pod}'s hull has so few slabs of {@code state} left that each warns its pilot to leave. False for a
+     * rock that is not hot.
+     */
+    static boolean isLow(PodEntity pod, BlockState state) {
+        return is(state) && pod.hull() <= HotRockTuning.DEFAULT.lowSlabs() * hullPerSlab(pod, state);
     }
 
     /**
@@ -87,7 +96,7 @@ public final class HotRock {
         if (pod.hull() <= 0f) {
             return;
         }
-        if (pod.hull() <= HotRockTuning.DEFAULT.lowSlabs() * cost) {
+        if (isLow(pod, state)) {
             warn(pod, cost);
             return;
         }
@@ -100,7 +109,8 @@ public final class HotRock {
         }
     }
 
-    private static void warn(PodEntity pod, float cost) {
+    /** Tells the pilot how much hull is left against a slab of {@code cost}, and to fly out. */
+    static void warn(PodEntity pod, float cost) {
         if (pod.getControllingPassenger() instanceof ServerPlayer pilot) {
             pilot.sendOverlayMessage(Component.translatable(
                     "deepcharter.pod.drill.hot_rock_low",
@@ -135,12 +145,12 @@ public final class HotRock {
         if (held >= ComponentTrack.RADIATOR.maxTier()) {
             return ".best";
         }
-        return held >= pod.chassis().tierCap() ? ".never_fits" : "";
+        return held >= pod.chassis().cap(ComponentTrack.RADIATOR) ? ".never_fits" : "";
     }
 
     /** The smallest pod that takes the best radiator. */
     public static Component roomierPod() {
-        return Chassis.smallestTaking(ComponentTrack.RADIATOR.maxTier())
+        return Chassis.smallestTaking(ComponentTrack.RADIATOR, ComponentTrack.RADIATOR.maxTier())
                 .map(TierRefusal::chassisName)
                 .orElseThrow(() -> new IllegalStateException("no pod takes the best radiator"));
     }

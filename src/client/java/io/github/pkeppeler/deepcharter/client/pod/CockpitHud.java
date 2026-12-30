@@ -1027,11 +1027,11 @@ public final class CockpitHud {
     }
 
     /**
-     * The rows that fit in {@code maxRows}. When there are more, the calm ones give first: the notes
-     * ({@link Kind#INFO}) from the last up, then the tally. Then short warnings share rows, none wider than the widest
-     * was. Then the least urgent warning goes, one at a time ({@link PodStatusHud#URGENCY}), and the last row counts
-     * those gone, as {@code +2 MORE}. So the warning that says what to do about the worst danger is the last to go, and
-     * everything comes back as soon as there is room.
+     * The rows that fit in {@code maxRows}. When there are more, the calm ones give first: the notes ({@link
+     * Kind#INFO}) from the last up, then the tally. Then short warnings share rows, none wider than the widest was.
+     * Then the least urgent warning goes, one at a time ({@link PodStatusHud#URGENCY}; a lid's two lines at once), and
+     * the last row counts those gone, as {@code +2 MORE}. So the warning that says what to do about the worst danger
+     * is the last to go, and everything comes back as soon as there is room.
      *
      * <p>The plain readout gives way by the same rule beside chat ({@link PodStatusHud}). Its standing values are rows
      * too: they share rows like short warnings. Fuel, cargo and depth go before any warning. The hull, which no gauge
@@ -1068,8 +1068,13 @@ public final class CockpitHud {
             Cell least = cells.stream()
                     .reduce((a, b) -> removalRank(b.line()) >= removalRank(a.line()) ? b : a)
                     .orElseThrow();
-            cells.remove(least);
-            gone++;
+            // What a lid is and what to do about it go together, unless nothing else is left.
+            List<Cell> leaving = cells.stream()
+                    .filter(cell -> cell.line().belongsTo(least.line()))
+                    .toList();
+            leaving = leaving.size() == cells.size() ? List.of(least) : leaving;
+            cells.removeAll(leaving);
+            gone += leaving.size();
             packed = packed(cells, maxRows, widest, font, look, room);
         }
         if (gone > 0) {

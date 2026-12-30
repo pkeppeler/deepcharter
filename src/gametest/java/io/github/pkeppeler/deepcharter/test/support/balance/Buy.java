@@ -4,6 +4,7 @@ import io.github.pkeppeler.deepcharter.economy.Cost;
 import io.github.pkeppeler.deepcharter.economy.Economy;
 import io.github.pkeppeler.deepcharter.economy.EconomyEntry;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.outpost.DepthRatings;
 import io.github.pkeppeler.deepcharter.outpost.RatingAxis;
@@ -149,6 +150,9 @@ sealed interface Buy {
                 : 0;
     }
 
+    /** The layer Roz's Crawler lies in, at Checkpoint (#713). */
+    int CRAWLER_LAYER = Checkpoint.LAYER;
+
     record Restore(Chassis chassis) implements Buy {
         @Override
         public String id() {
@@ -160,10 +164,19 @@ sealed interface Buy {
             return Entries.of("restore/" + chassis.id());
         }
 
-        /** Where its wreck lies (SPEC section 7): in the layer the chassis before it is built for. */
+        /**
+         * Where its wreck lies (SPEC section 7): in the last layer the chassis before it is built for, and the
+         * Crawler's at Checkpoint (#713).
+         */
         @Override
         public int fromLayer() {
-            return chassis.tierCap() - 1;
+            if (chassis.equals(Chassis.CRAWLER)) {
+                return CRAWLER_LAYER;
+            }
+            return IntStream.rangeClosed(1, CampaignBands.lastLayer())
+                    .filter(layer -> CaveSurvey.podOf(layer).rank() == chassis.rank() - 1)
+                    .max()
+                    .orElseThrow(() -> new IllegalStateException("no layer is worked in the pod before " + id()));
         }
     }
 
@@ -224,10 +237,10 @@ sealed interface Buy {
         Chassis best = layer < CampaignBands.lastLayer() ? pod : bestThere();
         return layer >= fromLayer()
                 && switch (this) {
-                    case Part part -> best.takes(part.track()) && best.tierCap() >= part.tier();
+                    case Part part -> best.takes(part.track()) && best.cap(part.track()) >= part.tier();
                     case Suit suit -> true;
                     case Tool tool -> true;
-                    case Restore restore -> restore.chassis().tierCap() == pod.tierCap() + 1;
+                    case Restore restore -> restore.chassis().rank() == pod.rank() + 1;
                 };
     }
 
@@ -235,7 +248,8 @@ sealed interface Buy {
     static Chassis bestThere() {
         Chassis pod = CaveSurvey.podOf(CampaignBands.lastLayer());
         return Chassis.all().stream()
-                .filter(chassis -> chassis.tierCap() == pod.tierCap() + 1)
+                .filter(chassis -> chassis.rank() == pod.rank() + 1)
+                .filter(chassis -> new Restore(chassis).fromLayer() <= CampaignBands.lastLayer())
                 .findFirst()
                 .orElse(pod);
     }
@@ -247,7 +261,7 @@ sealed interface Buy {
      */
     default boolean isAheadOfTheLayers() {
         return this instanceof Part part
-                && part.tier() > CaveSurvey.podOf(CampaignBands.lastLayer()).tierCap();
+                && part.tier() > CaveSurvey.podOf(CampaignBands.lastLayer()).cap(part.track());
     }
 
     /**

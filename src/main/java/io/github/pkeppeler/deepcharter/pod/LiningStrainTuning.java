@@ -23,6 +23,9 @@ import java.util.List;
  * @param returnTicks   ticks from when somebody climbs in beside a cracked brick to the next spit, at least, if nobody
  *                      had been aboard for as long
  * @param closeTicks    ticks from one look whether a pod still works an open crack to the next
+ * @param aloneTicks    ticks from the hairline for which a crack keeps the Scabs (#931) from setting out, at most
+ * @param waitTicks     ticks that a wall about to crack waits for the Scabs and their lid, at most: a lid lies for 4000
+ *                      once they have gone
  * @param spitDamage    health a spit takes from a person on foot in it, once
  */
 public record LiningStrainTuning(
@@ -40,14 +43,16 @@ public record LiningStrainTuning(
         int spitTicks,
         int returnTicks,
         int closeTicks,
+        int aloneTicks,
+        int waitTicks,
         float spitDamage) {
     /**
      * (A) None in layers 1 to 4. A straight bore spends about 41 s beside lava that its lining holds in layer 5 and
      * 17 s in layer 6 (rows measured, at 1.7 s a slab), so 60 and 20 make about one crack on the way down. The warning
      * stands 6 s before the first lava.
      */
-    public static final LiningStrainTuning DEFAULT =
-            new LiningStrainTuning(List.of(0, 0, 0, 0, 60, 20), 20, 2, 2, 2, 0.2, 8, 4, 120, 240, 60, 30, 60, 40, 4f);
+    public static final LiningStrainTuning DEFAULT = new LiningStrainTuning(
+            List.of(0, 0, 0, 0, 60, 20), 20, 2, 2, 2, 0.2, 8, 4, 120, 240, 60, 30, 60, 40, 1200, 4800, 4f);
 
     /** The least time a warning stands before lava, in ticks. */
     private static final int LEAST_WARNING = 100;
@@ -70,6 +75,8 @@ public record LiningStrainTuning(
                 || spitEvery <= spitTicks
                 || returnTicks < 0
                 || closeTicks < 1
+                || aloneTicks < weepTicks
+                || waitTicks < 0
                 || !(spitDamage >= 0f)) {
             throw new IllegalArgumentException("lining strain tuning out of range");
         }

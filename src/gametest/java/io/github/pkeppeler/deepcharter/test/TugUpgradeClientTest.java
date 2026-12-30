@@ -78,7 +78,7 @@ public class TugUpgradeClientTest implements FabricClientGameTest {
         List<UpgradeView.Slot> slots = new ArrayList<>();
         for (ComponentTrack track : ComponentTrack.values()) {
             int tier = track == ComponentTrack.FUEL_TANK ? tank : 0;
-            slots.add(new UpgradeView.Slot(track, tier, tier));
+            slots.add(new UpgradeView.Slot(track, tier, tier, Chassis.TUG.cap(track)));
         }
         return new UpgradeView(
                 Optional.of(

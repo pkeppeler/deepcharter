@@ -114,7 +114,7 @@ public class TerminalListsScenario extends EvidenceScenario {
     /** The upgrade terminal, the ore processor's withdraw list and the transmission log, at both sizes. */
     private void otherLists(ClientGameTestContext context, BlockPos at) {
         List<UpgradeView.Slot> slots = Arrays.stream(ComponentTrack.values())
-                .map(track -> new UpgradeView.Slot(track, 0, 0))
+                .map(track -> new UpgradeView.Slot(track, 0, 0, 3))
                 .toList();
         TerminalView upgrade = new TerminalView(
                 at,

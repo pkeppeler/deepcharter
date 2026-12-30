@@ -83,6 +83,7 @@ ConvoyNineTest 15
 CostReachTest 1
 CrashedLanderTest 25
 CrateCaveSealTest 3
+CrawlerWreckTest 17 # first guess, no batch yet
 CrewBelowTest 70
 CrewMapTest 6
 CrewWaypointTest 1
@@ -126,6 +127,7 @@ FindSetsTest 5
 FindsTest 1
 FinishedOutsideTickTest 1
 FirstDiveTest 11
+FitterSeatTest 11 # first guess, no batch yet
 FlueScrapeTest 3
 ForceSendProbeTest 1
 FoundingMoleHangarTest 1
@@ -333,6 +335,10 @@ RoomCarverSendTest 16
 SalvageBootstrapTest 39
 SalvageLotsTest 11
 SalvageRenewalTest 1
+ScabAnswersTest 40 # first guess, no batch yet
+ScabCrustTest 81 # first guess, no batch yet
+ScabWaysTest 44 # first guess, no batch yet
+ScabsTest 43 # first guess, no batch yet
 ScanSliceTest 1
 ScannerFittingTest 1
 ScannerGrainTest 1
@@ -351,6 +357,7 @@ ShippedChassisTest 61
 ShippedItemIdsTest 1
 SidewaysChargeTest 20
 SignalDecayTest 1
+SiphonChalkTest 28 # first guess, no batch yet
 SkinAssetsTest 1
 SkyTimelineTest 2
 SleeperSettlingPacingTest 13

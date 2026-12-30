@@ -137,6 +137,10 @@ public enum DeepSound {
     CREATURE_GREAT_LISTENER_DRAW("creature.great_listener_draw"),
     CREATURE_GREAT_LISTENER_LEAVE("creature.great_listener_leave"),
     CREATURE_GREAT_LISTENER_CALL("creature.great_listener_call"),
+    /** A pair of Scabs on its way up the rock (#931), heard through it at the pod. */
+    CREATURE_SCAB_STIR("creature.scab_stir"),
+    /** A row of the Scabs' crust setting. */
+    CREATURE_SCAB_LAY("creature.scab_lay"),
     DRILL_DIG("drill.dig"),
     DRILL_BLOCKED("drill.blocked"),
     DRILL_SKATE("drill.skate"),

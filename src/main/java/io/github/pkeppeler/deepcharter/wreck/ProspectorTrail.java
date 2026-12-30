@@ -122,7 +122,7 @@ public final class ProspectorTrail {
 
     /** A Prospector or a pod that takes a crew deeper, after which it needs none. */
     private static boolean isBigger(PodEntity pod) {
-        return !pod.chassis().isTug() && pod.chassis().tierCap() > Chassis.MOLE.tierCap();
+        return pod.chassis().rank() > Chassis.MOLE.rank();
     }
 
     /** {@code pod} is {@code owner}'s from now on. Only a bigger one than a Mole is put on record. */

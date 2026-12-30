@@ -5,6 +5,7 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.attachment.Versioned;
+import io.github.pkeppeler.deepcharter.creature.scab.Scabs;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.ore.SlagBrickBlock;
@@ -32,6 +33,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
@@ -105,7 +107,7 @@ public final class LiningStrain {
      * @param quiet no spit that would begin before this many ticks comes
      * @param away  ticks that it has stood still, 0 while it does not
      */
-    private record Crack(BlockPos brick, int ticks, int quiet, int away) {
+    record Crack(BlockPos brick, int ticks, int quiet, int away) {
         private Phase phase() {
             LiningStrainTuning tuning = LiningStrainTuning.DEFAULT;
             return ticks >= tuning.weepTicks()
@@ -141,8 +143,9 @@ public final class LiningStrain {
      * @param phase  how far it has come
      * @param spits  whether it spits now
      * @param stocked whether the pilot's lining key has a brick to lay it with, of the rack or of their pack
+     * @param fitter  whether a fitter is aboard whose lining key has one (#713)
      */
-    public record Sign(BlockPos brick, Phase phase, boolean spits, boolean stocked) {
+    public record Sign(BlockPos brick, Phase phase, boolean spits, boolean stocked, boolean fitter) {
         static final StreamCodec<ByteBuf, Sign> STREAM = StreamCodec.composite(
                 BlockPos.STREAM_CODEC,
                 Sign::brick,
@@ -152,6 +155,8 @@ public final class LiningStrain {
                 Sign::spits,
                 ByteBufCodecs.BOOL,
                 Sign::stocked,
+                ByteBufCodecs.BOOL,
+                Sign::fitter,
                 Sign::new);
     }
 
@@ -161,8 +166,15 @@ public final class LiningStrain {
                     .initializer(() -> Versioned.of(State.NONE)));
 
     /** Not saved: a pod loaded again starts with no crack at work, and so with the whole warning. */
-    private static final AttachmentType<Crack> CRACK =
+    static final AttachmentType<Crack> CRACK =
             AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_crack"));
+
+    /**
+     * The game time from which a full strain has waited for the Scabs (#931). Not saved: loaded again it waits
+     * anew.
+     */
+    static final AttachmentType<Long> WAITS =
+            AttachmentRegistry.create(Identifier.fromNamespaceAndPath(DeepCharter.MOD_ID, "lining_waits"));
 
     /** Synced and not saved. */
     private static final AttachmentType<Versioned<Sign>> SIGN = AttachmentRegistry.create(
@@ -196,7 +208,7 @@ public final class LiningStrain {
     private static void set(PodEntity pod, Crack crack) {
         pod.setAttached(CRACK, crack);
         boolean stocked = pod.getControllingPassenger() instanceof ServerPlayer pilot && PodLining.hasBrick(pod, pilot);
-        Sign now = new Sign(crack.brick(), crack.phase(), crack.spitTick() >= 0, stocked);
+        Sign now = new Sign(crack.brick(), crack.phase(), crack.spitTick() >= 0, stocked, PodFitter.stocked(pod));
         if (!sign(pod).equals(Optional.of(now))) {
             pod.setAttached(SIGN, Versioned.of(now));
         }
@@ -221,6 +233,33 @@ public final class LiningStrain {
                                 .filter(sign -> sign.brick().equals(pos))
                                 .isPresent())
                 .isEmpty();
+    }
+
+    /**
+     * Whether a crack is at work beside {@code pod} that a crew should be left alone with: one trouble at a time
+     * (#2732). Not for good: one that nobody mends holds nothing else off after {@link
+     * LiningStrainTuning#aloneTicks}.
+     */
+    public static boolean needsTheCrew(PodEntity pod) {
+        Crack crack = pod.getAttached(CRACK);
+        return crack != null && crack.ticks() + crack.away() < LiningStrainTuning.DEFAULT.aloneTicks();
+    }
+
+    /**
+     * Whether a wall about to crack beside {@code pod} waits: while Scabs are out for it or their lid is over it, but
+     * no longer than {@link LiningStrainTuning#waitTicks} for one such trouble.
+     */
+    private static boolean waits(ServerLevel level, PodEntity pod) {
+        if (!Scabs.trouble(pod)) {
+            return false;
+        }
+        long now = level.getGameTime();
+        Long since = pod.getAttached(WAITS);
+        if (since == null) {
+            pod.setAttached(WAITS, now);
+            return true;
+        }
+        return now - since < LiningStrainTuning.DEFAULT.waitTicks();
     }
 
     /** Whether a cracked brick spits lava onto {@code pod} now. Server side. */
@@ -256,6 +295,10 @@ public final class LiningStrain {
      * one the strain runs off. A pod without power neither gathers nor loses any.
      */
     private static void look(ServerLevel level, PodEntity pod) {
+        // The next pair is another wait, though the wall went by before this one was over.
+        if (pod.hasAttached(WAITS) && !Scabs.trouble(pod)) {
+            pod.removeAttached(WAITS);
+        }
         Optional<State> read = Versioned.readable(pod, STATE);
         if (read.isEmpty()) {
             return;
@@ -288,6 +331,10 @@ public final class LiningStrain {
             pod.setAttached(STATE, Versioned.of(new State(share, state.place())));
             return;
         }
+        if (waits(level, pod)) {
+            return;
+        }
+        pod.removeAttached(WAITS);
         BlockPos brick = holding.getFirst();
         SlagBrickBlock.widen(level, brick, SlagBrickBlock.HAIRLINE);
         pod.setAttached(STATE, Versioned.of(new State(0, state.place())));
@@ -362,6 +409,7 @@ public final class LiningStrain {
 
     /**
      * Tells who has no readout to say it: a rider in a seat without the gauges, and a person on foot near the brick.
+     * A fitter with a brick reads their own key, and a fitter's watch lays it again before anybody has to be told.
      * Each pilot reads once ever why it cracks and what to do: the key is theirs alone.
      */
     private static void warn(ServerLevel level, PodEntity pod, BlockPos brick) {
@@ -374,14 +422,37 @@ public final class LiningStrain {
                     person.sendSystemMessage(Component.translatable(
                             "deepcharter.pod.lining.first_crack", Component.keybind("key.deepcharter.line_slab")));
                 }
-                if (!PodSeat.showsPodStatus(pod, person)) {
-                    person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_aboard"));
+                if (!PodSeat.showsPodStatus(pod, person)
+                        && PodFitter.of(pod).by().isEmpty()) {
+                    // action-bar: deepcharter.pod.lining.crack_fitter deepcharter.pod.lining.crack_aboard
+                    // action-bar: deepcharter.pod.lining.crack_operator_minds deepcharter.pod.lining.crack_fitter_minds
+                    // action-bar: deepcharter.pod.lining.crack_alone
+                    person.sendOverlayMessage(aboard(pod, person));
                 }
             } else if (!isShielded(person)
                     && brick.closerToCenterThan(person.position(), LiningStrainTuning.DEFAULT.placeReach())) {
                 person.sendOverlayMessage(Component.translatable("deepcharter.pod.lining.crack_foot"));
             }
         }
+    }
+
+    /** What {@code rider}, who has no gauges, can do about a crack: lay it, or tell whoever minds the pod. */
+    private static Component aboard(PodEntity pod, ServerPlayer rider) {
+        if (PodSeat.isFitter(pod, rider) && PodLining.hasBrick(pod, rider)) {
+            return Component.translatable(
+                    "deepcharter.pod.lining.crack_fitter", Component.keybind("key.deepcharter.line_slab"));
+        }
+        Player minder = PodSeats.onWatch(pod);
+        if (minder == null) {
+            return Component.translatable("deepcharter.pod.lining.crack_alone");
+        }
+        // With nobody at the controls, the operator or the fitter minds the pod.
+        return Component.translatable(
+                PodSeat.isOperator(pod, minder)
+                        ? "deepcharter.pod.lining.crack_operator_minds"
+                        : PodSeat.isFitter(pod, minder)
+                                ? "deepcharter.pod.lining.crack_fitter_minds"
+                                : "deepcharter.pod.lining.crack_aboard");
     }
 
     /** A spit burns each person on foot in it once, and sets nobody alight. */

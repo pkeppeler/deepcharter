@@ -39,12 +39,12 @@ public final class PodChase {
 
     /**
      * Blocks of room behind a rider's eyes under which the chase view's camera goes to the eyes: closer, the rider's
-     * head and the pod's tail fill the view.
+     * head and the pod's tail fill the view. Over the 1.59 that a Crawler's front row has in a shaft of its own bore.
      */
-    public static final double EYES_BELOW = 1.5;
+    public static final double EYES_BELOW = 1.7;
 
     /** Blocks of room the chase view needs to leave the eyes again: over {@link #EYES_BELOW}, so it never flickers. */
-    public static final double CHASE_ABOVE = 2.0;
+    public static final double CHASE_ABOVE = 2.2;
 
     /** Blocks over an operator's eyes that their chase view stands: the floor 10 blocks ahead shows over the pod. */
     private static final double OPERATOR_LIFT = 4;

@@ -16,12 +16,16 @@ import io.github.pkeppeler.deepcharter.colony.Colony;
 import io.github.pkeppeler.deepcharter.colony.ColonyAnchor;
 import io.github.pkeppeler.deepcharter.handbook.ObjectiveLine;
 import io.github.pkeppeler.deepcharter.handbook.ObjectivePayload;
+import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.Payloads;
 import io.github.pkeppeler.deepcharter.test.support.QuietTransmissions;
+import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
+import io.github.pkeppeler.deepcharter.test.support.TestEntities;
 import java.util.Optional;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -52,6 +56,9 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
     private static final int STAND_OFF = 10;
     /** The most pages the book has when first opened. */
     private static final int MOST_PAGES_AT_FIRST = 8;
+
+    /** The default window's GUI is this wide, and as high as the narrow one. */
+    private static final int WIDTH = 427;
 
     private static final float NORTH = 180f;
     private static final float SOUTH = 0f;
@@ -143,7 +150,36 @@ public class ObjectiveLineClientTest implements FabricClientGameTest {
                     "the player to be seated",
                     client -> CockpitHud.seated(client).isPresent());
             context.runOnClient(client -> requirePlaced(client, "seated"));
+            besideTheScanner(context, singleplayer);
         }
+    }
+
+    /** With no room for one row beside the scanner's panel, a pilot gets the way to the Crawler on two (#713). */
+    private static void besideTheScanner(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+        Component line = Component.translatable(
+                "deepcharter.objective.crawler.below", 1_000, Component.translatable("deepcharter.compass.SW"));
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            PodEntity pod = TestEntities.vehicle(player, PodEntity.class);
+            PodFuel.fillTank(pod);
+            ScannerPods.fit(server, player, pod, 2);
+        });
+        context.waitTicks(40); // tick-wait: the server says its own line for the crew just founded
+        singleplayer.getServer().runOnServer(server -> {
+            ServerPlayer player = server.getPlayerList().getPlayers().getFirst();
+            ServerPlayNetworking.send(
+                    player,
+                    new ObjectivePayload(Optional.of(new ObjectiveLine(line, Optional.empty(), Optional.of(1)))));
+        });
+        requireWords(context, "", "Roz's Crawler: about 1000 m south-west, below");
+        ClientWait.until(
+                context,
+                "the way on two rows beside the scanner",
+                client -> ObjectiveHud.place(client, WIDTH, NARROW_HEIGHT)
+                        .filter(placed -> placed.rows().size() == 2)
+                        .filter(placed -> CockpitHud.covers(client, WIDTH, NARROW_HEIGHT).stream()
+                                .noneMatch(placed.box()::overlaps))
+                        .isPresent());
     }
 
     /** The first line names the walking keys as they are bound, and fits with every one of them rebound. */

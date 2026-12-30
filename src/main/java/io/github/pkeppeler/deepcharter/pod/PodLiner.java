@@ -29,7 +29,8 @@ import net.minecraft.sounds.SoundSource;
  * sidestep). The cells are hand lining's, but only those that lava can reach (#432: open cells joined to lava by open
  * cells), and the brick accounting is its too ({@link PodLining#plan}, the rack in {@link PodLining.State}). A tier
  * that does not line in a fall waits until the pod rests, then lines the ring that fell due. The liner works only in a
- * layer: above ground a ring would wall the sky.
+ * layer: above ground a ring would wall the sky. The bricks round a mouth
+ * ({@link PodLining#mouth}, #931) are the lining key's alone: laid by themselves they would shut a neighbour's shaft.
  */
 public final class PodLiner {
     public static final int VERSION = 1;

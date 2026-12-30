@@ -44,6 +44,17 @@ public final class PodHeatShield {
         return tier == 0 ? damage : soak(pod, PodHeatShieldTuning.DEFAULT.tier(tier), damage, times);
     }
 
+    /** Whether {@link #absorb} would let none of {@code damage} past, on the bricks the shield can burn now. */
+    static boolean soaksAll(PodEntity pod, float damage, float times) {
+        int tier = tier(pod);
+        return tier > 0
+                && SOAK.getOrDefault(pod, 0f)
+                                + pod.glazeBricks()
+                                        * PodHeatShieldTuning.DEFAULT.tier(tier).hullPerBrick()
+                                        * times
+                        >= damage;
+    }
+
     /**
      * The hull that a gas blast costs past the shield, which soaks a share of it from tier 3. A wreck's shield soaks
      * none, as with lava. Server only.

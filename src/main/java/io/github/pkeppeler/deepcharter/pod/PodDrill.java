@@ -85,6 +85,14 @@ public final class PodDrill {
 
     public static void init() {}
 
+    /**
+     * The cells of the slab that {@code pod} drills, the way it drills now: inside {@link PodEvents#BORED}, those it
+     * has just bored. Server only.
+     */
+    public static List<BlockPos> slab(PodEntity pod) {
+        return Slab.of(pod, pod.drillDirection()).cells();
+    }
+
     /** {@code depth} is in metres. Above sea level the depth is negative; the drill is no faster for it. */
     public static int drillTicks(PodStats stats, float hardness, int depth) {
         double ticks = hardness
@@ -171,8 +179,10 @@ public final class PodDrill {
         // A sounder that bleeds makes the drill wait before it bores a pocket; the blast then costs the pod at most a
         // share of its hull (PodSounder).
         int drillTier = HardRock.drillTier(pod);
-        slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock));
-        slab.hot().ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
+        Optional<BlockState> hot = slab.hot();
+        Optional<BlockState> lowIn = hot.filter(rock -> HotRock.isLow(pod, rock));
+        slab.hardFor(drillTier).ifPresent(rock -> HardRock.grind(pod, slab.level(), wanted, ticks, rock, lowIn));
+        hot.ifPresent(rock -> HotRock.cutting(pod, rock, ticks));
         float damped = slab.hasCrystal() && DampedHead.fitted(pod) ? DampedHead.SLOWER : 1;
         if (ticks
                 < damped * slab.drillTicks(stats, drillTier)

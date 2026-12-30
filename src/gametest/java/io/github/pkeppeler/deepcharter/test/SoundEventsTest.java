@@ -84,6 +84,8 @@ public class SoundEventsTest {
             "creature.great_listener_leave",
             "creature.great_listener_call",
             "pod.sonar_burst",
+            "creature.scab_stir",
+            "creature.scab_lay",
             "pod.arm_reach",
             "pod.brick_press",
             "pod.hot_rock",
@@ -319,6 +321,7 @@ public class SoundEventsTest {
                 || path.startsWith("creature.limpet_")
                 || path.startsWith("creature.listener_")
                 || path.equals("pod.sonar_burst")
+                || path.startsWith("creature.scab_")
                 || path.equals("pod.arm_reach")
                 || path.equals("pod.brick_press")
                 || path.equals("pod.hot_rock")

@@ -32,6 +32,9 @@ import net.minecraft.world.item.ItemStack;
  * <li>The Hauler's restore, $25,000 and 1 Lymphium (#2550): a dive and a third of a Badger with all its parts in
  * layer 4, three times the Badger's price as that was the Prospector's. Lymphium is no ore and has no price: the
  * Basin's node ({@code LymphiumNodeBlock}) gives it to each charter that has had no Hauler.
+ * <li>The Crawler's restore, $200,000 and 1 Nervium (#713, ADR 0314): half an hour of all one player earns from
+ * their first dive in layer 6. The node in the Great Listener's lair ({@code NerviumNodeBlock}) gives it to each
+ * charter that has driven her off.
  * <li>A rescue tug, $100 (#1627): part of what bringing a wreck home costs in all. The tug is used up when it docks.
  * <li>A repaint, $25 (#1601): a pod's first coat is free, and changing it after costs a quarter of a Mole restore, a
  * small fee (the user's word) that a pilot pays from one layer 1 run without thinking twice, so paint stays a choice of
@@ -114,7 +117,9 @@ public record HangarTuning(
                     "badger",
                     new RestoreCost(8_000, Optional.of(new Catalyst(OreType.FERMIUM, 1, 4_500)), Optional.empty()),
                     "hauler",
-                    new RestoreCost(25_000, Optional.of(new Lymphium(1)), Optional.empty())),
+                    new RestoreCost(25_000, Optional.of(new Lymphium(1)), Optional.empty()),
+                    "crawler",
+                    new RestoreCost(200_000, Optional.of(new Nervium(1)), Optional.empty())),
             24,
             6,
             1,
@@ -173,6 +178,21 @@ public record HangarTuning(
         @Override
         public Item item() {
             return LayerItems.LYMPHIUM;
+        }
+    }
+
+    /**
+     * What a Crawler takes (#713): the node in the Great Listener's lair gives it for as long as it is needed, so no
+     * terminal sells it.
+     */
+    public record Nervium(int count) implements Rare {
+        public Nervium {
+            requireSome(count);
+        }
+
+        @Override
+        public Item item() {
+            return LayerItems.NERVIUM;
         }
     }
 
