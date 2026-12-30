@@ -87,8 +87,8 @@ public final class HardRock {
         int tier = asks(rock);
         Component pod = Optional.ofNullable(own)
                 .map(PodEntity::chassis)
-                .filter(chassis -> chassis.tierCap() >= tier)
-                .or(() -> Chassis.smallestTaking(tier))
+                .filter(chassis -> chassis.cap(ComponentTrack.DRILL) >= tier)
+                .or(() -> Chassis.smallestTaking(ComponentTrack.DRILL, tier))
                 .map(TierRefusal::chassisName)
                 .orElseThrow(() -> new IllegalStateException(
                         "no pod takes the tier " + tier + " drill that " + rock + " asks for"));

@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.hangar.HangarTuning;
 import io.github.pkeppeler.deepcharter.hangar.SpareFuel;
 import io.github.pkeppeler.deepcharter.hangar.TowJob;
 import io.github.pkeppeler.deepcharter.hangar.TowObjective;
+import io.github.pkeppeler.deepcharter.layer.Checkpoint;
 import io.github.pkeppeler.deepcharter.layer.Depth;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -53,6 +54,8 @@ import io.github.pkeppeler.deepcharter.terminal.TownPower;
 import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.UpgradePrices;
 import io.github.pkeppeler.deepcharter.wreck.ProspectorTrail;
+import io.github.pkeppeler.deepcharter.wreck.SiphonChalk;
+import io.github.pkeppeler.deepcharter.wreck.WreckLocator;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -299,6 +302,10 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                     ProspectorTrail.isInBay(player)
                             ? trail().flatMap(hint -> verdict(state, Optional.of(toAnother("empty_bay", hint))))
                             : Optional.empty();
+                case CRAWLER_BELOW ->
+                    inCrawlersLayer()
+                            ? toCrawler().flatMap(found -> verdict(state, Optional.of(found)))
+                            : Optional.empty();
                 case CREW_POD ->
                     riding.isEmpty() && !onTownStreets() && (slot.isEmpty() || !moleHere())
                             ? crewPod().flatMap(pod -> verdict(state, Optional.of(boardCrewPod(pod))))
@@ -319,6 +326,7 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                 case OPEN_STEP -> openStep().flatMap(found -> verdict(state, Optional.of(found)));
                 case NEXT_PROSPECTOR ->
                     trail().flatMap(hint -> verdict(state, Optional.of(toAnother("next_prospector", hint))));
+                case NEXT_CRAWLER -> toCrawler().flatMap(found -> verdict(state, Optional.of(found)));
                 case LATE_START ->
                     LaterStart.goal(server, player.getUUID())
                             .flatMap(goal -> verdict(
@@ -359,6 +367,41 @@ public record ObjectiveLine(Component text, Optional<BlockPos> target, Optional<
                     key(name, way.metres(), Component.translatable("deepcharter.compass." + way.point()), zone),
                     Optional.empty(),
                     Optional.of(way.eighth()));
+        }
+
+        private boolean inCrawlersLayer() {
+            return LayerChain.layerAt(player.level(), player.getBlockY())
+                    .filter(band -> band.layer() == Checkpoint.LAYER)
+                    .isPresent();
+        }
+
+        /** The way to Roz's Crawler, as rough as her chalk has it, for whoever has read a pipe. */
+        private Optional<ObjectiveLine> toCrawler() {
+            // The locator says it better, in the same view.
+            boolean read = riding.flatMap(WreckLocator::reading)
+                    .filter(found -> found.found()
+                            && found.whose() == WreckLocator.Whose.NOBODY
+                            && found.chassis().equals(Optional.of(Chassis.CRAWLER.id())))
+                    .isPresent();
+            return read ? Optional.empty() : SiphonChalk.way(player).map(Facts::toCrawler);
+        }
+
+        private static ObjectiveLine toCrawler(ProspectorTrail.Way way) {
+            if (way.metres() == 0) {
+                return plain(
+                        switch (way.height()) {
+                            case ABOVE -> key("crawler.near.above");
+                            case BELOW -> key("crawler.near.below");
+                            case LEVEL -> key("crawler.near.level");
+                        });
+            }
+            Component point = Component.translatable("deepcharter.compass." + way.point());
+            Component line = switch (way.height()) {
+                case ABOVE -> key("crawler.above", way.metres(), point);
+                case BELOW -> key("crawler.below", way.metres(), point);
+                case LEVEL -> key("crawler.level", way.metres(), point);
+            };
+            return new ObjectiveLine(line, Optional.empty(), Optional.of(way.eighth()));
         }
 
         private boolean ownMole(UUID pod) {

@@ -7,7 +7,9 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.client.charter.ClientCharter;
 import io.github.pkeppeler.deepcharter.client.ui.ScrollList;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
+import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.pod.Chassis;
+import io.github.pkeppeler.deepcharter.pod.HotRock;
 import io.github.pkeppeler.deepcharter.pod.HotRockTuning;
 import io.github.pkeppeler.deepcharter.pod.PodComponents;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
@@ -154,7 +156,10 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
             }
             int badgerId =
                     isToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene, prospectorId, PodRegistry.BADGER, 4);
-            isToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene, badgerId, PodRegistry.HAULER, 5);
+            int haulerId =
+                    isToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene, badgerId, PodRegistry.HAULER, 5);
+            // Heat takes less of its hull, and the page says what the rock takes (#713).
+            isToldWhatTheTierFiveDrillIsFor(context, singleplayer, scene, haulerId, PodRegistry.CRAWLER, 5);
             context.setScreen(() -> null);
         }
     }
@@ -187,6 +192,13 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                 .getServer()
                 .computeOnServer(server -> TestEntities.require(server.overworld(), id, PodEntity.class)
                         .maxHull());
+        float bored = singleplayer
+                .getServer()
+                .computeOnServer(server -> HotRock.hullPerSlab(
+                        TestEntities.require(server.overworld(), id, PodEntity.class),
+                        LayerBlocks.SCORIA.defaultBlockState()));
+        float share = bored / HotRockTuning.DEFAULT.cost(4, hull);
+        String chassis = PodRegistry.chassisOf(type).id();
         for (int width : new int[] {WIDTH, NARROW}) {
             context.setScreen(() -> null);
             context.runOnClient(client -> ClientPlayNetworking.send(new TerminalOpenPayload(scene.terminal())));
@@ -197,7 +209,7 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     "the cap " + cap + " in the view",
                     client -> screen.upgrade()
                             .flatMap(view -> view.pod())
-                            .map(pod -> pod.cap() == cap)
+                            .map(pod -> pod.cap() == cap && pod.chassis().equals(chassis))
                             .orElse(false));
             context.runOnClient(client -> screen.resize(width, HEIGHT));
             context.runOnClient(client -> UpgradeShown.reveal(screen, ComponentTrack.DRILL));
@@ -215,9 +227,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
                     context, "the radiator track", client -> UpgradeShown.isChosen(screen, ComponentTrack.RADIATOR));
             context.runOnClient(client -> checkLayout(screen, ComponentTrack.RADIATOR));
             require(
-                    context.computeOnClient(client -> says(client, "HOT ROCK: " + slab(hull, 4) + " HULL"))
+                    context.computeOnClient(client -> says(client, "HOT ROCK: " + Mth.ceil(bored) + " HULL"))
                             // A Badger takes no better radiator than it has, so nothing is said of the next.
-                            && context.computeOnClient(client -> says(client, "T5: " + slab(hull, 5) + "."))
+                            && context.computeOnClient(client -> says(client, "T5: " + slab(hull, share) + "."))
                                     == (cap == 5)
                             && context.computeOnClient(
                                     client -> says(client, cap == 5 ? "14X FASTER" : "14X AS FAST AS ABOVE")),
@@ -227,9 +239,9 @@ public class UpgradeScreenLayoutClientTest implements FabricClientGameTest {
         return id;
     }
 
-    /** What a slab of hot rock costs a hull of {@code hull} with a radiator of {@code tier}, as the page writes it. */
-    private static int slab(float hull, int tier) {
-        return Mth.ceil(HotRockTuning.DEFAULT.cost(tier, hull));
+    /** What a slab of hot rock costs {@code hull} behind the best radiator, where the chassis takes {@code share}. */
+    private static int slab(float hull, float share) {
+        return Mth.ceil(HotRockTuning.DEFAULT.cost(5, hull) * share);
     }
 
     private static List<String> drawn(Minecraft client) {

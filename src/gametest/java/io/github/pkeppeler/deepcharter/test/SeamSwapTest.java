@@ -50,7 +50,6 @@ import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
@@ -832,7 +831,7 @@ public class SeamSwapTest {
                             firstAfter(
                                             sequence,
                                             swapAt,
-                                            packet -> packet instanceof ClientboundLevelChunkWithLightPacket chunk
+                                            packet -> packet instanceof MockPlayer.ChunkSent chunk
                                                     && chunk.x() == arrival.x()
                                                     && chunk.z() == arrival.z())
                                     < 0,

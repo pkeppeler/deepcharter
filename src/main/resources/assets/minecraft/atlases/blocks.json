@@ -3,6 +3,10 @@
     {
       "type": "minecraft:single",
       "resource": "deepcharter:convoy/drowned_pod"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "deepcharter:convoy/mole_0117"
     }
   ]
 }

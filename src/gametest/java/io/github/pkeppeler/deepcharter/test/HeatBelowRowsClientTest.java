@@ -80,8 +80,8 @@ public class HeatBelowRowsClientTest implements FabricClientGameTest {
     private static void everyPairFits(Minecraft client) {
         int radiator = ComponentTrack.RADIATOR.maxTier();
         int drill = HardRockTuning.DEFAULT.scoriaTier();
-        Component roomier =
-                TierRefusal.chassisName(Chassis.smallestTaking(radiator).orElseThrow());
+        Component roomier = TierRefusal.chassisName(
+                Chassis.smallestTaking(ComponentTrack.RADIATOR, radiator).orElseThrow());
         Map<String, Component> pods = new LinkedHashMap<>();
         pods.put("no pod", pod("no_pod", radiator, drill));
         pods.put("needs both", needsBoth());

@@ -54,6 +54,20 @@ public class PodOverShaftTest {
     private static final int X = 28000;
     private static final int LANE = 32;
     private static final int FLOOR = TestLayers.worldY(1, 60);
+    /**
+     * The first lane of each test, and past the last of them the number of lanes: each starts where the one before it
+     * ends, so that a new chassis moves them and no two share a room. {@link #run} holds each to the lanes it has.
+     */
+    private static final int OWN_SHAFT = 0;
+
+    private static final int PODS = Chassis.drawn().size();
+    private static final int WIDER = OWN_SHAFT + 2 * PODS + 3;
+    private static final int AT_REST = WIDER + PODS + 1;
+    private static final int UNDRIVEN = AT_REST + 2 * PODS;
+    private static final int NOT_ROLLED = UNDRIVEN + PODS + 5;
+    private static final int CUE_LANES = NOT_ROLLED + 4;
+    private static final int LANES = CUE_LANES + 9;
+
     /** Half the width of a lane's room. */
     private static final int ROOM = 11;
 
@@ -339,7 +353,11 @@ public class PodOverShaftTest {
         }
     }
 
-    private static void run(GameTestHelper helper, int firstLane, List<Case> cases) {
+    /** Runs {@code cases} in the lanes from {@code firstLane} up to {@code nextTest}'s first, one each. */
+    private static void run(GameTestHelper helper, int firstLane, int nextTest, List<Case> cases) {
+        if (cases.size() != nextTest - firstLane) {
+            throw failure(helper, "%s cases for the %s lanes from %s", cases.size(), nextTest - firstLane, firstLane);
+        }
         ServerLevel level = TestLayers.level(helper, 1);
         List<Stage> stages = new ArrayList<>();
         List<BlockPos> spots = new ArrayList<>();
@@ -422,7 +440,7 @@ public class PodOverShaftTest {
                 DEPTH,
                 Ground.TUNNEL,
                 new Crossings(false, Drive.CRUISE, Drive.REVERSE)));
-        run(helper, 0, cases);
+        run(helper, OWN_SHAFT, WIDER, cases);
     }
 
     @GameTest(maxTicks = MAX_TICKS)
@@ -444,7 +462,7 @@ public class PodOverShaftTest {
                 DEPTH,
                 Ground.TUNNEL_END,
                 new Crossings(true, Drive.CRUISE, Drive.SPRINTING)));
-        run(helper, 20, cases);
+        run(helper, WIDER, AT_REST, cases);
     }
 
     /** At rest over the hole, in the clear or on its lip, the pod stays until sprint alone takes it down. */
@@ -473,7 +491,7 @@ public class PodOverShaftTest {
                         })));
             }
         }
-        run(helper, 28, cases);
+        run(helper, AT_REST, UNDRIVEN, cases);
     }
 
     /** Nobody can ask a pod with no pilot, no fuel or no hull to go down, so it stays, whatever put it there. */
@@ -530,7 +548,7 @@ public class PodOverShaftTest {
             stage.pod().setPos(stage.pod().position().add(0, 0, 0.03));
             return stage.pod().getZ() > stage.middle.z + 3;
         }));
-        run(helper, 48, cases);
+        run(helper, UNDRIVEN, NOT_ROLLED, cases);
     }
 
     private static Case stays(Chassis chassis, String what, Consumer<Stage> happens) {
@@ -614,7 +632,7 @@ public class PodOverShaftTest {
                     }
                     return down;
                 })));
-        run(helper, 60, cases);
+        run(helper, NOT_ROLLED, CUE_LANES, cases);
     }
 
     /** The cue: at rest over a shaft, in the clear or on its lip, the pilot is told the keys, three times a stop. */
@@ -637,7 +655,7 @@ public class PodOverShaftTest {
             stage.check(heard(stage).isEmpty(), "a pilot who drives across should be told nothing: " + heard(stage));
             return done;
         }));
-        run(helper, 38, cases);
+        run(helper, CUE_LANES, LANES, cases);
     }
 
     private static Case told(

@@ -56,7 +56,7 @@ CaveOreSurveyTest 12
 ChargeLauncherTest 40
 CharterCoreTest 1
 CharterSidebarTest 1
-CheckpointTest 1 # measured in batches #2810 #2819
+CheckpointTest 2
 ChunkTaskQueueOrderTest 1
 ChunkUnloadTest 1
 ChunkWritesTest 1
@@ -83,13 +83,14 @@ ConvoyNineTest 15
 CostReachTest 1
 CrashedLanderTest 25
 CrateCaveSealTest 3
+CrawlerWreckTest 17 # first guess, no batch yet
 CrewBelowTest 70
 CrewMapTest 6
 CrewWaypointTest 1
 DamageKnockbackTest 1
 DebtShownTest 1
 DeepCharterGameTest 1
-DeepLavaTest 11 # measured in batches #2810 #2819
+DeepLavaTest 15
 DeepOutpostTest 10
 DeepestPointTest 12
 DigMetalTest 1
@@ -104,6 +105,9 @@ DriveJudgeTest 1
 DroppedChargeTest 28
 DrownedDeepOrderTest 18
 DrownedDeepTest 6
+DrownedShaftCurrentTest 27 # first guess, no batch yet
+DrownedShaftLinesTest 32 # first guess, no batch yet
+DrownedShaftTest 52 # first guess, no batch yet
 EconomyAffordabilityTest 1
 EconomyBalanceTest 8
 EconomyTest 1
@@ -123,6 +127,7 @@ FindSetsTest 5
 FindsTest 1
 FinishedOutsideTickTest 1
 FirstDiveTest 11
+FitterSeatTest 11 # first guess, no batch yet
 FlueScrapeTest 3
 ForceSendProbeTest 1
 FoundingMoleHangarTest 1
@@ -140,9 +145,9 @@ GrainedCrustDecoyTest 11
 GrainedCrustTest 39
 GreatListenerBodyTest 10
 GreatListenerCallTest 1
-GreatListenerCrewTest 55 # measured in batches #2803 #2806 #2810 #2819
-GreatListenerFightTest 69 # measured in batches #2803 #2806 #2810 #2819
-GreatListenerLairTest 57 # measured in batches #2803 #2806 #2810 #2819
+GreatListenerCrewTest 52 # measured in batches #2803 #2806 #2810 #2819 #2826
+GreatListenerFightTest 69 # measured in batches #2803 #2806 #2810 #2819 #2826
+GreatListenerLairTest 63 # measured in batches #2803 #2806 #2810 #2819 #2826
 HandBreakTest 30
 HandChargeTest 27
 HandDepthTest 14
@@ -190,7 +195,7 @@ LayerTerrainTest 24
 LeftoverGuardTest 2
 LightSyncRingHoldTest 20
 LightSyncSafetyNetTest 38
-LightTowerCrewTest 81 # measured in batches #2803 #2806 #2810 #2819
+LightTowerCrewTest 77 # measured in batches #2803 #2806 #2810 #2819 #2826
 LightTowerTest 104
 LightWatchReportTest 8
 LimpetTest 96
@@ -204,7 +209,7 @@ LoosePartFittingTest 1
 LootTableDropsTest 1
 M2SliceTest 1
 MachineAndChapterStingsTest 2
-MagmaBeltTest 6 # measured in batches #2810 #2819
+MagmaBeltTest 6
 MaterialsTreeTest 1
 MineTimberTest 1
 MockPlayersTest 4
@@ -251,6 +256,11 @@ PartRetuneTest 1
 PencilPathsTest 3
 PendingSequencesTest 1
 PhonographTest 2
+PlacedNotesCrewTest 31 # first guess, no batch yet
+PlacedNotesExplorerTest 42 # first guess, no batch yet
+PlacedNotesKnownGroundTest 31 # first guess, no batch yet
+PlacedNotesMoleTest 47 # first guess, no batch yet
+PlacedNotesTest 65 # first guess, no batch yet
 PlayLogTest 24
 PodAttachmentTest 36
 PodBraceTest 6
@@ -343,6 +353,7 @@ ShippedChassisTest 61
 ShippedItemIdsTest 1
 SidewaysChargeTest 20
 SignalDecayTest 1
+SiphonChalkTest 28 # first guess, no batch yet
 SkinAssetsTest 1
 SkyTimelineTest 2
 SleeperSettlingPacingTest 13
@@ -396,9 +407,11 @@ TowCableCraftableTest 1
 TowCableOnFootTest 3
 TowChainTest 3
 TowJobTest 35
+TowNeverJumpsTest 34 # measured in batches #2826
 TowOutOfSightTest 10
 TowRescueHintTest 15
-TowTightBoreTest 70 # measured in batches #2803 #2806 #2810 #2819
+TowThroughRealRockTest 39 # measured in batches #2826
+TowTightBoreTest 69 # measured in batches #2803 #2806 #2810 #2819 #2826
 TowingTest 40
 TownBayGuardTest 7
 TownPowerTest 4

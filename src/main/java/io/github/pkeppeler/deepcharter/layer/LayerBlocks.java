@@ -310,6 +310,31 @@ public final class LayerBlocks {
                     .lightLevel(state -> state.getValue(DrownedPodBlock.PART) == DrownedPodBlock.Part.HULL ? 9 : 0)
                     .noOcclusion()
                     .noLootTable()));
+    /**
+     * MOLE-0117 on the floor of Black Water (#2760): dark, and nothing breaks it. It has no item.
+     */
+    public static final Block MOLE_0117 = registerBlockOnly(
+            id("mole_0117"),
+            key -> new Mole0117Block(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(-1.0F, Blocks.BEDROCK.getExplosionResistance())
+                    .sound(SoundType.METAL)
+                    .lightLevel(Mole0117Block::light)
+                    .noOcclusion()
+                    .noLootTable()));
+    /**
+     * A miner's lamp, left burning beside a Note ({@link MinersLampBlock}, #2760). It breaks, so it never stops a pod,
+     * and it has no item and drops nothing, as {@link #WRECK_LAMP}.
+     */
+    public static final Block MINERS_LAMP = registerBlockOnly(
+            id("miners_lamp"),
+            key -> new MinersLampBlock(BlockBehaviour.Properties.of()
+                    .setId(key)
+                    .strength(0.5F)
+                    .sound(SoundType.LANTERN)
+                    .lightLevel(state -> MinersLampBlock.LIGHT)
+                    .noOcclusion()
+                    .noLootTable()));
     /** The Basin's Lymphium node (#2550), which gives the item and is never used up. It has no item of its own. */
     public static final Block LYMPHIUM_NODE = registerBlockOnly(
             id("lymphium_node"),
@@ -360,6 +385,12 @@ public final class LayerBlocks {
 
     /** The rock that a layer's noise settings fill the ground with, and that the zone fill (ADR 0015) turns into ore and hazards. */
     public static final TagKey<Block> GROUND = TagKey.create(Registries.BLOCK, id("layer_ground"));
+
+    /**
+     * What lava and water leave where they meet. The layers' own rock is all of the mod's blocks, so in a layer these
+     * come of that, or a player put them there.
+     */
+    public static final TagKey<Block> LAVA_STONE = TagKey.create(Registries.BLOCK, id("lava_stone"));
 
     /**
      * The ground of the layer that holds height {@code y} in {@code level}, for a room that is sealed or filled there: the layer's own rock,

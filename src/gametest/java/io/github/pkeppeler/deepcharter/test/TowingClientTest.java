@@ -3,7 +3,9 @@ package io.github.pkeppeler.deepcharter.test;
 import static io.github.pkeppeler.deepcharter.test.support.ClientChecks.require;
 import static io.github.pkeppeler.deepcharter.test.support.Inputs.FORWARD;
 
+import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.client.pod.TowChainRenderer;
+import io.github.pkeppeler.deepcharter.pod.Chassis;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -43,6 +45,14 @@ public class TowingClientTest implements FabricClientGameTest {
     private static final double MIN_FOLLOWED_BLOCKS = 5;
     /** What the client's pods may disagree by: each one is interpolated from what the server last sent. */
     private static final double CLIENT_LAG_BLOCKS = 1.5;
+
+    private static final int BORE_Z = Z + 24;
+    private static final int BORE_LENGTH = 22;
+    private static final int BORE_HEIGHT = 14;
+    /** Blocks a tick: as fast as a rotor climbs, and as fast as a tow behind such a tower catches up. */
+    private static final double[] PACES = {0.35, 0.85};
+    /** The client's slide over two ticks and the tick that a move is on its way, which is 3, and one late move. */
+    private static final double MOST_TICKS_BEHIND = 4;
 
     /** The two pods by UUID: a pod whose chunk is unloaded and loaded again comes back as a new entity with a new id. */
     private record Rig(UUID tower, UUID towed) {}
@@ -155,7 +165,118 @@ public class TowingClientTest implements FabricClientGameTest {
                                 == null,
                         "The renderer should draw no line once the cable is off");
             });
+            for (double pace : PACES) {
+                seesNoTowInTheRock(context, two, pace);
+            }
         }
+    }
+
+    /**
+     * A tower flies through a bore as wide as the pods, round a bend and up a shaft, {@code pace} blocks a tick. The
+     * client draws its tow round the bend after it, never deeper in the rock than one tick of the tow's own way, with
+     * the cable's end on its hull (#2781).
+     */
+    private static void seesNoTowInTheRock(ClientGameTestContext context, TwoPlayerServer two, double pace) {
+        Vec3 start = new Vec3(X + 1, FLOOR_Y, BORE_Z + 9);
+        Vec3 bend = new Vec3(X + 1, FLOOR_Y, BORE_Z + BORE_LENGTH - 1);
+        double level = bend.z - start.z;
+        two.server().runOnServer(server -> bore(server.overworld()));
+        ClientWait.overworldEntityTicking(context, two.server(), start, bend);
+        double trail = TowTuning.DEFAULT.trailDistance(Chassis.MOLE, Chassis.MOLE);
+        Rig rig = two.server().computeOnServer(server -> {
+            PodEntity tower = spawn(server.overworld(), start);
+            PodEntity towed = spawn(server.overworld(), start.add(0, 0, -trail));
+            PodTowing.attach(tower, towed);
+            return new Rig(tower.getUUID(), towed.getUUID());
+        });
+        ClientWait.until(
+                context,
+                "the client sees both pods in the bore",
+                client -> podIfPresent(client, rig.tower()) != null
+                        && podIfPresent(client, rig.towed()) != null
+                        && PodTowing.isTowed(pod(client, rig.towed())));
+        Vec3[] was = {start.add(0, 0, -trail)};
+        double longest = 0;
+        double deepest = 0;
+        double furthest = 0;
+        double cableOff = 0;
+        int ticks = (int) Math.ceil((level + BORE_HEIGHT + 6) / pace);
+        for (int tick = 1; tick <= ticks; tick++) {
+            double way = tick * pace;
+            Vec3 at = way <= level ? start.add(0, 0, way) : bend.add(0, way - level, 0);
+            two.server().runOnServer(server -> {
+                PodEntity tower = TestEntities.require(server.overworld(), rig.tower(), PodEntity.class);
+                tower.setPos(at);
+                tower.setDeltaMovement(Vec3.ZERO);
+            });
+            context.waitTick();
+            Vec3 now = two.server()
+                    .computeOnServer(server -> TestEntities.require(server.overworld(), rig.towed())
+                            .position());
+            longest = Math.max(longest, now.distanceTo(was[0]));
+            was[0] = now;
+            double[] seen = context.computeOnClient(client -> {
+                PodEntity towed = pod(client, rig.towed());
+                Vec3 camera = ClientSession.player(client).position();
+                TowChainRenderer.Chain chain = Objects.requireNonNull(TowChainRenderer.chainFor(
+                        ClientLight.clientLevel(client),
+                        towed,
+                        List.of(pod(client, rig.tower()), towed),
+                        1f,
+                        camera.x,
+                        camera.y,
+                        camera.z));
+                int end = chain.curve.links;
+                Vec3 hitch = new Vec3(chain.curve.x[end], chain.curve.y[end], chain.curve.z[end]);
+                return new double[] {
+                    depth(towed),
+                    towed.position().distanceTo(now),
+                    Math.sqrt(towed.getBoundingBox().distanceToSqr(hitch))
+                };
+            });
+            deepest = Math.max(deepest, seen[0]);
+            furthest = Math.max(furthest, seen[1]);
+            cableOff = Math.max(cableOff, seen[2]);
+        }
+        DeepCharter.LOGGER.info(
+                "[tow-drawn] pace {}: longest step {}, drawn {} deep in the rock, {} behind the server, cable {} off",
+                pace,
+                longest,
+                deepest,
+                furthest,
+                cableOff);
+        double end = was[0].y;
+        require(end > FLOOR_Y + BORE_HEIGHT - 4, "the tow should have come up the shaft, it is at " + was[0]);
+        two.server().runOnServer(server -> {
+            TestEntities.require(server.overworld(), rig.tower()).discard();
+            TestEntities.require(server.overworld(), rig.towed()).discard();
+        });
+        String at = " at " + pace + " blocks a tick, its longest step " + longest;
+        require(deepest <= longest, "the client drew the tow " + deepest + " blocks deep in the rock" + at);
+        require(furthest <= MOST_TICKS_BEHIND * longest, "the client drew the tow " + furthest + " blocks behind" + at);
+        require(cableOff < 0.1, "the cable ends " + cableOff + " blocks off the drawn hull" + at);
+    }
+
+    /** How deep the drawn hull of {@code pod} is in the rock: what has to come off its every side to free it. */
+    private static double depth(PodEntity pod) {
+        double off = 0;
+        while (off < pod.getBbWidth() / 2
+                && !pod.level().noBlockCollision(pod, pod.getBoundingBox().deflate(off))) {
+            off += 0.01;
+        }
+        return off;
+    }
+
+    /**
+     * A tunnel along z and a shaft up from its end, just wide and high enough for a Mole, in rock that is open above
+     * the shaft.
+     */
+    private static void bore(ServerLevel level) {
+        int end = BORE_Z + BORE_LENGTH;
+        fill(level, X - 2, X + 3, FLOOR_Y - 2, FLOOR_Y + BORE_HEIGHT, BORE_Z - 2, end + 2, Blocks.STONE);
+        fill(level, X - 2, X + 3, FLOOR_Y + BORE_HEIGHT + 1, FLOOR_Y + BORE_HEIGHT + 12, BORE_Z, end + 2, Blocks.AIR);
+        fill(level, X, X + 1, FLOOR_Y, FLOOR_Y + 2, BORE_Z, end - 1, Blocks.AIR);
+        fill(level, X, X + 1, FLOOR_Y, FLOOR_Y + BORE_HEIGHT, end - 2, end - 1, Blocks.AIR);
     }
 
     /** The client's copy of the pod, or null while it does not see it. */
@@ -197,9 +318,14 @@ public class TowingClientTest implements FabricClientGameTest {
     }
 
     private static void fill(ServerLevel level, int yFrom, int yTo, Block block) {
-        for (int x = X - 4; x <= X + 5; x++) {
+        fill(level, X - 4, X + 5, yFrom, yTo, Z - 6, Z + 16, block);
+    }
+
+    private static void fill(
+            ServerLevel level, int xFrom, int xTo, int yFrom, int yTo, int zFrom, int zTo, Block block) {
+        for (int x = xFrom; x <= xTo; x++) {
             for (int y = yFrom; y <= yTo; y++) {
-                for (int z = Z - 6; z <= Z + 16; z++) {
+                for (int z = zFrom; z <= zTo; z++) {
                     level.setBlock(new BlockPos(x, y, z), block.defaultBlockState(), 3);
                 }
             }

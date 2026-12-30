@@ -549,7 +549,7 @@ public final class UpgradeScreen extends TerminalViewScreen {
             case OVER_CAP -> {
                 // The price comes before the refusal, so a tier past the pod's cap still says what it will cost
                 // (#1507); a row too narrow takes the short refusal, and at last the unpriced one.
-                Optional<Chassis> needs = Chassis.smallestTaking(tier);
+                Optional<Chassis> needs = Chassis.smallestTaking(offer.track(), tier);
                 for (String wording : List.of("", "_short")) {
                     wordings.add(Component.translatable(
                             "screen.deepcharter.upgrade.over_cap", tier, Money.format(price), refusal(needs, wording)));
@@ -932,14 +932,15 @@ public final class UpgradeScreen extends TerminalViewScreen {
         TrackOffer hull = TrackOffer.of(upgrade().flatMap(UpgradeView::pod).orElseThrow(), ComponentTrack.HULL);
         float most = hull.lean().of(UpgradeStat.HULL)
                 * UpgradeStat.HULL.value(hull.slot().effective()).orElseThrow();
+        float heat = offer.lean().of(UpgradeStat.HEAT_DAMAGE);
         int now = offer.slot().effective();
         int next = now + 1;
         HotRockTuning tuning = HotRockTuning.DEFAULT;
         boolean best = next > Math.min(offer.cap(), offer.track().maxTier());
         return List.of(Component.translatable(
                         best ? key + ".best" : key,
-                        Mth.ceil(tuning.cost(now, most)),
-                        Mth.ceil(tuning.cost(next, most)),
+                        Mth.ceil(tuning.cost(now, most) * heat),
+                        Mth.ceil(tuning.cost(next, most) * heat),
                         next,
                         Math.round(LayerTuning.DEFAULT.lavaTimes(HotRock.LAYER, Float.MAX_VALUE)))
                 .getString()

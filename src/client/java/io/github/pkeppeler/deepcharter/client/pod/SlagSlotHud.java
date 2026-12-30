@@ -5,6 +5,7 @@ import io.github.pkeppeler.deepcharter.client.ui.CrtTuning;
 import io.github.pkeppeler.deepcharter.client.ui.HudKeepClear;
 import io.github.pkeppeler.deepcharter.ore.SlagBrick;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
+import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -64,7 +65,10 @@ public final class SlagSlotHud {
         if (bricks == 0 && !PodLining.usesBrick(pod)) {
             return Optional.empty();
         }
-        Optional<Component> key = pod.getControllingPassenger() == player && !LiningKeys.LINE.isUnbound()
+        // The key is the fitter's while they are on watch (#713): the pilot's press would be refused.
+        boolean lays = pod.getControllingPassenger() == player
+                && PodFitter.of(pod).by().isEmpty();
+        Optional<Component> key = lays && !LiningKeys.LINE.isUnbound()
                 ? Optional.of(LiningKeys.LINE.getTranslatedKeyMessage())
                 : Optional.empty();
         return Optional.of(new Reading(bricks, key));

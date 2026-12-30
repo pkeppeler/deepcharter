@@ -32,6 +32,7 @@ import io.github.pkeppeler.deepcharter.pod.PodGrowth;
 import io.github.pkeppeler.deepcharter.pod.PodLimpets;
 import io.github.pkeppeler.deepcharter.pod.PodListening;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
 import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.pod.PodSonar;
 import io.github.pkeppeler.deepcharter.pod.PodTowing;
@@ -570,7 +571,10 @@ public class HushTest {
             GameTestHelper helper, HushArena arena, MockPlayer gunner, PodEntity pod, Consumable round) {
         ServerPlayer operator = gunner.player();
         if (arena.ticks() == 10) {
-            expect(helper, PodSeats.swap(pod, operator) == PodSeats.Swap.TO_LAUNCHER, "it takes the launcher");
+            expect(
+                    helper,
+                    PodSeats.swap(pod, operator, PodSeat.OPERATOR) == PodSeats.Swap.TO_LAUNCHER,
+                    "it takes the launcher");
         } else if (arena.ticks() == 12) {
             operator.lookAt(EntityAnchorArgument.Anchor.EYES, arena.at(ROUND_DX, LANE_DZ));
             ChargeLauncher.Aim aim = ChargeLauncher.aim(pod, operator, round);
@@ -1790,7 +1794,7 @@ public class HushTest {
                     operator[0] = arena.person("HushOperator", 4, -10);
                     expect(helper, operator[0].player().startRiding(launcher[0]), "the operator boards");
                     launcher[0].setOnGround(true);
-                    PodSeats.Swap swap = PodSeats.swap(launcher[0], operator[0].player());
+                    PodSeats.Swap swap = PodSeats.swap(launcher[0], operator[0].player(), PodSeat.OPERATOR);
                     expect(helper, swap == PodSeats.Swap.TO_LAUNCHER, "they take the operator's seat: %s", swap);
                 },
                 arena -> {

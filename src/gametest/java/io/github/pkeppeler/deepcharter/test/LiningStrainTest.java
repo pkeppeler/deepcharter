@@ -11,15 +11,19 @@ import io.github.pkeppeler.deepcharter.pod.LiningStrainTuning;
 import io.github.pkeppeler.deepcharter.pod.PodCoolant;
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodEvents;
+import io.github.pkeppeler.deepcharter.pod.PodFitter;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
 import io.github.pkeppeler.deepcharter.pod.PodFuel;
 import io.github.pkeppeler.deepcharter.pod.PodLiner;
 import io.github.pkeppeler.deepcharter.pod.PodLining;
 import io.github.pkeppeler.deepcharter.pod.PodRegistry;
+import io.github.pkeppeler.deepcharter.pod.PodSeat;
+import io.github.pkeppeler.deepcharter.pod.PodSeats;
 import io.github.pkeppeler.deepcharter.test.support.FarChunks;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayer;
 import io.github.pkeppeler.deepcharter.test.support.MockPlayers;
+import io.github.pkeppeler.deepcharter.test.support.OddPods;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ScannerPods;
 import io.github.pkeppeler.deepcharter.test.support.TestEntities;
@@ -32,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -687,6 +692,259 @@ public class LiningStrainTest {
         });
     }
 
+    /** Cuts the bore, which is cut for a Mole, to the wider pod in it, and puts a brick and its lava in the wall. */
+    private static BlockPos wallBesideAWidePod(Bore bore) {
+        PodFootprint foot = PodFootprint.of(bore.pod());
+        BlockPos low = new BlockPos(foot.lowX(), foot.feetY(), foot.lowZ());
+        RoomCarver.carve(
+                bore.level(),
+                low,
+                low.offset(foot.width() - 1, foot.height(), foot.width() - 1),
+                Blocks.AIR.defaultBlockState());
+        BlockPos wall = low.offset(foot.width(), 1, 1);
+        bore.level().setBlock(wall, brick(0, false), Block.UPDATE_CLIENTS);
+        bore.level().setBlock(wall.east(), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+        return wall;
+    }
+
+    /** Three more for the four-seat pod (#713): the navigator, the operator and the fitter, in this order. */
+    private static List<MockPlayer> mates(GameTestHelper helper, int room) {
+        return Stream.of("nav", "op", "fit")
+                .map(seat -> {
+                    MockPlayer mate = MockPlayers.join(helper, "strain-" + seat + "-" + room);
+                    mate.player().setGameMode(GameType.SURVIVAL);
+                    mate.player().setPermanentlyInvulnerable(true);
+                    return mate;
+                })
+                .toList();
+    }
+
+    private static void board(GameTestHelper helper, Bore bore, List<MockPlayer> mates) {
+        for (MockPlayer mate : mates) {
+            mate.teleportTo(bore.level(), bore.pod().position(), 0f, 0f);
+            expect(helper, mate.player().startRiding(bore.pod(), true, false), "a mate could not board");
+        }
+        expect(helper, PodSeat.isFitter(bore.pod(), mates.get(2).player()), "the fourth aboard is no fitter");
+    }
+
+    /**
+     * Four aboard (#713): the navigator and the operator are told to tell the pilot, the fitter reads their own key,
+     * and the pilot has the readout. That readout is told whose key has a brick.
+     */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void eachOfFourIsToldWhatTheyCanDo(GameTestHelper helper) {
+        List<MockPlayer> mates = mates(helper, 33);
+        String aboard = "deepcharter.pod.lining.crack_aboard";
+        String key = "deepcharter.pod.lining.crack_fitter";
+        int[] warnedAt = {0};
+        stage(
+                helper,
+                OddPods.CREWED_TYPE,
+                33,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    wallBesideAWidePod(bore);
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                    board(helper, bore, mates);
+                },
+                (bore, tick) -> {
+                    if (warnedAt[0] == 0 && bore.phase().equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                        warnedAt[0] = tick;
+                        expectKeys(helper, bore, true, true);
+                        PodLining.modify(bore.pod(), state -> LiningStocks.state(0, 0, 0, false, false));
+                        mates.get(2).player().getInventory().add(new ItemStack(SlagBrick.item(), 2));
+                    }
+                    // What is sent arrives a tick or two later.
+                    if (warnedAt[0] > 0 && tick == warnedAt[0] + 5) {
+                        expectKeys(helper, bore, false, true);
+                        for (int i = 0; i < 3; i++) {
+                            List<Component> bar = mates.get(i).actionBarMessages();
+                            boolean fitter = i == 2;
+                            expect(
+                                    helper,
+                                    said(bar, key) == fitter && said(bar, aboard) != fitter,
+                                    "seat %s was told %s",
+                                    i + 2,
+                                    bar);
+                        }
+                        List<Component> pilot = bore.pilot().actionBarMessages();
+                        expect(helper, !said(pilot, aboard) && !said(pilot, key), "the pilot was told %s", pilot);
+                        mates.get(2).player().getInventory().clearContent();
+                    }
+                    if (warnedAt[0] > 0 && tick == warnedAt[0] + 8) {
+                        expectKeys(helper, bore, false, false);
+                        finish(helper, bore);
+                    }
+                });
+    }
+
+    /** With nobody at the controls the rider without gauges is sent to whoever minds the pod, by their seat. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void withNoPilotTheFitterIsSentToTheOperator(GameTestHelper helper) {
+        sentToTheMinder(helper, 35, PodSeat.OPERATOR, "deepcharter.pod.lining.crack_operator_minds");
+    }
+
+    @GameTest(maxTicks = MAX_TICKS)
+    public void withNoPilotTheOperatorIsSentToTheFitter(GameTestHelper helper) {
+        sentToTheMinder(helper, 36, PodSeat.FITTER, "deepcharter.pod.lining.crack_fitter_minds");
+    }
+
+    /** Two aboard, both at the work seats, with no brick: the one at {@code minds} minds the pod. */
+    private static void sentToTheMinder(GameTestHelper helper, int room, PodSeat minds, String line) {
+        MockPlayer mate = MockPlayers.join(helper, "strain-mate-" + room);
+        mate.player().setPermanentlyInvulnerable(true);
+        int[] warnedAt = {0};
+        stage(
+                helper,
+                OddPods.CREWED_TYPE,
+                room,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    wallBesideAWidePod(bore);
+                    PodLining.modify(bore.pod(), state -> LiningStocks.state(0, 0, 0, false, false));
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                    mate.teleportTo(bore.level(), bore.pod().position(), 0f, 0f);
+                    expect(helper, mate.player().startRiding(bore.pod(), true, false), "the mate could not board");
+                },
+                (bore, tick) -> {
+                    // Seats change once the pod is at rest.
+                    if (bore.pod().onGround() && bore.pod().getControllingPassenger() != null) {
+                        PodSeat other = minds == PodSeat.OPERATOR ? PodSeat.FITTER : PodSeat.OPERATOR;
+                        // Who swaps goes last in the order, and the first minds the pod.
+                        PodSeats.swap(bore.pod(), bore.pilot().player(), minds);
+                        PodSeats.swap(bore.pod(), mate.player(), other);
+                    }
+                    if (warnedAt[0] == 0 && bore.phase().equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                        warnedAt[0] = tick;
+                        expect(
+                                helper,
+                                PodSeats.onWatch(bore.pod()) == bore.pilot().player()
+                                        && bore.pod().getControllingPassenger() == null,
+                                "the one who swapped first should mind the pod from the seat %s",
+                                minds);
+                    }
+                    if (warnedAt[0] > 0 && tick == warnedAt[0] + 5) {
+                        List<Component> bar = mate.actionBarMessages();
+                        expect(
+                                helper,
+                                said(bar, line) && !said(bar, "deepcharter.pod.lining.crack_aboard"),
+                                "the mate was told %s",
+                                bar);
+                        List<Component> minder = bore.pilot().actionBarMessages();
+                        expect(helper, !said(minder, line), "who minds the pod was told %s", minder);
+                        finish(helper, bore);
+                    }
+                });
+    }
+
+    /** A Badger with its operator alone: they have the gauges, and so the readout's line and not this one. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void aBadgersOperatorAloneIsNotSentToAPilot(GameTestHelper helper) {
+        int[] warnedAt = {0};
+        stage(
+                helper,
+                PodRegistry.BADGER,
+                37,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    wallBesideAWidePod(bore);
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                },
+                (bore, tick) -> {
+                    if (bore.pod().onGround() && bore.pod().getControllingPassenger() != null) {
+                        PodSeats.swap(bore.pod(), bore.pilot().player(), PodSeat.OPERATOR);
+                    }
+                    if (warnedAt[0] == 0 && bore.phase().equals(Optional.of(LiningStrain.Phase.WARNING))) {
+                        warnedAt[0] = tick;
+                        expect(
+                                helper,
+                                PodSeat.isOperator(bore.pod(), bore.pilot().player()),
+                                "the one aboard is not at the launcher");
+                    }
+                    if (warnedAt[0] > 0 && tick == warnedAt[0] + 5) {
+                        List<Component> bar = bore.pilot().actionBarMessages();
+                        expect(
+                                helper,
+                                !said(bar, "deepcharter.pod.lining.crack_aboard")
+                                        && !said(bar, "deepcharter.pod.lining.crack_operator_minds"),
+                                "the operator alone was told %s",
+                                bar);
+                        finish(helper, bore);
+                    }
+                });
+    }
+
+    private static void expectKeys(GameTestHelper helper, Bore bore, boolean pilot, boolean fitter) {
+        LiningStrain.Sign sign = LiningStrain.sign(bore.pod()).orElseThrow();
+        expect(
+                helper,
+                sign.stocked() == pilot && sign.fitter() == fitter,
+                "a brick with the pilot %s and the fitter %s, not %s",
+                pilot,
+                fitter,
+                sign);
+    }
+
+    /** The fitter's watch (#713) lays the brick again at its hairline: nobody is warned, and the place holds longer. */
+    @GameTest(maxTicks = MAX_TICKS)
+    public void theFittersWatchLaysACrackedBrickAgain(GameTestHelper helper) {
+        List<MockPlayer> mates = mates(helper, 34);
+        BlockPos[] wall = {null};
+        int[] mendedAt = {0};
+        stage(
+                helper,
+                OddPods.CREWED_TYPE,
+                34,
+                LAYER,
+                brick(0, false),
+                bore -> {
+                    wall[0] = wallBesideAWidePod(bore);
+                    bore.strain(LIMIT - TUNING.lookTicks());
+                    board(helper, bore, mates);
+                    PodLining.toggle(mates.get(2).player());
+                    expect(helper, PodFitter.of(bore.pod()).by().isPresent(), "the watch did not start");
+                },
+                (bore, tick) -> {
+                    int relined = bore.state()
+                            .place()
+                            .map(LiningStrain.Place::relined)
+                            .orElse(0);
+                    if (mendedAt[0] == 0 && relined > 0) {
+                        mendedAt[0] = tick;
+                    }
+                    if (mendedAt[0] == 0 || tick < mendedAt[0] + TUNING.weepTicks()) {
+                        expect(
+                                helper,
+                                bore.phase()
+                                        .filter(phase -> phase != LiningStrain.Phase.HAIRLINE)
+                                        .isEmpty(),
+                                "the crack came to %s under a watch",
+                                bore.phase());
+                        return;
+                    }
+                    expect(
+                            helper,
+                            bore.level().getBlockState(wall[0]).getValueOrElse(SlagBrickBlock.CRACK, -1) == 0,
+                            "the wall is %s",
+                            bore.level().getBlockState(wall[0]));
+                    PodFitter.State watch = PodFitter.of(bore.pod());
+                    expect(
+                            helper,
+                            watch.by().isPresent() && watch.used() == 1,
+                            "one brick, and the watch goes on, not %s",
+                            watch);
+                    expect(helper, PodLining.of(bore.pod()).bricks() == 7, "the rack is not one brick down");
+                    for (MockPlayer mate : mates) {
+                        List<Component> bar = mate.actionBarMessages();
+                        expect(helper, !said(bar, "deepcharter.pod.lining.crack_aboard"), "a mate was told %s", bar);
+                    }
+                    finish(helper, bore);
+                });
+    }
+
     /** The line above the item bar is for a rider whose seat has no gauges, and not for the pilot. */
     @GameTest(maxTicks = MAX_TICKS)
     public void aRiderWithNoGaugesIsToldToTellThePilot(GameTestHelper helper) {
@@ -701,17 +959,7 @@ public class LiningStrainTest {
                 LAYER,
                 brick(0, false),
                 bore -> {
-                    // The Prospector is wider than the bore, which is cut for a Mole.
-                    PodFootprint foot = PodFootprint.of(bore.pod());
-                    BlockPos low = new BlockPos(foot.lowX(), foot.feetY(), foot.lowZ());
-                    RoomCarver.carve(
-                            bore.level(),
-                            low,
-                            low.offset(foot.width() - 1, foot.height(), foot.width() - 1),
-                            Blocks.AIR.defaultBlockState());
-                    BlockPos wall = low.offset(foot.width(), 1, 1);
-                    bore.level().setBlock(wall, brick(0, false), Block.UPDATE_CLIENTS);
-                    bore.level().setBlock(wall.east(), Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    wallBesideAWidePod(bore);
                     bore.strain(LIMIT - TUNING.lookTicks());
                     mate.teleportTo(bore.level(), bore.pod().position(), 0f, 0f);
                     expect(helper, mate.player().startRiding(bore.pod(), true, false), "the rider could not board");

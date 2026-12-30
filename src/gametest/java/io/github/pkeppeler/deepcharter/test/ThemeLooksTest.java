@@ -15,6 +15,7 @@ import io.github.pkeppeler.deepcharter.client.theme.GreatListenerLook;
 import io.github.pkeppeler.deepcharter.client.theme.HudLook;
 import io.github.pkeppeler.deepcharter.client.theme.HushLook;
 import io.github.pkeppeler.deepcharter.client.theme.MarkerLook;
+import io.github.pkeppeler.deepcharter.client.theme.MoleLampLook;
 import io.github.pkeppeler.deepcharter.client.theme.PanelLook;
 import io.github.pkeppeler.deepcharter.client.theme.PlinthLook;
 import io.github.pkeppeler.deepcharter.client.theme.PodPaintLook;
@@ -489,6 +490,11 @@ public class ThemeLooksTest {
                         0x5066C8FF),
                 XrayLook.of(area("xray", null)));
         expect(helper, "wreck_marker", new WreckMarkerLook(0xFFFF7A2A), WreckMarkerLook.of(area("wreck_marker", null)));
+        expect(
+                helper,
+                "mole_lamp",
+                new MoleLampLook(0xFFFFAA48, 0xFFFFF0C0, 0.16, 0.7, 110, 34),
+                MoleLampLook.of(area("mole_lamp", null)));
         helper.succeed();
     }
 
@@ -967,6 +973,7 @@ public class ThemeLooksTest {
                 "continuity",
                 "marker",
                 "wreck_marker",
+                "mole_lamp",
                 "waypoint",
                 "plinth",
                 "hush",

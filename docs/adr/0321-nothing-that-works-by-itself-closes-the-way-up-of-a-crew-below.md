@@ -17,6 +17,8 @@ The liner lays no brick in such a cell. The coolant boils its lava off to air in
 
 The lining key stays the pilot's own choice. Whoever minds the pod (its pilot, or the operator alone aboard) is told what became of the lava and where the highest crew that keeps it open is, feet to feet: "Crew 34 m below: ..." when it is under the pod's feet, "Crew beside you: ..." when it is level with them or over them (#2785). There are two lines: the liner's "Crew 34 m below: lava left open. Lining by hand traps them", so that they do not take the liner for broken and line by hand, and the coolant's "Crew 34 m below: lava boiled off, not plugged. Move off", since waiting there costs the rack. Each line comes at most once in 30 seconds. The coolant's is never held back for the liner's, and the liner's is held back for 30 seconds after the coolant's. While a creature holds them a line goes to chat, past the creature's own line.
 
+Amended 2026-12-29 ([#713](https://github.com/pkeppeler/deepcharter/issues/713)): the fitter's lava watch asks the predicate too. The key only starts it; it lays each brick by itself while the pilot drives ([ADR 0260](0260-a-rider-may-take-the-operators-seat-while-it-is-free-and-no-pod-is-left-to-fly-itself.md)). The fitter on watch reads the "left open" line as well as who minds the pod.
+
 ## Considered
 
 - **Only the cells below the upper pod's feet.** The first rule. The protection lasted one ring: the pod sank, and the same cells were no longer below it.

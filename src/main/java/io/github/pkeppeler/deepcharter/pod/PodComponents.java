@@ -173,20 +173,22 @@ public final class PodComponents {
         if (label == null || !counts(state, label)) {
             return 0;
         }
-        return cappedTier(pod, label);
+        return cappedTier(pod, track, label);
     }
 
     /**
-     * What the pod's radiator multiplies heat damage by: 1.0 (stock) for no radiator or a void or unreadable part, lower for
-     * a better one. Lava and gas both read it.
+     * What the pod multiplies heat damage by: its radiator's share, 1.0 (stock) for none or a void or unreadable part
+     * and lower for a better one, and its chassis' ({@link PodCrawler#heatShare}). All heat reads
+     * it: lava, gas, a cutter in Company rock and a skid on a hot crust.
      */
     public static float radiatorRatio(PodEntity pod) {
-        return UpgradeTuning.DEFAULT.ratio(ComponentTrack.RADIATOR, effectiveTier(pod, ComponentTrack.RADIATOR));
+        return UpgradeTuning.DEFAULT.ratio(ComponentTrack.RADIATOR, effectiveTier(pod, ComponentTrack.RADIATOR))
+                * PodCrawler.heatShare(pod.chassis());
     }
 
     /** The one place a chassis' tier cap applies: the tier a counted part works at. */
-    private static int cappedTier(PodEntity pod, PartLabel label) {
-        return Math.min(label.tier(), pod.chassis().tierCap());
+    private static int cappedTier(PodEntity pod, ComponentTrack track, PartLabel label) {
+        return Math.min(label.tier(), pod.chassis().cap(track));
     }
 
     /**
@@ -345,6 +347,11 @@ public final class PodComponents {
                 continue;
             }
             Optional<PartLabel> there = Optional.ofNullable(target.parts().get(track));
+            // A part that only the smaller pod works in full stays: the bigger one is held to less on its track (#713).
+            int cap = to.chassis().cap(track);
+            if (part.tier() > cap && cap < from.chassis().cap(track)) {
+                continue;
+            }
             boolean better = there.map(own -> !own.charter().equals(charter) || own.tier() < part.tier())
                     .orElse(true);
             if (better) {
