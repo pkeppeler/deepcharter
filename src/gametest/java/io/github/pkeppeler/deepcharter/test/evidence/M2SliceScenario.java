@@ -1406,9 +1406,6 @@ public class M2SliceScenario extends EvidenceScenario {
                     client -> TransmissionOverlay.transmission().isPresent())) {
                 return;
             }
-            if (!ctx.computeOnClient(Run::transmissionInView)) {
-                System.out.println("M2SLICE-HELD " + still);
-            }
             for (int waited = 0;
                     waited < WAIT_TICKS
                             && ctx.computeOnClient(
@@ -1418,6 +1415,9 @@ public class M2SliceScenario extends EvidenceScenario {
                 capture();
             }
             snap(HOLD_FRAMES);
+            if (!ctx.computeOnClient(Run::transmissionInView)) {
+                System.out.println("M2SLICE-HELD " + still);
+            }
             shoot(still);
             clearTransmission();
         }
@@ -1548,8 +1548,18 @@ public class M2SliceScenario extends EvidenceScenario {
 
         private void shoot(String name) {
             ctx.waitTicks(1);
-            System.out.println("M2SLICE-FRAME " + captured + " beat " + beat + " " + name);
+            System.out.println("M2SLICE-FRAME " + captured + " beat " + beat + " " + name + moleReading());
             screenshot(ctx, name);
+        }
+
+        /** The Mole's tank and the server's tick, for a run that strands her (#2828); empty before she is issued. */
+        private String moleReading() {
+            if (!mole.isPresent()) {
+                return "";
+            }
+            return onServer(server -> findPod(server, mole.get())
+                    .map(pod -> ", tick " + server.getTickCount() + ", fuel " + pod.fuel())
+                    .orElse(""));
         }
 
         /** Records frames until the typewriter has typed everything out, or {@code maxFrames} have passed. */
