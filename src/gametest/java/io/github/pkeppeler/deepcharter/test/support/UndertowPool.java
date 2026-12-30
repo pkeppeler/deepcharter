@@ -280,6 +280,8 @@ public final class UndertowPool {
     /** Takes everyone and every pod out and ends the test. */
     public void succeed() {
         clear();
+        // Nothing is left to clear, and a mock is megabytes that would stay for the rest of the run (#2808).
+        LAST.values().remove(this);
         helper.succeed();
     }
 
