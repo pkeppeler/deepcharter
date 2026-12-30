@@ -53,44 +53,23 @@ public class StrataPrefillTest {
         int top = CampaignBands.SURFACE.minY() + 32;
         int bottom = CampaignBands.LAYER_6.minY();
         for (ChunkPos pos : CHUNKS) {
-            // sync-load: the case counts the writes of one chunk's generation (SurfaceWrites.watch), which must
-            // run on this thread inside the watch; the test has the sync-chunk-load batch to itself
-            LevelChunk control;
-            long writtenWithout;
-            SurfaceWrites.watch(pos);
-            try {
-                // sync-load: generated inside a watch, as the prefilled chunk below
-                control = sample.getChunk(pos.x(), pos.z());
-                writtenWithout = SurfaceWrites.watchedWrites();
-            } finally {
-                SurfaceWrites.watch(null);
-            }
-            LevelChunk prefilled;
-            SurfaceWrites.watch(pos);
-            try {
-                // sync-load: this load is the generation the watch counts, so it runs here, in the
-                // sync-chunk-load batch
-                prefilled = full.getChunk(pos.x(), pos.z());
-                // Layer 1 holds about 49,000 blocks a chunk, most of them rock the guess gets right.
-                long skipped = SurfaceWrites.watchedSkips();
-                expect(
-                        helper,
-                        skipped > 20_000,
-                        "only %s of layer 1's writes in %s found their block there",
-                        skipped,
-                        pos);
-                // Layers 1 and 3 to 6 are most of the sample's writes, and only layer 1 is left of them.
-                long written = SurfaceWrites.watchedWrites();
-                expect(
-                        helper,
-                        written * 2 < writtenWithout,
-                        "the pass over %s wrote %s blocks, against %s without a prefill",
-                        pos,
-                        written,
-                        writtenWithout);
-            } finally {
-                SurfaceWrites.watch(null);
-            }
+            Generated control = generate(sample, pos);
+            Generated prefilled = generate(full, pos);
+            // Layer 1 holds about 49,000 blocks a chunk, most of them rock the guess gets right.
+            expect(
+                    helper,
+                    prefilled.skips() > 20_000,
+                    "only %s of layer 1's writes in %s found their block there",
+                    prefilled.skips(),
+                    pos);
+            // Layers 1 and 3 to 6 are most of the sample's writes, and only layer 1 is left of them.
+            expect(
+                    helper,
+                    prefilled.writes() * 2 < control.writes(),
+                    "the pass over %s wrote %s blocks, against %s without a prefill",
+                    pos,
+                    prefilled.writes(),
+                    control.writes());
             BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) {
@@ -98,16 +77,32 @@ public class StrataPrefillTest {
                         at.set(pos.getBlockX(x), y, pos.getBlockZ(z));
                         expect(
                                 helper,
-                                prefilled.getBlockState(at) == control.getBlockState(at),
+                                prefilled.chunk().getBlockState(at)
+                                        == control.chunk().getBlockState(at),
                                 "%s: %s with the prefill, %s without",
                                 at.immutable(),
-                                prefilled.getBlockState(at),
-                                control.getBlockState(at));
+                                prefilled.chunk().getBlockState(at),
+                                control.chunk().getBlockState(at));
                     }
                 }
             }
         }
         helper.succeed();
+    }
+
+    /** A chunk and what the surface pass did to it while it was generated. */
+    private record Generated(LevelChunk chunk, long writes, long skips) {}
+
+    private static Generated generate(ServerLevel level, ChunkPos pos) {
+        SurfaceWrites.watch(pos);
+        try {
+            // sync-load: the case counts the writes of one chunk's generation, which must run on this thread inside
+            // the watch; the test has the sync-chunk-load batch to itself
+            LevelChunk chunk = level.getChunk(pos.x(), pos.z());
+            return new Generated(chunk, SurfaceWrites.watchedWrites(), SurfaceWrites.watchedSkips());
+        } finally {
+            SurfaceWrites.watch(null);
+        }
     }
 
     /**

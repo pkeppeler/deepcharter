@@ -55,10 +55,7 @@ public abstract class NoiseBasedChunkGeneratorMixin {
         return substance == null && plan != null ? plan.at(x, y, z) : substance;
     }
 
-    /**
-     * Hands the surface pass only what the fill has not laid already (#2775). A rule that is not the settings' own,
-     * such as one another mod put in its place, passes as it is.
-     */
+    /** Hands the surface pass only what the fill has not laid already (#2775). */
     @ModifyVariable(method = "buildSurface", at = @At("HEAD"), argsOnly = true)
     private MaterialRule deepcharter$layOnlyWhatIsLeft(MaterialRule rule) {
         StrataPrefill plan = StrataPrefill.of(((NoiseBasedChunkGenerator) (Object) this).generatorSettings());
