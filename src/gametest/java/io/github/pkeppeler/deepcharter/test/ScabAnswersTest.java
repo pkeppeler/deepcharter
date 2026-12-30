@@ -198,7 +198,7 @@ public class ScabAnswersTest {
         noBrickOverCrews(helper, 28, false);
     }
 
-    /** So it does with one side a tunnel no higher than the pod: the crew's line asks for a move, the other does not. */
+    /** So it does with one side a tunnel no higher than the pod: the crew's line comes first, as it asks for a move. */
     @GameTest(environment = MOUTHS, maxTicks = MAX_TICKS)
     public void aCrewComesBeforeATunnel(GameTestHelper helper) {
         noBrickOverCrews(helper, 41, true);
