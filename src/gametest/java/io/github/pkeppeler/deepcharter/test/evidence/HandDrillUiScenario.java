@@ -191,7 +191,7 @@ public class HandDrillUiScenario extends EvidenceScenario {
                         .split(" ")))
                 .toList();
         int index = context.computeOnClient(client -> IntStream.range(0, pages.size())
-                .filter(i -> pages.get(i) instanceof HandbookPage.ChapterText text
+                .filter(i -> pages.get(i) instanceof HandbookPage.Chapter text
                         && text.id().getPath().equals(CHAPTER)
                         && text.parts().stream()
                                 .anyMatch(part -> words.stream()

@@ -8,7 +8,6 @@ import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookPage;
 import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreen;
-import io.github.pkeppeler.deepcharter.client.handbook.HandbookScreenTuning;
 import io.github.pkeppeler.deepcharter.client.handbook.StepToast;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionDismissKeys;
 import io.github.pkeppeler.deepcharter.client.transmission.TransmissionHud;
@@ -21,6 +20,7 @@ import io.github.pkeppeler.deepcharter.test.support.ClientChecks;
 import io.github.pkeppeler.deepcharter.test.support.ClientSession;
 import io.github.pkeppeler.deepcharter.test.support.ClientWait;
 import io.github.pkeppeler.deepcharter.test.support.DrawnText;
+import io.github.pkeppeler.deepcharter.test.support.HandbookSheets;
 import io.github.pkeppeler.deepcharter.test.support.HeardSounds;
 import io.github.pkeppeler.deepcharter.test.support.HeldMoleTransmission;
 import io.github.pkeppeler.deepcharter.test.support.Payloads;
@@ -40,7 +40,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
@@ -245,22 +244,11 @@ public class TransmissionDismissClientTest implements FabricClientGameTest {
         context.getInput().setCursorPos(OFF_SCREEN, OFF_SCREEN);
         String drawn = context.computeOnClient(client -> {
             HandbookScreen screen = ClientSession.screen(client, HandbookScreen.class);
-            for (int turned = 0; turned <= pages.size(); turned++) {
-                for (int tick = 0; tick < HandbookScreenTuning.current().flipTicks(); tick++) {
-                    screen.tick();
-                }
-                List<String> texts =
-                        DrawnText.of(screen).stream().map(DrawnText.Drawn::text).toList();
-                if (texts.contains(title)) {
-                    return String.join(" ", texts);
-                }
-                screen.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
-            }
-            throw new AssertionError("the book has no sheet titled '" + title + "'");
+            int controls = ShippedHandbook.pageOf(pages, HandbookPage.Controls.class);
+            HandbookSheets.turnTo(screen, controls, List.of(title));
+            return HandbookSheets.text(screen);
         });
-        require(
-                drawn.replaceAll("\\s+", " ").contains(row),
-                "the comms sheet should carry the dismiss row '" + row + "': " + drawn);
+        require(drawn.contains(row), "the comms sheet should carry the dismiss row '" + row + "': " + drawn);
         context.waitTicks(2);
         context.takeScreenshot("handbook-comms-sheet");
         context.setScreen(() -> null);

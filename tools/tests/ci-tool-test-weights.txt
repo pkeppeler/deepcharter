@@ -110,6 +110,7 @@ test_screen_layout_gate.py 1
 test_semantic_diff.py 1
 test_server_weights.py 1
 test_shown_prices.py 1
+test_snapshot_figures.py 1
 test_soundgen.py 76
 test_soundgen_committed.py 84
 test_soundgen_recipes.py 51

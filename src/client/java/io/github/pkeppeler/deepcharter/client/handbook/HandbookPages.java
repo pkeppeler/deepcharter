@@ -25,10 +25,10 @@ public final class HandbookPages {
     /**
      * The cover, the issue slip, the Founder's letter, the contents, the chapters, the controls bound so far
      * ({@link ControlSheet}), and, once the first ore is sold, the end page and Appendix A. The book shows the chapters
-     * the player may read and the one after them, classified: nothing further is bound or listed (#2202). A chapter has
-     * one page for the texts whose step is done or whose thing is met ({@link HandbookChapter#pages}), whatever its
-     * visibility, then its page of directives when it is one of those listed. How many sheets a page takes depends on
-     * the window, so the screen works it out ({@link RunOn}).
+     * the player may read and the one after them, classified: nothing further is listed (#2202). A chapter is one page:
+     * its directives, and the texts whose step is done or whose thing is met ({@link HandbookChapter#pages}), whatever
+     * its visibility. One further on is bound only once it has such a text. How many sheets a page takes depends on the
+     * window, so the screen works it out ({@link RunOn}).
      *
      * @param chapters  the chapters by id, in handbook order
      * @param completed the directives the player's charter has completed, and what it has met
@@ -58,12 +58,9 @@ public final class HandbookPages {
                     .filter(completed::contains)
                     .collect(Collectors.toSet());
             List<Integer> texts = boundTexts(chapter.getKey(), chapter.getValue(), visibility.get(index), completed);
-            if (!texts.isEmpty()) {
-                pages.add(new HandbookPage.ChapterText(index + 1, chapter.getKey(), chapter.getValue(), texts));
-            }
-            if (index < listed) {
+            if (index < listed || !texts.isEmpty()) {
                 pages.add(new HandbookPage.Chapter(
-                        index + 1, chapter.getKey(), chapter.getValue(), visibility.get(index), done));
+                        index + 1, chapter.getKey(), chapter.getValue(), visibility.get(index), done, texts));
             }
             index++;
         }

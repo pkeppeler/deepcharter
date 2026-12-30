@@ -140,6 +140,7 @@ public final class HandbookControls {
                                     List.of(
                                             () -> TowTuning.DEFAULT.pickTicks() / TICKS_PER_SECOND,
                                             PodTowing::reachBlocks)),
+                            new Row("way"),
                             new Row("free", List.of(options -> options.keyUse)))),
             new Sheet(ControlSheet.LOCATOR, List.of(new Row("toggle", List.of(options -> WreckLocatorKeys.TOGGLE)))));
 

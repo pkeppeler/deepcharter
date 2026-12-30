@@ -7,6 +7,7 @@
 # The progression model (docs/design/balance.md, ADR 0222). Run it after a change that means to move the balance, read
 # `git diff balance/`, commit it, and give the PR a `Balance change: <what and why>` line.
 # The hard questions are not in the file: BalanceModelTest holds them (ADR 0230).
+# It also rewrites the figures that docs/design quotes from the snapshot (tools/snapshot_figures.py): read that diff too.
 set -euo pipefail
 
 # Only the tests that write a file: another of the class may well fail on a balance that is about to be judged.
@@ -24,5 +25,6 @@ export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Ddeepcharter
 for filter in "${filters[@]}"; do
   tools/gametest.sh "$filter"
 done
-git --no-pager diff --stat -- balance src/main/resources/data/deepcharter/start_stages.json
+tools/py tools/snapshot_figures.py write
+git --no-pager diff --stat -- balance docs/design src/main/resources/data/deepcharter/start_stages.json
 echo "balance.sh: now run the rest of the model's tests: tools/gametest.sh 'balance_model_test*'"

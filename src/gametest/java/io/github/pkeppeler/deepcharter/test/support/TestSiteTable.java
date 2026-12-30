@@ -594,8 +594,8 @@ final class TestSiteTable {
         claim("PodBraceTest", 1, 4095, 4105, 3795, 3805);
         claim("PodBraceTest", 1, 4195, 4205, 3795, 3805);
 
-        // Five sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
-        row("PodChunkLoadTest", 0, 55984, 56031, 64, 5, 55984, 56031);
+        // Seven sites four chunks apart: each is its chunk and the eight round it, which the test needs unloaded.
+        row("PodChunkLoadTest", 0, 55984, 56031, 64, 7, 55984, 56031);
 
         claim("FuseBoxTest", 1, 9795, 9804, 3395, 3405);
         claim("FuseBoxTest", 1, 9859, 9868, 3395, 3405);
@@ -626,7 +626,7 @@ final class TestSiteTable {
         claim("PodDrillTest", LAST, 4213, 4219, 2997, 3003);
         claim("PodDrillTest", UNBUILT, 3123, 3134, 2995, 3005);
         claim("PodDrillTest", UNBUILT, 3187, 3198, 2995, 3005);
-        row("PodDrillTest", 1, 9295, 9306, 64, 5, 2995, 3005);
+        row("PodDrillTest", 1, 9295, 9306, 64, 6, 2995, 3005);
 
         // Rooms 32 apart, 23 across with their shells, for the pods that cross a hole of their own size.
         claim("PodOverShaftTest", 1, 27988, 28012, 2988, 5028);
@@ -876,6 +876,13 @@ final class TestSiteTable {
         claim("TowingTest", 2, 2098, 2102, 2098, 2102);
         claim("TowingTest", 2, 2198, 2202, 2198, 2202);
         claim("TowingTest", 2, 2297, 2303, 2297, 2303);
+        claim("TowNeverJumpsTest", 1, 16399, 16441, 14335, 14869);
+        claim("TowNeverJumpsTest", 1, 16399, 16441, 14079, 14325);
+        // From the one a teleporter takes a tower, a kilometre off, to the other.
+        claim("TowNeverJumpsTest", 1, 16463, 16505, 14335, 14357);
+        claim("TowNeverJumpsTest", 1, 17463, 17505, 14335, 14357);
+        claim("TowThroughRealRockTest", 4, 17599, 17649, 19899, 19925);
+        claim("TowThroughRealRockTest", 1, 17584, 17839, 20048, 20111);
         // A lane of 6 for each pair of pod sizes, room for eight sizes.
         claim("TowTightBoreTest", 1, 16399, 16441, 14999, 15385);
         claim("TowTightBoreTest", 1, 16399, 16421, 14983, 14992);
