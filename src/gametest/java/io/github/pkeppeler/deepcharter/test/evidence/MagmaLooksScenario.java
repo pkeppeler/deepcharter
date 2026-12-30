@@ -3,7 +3,8 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
+import io.github.pkeppeler.deepcharter.layer.FixedPlace;
+import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.LayerTuning;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -302,7 +303,7 @@ public class MagmaLooksScenario extends EvidenceScenario {
     /** Checkpoint's gate, from the floor a crew comes in by. */
     private static Spot gate(MinecraftServer server) {
         ServerLevel level = TestLayers.level(server, LAYER);
-        BlockPos middle = CheckpointSites.middle(level).orElseThrow();
+        BlockPos middle = FixedSites.middle(level, FixedPlace.CHECKPOINT).orElseThrow();
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 level.getChunk((middle.getX() >> 4) + dx, (middle.getZ() >> 4) + dz);

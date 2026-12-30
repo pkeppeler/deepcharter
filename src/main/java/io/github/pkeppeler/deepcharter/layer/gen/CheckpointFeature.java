@@ -4,7 +4,8 @@ import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
-import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
+import io.github.pkeppeler.deepcharter.layer.FixedPlace;
+import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -21,7 +22,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 
 /**
- * Checkpoint's hall (#2717), where {@link CheckpointSites} puts it: a clear floor west of the gate, the gate with its
+ * Checkpoint's hall (#2717), where {@link FixedSites} puts it: a clear floor west of the gate, the gate with its
  * booths and its sign, and an empty bay east of it. A closed channel of lava runs under part of the floor. Each chunk
  * draws the part of the hall that lies in it and reads only its own blocks, so the hall is whole in any order of
  * generation (ADR 0088).
@@ -64,7 +65,7 @@ public record CheckpointFeature() implements DrawsAfterLining {
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource unused, BlockPos origin) {
         ChunkAccess chunk = level.getChunk(origin);
-        Optional<BlockPos> settled = CheckpointSites.middle(level.getLevel());
+        Optional<BlockPos> settled = FixedSites.middle(level.getLevel(), FixedPlace.CHECKPOINT);
         if (settled.isEmpty()) {
             return false;
         }
@@ -112,7 +113,7 @@ public record CheckpointFeature() implements DrawsAfterLining {
     /** Each cell of the box the hall lies in, its rock included, ends as {@link #cell} says. */
     @Override
     public Optional<Drawn> around(WorldGenLevel level, ChunkPos home) {
-        return CheckpointSites.middle(level.getLevel())
+        return FixedSites.middle(level.getLevel(), FixedPlace.CHECKPOINT)
                 .filter(middle -> isHeldBy(level, middle))
                 .filter(middle -> middle.getX() + LENGTH >= home.getMinBlockX() - 16
                         && middle.getX() - LENGTH <= home.getMaxBlockX() + 16

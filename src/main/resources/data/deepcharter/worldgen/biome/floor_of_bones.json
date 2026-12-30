@@ -60,7 +60,8 @@
     [],
     [
       "deepcharter:fill_floor_of_bones",
-      "deepcharter:line_ossuary"
+      "deepcharter:line_ossuary",
+      "deepcharter:survey_bay"
     ]
   ],
   "has_precipitation": false,

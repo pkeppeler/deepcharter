@@ -169,6 +169,7 @@ src/main/resources/data/deepcharter/worldgen/feature/rib_vaults.json	layer_7
 src/main/resources/data/deepcharter/worldgen/feature/salvage_cache_crate.json	layer_1
 src/main/resources/data/deepcharter/worldgen/feature/salvage_crate.json	surface layer_1
 src/main/resources/data/deepcharter/worldgen/feature/still_rivers.json	layer_6
+src/main/resources/data/deepcharter/worldgen/feature/survey_bay.json	layer_7
 src/main/resources/data/deepcharter/worldgen/feature/watching_wall.json	layer_7
 src/main/resources/data/deepcharter/worldgen/material_rule/basalt_top_strata.json	surface layer_1 layer_2 layer_3 layer_4 layer_5 layer_6 layer_7
 src/main/resources/data/deepcharter/worldgen/material_rule/claim_strata.json	surface layer_1 layer_2 layer_3 layer_4 layer_5 layer_6 layer_7
@@ -269,6 +270,7 @@ src/main/resources/data/deepcharter/worldgen/placed_feature/old_furnaces.json	la
 src/main/resources/data/deepcharter/worldgen/placed_feature/rib_vaults.json	layer_7
 src/main/resources/data/deepcharter/worldgen/placed_feature/salvage_litter.json	surface
 src/main/resources/data/deepcharter/worldgen/placed_feature/still_rivers.json	layer_6
+src/main/resources/data/deepcharter/worldgen/placed_feature/survey_bay.json	layer_7
 src/main/resources/data/deepcharter/worldgen/placed_feature/watching_wall.json	layer_7
 src/main/resources/data/minecraft/dimension/overworld.json	every
 src/main/resources/data/minecraft/dimension_type/overworld.json	every

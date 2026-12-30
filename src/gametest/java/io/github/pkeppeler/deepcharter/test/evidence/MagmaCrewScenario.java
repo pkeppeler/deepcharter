@@ -6,7 +6,8 @@ import io.github.pkeppeler.deepcharter.client.ui.mixin.HudOverlayAccess;
 import io.github.pkeppeler.deepcharter.client.upgrade.UpgradeScreen;
 import io.github.pkeppeler.deepcharter.handbook.ReadMarks;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
-import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
+import io.github.pkeppeler.deepcharter.layer.FixedPlace;
+import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.Zones;
 import io.github.pkeppeler.deepcharter.pod.HotRock;
@@ -320,8 +321,8 @@ public class MagmaCrewScenario extends EvidenceScenario {
     /** The bay behind Checkpoint's gate, from its far end. */
     private void theGateFromInside(ClientGameTestContext context, TestSingleplayerContext world) {
         BlockPos middle = world.getServer()
-                .computeOnServer(server ->
-                        CheckpointSites.middle(TestLayers.level(server, LAYER)).orElseThrow());
+                .computeOnServer(server -> FixedSites.middle(TestLayers.level(server, LAYER), FixedPlace.CHECKPOINT)
+                        .orElseThrow());
         look(context, world, Vec3.atCenterOf(middle.offset(20, 5, 6)), Vec3.atCenterOf(middle.offset(0, 4, 0)));
         settled(context, "checkpoint-bay-by-its-own-light");
         world.getServer().runOnServer(server -> {

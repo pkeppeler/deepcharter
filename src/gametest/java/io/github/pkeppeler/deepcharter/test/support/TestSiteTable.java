@@ -1043,6 +1043,7 @@ final class TestSiteTable {
         String layerDimensions =
                 "stages only in the layer dimensions, which the guards do not check; SeamSite's index keeps"
                         + " the seam tests' sites apart";
+        exempt("OssuaryPlacesTest", "only reads the two places that the world generates, inside the spawn square");
         exempt("CheckpointTest", "only reads the hall that the world generates, inside the spawn square");
         exempt("SeamAscentTest", layerDimensions);
         exempt("SeamSwapTest", layerDimensions);

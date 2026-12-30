@@ -6,11 +6,12 @@ import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.colony.ColonyKit;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
+import io.github.pkeppeler.deepcharter.layer.FixedPlace;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.gen.AirFaceLiningFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.DrawsAfterLining;
 import io.github.pkeppeler.deepcharter.layer.gen.OpenCells;
-import io.github.pkeppeler.deepcharter.test.mixin.CheckpointSitesAccess;
+import io.github.pkeppeler.deepcharter.test.mixin.FixedSitesAccess;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestLayers;
 import io.github.pkeppeler.deepcharter.test.support.TestLevels;
@@ -160,14 +161,16 @@ public class DrownedDeepOrderTest {
     @GameTest(environment = CampaignEnvironments.SYNC_CHUNK_LOAD, maxTicks = 2400)
     public void checkpointIsTheSameInWhateverOrder(GameTestHelper helper) {
         ServerLevel full = TestLevels.deepcharter(helper.getLevel().getServer(), FULL);
-        BlockPos middle = Checkpoint.sites(full.getSeed(), TestLayers.band(full, Checkpoint.LAYER))
+        BlockPos middle = FixedPlace.CHECKPOINT
+                .sites(full.getSeed(), TestLayers.band(full, Checkpoint.LAYER))
                 .getLast();
-        List<ChunkPos> hall = Checkpoint.chunks(middle);
+        List<ChunkPos> hall = FixedPlace.CHECKPOINT.chunks(middle);
         ChunkPos low = hall.getFirst();
         ChunkPos high = hall.getLast();
         List<ChunkPos> order =
                 block(new ChunkPos(low.x() - 1, low.z() - 1), high.x() - low.x() + 3, high.z() - low.z() + 3);
-        Map<ResourceKey<Level>, BlockPos> middles = CheckpointSitesAccess.deepcharter$middles();
+        Map<ResourceKey<Level>, BlockPos> middles = Objects.requireNonNull(
+                FixedSitesAccess.deepcharter$middles().get(FixedPlace.CHECKPOINT), "every place has its map");
         Map<ResourceKey<Level>, BlockPos> settled = Map.copyOf(middles);
         Map<ChunkPos, ChunkAccess> chunks;
         try {

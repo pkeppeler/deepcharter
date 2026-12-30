@@ -13,7 +13,7 @@ status: accepted
 - **Rivers are one block deep.** The cost was the same at one and at three (2.0 times a plain layer a row), and a cut lets out less.
 - **A river ends in a bank of rock at old ground.** The ring of chunks round an old world's ground keeps its biomes and gets the halls' air, but no river: the game runs the feature there too, beside new ground, and the feature refuses a chunk whose biome is not the layer's. Without the bank a river would stand open beside that air.
 - **The layer has decoration step 11 to itself,** so no feature above it is reseeded.
-- **Checkpoint's place is settled once for a world and saved** (`CheckpointSites`). The seed gives sites ring by ring, the first as far out as the Badger's shrine (96 to 192 blocks). As the level loads, before any chunk of it is made, the hall takes the first site that no saved chunk touches. A new world takes the first of all. An old one, whose shafts are where the first site is, takes one past its ground.
+- **Checkpoint's place is settled once for a world and saved** (`FixedSites`, since #2813 for each `FixedPlace`). The seed gives sites ring by ring, the first as far out as the Badger's shrine (96 to 192 blocks). As the level loads, before any chunk of it is made, the hall takes the first site that no saved chunk touches. A new world takes the first of all. An old one, whose shafts are where the first site is, takes one past its ground.
 
 ## Rejected
 

@@ -24,6 +24,7 @@ import io.github.pkeppeler.deepcharter.layer.gen.RibVaultsFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.SpansRule;
 import io.github.pkeppeler.deepcharter.layer.gen.StillRiversFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.StrataRule;
+import io.github.pkeppeler.deepcharter.layer.gen.SurveyBayFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.WatchingWallFeature;
 import io.github.pkeppeler.deepcharter.layer.gen.YBandFunction;
 import io.github.pkeppeler.deepcharter.layer.gen.ZoneBiomeSource;
@@ -69,6 +70,7 @@ public final class LayerRegistry {
         CheckpointFeature.register();
         RibVaultsFeature.register();
         OldFurnacesFeature.register();
+        SurveyBayFeature.register();
         WatchingWallFeature.register();
         ClaimShaftFeature.register();
         CaveOreFeature.register();

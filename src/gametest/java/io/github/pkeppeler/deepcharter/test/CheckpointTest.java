@@ -4,7 +4,8 @@ import static io.github.pkeppeler.deepcharter.test.support.Failures.expect;
 
 import com.mojang.serialization.JsonOps;
 import io.github.pkeppeler.deepcharter.layer.Checkpoint;
-import io.github.pkeppeler.deepcharter.layer.CheckpointSites;
+import io.github.pkeppeler.deepcharter.layer.FixedPlace;
+import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import io.github.pkeppeler.deepcharter.layer.LayerChain;
 import io.github.pkeppeler.deepcharter.test.support.CampaignEnvironments;
 import io.github.pkeppeler.deepcharter.test.support.TestCleanups;
@@ -30,6 +31,7 @@ import net.minecraft.world.level.ChunkPos;
  */
 public class CheckpointTest {
     private static final String SAMPLE = "deepcharter:campaign_sample";
+    private static final FixedPlace PLACE = FixedPlace.CHECKPOINT;
 
     /**
      * A new world's hall is as far out as the Badger's shrine. {@code DrownedDeepOrderTest} looks at the hall itself.
@@ -38,9 +40,9 @@ public class CheckpointTest {
     public void theHallStandsWhereTheWorldSettledIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
-        BlockPos middle = CheckpointSites.middle(level)
+        BlockPos middle = FixedSites.middle(level, PLACE)
                 .orElseThrow(() -> new IllegalStateException("no site for Checkpoint was settled"));
-        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
+        List<BlockPos> sites = PLACE.sites(level.getSeed(), band);
         expect(helper, middle.equals(sites.getFirst()), "a new world took %s, not its first site", middle);
         double away = Math.sqrt(middle.distToCenterSqr(0, middle.getY(), 0));
         expect(helper, away > 90 && away < 198, "the hall lies %s blocks out", away);
@@ -58,14 +60,14 @@ public class CheckpointTest {
     public void theHallPassesOverGroundThatWasThereBefore(GameTestHelper helper) {
         ServerLevel level = TestLevels.deepcharter(helper.getLevel().getServer(), "campaign_full");
         LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
-        List<BlockPos> sites = Checkpoint.sites(level.getSeed(), band);
-        BlockPos before = CheckpointSites.firstFree(level, band).orElseThrow();
-        ChunkPos touched = Checkpoint.chunks(before).getLast();
+        List<BlockPos> sites = PLACE.sites(level.getSeed(), band);
+        BlockPos before = FixedSites.firstFree(level, PLACE, band).orElseThrow();
+        ChunkPos touched = PLACE.chunks(before).getLast();
         makeOld(helper, level, touched);
-        BlockPos after = CheckpointSites.firstFree(level, band).orElseThrow();
+        BlockPos after = FixedSites.firstFree(level, PLACE, band).orElseThrow();
         expect(helper, sites.contains(after), "%s is no site of the seed", after);
         expect(helper, sites.indexOf(after) > sites.indexOf(before), "took %s again, whose ground is old", after);
-        expect(helper, !Checkpoint.chunks(after).contains(touched), "the hall at %s lies in old ground", after);
+        expect(helper, !PLACE.chunks(after).contains(touched), "the hall at %s lies in old ground", after);
         helper.succeed();
     }
 
@@ -89,17 +91,22 @@ public class CheckpointTest {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = TestLevels.deepcharter(server, "campaign_full");
         LayerChain.Band band = TestLayers.band(level, Checkpoint.LAYER);
-        WorldData.swap(server).with(CheckpointSites.TYPE, new CheckpointSites()).run(() -> {
-            BlockPos first = CheckpointSites.settled(server, level, band).orElseThrow();
-            makeOld(helper, level, Checkpoint.chunks(first).getFirst());
-            expect(
-                    helper,
-                    CheckpointSites.firstFree(level, band).filter(first::equals).isEmpty(),
-                    "the ground at %s counts as new",
-                    first);
-            Optional<BlockPos> again = CheckpointSites.settled(server, level, band);
-            expect(helper, again.equals(Optional.of(first)), "the hall moved from %s to %s", first, again);
-        });
+        WorldData.swap(server)
+                .with(FixedSites.type(PLACE), new FixedSites(PLACE))
+                .run(() -> {
+                    BlockPos first =
+                            FixedSites.settled(server, level, PLACE, band).orElseThrow();
+                    makeOld(helper, level, PLACE.chunks(first).getFirst());
+                    expect(
+                            helper,
+                            FixedSites.firstFree(level, PLACE, band)
+                                    .filter(first::equals)
+                                    .isEmpty(),
+                            "the ground at %s counts as new",
+                            first);
+                    Optional<BlockPos> again = FixedSites.settled(server, level, PLACE, band);
+                    expect(helper, again.equals(Optional.of(first)), "the hall moved from %s to %s", first, again);
+                });
         helper.succeed();
     }
 
@@ -108,14 +115,14 @@ public class CheckpointTest {
     public void anUnreadableRecordSettlesNoHall(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         ServerLevel level = TestLevels.deepcharter(server, "campaign_full");
-        CheckpointSites later = CheckpointSites.CODEC
+        FixedSites later = FixedSites.codec(PLACE)
                 .parse(NbtOps.INSTANCE, UnreadableChecks.futureData())
                 .getOrThrow();
         WorldData.swap(server)
-                .with(CheckpointSites.TYPE, later)
+                .with(FixedSites.type(PLACE), later)
                 .run(() -> expect(
                         helper,
-                        CheckpointSites.settled(server, level, TestLayers.band(level, Checkpoint.LAYER))
+                        FixedSites.settled(server, level, PLACE, TestLayers.band(level, Checkpoint.LAYER))
                                 .isEmpty(),
                         "a hall was settled over a record that cannot be read"));
         helper.succeed();
@@ -126,16 +133,16 @@ public class CheckpointTest {
     public void theSettledSitesAreSavedAsTheyAre(GameTestHelper helper) {
         var saved = com.google.gson.JsonParser.parseString(
                 "{\"version\":1,\"sites\":[{\"level\":\"minecraft:overworld\",\"hall\":{\"x\":-120,\"z\":431}},{\"level\":\"minecraft:the_end\"}]}");
-        CheckpointSites read =
-                CheckpointSites.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
-        var written = CheckpointSites.CODEC.encodeStart(JsonOps.INSTANCE, read).getOrThrow();
+        FixedSites read = FixedSites.codec(PLACE).parse(JsonOps.INSTANCE, saved).getOrThrow();
+        var written =
+                FixedSites.codec(PLACE).encodeStart(JsonOps.INSTANCE, read).getOrThrow();
         expect(helper, written.equals(saved), "%s came back as %s", saved, written);
         CompoundTag future = UnreadableChecks.futureData();
-        CheckpointSites later =
-                CheckpointSites.CODEC.parse(NbtOps.INSTANCE, future).getOrThrow();
+        FixedSites later =
+                FixedSites.codec(PLACE).parse(NbtOps.INSTANCE, future).getOrThrow();
         expect(
                 helper,
-                CheckpointSites.CODEC
+                FixedSites.codec(PLACE)
                         .encodeStart(NbtOps.INSTANCE, later)
                         .getOrThrow()
                         .equals(future),

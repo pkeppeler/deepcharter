@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test.evidence;
 
 import io.github.pkeppeler.deepcharter.charter.CharterId;
 import io.github.pkeppeler.deepcharter.charter.Charters;
+import io.github.pkeppeler.deepcharter.layer.FixedPlace;
+import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
 import io.github.pkeppeler.deepcharter.layer.WatchingEyeBlock;
 import io.github.pkeppeler.deepcharter.layer.Zones;
@@ -87,7 +89,11 @@ public class OssuaryLooksScenario extends EvidenceScenario {
             CharterId charter = ready(context, world);
             long seed = world.getServer()
                     .computeOnServer(server -> server.overworld().getSeed());
-            warmUp(context, world, RENDER_DISTANCE, List.of(wall(seed), hearth(seed), furnace(seed), vault(seed)));
+            warmUp(
+                    context,
+                    world,
+                    RENDER_DISTANCE,
+                    List.of(wall(seed), hearth(seed), furnace(great(world)), vault(seed)));
             look(context, world, charter, 1);
             for (int i = 0; i < 2 && System.getenv(FIRST_ONLY) == null; i++) {
                 String pack = i == 0 ? TestPacks.OSSUARY_B : TestPacks.OSSUARY_C;
@@ -141,7 +147,7 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 world.getServer().computeOnServer(server -> server.overworld().getSeed());
         shoot(this, context, world, charter, vault(seed), "a-rib-vaults-look-" + look, true, true);
         shoot(this, context, world, charter, rib(seed), "a-rib-vaults-near-look-" + look, true, true);
-        shoot(this, context, world, charter, furnace(seed), "b-old-furnaces-look-" + look, true, true);
+        shoot(this, context, world, charter, furnace(great(world)), "b-old-furnaces-look-" + look, true, true);
         shoot(this, context, world, charter, hearth(seed), "b-old-furnaces-hearth-look-" + look, true, false);
         shoot(this, context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-shut", true, true);
         shoot(this, context, world, charter, wall(seed), "c-watching-wall-look-" + look + "-open", false, true);
@@ -177,15 +183,15 @@ public class OssuaryLooksScenario extends EvidenceScenario {
         CharterId charter = ready(context, world);
         long seed =
                 world.getServer().computeOnServer(server -> server.overworld().getSeed());
-        warmUp(context, world, PLACES_DISTANCE, List.of(furnace(seed), vault(seed)));
+        warmUp(context, world, PLACES_DISTANCE, List.of(furnace(great(world)), vault(seed)));
         shoot(by, context, world, charter, vault(seed), "rib-vaults", true, true);
-        shoot(by, context, world, charter, furnace(seed), "great-furnace", true, true);
-        shoot(by, context, world, charter, entrance(seed), "great-furnace-entrance", true, true);
+        shoot(by, context, world, charter, furnace(great(world)), "great-furnace", true, true);
+        shoot(by, context, world, charter, entrance(great(world)), "great-furnace-entrance", true, true);
     }
 
     /** The pod at the hall's far side, {@value #ENTRANCE} blocks before the middle, where it looks at the figure. */
-    private static Shot entrance(long seed) {
-        CarvedPlace place = new CarvedPlace(OldFurnacesFeature.great(seed), Direction.EAST);
+    private static Shot entrance(BlockPos great) {
+        CarvedPlace place = new CarvedPlace(great, Direction.EAST);
         return new Shot(
                 at(place, ENTRANCE + 2, 13, 5),
                 at(place, -14, 11, 0),
@@ -208,9 +214,15 @@ public class OssuaryLooksScenario extends EvidenceScenario {
                 at(place, -14, 8, 11), at(place, -5, 11, 20), at(place, 2, 7, 13), at(place, 20, 9, 16), List.of());
     }
 
+    private static BlockPos great(TestSingleplayerContext world) {
+        return world.getServer()
+                .computeOnServer(server -> FixedSites.middle(TestLayers.level(server, LAYER), FixedPlace.GREAT_FURNACE)
+                        .orElseThrow());
+    }
+
     /** The great figure from before it, between its hands. */
-    private static Shot furnace(long seed) {
-        CarvedPlace place = new CarvedPlace(OldFurnacesFeature.great(seed), Direction.EAST);
+    private static Shot furnace(BlockPos great) {
+        CarvedPlace place = new CarvedPlace(great, Direction.EAST);
         return new Shot(
                 at(place, 19, 11, 0), at(place, -12, 8, 0), at(place, 5, 2, -7), at(place, -16, 7, -2), List.of());
     }

@@ -3,11 +3,15 @@ package io.github.pkeppeler.deepcharter.layer.gen;
 import com.mojang.serialization.MapCodec;
 import io.github.pkeppeler.deepcharter.DeepCharter;
 import io.github.pkeppeler.deepcharter.layer.CampaignBands;
+import io.github.pkeppeler.deepcharter.layer.FixedPlace;
+import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import io.github.pkeppeler.deepcharter.layer.LayerBlocks;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -34,9 +38,6 @@ public record OldFurnacesFeature() implements Carving {
     private static final int HEIGHT = 13;
     /** Half the width of a flue: five blocks, for every pod's bore. */
     private static final int FLUE = 2;
-
-    private static final int NEAREST = 96;
-    private static final int FURTHEST = 192;
 
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState BRONZE = LayerBlocks.COLD_BRONZE.defaultBlockState();
@@ -65,15 +66,6 @@ public record OldFurnacesFeature() implements Carving {
         return TOP;
     }
 
-    /** The middle of the great furnace's floor, its lowest open row. The figure stands west of it and looks east. */
-    public static BlockPos great(long seed) {
-        Plot plot = Plot.of(seed, SALT * 7, PLOT, 0, 0);
-        double angle = plot.share(1) * 2 * Math.PI;
-        double radius = NEAREST + plot.share(2) * (FURTHEST - NEAREST);
-        return new BlockPos(
-                (int) Math.floor(radius * Math.cos(angle)), FLOOR, (int) Math.floor(radius * Math.sin(angle)));
-    }
-
     /** A small hearth near {@code x}, {@code z}: its middle, and the way from its hands' heels to their fingers. */
     // test-seam: the pictures and the tests go to a place that the world's seed chose
     public static CarvedPlace hearth(long seed, int x, int z) {
@@ -87,19 +79,31 @@ public record OldFurnacesFeature() implements Carving {
     }
 
     @Override
-    public @Nullable Column column(long seed, int x, int z) {
-        BlockPos great = great(seed);
-        int u = x - great.getX();
-        int v = z - great.getZ();
+    public Columns columns(ServerLevel level) {
+        long seed = level.getSeed();
+        Optional<BlockPos> great = FixedSites.middle(level, FixedPlace.GREAT_FURNACE);
+        return (x, z) -> column(seed, great, x, z);
+    }
+
+    /**
+     * @param great the middle of the great furnace's floor, its lowest open row; empty in a world with none. The figure
+     *              stands west of it and looks east
+     */
+    private static @Nullable Column column(long seed, Optional<BlockPos> great, int x, int z) {
         int clear = GREAT_RADIUS + 2;
-        if (u * u + v * v <= clear * clear) {
-            return y -> great(u, y - FLOOR, v);
+        if (great.isPresent()) {
+            int u = x - great.get().getX();
+            int v = z - great.get().getZ();
+            if (u * u + v * v <= clear * clear) {
+                return y -> great(u, y - FLOOR, v);
+            }
         }
         Plot plot = Plot.of(seed, SALT, PLOT, x, z);
-        int apartX = plot.middleX() - great.getX();
-        int apartZ = plot.middleZ() - great.getZ();
         int apart = clear + RADIUS + 4;
-        if (apartX * apartX + apartZ * apartZ < apart * apart) {
+        if (great.isPresent()
+                && sq(plot.middleX() - great.get().getX())
+                                + sq(plot.middleZ() - great.get().getZ())
+                        < apart * apart) {
             return null;
         }
         int along = plot.along(x, z);

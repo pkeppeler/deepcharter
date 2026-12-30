@@ -1,11 +1,13 @@
 package io.github.pkeppeler.deepcharter.layer.gen;
 
+import io.github.pkeppeler.deepcharter.layer.FixedSites;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -17,8 +19,9 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A feature of layer 7 (#2813) that cuts a place too large for a chunk, a rule of the world seed alone: what stands in
- * a cell follows from where the cell is, so each chunk draws its own part and reads no other (ADR 0088).
+ * A feature of layer 7 (#2813) that cuts a place too large for a chunk, by a rule of the world seed and of where its
+ * {@link FixedSites} lie: what stands in a cell follows from where the cell is, so each chunk draws its own part and
+ * reads no other (ADR 0088).
  */
 interface Carving extends DrawsAfterLining {
     TagKey<Biome> OSSUARY = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath("deepcharter", "ossuary"));
@@ -36,9 +39,14 @@ interface Carving extends DrawsAfterLining {
     /** The highest row it draws in. */
     int high();
 
-    /** The column at {@code x}, {@code z} in a world of {@code seed}; null where it draws nothing. */
-    @Nullable
-    Column column(long seed, int x, int z);
+    /** The columns of one world's place: null where it draws nothing. */
+    interface Columns {
+        @Nullable
+        Column at(int x, int z);
+    }
+
+    /** What it draws in {@code level}. */
+    Columns columns(ServerLevel level);
 
     @Override
     default boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource unused, BlockPos origin) {
@@ -54,11 +62,11 @@ interface Carving extends DrawsAfterLining {
             return false;
         }
         ChunkWrites writes = new ChunkWrites(chunk);
-        long seed = level.getSeed();
+        Columns columns = columns(level.getLevel());
         boolean placed = false;
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                Column column = column(seed, firstX + x, firstZ + z);
+                Column column = columns.at(firstX + x, firstZ + z);
                 if (column == null) {
                     continue;
                 }
@@ -76,7 +84,7 @@ interface Carving extends DrawsAfterLining {
 
     @Override
     default Optional<Drawn> around(WorldGenLevel level, ChunkPos home) {
-        return Optional.of(new Around(this, level.getSeed(), home));
+        return Optional.of(new Around(this, columns(level.getLevel()), home));
     }
 
     /** The columns of a chunk and those beside it, each worked out once. */
@@ -88,11 +96,11 @@ interface Carving extends DrawsAfterLining {
         private final int firstZ;
         private final @Nullable Column[] columns = new Column[SPAN * SPAN];
         private final boolean[] known = new boolean[SPAN * SPAN];
-        private final long seed;
+        private final Columns places;
 
-        Around(Carving carving, long seed, ChunkPos home) {
+        Around(Carving carving, Columns places, ChunkPos home) {
             this.carving = carving;
-            this.seed = seed;
+            this.places = places;
             this.firstX = home.getMinBlockX() - 16;
             this.firstZ = home.getMinBlockZ() - 16;
         }
@@ -106,7 +114,7 @@ interface Carving extends DrawsAfterLining {
         public Cell at(int x, int y, int z) {
             int index = (x - firstX) * SPAN + z - firstZ;
             if (!known[index]) {
-                columns[index] = carving.column(seed, x, z);
+                columns[index] = places.at(x, z);
                 known[index] = true;
             }
             Column column = columns[index];

@@ -8,6 +8,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -69,7 +70,12 @@ public record RibVaultsFeature() implements Carving {
     }
 
     @Override
-    public @Nullable Column column(long seed, int x, int z) {
+    public Columns columns(ServerLevel level) {
+        long seed = level.getSeed();
+        return (x, z) -> column(seed, x, z);
+    }
+
+    private static @Nullable Column column(long seed, int x, int z) {
         Plot plot = Plot.of(seed, SALT, PLOT, x, z);
         int along = plot.along(x, z);
         int across = plot.across(x, z);

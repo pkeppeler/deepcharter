@@ -346,8 +346,8 @@ public final class Questions {
     public Map<String, Miss> misses() {
         Map<String, Miss> misses = new LinkedHashMap<>();
         pace(misses);
-        for (int layer = 3; layer <= CampaignBands.lastLayer(); layer++) {
-            paceBelow(layer, misses);
+        for (int layer = 2; layer < CampaignBands.lastLayer(); layer++) {
+            paceOf(layer, misses);
         }
         payoff(misses);
         steps().forEach(step -> deeper(step, misses));
@@ -484,29 +484,29 @@ public final class Questions {
     }
 
     /**
-     * Minutes under which a layer is ready together with the one above it: nothing in it asks for anything (#2813). No
-     * limit of the user's: how long a layer lasts is theirs, and that it lasts at all is what this holds.
+     * How long a layer lasts one player, from ready for it to ready for the one below: 60 to 120 minutes, the user's
+     * for the economy of #2393 and again for layer 7 in #2813. Layer 1's range is its own ({@link #pace}).
      */
-    private static final double TOGETHER = 10;
+    private static final double LAYER_LEAST = 60;
 
-    private void paceBelow(int layer, Map<String, Miss> misses) {
-        double above = solo.readyFor(layer - 1, 0).orElse(Double.POSITIVE_INFINITY);
-        double ready = solo.readyFor(layer, 0).orElse(Double.POSITIVE_INFINITY);
-        if (Double.isInfinite(above)) {
+    private static final double LAYER_MOST = 120;
+
+    /** How long {@code layer} lasts, once a layer below asks for something. */
+    private void paceOf(int layer, Map<String, Miss> misses) {
+        double from = solo.readyFor(layer, 0).orElse(Double.POSITIVE_INFINITY);
+        double to = solo.readyFor(layer + 1, 0).orElse(Double.POSITIVE_INFINITY);
+        if (Double.isInfinite(from)) {
             return;
         }
-        if (Double.isInfinite(ready)) {
+        double lasts = to - from;
+        if (lasts < LAYER_LEAST || lasts > LAYER_MOST) {
             misses.put(
-                    "pace layer " + layer + ", never",
-                    new Miss(ready, false, "one player is never ready for layer %d.%s".formatted(layer, ADD_NOTHING)));
-        } else if (ready - above < TOGETHER) {
-            misses.put(
-                    "pace layer " + layer + ", with the one above",
+                    "pace layer %d, too %s".formatted(layer + 1, lasts < LAYER_LEAST ? "soon" : "late"),
                     new Miss(
-                            ready - above,
-                            true,
-                            "one player is ready for layer %d %.0f minutes after layer %d: it asks for nothing new.%s"
-                                    .formatted(layer, ready - above, layer - 1, ADD_NOTHING)));
+                            lasts,
+                            lasts < LAYER_LEAST,
+                            "one player is ready for layer %d %.0f minutes after layer %d, and it should be %.0f to %.0f.%s"
+                                    .formatted(layer + 1, lasts, layer, LAYER_LEAST, LAYER_MOST, ADD_NOTHING)));
         }
     }
 
