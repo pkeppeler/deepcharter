@@ -107,13 +107,6 @@ def render_overhead(found: dict[str, int], labels: list[str]) -> str:
     return OVERHEAD_HEADER.format(runs=" and ".join(labels)) + "".join(f"{name} {value}\n" for name, value in found.items())
 
 
-def only_from(name: str, only: set[str], labels: list[str], runs: list[dict[str, float]]) -> None:
-    """Drops class `name` from every run whose label is not in `only` (--changed)."""
-    for label, run in zip(labels, runs):
-        if label not in only:
-            run.pop(name, None)
-
-
 def changed(args: list[str], labels: list[str], runs: list[dict[str, float]]) -> None:
     """One `--changed CLASS [LABEL...]`: CLASS keeps only the named runs' seconds, none with no LABEL. CLASS is a simple or a
     full name."""
@@ -125,10 +118,12 @@ def changed(args: list[str], labels: list[str], runs: list[dict[str, float]]) ->
         raise ValueError(f"--changed {name} is {' and '.join(sorted(found))}: give the full name")
     if not found:
         raise ValueError(f"--changed {name}: no run timed it")
-    if only and not any(c in run for label, run in zip(labels, runs) if label in only for c in found):
+    [full] = found
+    if only and not any(full in run for label, run in zip(labels, runs) if label in only):
         raise ValueError(f"--changed {name}: no run timed it among {only}, so it would get no weight")
-    for c in found:
-        only_from(c, set(only), labels, runs)
+    for label, run in zip(labels, runs):
+        if label not in only:
+            run.pop(full, None)
 
 
 def never_finished(cut_short: dict[str, str], runs: list[dict[str, float]]) -> dict[str, str]:
@@ -183,6 +178,8 @@ def main() -> None:
             merged.update(finished)
         labels.append(label)
         runs.append(merged)
+    # Before --changed drops times: a class it leaves with no line did finish.
+    unweighed = never_finished(cut_short, runs)
     try:
         for names in args.changed:
             changed(names, labels, runs)
@@ -190,7 +187,7 @@ def main() -> None:
         parser.error(str(e))
     if len(runs) < 3:
         parser.error("average at least three runs, so one loaded runner does not skew a class")
-    for name, log in sorted(never_finished(cut_short, runs).items()):
+    for name, log in sorted(unweighed.items()):
         parser.error(f"{log}: {name} ran but finished in no run given, so it would get no weight: add a run where it finishes")
     args.out.write_text(render(weights(runs), labels))
     args.overhead_out.write_text(render_overhead(overhead(overheads), labels))

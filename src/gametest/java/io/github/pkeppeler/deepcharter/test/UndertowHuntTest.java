@@ -1,12 +1,8 @@
 package io.github.pkeppeler.deepcharter.test;
 
-import static io.github.pkeppeler.deepcharter.test.UndertowTest.COMES_BY;
-import static io.github.pkeppeler.deepcharter.test.UndertowTest.DOWN_BORE;
 import static io.github.pkeppeler.deepcharter.test.UndertowTest.LOGGER;
 import static io.github.pkeppeler.deepcharter.test.UndertowTest.LONGEST;
 import static io.github.pkeppeler.deepcharter.test.UndertowTest.MAX_TICKS;
-import static io.github.pkeppeler.deepcharter.test.UndertowTest.PULLED_BY;
-import static io.github.pkeppeler.deepcharter.test.UndertowTest.SETTLED_TICKS;
 import static io.github.pkeppeler.deepcharter.test.UndertowTest.TUNING;
 import static io.github.pkeppeler.deepcharter.test.UndertowTest.blast;
 import static io.github.pkeppeler.deepcharter.test.UndertowTest.does;
@@ -39,6 +35,18 @@ import net.minecraft.world.phys.Vec3;
  * has hunted one in vain, and what it does with every pod out of its reach.
  */
 public class UndertowHuntTest {
+    /** By then all of it has followed its head to the first pod, wherever on its circle it began. */
+    private static final int COMES_BY = TUNING.stirTicks() + 2 * TUNING.circleTicks();
+
+    /** How far down the middle of a pod's own bore it stays. */
+    private static final int DOWN_BORE = UndertowPool.BED - 1;
+
+    /** The most ticks until it pulls at a pod in the open: a circle, a look all round, and the silt. */
+    private static final int PULLED_BY = 950;
+
+    /** Ticks after which the water of a new hall has settled: until then it would run into a hole in the floor. */
+    private static final int SETTLED_TICKS = 40;
+
     /**
      * A pod can always go down: a stock Mole's bore shelters it, at no cost in hull, from a draw that takes a pod in
      * the open beside it to the coil.

@@ -90,22 +90,10 @@ public class UndertowTest {
 
     static final int MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONGEST;
 
-    /** By then all of it has followed its head to the first pod, wherever on its circle it began. */
-    static final int COMES_BY = TUNING.stirTicks() + 2 * TUNING.circleTicks();
-
-    /** How far down the middle of a pod's own bore it stays. */
-    static final int DOWN_BORE = UndertowPool.BED - 1;
-
-    /** The most ticks until it pulls at a pod in the open: a circle, a look all round, and the silt. */
-    static final int PULLED_BY = 950;
-
     /** The most ticks a whole fight takes, and what a test of one may wait for its turn and its end. */
     private static final int LONG_FIGHT = 8000;
 
     private static final int LONG_MAX_TICKS = FarChunks.AWAIT_BUDGET_TICKS + UndertowPool.MOST_TURNS * LONG_FIGHT;
-
-    /** Ticks after which the water of a new hall has settled: until then it would run into a hole in the floor. */
-    static final int SETTLED_TICKS = 40;
 
     /** Ticks between two pings of a robot navigator, and ticks a robot operator takes to shoot at a mark. */
     private static final int ROBOT_PING_TICKS = 120;

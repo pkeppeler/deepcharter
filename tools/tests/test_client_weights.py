@@ -1,5 +1,7 @@
 """tools/client_weights.py writes gradle/client-test-weights.txt from client job logs (#1553). The boundary rule: a class
 runs from its START line to the next one, and a shard's last class to the job's final BUILD SUCCESSFUL line."""
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -72,7 +74,7 @@ class WeightsTest(unittest.TestCase):
         old = {"AlphaClientTest": 114.0, "BetaClientTest": 30.0}
         new = {"AlphaClientTest": 70.0, "BetaClientTest": 30.0}
         runs = [old, dict(old), new]
-        client_weights.only_from("AlphaClientTest", {"3"}, ["1", "2", "3"], runs)
+        client_weights.changed(["AlphaClientTest", "3"], ["1", "2", "3"], runs)
         self.assertEqual(client_weights.weights(runs)["AlphaClientTest"], 70)
 
     def test_the_tool_writes_no_line_for_a_changed_class_no_run_has_timed(self):
@@ -81,8 +83,11 @@ class WeightsTest(unittest.TestCase):
             log.write_text(f"{stamp(0)} JOB_START: 0\n" + shard_log())
             out = Path(directory) / "written.txt"
             argv = ["client_weights.py", "--out", str(out), "--overhead-out", str(Path(directory) / "overhead.txt")]
+            cut = Path(directory) / "cut.log"
+            cut.write_text(f"{stamp(0)} JOB_START: 0\n" + start(10, "AlphaClientTest"))
             argv += ["--changed", "AlphaClientTest", *(word for label in "123" for word in ("--run", label, str(log)))]
-            with mock.patch.object(sys, "argv", argv):
+            argv += [str(cut)]
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()):
                 client_weights.main()
             names = [line.split()[0] for line in out.read_text().splitlines() if not line.startswith("#")]
         self.assertNotIn("AlphaClientTest", names)
