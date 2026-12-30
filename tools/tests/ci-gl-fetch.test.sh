@@ -177,6 +177,8 @@ view() {
 }
 key() { printf '%s_%s' "$1" "$2" | tr -c 'A-Za-z0-9' _; }
 label() { if [[ $1 == mirror+file:* ]]; then echo mirror; else cut -d/ -f3 <<<"$1"; fi; }
+# The repair's `-f` call names no package, so which sources it reads is recorded apart.
+[[ -z $fix ]] || view | while read -r uri suite; do label "$uri"; done >"$STUB_STATE/fix-sources"
 if [[ $mode == update ]]; then
   while read -r uri suite; do
     echo "apt-get update $(label "$uri") $suite" >>"$CHAIN_LOG"
@@ -310,6 +312,11 @@ export STUB_HELD
 status=$(install "")
 check "a dpkg that fails over a half installed package does not end the fallback" [ "$status" = 0 ]
 check "which reinstalls it" repaired
+
+# The same with the mirror down: the repair's calls read the archive's list, as the installs before them do.
+status=$(install "mirror")
+check "a cut install repairs with the mirror down" [ "$status" = 0 ]
+check "and its -f call reads the archive's list" grep -qx archive.ubuntu.com "$c/state/fix-sources"
 unset STUB_HELD STUB_DPKG_BROKEN
 
 exit "$fail"
