@@ -56,6 +56,7 @@ import io.github.pkeppeler.deepcharter.test.support.HangarPods;
 import io.github.pkeppeler.deepcharter.test.support.LiningStocks;
 import io.github.pkeppeler.deepcharter.test.support.M2SliceEndState;
 import io.github.pkeppeler.deepcharter.test.support.OreBlocks;
+import io.github.pkeppeler.deepcharter.test.support.RingPosts;
 import io.github.pkeppeler.deepcharter.test.support.RoomCarver;
 import io.github.pkeppeler.deepcharter.test.support.ShippedHandbook;
 import io.github.pkeppeler.deepcharter.test.support.TestColony;
@@ -68,6 +69,7 @@ import io.github.pkeppeler.deepcharter.upgrade.ComponentTrack;
 import io.github.pkeppeler.deepcharter.upgrade.PartUnits;
 import io.github.pkeppeler.deepcharter.wreck.Wrecks;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -1090,7 +1092,8 @@ public class M2SliceScenario extends EvidenceScenario {
         private void lavaLoop() {
             say("15. Chapter 5, the lava loop. SHORTCUT: a spoil hopper unit is handed over and used on the Mole, and"
                     + " its bay gets the spoil a bore would keep. The real processor makes slag brick. The step counts"
-                    + " any lined brick, lava or not: the pilot lines one with the real key.");
+                    + " any lined brick, lava or not: the pilot lines one with the real key. SHORTCUT: a post stands on each"
+                    + " side of the Mole meanwhile, for on open ground with no lava near the key lays nothing.");
             int bricks = 2;
             onServer(server -> {
                 ServerPlayer real = real(server);
@@ -1115,6 +1118,8 @@ public class M2SliceScenario extends EvidenceScenario {
             ctx.setScreen(() -> null);
             board(mole.get());
             awaitServer(server -> PodLining.of(pod(server, mole.get())).bricks() == bricks);
+            Map<BlockPos, BlockState> before =
+                    onServer(server -> RingPosts.stand(pod(server, mole.get()), Blocks.STONE.defaultBlockState()));
             ctx.getInput().pressKey(LiningKeys.LINE);
             awaitServer(server -> PodLining.of(pod(server, mole.get())).used() > 0);
             // One brick shows the step; a second press stops the ring before it runs the rack dry.
@@ -1125,6 +1130,10 @@ public class M2SliceScenario extends EvidenceScenario {
                     directiveDone(server, "staying_safe/line_slab") && !PodLining.working(pod(server, mole.get())));
             snap(HOLD_FRAMES);
             still("43b-one-brick-lined");
+            onServer(server -> {
+                before.forEach(pod(server, mole.get()).level()::setBlockAndUpdate);
+                return null;
+            });
             dismount();
         }
 

@@ -2,6 +2,8 @@ package io.github.pkeppeler.deepcharter.test.support;
 
 import io.github.pkeppeler.deepcharter.pod.PodEntity;
 import io.github.pkeppeler.deepcharter.pod.PodFootprint;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,10 +19,14 @@ public final class RingPosts {
 
     private RingPosts() {}
 
-    public static void stand(PodEntity pod, BlockState post) {
+    /** Sets them, and returns what stood there before. */
+    public static Map<BlockPos, BlockState> stand(PodEntity pod, BlockState post) {
+        Map<BlockPos, BlockState> before = new HashMap<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockPos top = PodFootprint.of(pod).faceAhead(side)[1];
+            before.put(top, pod.level().getBlockState(top));
             pod.level().setBlockAndUpdate(top, post);
         }
+        return before;
     }
 }
