@@ -10,7 +10,7 @@
 set -euo pipefail
 
 repository=${1:-https://github.com/gradle/actions.git}
-pin=${2:-8da46b539cd8fe6ab27ca75128919a18d757604c} # v6.4.1
+pin=${2:-e8fca55a592a1b6a1217db26eec54c8faaf5aceb} # v6.5.0
 dir=.ci-actions/gradle
 files=(
   /setup-gradle/
